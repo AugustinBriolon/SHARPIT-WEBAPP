@@ -143,6 +143,7 @@
 | [ADR-148](./ADR-148-the-landing-keeps-the-borrowed-mechanics-and-wears-sharpits-skin.md)   | The landing keeps ADR-147's composition and motion and returns to SharpIt's tokens: ink hero, white cards, medium weight, lime on data; borrow mechanics, never the skin                                        |
 | [ADR-149](./ADR-149-a-change-of-intensity-rewrites-the-session.md)                         | A change of intensity rewrites the session: endurance steps take the new target (recovery → work), strength sets and load scale, a title naming the intensity is renamed; athlete edits win                     |
 | [ADR-150](./ADR-150-the-activity-mode-is-kept-per-day.md)                                  | The activity mode is kept per day: a past day can be set after the fact (`AthleteActivityStatusDay`), each day read from it, else the history, else Actif                                                       | Accepted                          |
+| [ADR-151](./ADR-151-muscle-freshness-is-computed-on-read.md)                               | Muscle freshness is computed on read: hard sets from strength blocks and TSS from endurance, decayed per muscle, read against the biggest day; `GET /api/v1/muscle-freshness`                                   | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
