@@ -34,6 +34,7 @@ import {
   formatDuration,
   type SleepEntryInput,
 } from '@sharpit/app/lib/sleep/sleep';
+import { isStravaOnly } from '@sharpit/server/lib/activity/list/activity-dedup';
 import { loadDailyTrainingStressEntries } from '@sharpit/server/lib/training/pmc/pmc-server';
 import {
   isExpertMode,
@@ -81,7 +82,7 @@ Une seule phrase nommant la **qualité** de semaine à viser (ex. volume aérobi
 ## Une action
 Une seule puce : l'action concrète n°1 à faire dès lundi (15 mots au plus). Pas d'autres puces.
 
-Règles : reste concis (12-20 lignes au total). Les listes sont lues d'un coup d'œil : faits courts, sans phrase d'introduction. Appuie-toi sur les chiffres réels, ne les invente pas. Dans "Bilan d'entraînement" et "Sommeil & récupération", mets en **gras** (markdown) les 2-3 chiffres ou notions les plus importants de chaque section — pas plus. Respecte IMPÉRATIVEMENT les douleurs/blessures. Tutoie l'athlète, en français. Sois bienveillant mais honnête.
+Règles : reste concis (12-20 lignes au total). Chaque phrase porte un fait tiré des données ci-dessous : aucune phrase de remplissage ni de constat que les données ne montrent pas (ex. « tes articulations ont été préservées »). Ne parle d'une douleur ou d'une blessure que si elle a changé cette semaine ou doit changer la suivante. "Une action" vise une séance ou une habitude de la semaine qui vient, concrète et datée quand le plan le permet. Les listes sont lues d'un coup d'œil : faits courts, sans phrase d'introduction. Appuie-toi sur les chiffres réels, ne les invente pas. Dans "Bilan d'entraînement" et "Sommeil & récupération", mets en **gras** (markdown) les 2-3 chiffres ou notions les plus importants de chaque section — pas plus. Respecte IMPÉRATIVEMENT les douleurs/blessures. Tutoie l'athlète, en français. Sois bienveillant mais honnête.
 
 ${COACH_COPY_STYLE_RULE}`;
 }
@@ -135,16 +136,64 @@ function buildDailySeries<T>(
   return buckets.map((values) => (values.length ? reduce(values) : null));
 }
 
+interface WeekActivity {
+  date: Date | string;
+  type: string;
+  duration: number | null;
+  source: string | null;
+}
+
+/**
+ * The week's sessions by sport, counted from `activities` dated in [weekStart, weekStart + 7 days).
+ * The figures the athlete reads count every session; the model's count leaves out the Strava-only
+ * ones (ADR-126), and `unreadByModel` says how many it cannot see.
+ */
+export function summarizeWeekActivities(activities: WeekActivity[], weekStart: Date) {
+  const weekEnd = addDays(weekStart, 7);
+  const inWeek = activities.filter((a) => {
+    const d = new Date(a.date);
+    return d >= weekStart && d < weekEnd;
+  });
+  const summarize = (rows: WeekActivity[]) => {
+    const byType = new Map<string, { count: number; durationMin: number }>();
+    for (const a of rows) {
+      const key = TYPE_FR[a.type] ?? a.type;
+      const cur = byType.get(key) ?? { count: 0, durationMin: 0 };
+      cur.count += 1;
+      cur.durationMin += a.duration ? Math.round(a.duration / 60) : 0;
+      byType.set(key, cur);
+    }
+    return {
+      sessionsDone: rows.length,
+      totalDurationMin: Math.round(sum(rows.map((a) => a.duration)) / 60),
+      byType: [...byType.entries()].map(([type, v]) => ({ type, ...v })),
+    };
+  };
+  const readable = inWeek.filter((a) => !isStravaOnly(a.source));
+  return {
+    all: summarize(inWeek),
+    model: summarize(readable),
+    unreadByModel: inWeek.length - readable.length,
+  };
+}
+
 export type { WeeklyStats } from '@sharpit/app/lib/coach/weekly-stats';
 import type { WeeklyStats } from '@sharpit/app/lib/coach/weekly-stats';
 
-/** Construit les statistiques de la semaine [weekStart, weekStart+6]. */
-async function buildWeeklyStats(athleteId: string, weekStart: Date): Promise<WeeklyStats> {
+/**
+ * Construit les statistiques de la semaine [weekStart, weekStart+6] : `stats` (ce que l'athlète
+ * lit, toutes séances comptées) et `modelStats` (ce que le modèle lit, sans les séances Strava seules).
+ */
+async function buildWeeklyStats(
+  athleteId: string,
+  weekStart: Date,
+): Promise<{ stats: WeeklyStats; modelStats: WeeklyStats; unreadByModel: number }> {
   const weekEnd = addDays(weekStart, 6);
   const prevStart = subDays(weekStart, 7);
 
   const [activities, planned, health, trainingStress] = await Promise.all([
-    getActivities(athleteId, { limit: 200, forAi: true }),
+    // Every session: the figures are deterministic (ADR-126 keeps only the model's copy apart).
+    getActivities(athleteId, { limit: 200 }),
     getPlannedSessions(athleteId, { from: weekStart, to: weekEnd }),
     getHealthEntries(athleteId, 21),
     // Same Core-derived TSS as the ACWR gauge and fitness chart (pmc-server.ts) —
@@ -154,24 +203,12 @@ async function buildWeeklyStats(athleteId: string, weekStart: Date): Promise<Wee
     loadDailyTrainingStressEntries(athleteId, { refDate: addDays(weekEnd, 1) }),
   ]);
 
-  const inWeek = activities.filter((a) => {
-    const d = new Date(a.date);
-    return d >= weekStart && d <= addDays(weekEnd, 1);
-  });
+  const week = summarizeWeekActivities(activities, weekStart);
 
   const loadInWeek = trainingStress.filter(
     (t) => t.date >= weekStart && t.date <= addDays(weekEnd, 1),
   );
   const loadInPrev = trainingStress.filter((t) => t.date >= prevStart && t.date < weekStart);
-
-  const byTypeMap = new Map<string, { count: number; durationMin: number }>();
-  for (const a of inWeek) {
-    const key = TYPE_FR[a.type] ?? a.type;
-    const cur = byTypeMap.get(key) ?? { count: 0, durationMin: 0 };
-    cur.count += 1;
-    cur.durationMin += a.duration ? Math.round(a.duration / 60) : 0;
-    byTypeMap.set(key, cur);
-  }
 
   const compliance = planned
     .filter((p) => p.completed && p.analysis)
@@ -185,14 +222,14 @@ async function buildWeeklyStats(athleteId: string, weekStart: Date): Promise<Wee
 
   const sleepView = analyzeSleep(weekHealth as unknown as SleepEntryInput[]);
 
-  return {
+  const stats: WeeklyStats = {
     weekStart: format(weekStart, 'yyyy-MM-dd'),
     weekEnd: format(weekEnd, 'yyyy-MM-dd'),
-    sessionsDone: inWeek.length,
+    sessionsDone: week.all.sessionsDone,
     sessionsPlanned: planned.length,
     sessionsCompleted: planned.filter((p) => p.completed).length,
     totalLoad: Math.round(sum(loadInWeek.map((t) => t.load))),
-    totalDurationMin: Math.round(sum(inWeek.map((a) => a.duration)) / 60),
+    totalDurationMin: week.all.totalDurationMin,
     prevTotalLoad: Math.round(sum(loadInPrev.map((t) => t.load))),
     dailyLoad: buildDailySeries(weekStart, loadInWeek, {
       getDate: (t) => t.date,
@@ -203,7 +240,7 @@ async function buildWeeklyStats(athleteId: string, weekStart: Date): Promise<Wee
       getValue: (h) => h.sleepScore,
       reduce: (values) => avg(values)!,
     }),
-    byType: [...byTypeMap.entries()].map(([type, v]) => ({ type, ...v })),
+    byType: week.all.byType,
     avgComplianceScore: compliance.length ? Math.round(avg(compliance)!) : null,
     sleep: {
       avgDurationMin: sleepView.avg.durationMin,
@@ -218,6 +255,11 @@ async function buildWeeklyStats(athleteId: string, weekStart: Date): Promise<Wee
       avgHrv: avg(weekHealth.map((h) => h.hrv)),
       avgRestingHr: avg(weekHealth.map((h) => h.restingHr)),
     },
+  };
+  return {
+    stats,
+    modelStats: { ...stats, ...week.model },
+    unreadByModel: week.unreadByModel,
   };
 }
 
@@ -263,7 +305,7 @@ function englishHeadings(): string {
     : '';
 }
 
-function formatWeeklyStats(stats: WeeklyStats): string {
+function formatWeeklyStats(stats: WeeklyStats, unreadByModel = 0): string {
   const lines: string[] = [];
   const start = new Date(`${stats.weekStart}T00:00:00`);
   const end = new Date(`${stats.weekEnd}T00:00:00`);
@@ -271,6 +313,11 @@ function formatWeeklyStats(stats: WeeklyStats): string {
     `## Semaine du ${format(start, 'd MMM', { locale: fr })} au ${format(end, 'd MMM yyyy', { locale: fr })}`,
   );
   lines.push(formatWeeklyVolumeLine(stats));
+  if (unreadByModel > 0) {
+    lines.push(
+      "Attention : d'autres séances de la semaine viennent d'une source que tu ne lis pas. Le volume et le nombre de séances ci-dessus sont donc incomplets : ne les commente pas, ne les juge ni faibles ni forts, appuie-toi sur le plan et la charge.",
+    );
+  }
 
   if (stats.byType.length) {
     lines.push(
@@ -301,7 +348,7 @@ export async function generateWeeklyReviewContent(
   athleteId: string,
   weekStart: Date,
 ): Promise<{ content: string; stats: WeeklyStats }> {
-  const [stats, ctx, profile] = await Promise.all([
+  const [{ stats, modelStats, unreadByModel }, ctx, profile] = await Promise.all([
     buildWeeklyStats(athleteId, weekStart),
     buildCoachContext(athleteId, addDays(weekStart, 6)),
     getAthleteProfile(athleteId),
@@ -311,7 +358,7 @@ export async function generateWeeklyReviewContent(
 
   const prompt = `${formatCoachContext(ctx)}
 
-${formatWeeklyStats(stats)}
+${formatWeeklyStats(modelStats, unreadByModel)}
 
 Rédige la rétrospective hebdomadaire en suivant la structure imposée. Mets l'accent sur l'analyse du sommeil de la semaine et son lien avec la récupération et la performance.`;
 

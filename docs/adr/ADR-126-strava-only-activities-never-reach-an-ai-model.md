@@ -35,6 +35,13 @@ model, and stop reading Strava descriptions and private notes for prompts.
   Strava-only activity.
 - The athlete's description in a session analysis is the note written in SHARPIT, nothing else.
 
+**Amendment (2026-11-29).** The weekly review's figures (sessions, volume, time by sport) are what
+the athlete reads, so they count every session, Strava-only ones included — read without the filter,
+they showed a 75-minute Strava ride as missing and the coach called the week "very light". Only the
+copy written into the prompt drops the Strava-only sessions; when any were dropped, the prompt says
+that some sessions come from a source the model cannot read and that the volume is incomplete, with
+no figure from them (`summarizeWeekActivities`).
+
 ---
 
 ## Rationale
