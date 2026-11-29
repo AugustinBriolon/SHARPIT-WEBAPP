@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
+
+const { computeMuscleFreshness, enduranceStimuli, strengthStimuli, MUSCLES } =
+  await import('./muscle-freshness');
+
+const day = (iso: string) => new Date(`${iso}T10:00:00Z`);
+const bench = (date: Date, sets = 4) =>
+  strengthStimuli({ exercise: 'Développé couché', exerciseCatalogId: '0025', sets, rpe: 8, date });
+
+function freshness(stimuli: Parameters<typeof computeMuscleFreshness>[0], asOf: Date) {
+  return Object.fromEntries(computeMuscleFreshness(stimuli, asOf).map((m) => [m.muscle, m]));
+}
+
+describe('strengthStimuli', () => {
+  it('loads the target in full and its recruits at half', () => {
+    expect(bench(day('2026-11-20'))).toEqual([
+      { muscle: 'pectorals', at: day('2026-11-20'), hardSets: 4 },
+      { muscle: 'triceps', at: day('2026-11-20'), hardSets: 2 },
+      { muscle: 'delts', at: day('2026-11-20'), hardSets: 2 },
+    ]);
+  });
+
+  it('tires nothing on a stretch or an unknown exercise', () => {
+    const date = day('2026-11-20');
+    expect(
+      strengthStimuli({
+        exercise: 'Hamstring stretch',
+        exerciseCatalogId: null,
+        sets: 3,
+        rpe: null,
+        date,
+      }),
+    ).toEqual([]);
+    expect(
+      strengthStimuli({
+        exercise: 'zzz inconnu',
+        exerciseCatalogId: null,
+        sets: 3,
+        rpe: null,
+        date,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('enduranceStimuli', () => {
+  it('puts a run on the legs and a swim on the back', () => {
+    const run = enduranceStimuli({
+      type: 'RUN',
+      date: day('2026-11-20'),
+      load: 60,
+      durationSec: 3600,
+    });
+    expect(run.map((s) => s.muscle).sort()).toEqual(['calves', 'glutes', 'hamstrings', 'quads']);
+    expect(run.find((s) => s.muscle === 'quads')?.hardSets).toBeCloseTo(2);
+    const swim = enduranceStimuli({
+      type: 'SWIM',
+      date: day('2026-11-20'),
+      load: null,
+      durationSec: 3600,
+    });
+    expect(swim.map((s) => s.muscle)).toContain('lats');
+  });
+
+  it('ignores sports that load no muscle', () => {
+    expect(
+      enduranceStimuli({ type: 'OTHER', date: day('2026-11-20'), load: 80, durationSec: 3600 }),
+    ).toEqual([]);
+  });
+});
+
+describe('computeMuscleFreshness', () => {
+  it('scores every muscle and calibrates the ones with too little history', () => {
+    const result = freshness(bench(day('2026-11-20')), day('2026-11-21'));
+    expect(Object.keys(result)).toHaveLength(MUSCLES.length);
+    expect(result.pectorals).toMatchObject({ state: 'calibrating', freshnessPct: 100 });
+    expect(result.quads).toMatchObject({ state: 'calibrating', lastLoadedAt: null });
+  });
+
+  it('reads the day after the biggest day as fatigued and recovers it over the days', () => {
+    const history = [...bench(day('2026-11-10'), 6), ...bench(day('2026-11-20'), 12)];
+    const nextDay = freshness(history, day('2026-11-21'));
+    expect(nextDay.pectorals).toMatchObject({ state: 'fatigued', freshnessPct: 42 });
+    const threeDaysOn = freshness(history, day('2026-11-23'));
+    expect(threeDaysOn.pectorals.freshnessPct).toBeGreaterThan(nextDay.pectorals.freshnessPct);
+    expect(threeDaysOn.pectorals.state).toBe('recovered');
+  });
+
+  it('ignores sessions after the day read and before the window', () => {
+    const history = [...bench(day('2026-09-01'), 12), ...bench(day('2026-11-25'), 12)];
+    expect(freshness(history, day('2026-11-20')).pectorals.state).toBe('calibrating');
+  });
+});
