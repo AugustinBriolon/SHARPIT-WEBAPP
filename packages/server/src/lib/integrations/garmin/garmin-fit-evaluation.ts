@@ -30,15 +30,23 @@ export function selfEvaluationFromSession(session: {
   return { rpe, feeling: step === null ? null : ACTIVITY_FEELING_SCALE[step].value };
 }
 
-/** Reads the answers out of an activity's FIT file; none when the file holds none or is unreadable. */
-export function readSelfEvaluation(fit: Uint8Array): GarminSelfEvaluation {
+type FitMessages = ReturnType<Decoder['read']>['messages'];
+
+/** An activity's FIT decoded once; null for bytes that are not a FIT. */
+export function decodeFit(fit: Uint8Array): FitMessages | null {
   const decoder = new Decoder(Stream.fromBuffer(fit));
-  if (!decoder.isFIT()) {
-    return NONE;
-  }
-  const { messages } = decoder.read();
-  const session = messages.sessionMesgs?.find(
+  return decoder.isFIT() ? decoder.read().messages : null;
+}
+
+/** The answers in decoded FIT messages; none when the session holds none. */
+export function selfEvaluationFromMessages(messages: FitMessages | null): GarminSelfEvaluation {
+  const session = messages?.sessionMesgs?.find(
     (mesg) => mesg.workoutRpe !== undefined || mesg.workoutFeel !== undefined,
   );
   return session ? selfEvaluationFromSession(session) : NONE;
+}
+
+/** Reads the answers out of an activity's FIT file; none when the file holds none or is unreadable. */
+export function readSelfEvaluation(fit: Uint8Array): GarminSelfEvaluation {
+  return selfEvaluationFromMessages(decodeFit(fit));
 }

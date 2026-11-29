@@ -921,6 +921,8 @@ model SwimMetrics {
   avgPaceSecPer100m Float?
   swolf             Float?
   drills            String?
+  /// A pool swim's lengths from the watch's FIT file: `SwimLength[]` (packages/app swim-lengths.ts).
+  lengths           Json?
 }
 
 model HikeTrip {
