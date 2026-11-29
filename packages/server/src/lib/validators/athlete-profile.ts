@@ -8,6 +8,8 @@ import {
   MAX_SESSIONS_PER_WEEK,
   MIN_SESSIONS_PER_WEEK,
   TRAINING_INTENSITIES,
+  AVAILABILITY_SPORTS,
+  DAY_LENGTHS,
 } from '@sharpit/app/lib/training-availability/types';
 import { notificationPrefsPatchSchema } from '@sharpit/server/lib/notifications/notification-prefs';
 import { featurePrefsPatchSchema } from '@sharpit/server/lib/features/feature-prefs';
@@ -100,6 +102,9 @@ export const athletePracticedSportsSchema = z.object({
   sports: z.array(z.enum(PRACTICED_SPORTS)),
 });
 
+/** « 07:30 »: a time of the athlete's day. */
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
 /** Declared rhythm — both answers are independently optional. */
 export const athleteTrainingAvailabilitySchema = z.object({
   version: z.literal(1),
@@ -111,6 +116,26 @@ export const athleteTrainingAvailabilitySchema = z.object({
     .nullable(),
   availableWeekdays: z.array(z.number().int().min(0).max(6)),
   intensity: z.enum(TRAINING_INTENSITIES).optional(),
+  // The structured week (ADR-152): accepted as sent, normalised before it is written
+  // (`sanitizeTrainingAvailabilityForPersist` drops what it cannot read).
+  earliestStart: clockTime.optional(),
+  latestEnd: clockTime.optional(),
+  days: z
+    .record(
+      z.enum(['0', '1', '2', '3', '4', '5', '6']),
+      z.object({
+        slots: z
+          .array(z.object({ start: clockTime, end: clockTime }))
+          .max(4)
+          .optional(),
+        length: z.enum(DAY_LENGTHS).optional(),
+        sports: z.array(z.enum(AVAILABILITY_SPORTS)).optional(),
+      }),
+    )
+    .optional(),
+  minHoursBetweenSessions: z.number().int().min(1).max(12).optional(),
+  gymAccess: z.boolean().optional(),
+  minGymStrengthPerWeek: z.number().int().min(1).max(7).optional(),
 });
 
 /** Partial patch — personal profile, calibration and equipment save independently. */

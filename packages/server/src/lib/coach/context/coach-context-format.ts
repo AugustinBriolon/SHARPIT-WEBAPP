@@ -15,6 +15,7 @@ import {
   weekdayLabels,
   type TrainingAvailability,
 } from '@sharpit/app/lib/training-availability/types';
+import { describeStructuredWeek } from '@sharpit/server/lib/training-availability/describe';
 import {
   mapActivityForCoachRecent,
   type CoachActivity,
@@ -646,6 +647,7 @@ function formatAvailabilitySection(
   if (declared.availableWeekdays.length > 0) {
     lines.push(`Jours déclarés libres : ${weekdayLabels(declared.availableWeekdays).join(', ')}.`);
   }
+  lines.push(...describeStructuredWeek(declared));
   if (observedDays.length > 0) {
     lines.push(`Jours observés (8 dernières semaines) : ${observedDays.join(', ')}.`);
   }

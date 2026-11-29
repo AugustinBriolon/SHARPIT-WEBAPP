@@ -125,3 +125,50 @@ describe('weekday ordering and labels', () => {
     expect(weekdayLabels([0, 2, 4])).toEqual(['Mardi', 'Jeudi', 'Dimanche']);
   });
 });
+
+describe('the structured week (ADR-152)', () => {
+  it('keeps the readable fields of the athlete own week', () => {
+    const week = normalizeTrainingAvailability({
+      availableWeekdays: [1, 4, 6, 0],
+      earliestStart: '07:30',
+      latestEnd: '20:00',
+      days: {
+        1: {
+          slots: [
+            { start: '12:00', end: '14:00' },
+            { start: '18:00', end: '20:00' },
+          ],
+          length: 'long',
+        },
+        2: { length: 'short' },
+        6: { sports: ['RUN', 'KAYAK'] },
+      },
+      minHoursBetweenSessions: 4,
+      gymAccess: true,
+      minGymStrengthPerWeek: 1,
+    });
+    expect(week.earliestStart).toBe('07:30');
+    expect(week.latestEnd).toBe('20:00');
+    expect(week.days?.['1']?.slots).toHaveLength(2);
+    expect(week.days?.['1']?.length).toBe('long');
+    expect(week.days?.['6']?.sports).toEqual(['RUN']);
+    expect(week.minHoursBetweenSessions).toBe(4);
+    expect(week.gymAccess).toBe(true);
+    expect(week.minGymStrengthPerWeek).toBe(1);
+  });
+
+  it('drops what it cannot read instead of failing the profile', () => {
+    const week = normalizeTrainingAvailability({
+      availableWeekdays: [2],
+      earliestStart: '21:00',
+      latestEnd: '07:00',
+      days: {
+        9: { length: 'long' },
+        3: { slots: [{ start: '14:00', end: '12:00' }], length: 'huge' },
+      },
+      minHoursBetweenSessions: 40,
+      minGymStrengthPerWeek: 0,
+    });
+    expect(week).toEqual({ version: 1, targetSessionsPerWeek: null, availableWeekdays: [2] });
+  });
+});

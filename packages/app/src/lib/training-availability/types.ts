@@ -58,6 +58,30 @@ export function isTrainingIntensity(value: unknown): value is TrainingIntensity 
 export const MIN_SESSIONS_PER_WEEK = 1;
 export const MAX_SESSIONS_PER_WEEK = 14;
 
+/** « 07:30 » — a wall-clock time in the athlete's day, minutes past midnight readable by `clockMinutes`. */
+export type ClockTime = string;
+
+/** A preferred slot in a day, `start` before `end`. */
+export type TimeWindow = { start: ClockTime; end: ClockTime };
+
+/**
+ * What a day is for: `long` takes the long sessions (a long ride, a brick, a double),
+ * `short` only sessions that fit a working day.
+ */
+export const DAY_LENGTHS = ['long', 'short'] as const;
+export type DayLength = (typeof DAY_LENGTHS)[number];
+
+/** The sports a day can prefer, the coach memory's disciplines. */
+export const AVAILABILITY_SPORTS = ['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'MOBILITY'] as const;
+export type AvailabilitySport = (typeof AVAILABILITY_SPORTS)[number];
+
+/** One weekday's shape: when, how long, and what suits it. Every field optional. */
+export type DayPlan = {
+  slots?: TimeWindow[];
+  length?: DayLength;
+  sports?: AvailabilitySport[];
+};
+
 /** Persisted on AthleteProfile.trainingAvailability. */
 export type TrainingAvailability = {
   version: 1;
@@ -69,7 +93,30 @@ export type TrainingAvailability = {
   availableWeekdays: Weekday[];
   /** Wanted effort; absent for athletes who declared days only. */
   intensity?: TrainingIntensity;
+  /**
+   * The structured week (the athlete's call, 2026-11-29): what the profile text used to say in
+   * words, now read by the generator and checked by the Gate. All optional — an athlete who
+   * declared days only keeps reading as before.
+   */
+  /** No session starts before this time, any day. */
+  earliestStart?: ClockTime;
+  /** No session ends after this time, any day. */
+  latestEnd?: ClockTime;
+  /** Keyed by `Date#getDay` as a string (« 1 » = Monday). */
+  days?: Partial<Record<`${Weekday}`, DayPlan>>;
+  /** Two sessions on one day stand at least this many hours apart. */
+  minHoursBetweenSessions?: number;
+  /** A gym is at hand: strength and mobility may use weights and machines. */
+  gymAccess?: boolean;
+  /** Strength sessions at the gym the week should hold, at least. */
+  minGymStrengthPerWeek?: number;
 };
+
+/** « 07:30 » → 450; null when it is not a time of day. */
+export function clockMinutes(time: string | null | undefined): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time ?? '');
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
 
 /** N selected days ⇒ N possible sessions; empty days ⇒ undeclared. */
 export function sessionsFromWeekdays(days: readonly Weekday[]): number | null {

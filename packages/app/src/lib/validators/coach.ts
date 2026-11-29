@@ -107,7 +107,7 @@ export const coachPlanSchema = z.object({
           .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
           .nullable()
           .describe(
-            "Heure de début 'HH:mm' choisie dans un créneau LIBRE de l'agenda (entre 06:00 et 21:00, jamais la nuit). null si aucune contrainte d'agenda.",
+            "Heure de début 'HH:mm' choisie dans un créneau LIBRE de l'agenda (entre 06:00 et 21:00, jamais la nuit) et dans les horaires et créneaux des Disponibilités quand elles en donnent. null si aucune contrainte d'agenda ni de créneau.",
           ),
         type: planSessionTypeSchema,
         intensity: planIntensitySchema,
