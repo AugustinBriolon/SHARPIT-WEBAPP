@@ -17,6 +17,12 @@ import { loadRaceAnalysis } from '@sharpit/server/lib/activity/multisport/load-r
 import { updateRecordsForTypesSafe } from '@sharpit/server/lib/training/records/records';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import { updateActivitySchema } from '@sharpit/app/lib/validators/activity';
+import { loadAthletePmcPoints } from '@sharpit/server/lib/training/pmc/pmc-server';
+import { toTrainingDayId } from '@sharpit/app/lib/training/pmc/pmc';
+import {
+  computeLoadImpact,
+  type LoadImpact,
+} from '@sharpit/server/lib/activity/load-impact/load-impact';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -41,6 +47,24 @@ async function syncRaceResult(
   }
 }
 
+/** The session's load against the athlete's usual one; a failure costs the bar, not the page. */
+async function readLoadImpact(
+  athleteId: string,
+  activity: { date: Date | string; load: number | null },
+): Promise<LoadImpact | null> {
+  if (activity.load === null) {
+    return null;
+  }
+  try {
+    const date = new Date(activity.date);
+    const points = await loadAthletePmcPoints(athleteId, { refDate: date });
+    return computeLoadImpact(activity.load, points, toTrainingDayId(date));
+  } catch (error) {
+    console.error('[activities/GET] load impact', error);
+    return null;
+  }
+}
+
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
@@ -51,10 +75,11 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Séance introuvable' }, { status: 404 });
     }
 
-    return NextResponse.json({
-      ...activity,
-      raceAnalysis: await loadRaceAnalysis(athleteId, activity),
-    });
+    const [raceAnalysis, loadImpact] = await Promise.all([
+      loadRaceAnalysis(athleteId, activity),
+      readLoadImpact(athleteId, activity),
+    ]);
+    return NextResponse.json({ ...activity, raceAnalysis, loadImpact });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: 'Impossible de charger la séance' }, { status: 500 });
