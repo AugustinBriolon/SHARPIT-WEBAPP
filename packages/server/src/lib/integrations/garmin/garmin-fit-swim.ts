@@ -65,17 +65,53 @@ export function readSwimLengths(
     };
   });
 
-  let sets = 0;
-  lengths.forEach((length, index) => {
-    if (length.active && !lengths[index - 1]?.active) {
-      sets += 1;
-    }
-  });
+  const sets = swimRuns(lengths).filter((run) => isRealSet(run)).length;
   const swolfs = lengths
-    .filter((length) => length.active && length.strokes !== null && length.durationSec > 0)
+    .filter(isPlausibleLength)
     .map((length) => length.durationSec + (length.strokes ?? 0));
   const swolf = swolfs.length
     ? Math.round(swolfs.reduce((sum, value) => sum + value, 0) / swolfs.length)
     : null;
   return { lengths, sets, swolf };
+}
+
+/**
+ * The watch's length detection misfires: a 1-second « length » off the wall, or a 50 m length
+ * cut in two. A set shorter than this is noise, not swimming.
+ */
+const MIN_SET_SEC = 10;
+/** Faster than 40 s per 100 m is beyond any swimmer: a mis-cut length, kept in the distance only. */
+const FASTEST_SEC_PER_M = 0.4;
+
+/** A length the pace and the swolf can trust: swum, with its strokes, at a human pace. */
+export function isPlausibleLength(length: SwimLength): boolean {
+  return (
+    length.active &&
+    length.strokes !== null &&
+    length.strokes > 0 &&
+    length.distanceM > 0 &&
+    length.durationSec >= length.distanceM * FASTEST_SEC_PER_M
+  );
+}
+
+/** Active lengths in a row, split by the rests. */
+function swimRuns(lengths: SwimLength[]): SwimLength[][] {
+  const runs: SwimLength[][] = [];
+  let current: SwimLength[] = [];
+  for (const length of lengths) {
+    if (length.active) {
+      current.push(length);
+    } else if (current.length) {
+      runs.push(current);
+      current = [];
+    }
+  }
+  if (current.length) {
+    runs.push(current);
+  }
+  return runs;
+}
+
+function isRealSet(run: SwimLength[]): boolean {
+  return run.reduce((sum, length) => sum + length.durationSec, 0) >= MIN_SET_SEC;
 }

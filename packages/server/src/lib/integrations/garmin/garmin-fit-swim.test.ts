@@ -85,6 +85,23 @@ describe('readSwimLengths', () => {
     expect(swim?.swolf).toBe(87);
   });
 
+  it("leaves the watch's misfires out of the sets and the swolf, never out of the lengths", () => {
+    const length = (durationSec: number, strokes: number | null, active = true) => ({
+      totalTimerTime: durationSec,
+      totalStrokes: strokes ?? undefined,
+      swimStroke: active ? 'freestyle' : undefined,
+      lengthType: active ? 'active' : 'idle',
+    });
+    const swim = readSwimLengths(
+      [length(1.4, 0), length(3, null, false), length(50, 20), length(12, 6), length(48, 20)],
+      { poolLength: 50 },
+    );
+    expect(swim?.lengths).toHaveLength(5);
+    // The 1.4 s « set » off the wall is noise; the 12 s length is a mis-cut, out of the swolf.
+    expect(swim?.sets).toBe(1);
+    expect(swim?.swolf).toBe(69);
+  });
+
   it('reads nothing without lengths or a pool length (open water, another sport)', () => {
     expect(readSwimLengths(undefined, { poolLength: 25 })).toBeNull();
     expect(readSwimLengths([{ totalTimerTime: 30, lengthType: 'active' }], {})).toBeNull();
