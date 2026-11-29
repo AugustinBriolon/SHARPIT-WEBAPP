@@ -134,8 +134,6 @@ export const athleteTrainingAvailabilitySchema = z.object({
     )
     .optional(),
   minHoursBetweenSessions: z.number().int().min(1).max(12).optional(),
-  gymAccess: z.boolean().optional(),
-  minGymStrengthPerWeek: z.number().int().min(1).max(7).optional(),
 });
 
 /** Partial patch — personal profile, calibration and equipment save independently. */

@@ -1,4 +1,3 @@
-import { addDays, startOfWeek } from 'date-fns';
 import {
   clockMinutes,
   weekdayLabel,
@@ -18,14 +17,8 @@ import type {
 /** A session this long or longer is a long one: not for a day kept for short sessions. */
 export const LONG_SESSION_MIN = 75;
 
-const WEEK_OPTS = { weekStartsOn: 1 as const };
-
 function sessionDate(date: string | Date): Date {
   return typeof date === 'string' ? new Date(`${date}T00:00:00`) : date;
-}
-
-function weekKey(date: Date): string {
-  return startOfWeek(date, WEEK_OPTS).toISOString().slice(0, 10);
 }
 
 /** The sports a day's preference can name for a session type; null: the day's sports say nothing of it. */
@@ -144,55 +137,10 @@ function gapFindings(context: GateContext, proposals: readonly GateProposal[]): 
   return findings;
 }
 
-/** Weeks the window covers for five days at least: a week it barely touches is not the generator's to fill. */
-function judgedWeeks(window: NonNullable<GateContext['planWindow']>): string[] {
-  const days = new Map<string, number>();
-  for (let offset = 0; offset < window.days; offset++) {
-    const key = weekKey(addDays(window.start, offset));
-    days.set(key, (days.get(key) ?? 0) + 1);
-  }
-  return [...days].filter(([, inWindow]) => inWindow >= 5).map(([key]) => key);
-}
-
-/** Strength sessions by week: the proposals, and the stored ones they do not replace. */
-function strengthByWeek(
-  context: GateContext,
-  proposals: readonly GateProposal[],
-): Map<string, number> {
-  const counts = new Map<string, number>();
-  const count = (date: Date) => counts.set(weekKey(date), (counts.get(weekKey(date)) ?? 0) + 1);
-  const modified = new Set(proposals.map((proposal) => proposal.sessionId).filter(Boolean));
-  proposals
-    .filter((proposal) => proposal.type === 'STRENGTH')
-    .forEach((proposal) => count(sessionDate(proposal.date)));
-  context.existingSessions
-    .filter((session) => session.type === 'STRENGTH' && !modified.has(session.id))
-    .forEach((session) => count(session.date));
-  return counts;
-}
-
-/** Fewer strength sessions in a judged week than the declared minimum. */
-function strengthFindings(context: GateContext, proposals: readonly GateProposal[]): RuleFinding[] {
-  const minimum = context.declaredWeek?.minGymStrengthPerWeek ?? 0;
-  if (minimum === 0 || !context.planWindow) {
-    return [];
-  }
-  const counts = strengthByWeek(context, proposals);
-  return judgedWeeks(context.planWindow)
-    .filter((key) => (counts.get(key) ?? 0) < minimum)
-    .map((key) =>
-      warning(
-        'AVAILABILITY_STRENGTH',
-        `Semaine du ${key} : ${counts.get(key) ?? 0} séance(s) de force pour ${minimum} voulue(s).`,
-        'planWindow',
-      ),
-    );
-}
-
 /**
  * The structured week (ADR-152): warn when a generated week breaks what the athlete declared —
- * hours, a short day given a long session, a day's sports, the gap between two sessions, the
- * strength sessions wanted. Warnings only, as `availabilityMatchRule`: the athlete can keep it.
+ * hours, a short day given a long session, a day's sports, the gap between two sessions. Warnings
+ * only, as `availabilityMatchRule`: the athlete can keep it.
  */
 export const structuredWeekRule: PlanLevelGateRule = (context, proposals) => {
   const week = context.declaredWeek;
@@ -202,6 +150,5 @@ export const structuredWeekRule: PlanLevelGateRule = (context, proposals) => {
   return [
     ...proposals.flatMap((proposal) => dayFindings(week, proposal)),
     ...gapFindings(context, proposals),
-    ...strengthFindings(context, proposals),
   ];
 };

@@ -117,13 +117,6 @@ function parseStructuredWeek(record: Record<string, unknown>): Partial<TrainingA
   if (gap !== undefined) {
     week.minHoursBetweenSessions = gap;
   }
-  if (typeof record.gymAccess === 'boolean') {
-    week.gymAccess = record.gymAccess;
-  }
-  const strength = parseIntIn(record.minGymStrengthPerWeek, 1, 7);
-  if (strength !== undefined) {
-    week.minGymStrengthPerWeek = strength;
-  }
   return week;
 }
 

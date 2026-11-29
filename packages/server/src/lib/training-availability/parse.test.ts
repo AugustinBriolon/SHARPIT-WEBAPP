@@ -144,8 +144,6 @@ describe('the structured week (ADR-152)', () => {
         6: { sports: ['RUN', 'KAYAK'] },
       },
       minHoursBetweenSessions: 4,
-      gymAccess: true,
-      minGymStrengthPerWeek: 1,
     });
     expect(week.earliestStart).toBe('07:30');
     expect(week.latestEnd).toBe('20:00');
@@ -153,8 +151,6 @@ describe('the structured week (ADR-152)', () => {
     expect(week.days?.['1']?.length).toBe('long');
     expect(week.days?.['6']?.sports).toEqual(['RUN']);
     expect(week.minHoursBetweenSessions).toBe(4);
-    expect(week.gymAccess).toBe(true);
-    expect(week.minGymStrengthPerWeek).toBe(1);
   });
 
   it('drops what it cannot read instead of failing the profile', () => {
@@ -167,7 +163,6 @@ describe('the structured week (ADR-152)', () => {
         3: { slots: [{ start: '14:00', end: '12:00' }], length: 'huge' },
       },
       minHoursBetweenSessions: 40,
-      minGymStrengthPerWeek: 0,
     });
     expect(week).toEqual({ version: 1, targetSessionsPerWeek: null, availableWeekdays: [2] });
   });

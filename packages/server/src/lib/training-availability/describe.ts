@@ -54,14 +54,10 @@ function dayLine(day: Weekday, plan: DayPlan | undefined): string | null {
  * respect and the Gate checks. Empty when the athlete declared days only.
  */
 export function describeStructuredWeek(availability: TrainingAvailability): string[] {
-  const { minHoursBetweenSessions: gap, gymAccess, minGymStrengthPerWeek: strength } = availability;
+  const gap = availability.minHoursBetweenSessions;
   return [
     hoursLine(availability),
     ...WEEKDAYS_MONDAY_FIRST.map((day) => dayLine(day, availability.days?.[`${day}`])),
     gap ? `Deux séances le même jour : au moins ${gap} h d'écart.` : null,
-    gymAccess
-      ? 'Salle de sport disponible : le renforcement et la mobilité peuvent utiliser poids et machines.'
-      : null,
-    strength ? `Au moins ${strength} séance(s) de force à la salle par semaine.` : null,
   ].filter((line): line is string => line !== null);
 }

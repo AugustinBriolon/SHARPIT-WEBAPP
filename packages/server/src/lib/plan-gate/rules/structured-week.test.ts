@@ -15,7 +15,6 @@ const declaredWeek = {
     '6': { sports: ['RUN' as const] },
   },
   minHoursBetweenSessions: 4,
-  minGymStrengthPerWeek: 1,
 };
 const WEEK = {
   planWindow: { start: new Date('2026-07-13T00:00:00'), days: 7 },
@@ -54,13 +53,11 @@ describe('structuredWeekRule', () => {
     expect(findings.every((finding) => finding.severity === 'WARNING')).toBe(true);
   });
 
-  it('warns on two sessions of a day closer than the gap, and on a week without strength', () => {
+  it('warns on two sessions of a day closer than the gap', () => {
     const findings = structuredWeekRule(baseContext(WEEK), [
       baseProposal({ date: '2026-07-13', startTime: '12:00', durationMin: 60, type: 'BIKE' }),
       baseProposal({ date: '2026-07-13', startTime: '15:00', durationMin: 30, type: 'RUN' }),
     ]);
-    expect(codes(findings)).toEqual(
-      expect.arrayContaining(['AVAILABILITY_GAP', 'AVAILABILITY_STRENGTH']),
-    );
+    expect(codes(findings)).toEqual(['AVAILABILITY_GAP']);
   });
 });

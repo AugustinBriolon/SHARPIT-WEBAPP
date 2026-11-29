@@ -29,19 +29,14 @@ on write (`normalizeTrainingAvailability`).
 - `days[weekday]`: preferred `slots`, a `length` (`long`: long sessions, a brick or a double;
   `short`: sessions that fit a working day), and `sports` to favour that day.
 - `minHoursBetweenSessions`: two sessions on one day stand that far apart.
-- `gymAccess` and `minGymStrengthPerWeek`: strength and mobility may use weights and machines, and
-  the week holds at least that many strength sessions.
 
-It is read in three places:
+It is read in two places:
 
 - **Coach context.** `describeStructuredWeek` writes it under « Disponibilités », one line a rule;
   the generator's `startTime` is asked inside these hours and slots.
 - **Gate.** `structuredWeekRule` warns (never rejects) on a session outside the hours, a long one
-  on a short day, a sport a day does not favour, two sessions closer than the gap, and a week with
-  fewer strength sessions than wanted — the same severity as `availabilityMatchRule`.
-- **Suggestion.** `POST /api/v1/availability-suggestion` reads the profile text and the active
-  notes and preferences with the structured model, merges what it read over what is stored and
-  returns it unsaved: the athlete checks it on the page and saves it. Pro, as every model call.
+  on a short day, a sport a day does not favour, and two sessions closer than the gap — the same
+  severity as `availabilityMatchRule`.
 
 ---
 
@@ -51,5 +46,8 @@ It is read in three places:
   and days and starts from what is stored.
 - A day plan without slots is a preference, not a constraint: the Gate checks hours against the
   day's window, not against its slots, so a session at 18:00 on a remote day is not flagged.
+- The gym is not part of it: it is the equipment's strength venue (`equipment.strengthVenue`).
+- No model reads the profile text into it: an athlete sets the week once, in the onboarding or the
+  profile. A first version had that suggestion (2026-11-29); it was removed the same day.
 - What the athlete wrote stays in the profile text: the structured week does not replace it, and
   the coach still reads both.

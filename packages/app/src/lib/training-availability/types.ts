@@ -106,10 +106,6 @@ export type TrainingAvailability = {
   days?: Partial<Record<`${Weekday}`, DayPlan>>;
   /** Two sessions on one day stand at least this many hours apart. */
   minHoursBetweenSessions?: number;
-  /** A gym is at hand: strength and mobility may use weights and machines. */
-  gymAccess?: boolean;
-  /** Strength sessions at the gym the week should hold, at least. */
-  minGymStrengthPerWeek?: number;
 };
 
 /** « 07:30 » → 450; null when it is not a time of day. */
