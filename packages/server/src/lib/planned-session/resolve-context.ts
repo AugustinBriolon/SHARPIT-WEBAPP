@@ -377,6 +377,7 @@ export async function resolvePlannedSessionContext(
     environment,
     advisories,
     preparation,
+    weather: weatherSignals,
   };
 }
 

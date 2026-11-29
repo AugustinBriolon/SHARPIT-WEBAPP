@@ -17,6 +17,7 @@ const HOURLY_FIELDS = [
   'relative_humidity_2m',
   'dew_point_2m',
   'precipitation',
+  'precipitation_probability',
   'cloud_cover',
   'wind_speed_10m',
   'wind_gusts_10m',

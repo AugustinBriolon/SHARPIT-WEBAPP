@@ -19,6 +19,7 @@ export type OpenMeteoHourlyPayload = {
     relative_humidity_2m?: (number | null)[];
     dew_point_2m?: (number | null)[];
     precipitation?: (number | null)[];
+    precipitation_probability?: (number | null)[];
     cloud_cover?: (number | null)[];
     wind_speed_10m?: (number | null)[];
     wind_gusts_10m?: (number | null)[];
@@ -80,6 +81,7 @@ function buildHourlyWeatherData(
     relativeHumidityPct: hourlyValue(hourly.relative_humidity_2m, index),
     dewPointC: hourlyValue(hourly.dew_point_2m, index),
     precipitationMm: hourlyValue(hourly.precipitation, index),
+    precipitationProbabilityPct: hourlyValue(hourly.precipitation_probability, index),
     cloudCoverPct: hourlyValue(hourly.cloud_cover, index),
     windSpeedMps: hourlyValue(hourly.wind_speed_10m, index),
     windGustMps: hourlyValue(hourly.wind_gusts_10m, index),

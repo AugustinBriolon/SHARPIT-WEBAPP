@@ -23,7 +23,23 @@ function mergeWeatherPayload(
   const maxWindMps = isSet(payload.windSpeedMps)
     ? Math.max(acc.maxWindMps ?? 0, payload.windSpeedMps)
     : acc.maxWindMps;
-  return { maxPrecipitationMm, minTemperatureC, maxWindMps };
+  const maxTemperatureC = isSet(payload.airTemperatureC)
+    ? Math.max(acc.maxTemperatureC ?? payload.airTemperatureC, payload.airTemperatureC)
+    : (acc.maxTemperatureC ?? null);
+  const totalPrecipitationMm = isSet(payload.precipitationMm)
+    ? (acc.totalPrecipitationMm ?? 0) + payload.precipitationMm
+    : (acc.totalPrecipitationMm ?? null);
+  const maxPrecipitationProbabilityPct = isSet(payload.precipitationProbabilityPct)
+    ? Math.max(acc.maxPrecipitationProbabilityPct ?? 0, payload.precipitationProbabilityPct)
+    : (acc.maxPrecipitationProbabilityPct ?? null);
+  return {
+    maxPrecipitationMm,
+    minTemperatureC,
+    maxWindMps,
+    maxTemperatureC,
+    totalPrecipitationMm,
+    maxPrecipitationProbabilityPct,
+  };
 }
 
 export function extractSessionWeatherSignals(
@@ -33,6 +49,9 @@ export function extractSessionWeatherSignals(
     maxPrecipitationMm: null,
     minTemperatureC: null,
     maxWindMps: null,
+    maxTemperatureC: null,
+    totalPrecipitationMm: null,
+    maxPrecipitationProbabilityPct: null,
   };
 
   for (const prediction of predictions) {

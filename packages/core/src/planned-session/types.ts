@@ -75,6 +75,12 @@ export type PlannedSessionWeatherSignals = {
   readonly maxPrecipitationMm: number | null;
   readonly minTemperatureC: number | null;
   readonly maxWindMps: number | null;
+  /** The warmest hour of the session's window. */
+  readonly maxTemperatureC?: number | null;
+  /** Rain over the whole window, summed hour by hour. */
+  readonly totalPrecipitationMm?: number | null;
+  /** The likeliest hour's chance of rain, 0–100. */
+  readonly maxPrecipitationProbabilityPct?: number | null;
 };
 
 export type PlannedSessionContext = {
@@ -82,6 +88,9 @@ export type PlannedSessionContext = {
   readonly environment: PlannedSessionEnvironmentalProjection | null;
   readonly advisories: readonly PlannedSessionAdvisory[];
   readonly preparation: readonly PlannedSessionPreparationItem[];
+  /** The forecast's figures over the session's window, so a client can say « 4 °C, pluie
+   * probable 70 % » and not only the advice drawn from them. Absent on contexts stored before. */
+  readonly weather?: PlannedSessionWeatherSignals | null;
 };
 
 export type PlannedSessionCompletionComparison = {

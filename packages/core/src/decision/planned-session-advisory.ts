@@ -50,12 +50,21 @@ function indoorProceedAdvisory(): PlannedSessionAdvisory {
   };
 }
 
+/** A wet hour, a wet window, or rain likely: a steady drizzle never reaches 1.5 mm in one hour. */
+function isRainExpected(signals: BuildPlannedSessionAdvisoriesInput['weatherSignals']): boolean {
+  return (
+    (signals?.maxPrecipitationMm ?? 0) >= 1.5 ||
+    (signals?.totalPrecipitationMm ?? 0) >= 2 ||
+    (signals?.maxPrecipitationProbabilityPct ?? 0) >= 60
+  );
+}
+
 function appendRainAdvisory(
   advisories: PlannedSessionAdvisory[],
   signals: BuildPlannedSessionAdvisoriesInput['weatherSignals'],
   env: PlannedSessionEnvironmentalProjection,
 ): void {
-  if (!isSet(signals?.maxPrecipitationMm) || signals.maxPrecipitationMm < 1.5) {
+  if (!isRainExpected(signals)) {
     return;
   }
   advisories.push({
