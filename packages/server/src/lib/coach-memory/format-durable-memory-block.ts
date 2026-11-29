@@ -11,6 +11,14 @@ import {
 
 const DURABLE_TYPES: ReadonlySet<CoachMemoryType> = new Set(['INJURY', 'PREFERENCE', 'NOTE']);
 
+/** An injury said on the day it happened has no end yet: since when, not « → 2099 ». */
+function entryDates(entry: CoachMemoryEntry, openEnded: boolean): string {
+  if (!openEnded) {
+    return ` (${entry.startDate} → ${entry.endDate})`;
+  }
+  return entry.type === 'INJURY' ? ` (depuis le ${entry.startDate})` : '';
+}
+
 export function formatDurableMemoryBlock(entries: CoachMemoryEntry[]): string {
   const active = entries.filter((entry) => entry.isActive && DURABLE_TYPES.has(entry.type));
   if (active.length === 0) {
@@ -22,8 +30,7 @@ export function formatDurableMemoryBlock(entries: CoachMemoryEntry[]): string {
     const title = entry.label?.trim() || entry.note?.trim() || kind;
     const note = entry.note?.trim() && entry.note.trim() !== title ? ` — ${entry.note.trim()}` : '';
     const openEnded = entry.endDate.startsWith('2099');
-    const showDates = entry.type === 'INJURY' || !openEnded;
-    const dates = showDates ? ` (${entry.startDate} → ${entry.endDate})` : '';
+    const dates = entryDates(entry, openEnded);
     return `- [${kind}] ${title}${dates}${note}`;
   });
 
