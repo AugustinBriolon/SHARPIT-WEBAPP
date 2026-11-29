@@ -16,6 +16,7 @@ import type { CoachStrengthPrescription } from '@sharpit/app/lib/planned-session
 import type { SerializedDecisionState } from '@sharpit/core/decision/adapters';
 import type { PhysicalHealthData, TrainingCapacity } from '@sharpit/app/athlete-state/today-state';
 import type { PracticedSportId } from '@sharpit/app/lib/practiced-sports';
+import type { TrainingAvailability } from '@sharpit/app/lib/training-availability/types';
 
 /** Minimal, deterministic input the Gate needs — built once at the API boundary, never fetched by the Gate itself. */
 export type GateContext = {
@@ -74,6 +75,11 @@ export type GateContext = {
    * legacy fixtures: the availability-match day check is then skipped.
    */
   readonly declaredWeekdays?: readonly number[];
+  /**
+   * The structured week the athlete declared (ADR-152): hours, slots, day lengths, sports by
+   * day, the gap between two sessions, strength at the gym. Absent: `STRUCTURED_WEEK` is skipped.
+   */
+  readonly declaredWeek?: TrainingAvailability;
 };
 
 export type GateExistingSession = {

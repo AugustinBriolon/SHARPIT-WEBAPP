@@ -14,6 +14,7 @@ import { strengthFrequencyRule } from './rules/strength-frequency';
 import { practicedSportsRule } from './rules/practiced-sports';
 import { weeklyLoadRule } from './rules/weekly-load';
 import { availabilityMatchRule } from './rules/availability-match';
+import { structuredWeekRule } from './rules/structured-week';
 import { intensityDistributionRule } from './rules/intensity-distribution';
 import { zoneRampRule, zoneReturnIntensityRule } from './rules/zone-progression';
 import type {
@@ -49,6 +50,7 @@ const RULES: readonly PlanGateRule[] = [
 const PLAN_LEVEL_RULES: readonly PlanLevelGateRule[] = [
   weeklyLoadRule,
   availabilityMatchRule,
+  structuredWeekRule,
   intensityDistributionRule,
   zoneRampRule,
   strengthFrequencyRule,

@@ -200,6 +200,7 @@ export async function buildGateContext(params: {
     medicalClearanceOwed: healthGroundsOweClearance(healthGrounds),
     declaredSessionsPerWeek: availability.targetSessionsPerWeek,
     declaredWeekdays: availability.availableWeekdays,
+    declaredWeek: availability,
   };
 
   return { context, snapshot };
