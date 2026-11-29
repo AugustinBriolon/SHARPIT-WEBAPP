@@ -83,7 +83,7 @@ export const LANDING_PLAN = {
 } as const;
 
 /** One control per rule of the plan's Gate (ADR-005); the test counts the rule files. */
-export const LANDING_GATE_RULE_COUNT = 17;
+export const LANDING_GATE_RULE_COUNT = 18;
 
 /** The decision engine's confidence policy: where advice turns careful, then complete. */
 export const LANDING_CONFIDENCE_STEPS = [
@@ -130,7 +130,7 @@ export const LANDING_DIAGRAMS = {
     verdict: 'Séance facile',
     rule: 'La prudence gagne',
   },
-  programme: { days: ['L', 'M', 'M', 'J', 'V', 'S', 'D'], key: 'Clé', checks: '17 / 17 contrôles' },
+  programme: { days: ['L', 'M', 'M', 'J', 'V', 'S', 'D'], key: 'Clé', checks: `${LANDING_GATE_RULE_COUNT} / ${LANDING_GATE_RULE_COUNT} contrôles` },
   repair: { missed: 'Ratée', proposal: 'Proposé, à valider' },
 } as const;
 
