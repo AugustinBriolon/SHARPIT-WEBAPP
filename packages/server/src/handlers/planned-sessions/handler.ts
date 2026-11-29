@@ -21,6 +21,7 @@ import { createPlannedSessionSchema } from '@sharpit/server/lib/validators/plann
 import {
   findCoachingDecisionById,
   findSessionPurposesByPlannedSessionIds,
+  findSessionChangesByPlannedSessionIds,
   recordDecisionAction,
 } from '@sharpit/server/lib/decision-memory/repository';
 
@@ -93,10 +94,16 @@ export async function GET(request: NextRequest) {
     // breakdown a client shows is the one a watch push would send. Resolving it here
     // keeps that one calculation on the server instead of in every client.
     const thresholds = athleteThresholds(profile);
-    const purposes = await findSessionPurposesByPlannedSessionIds(
-      athleteId,
-      sessions.map((session) => session.id),
-    );
+    const [purposes, changes] = await Promise.all([
+      findSessionPurposesByPlannedSessionIds(
+        athleteId,
+        sessions.map((session) => session.id),
+      ),
+      findSessionChangesByPlannedSessionIds(
+        athleteId,
+        sessions.map((session) => session.id),
+      ),
+    ]);
 
     return NextResponse.json(
       sessions.map((session) => ({
@@ -104,6 +111,8 @@ export async function GET(request: NextRequest) {
         strengthPrescription: presentStrengthPrescription(session.strengthPrescription),
         // Decision Memory holds the coach's "why" — PlannedSession does not store prose.
         rationale: purposes.get(session.id) ?? null,
+        // What changed it, when a proposal the athlete accepted rewrote it in place.
+        change: changes.get(session.id) ?? null,
         breakdown: buildPlannedSessionSteps(session, thresholds, {
           defaultPoolLengthM: profile?.defaultPoolLengthM,
           zones,

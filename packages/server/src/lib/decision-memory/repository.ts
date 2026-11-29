@@ -11,6 +11,7 @@ import { addHours } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import type { GateProposal, GateSessionResult } from '@sharpit/app/lib/plan-gate/types';
 import { canRecordAction } from './lifecycle';
+import { mapChangesFromActions, type PlannedSessionChange } from './session-change';
 import type {
   CoachingDecisionActionRecord,
   CoachingDecisionActionSource,
@@ -171,6 +172,40 @@ export async function findSessionPurposesByPlannedSessionIds(
     actions.map((action) => ({
       resultingPlannedSessionId: action.resultingPlannedSessionId,
       proposal: action.decision.proposal,
+    })),
+  );
+}
+
+/**
+ * What changed each planned session, from the newest recalibration the athlete accepted on it.
+ * Empty for a session never changed by a proposal.
+ */
+export async function findSessionChangesByPlannedSessionIds(
+  athleteId: string,
+  plannedSessionIds: readonly string[],
+): Promise<Map<string, PlannedSessionChange>> {
+  const ids = [...new Set(plannedSessionIds.filter(Boolean))];
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const actions = await prisma.coachingDecisionAction.findMany({
+    where: {
+      actionType: 'ACCEPTED',
+      resultingPlannedSessionId: { in: ids },
+      decision: { athleteId },
+    },
+    orderBy: { occurredAt: 'desc' },
+    select: {
+      resultingPlannedSessionId: true,
+      occurredAt: true,
+      decision: { select: { snapshotContext: true } },
+    },
+  });
+  return mapChangesFromActions(
+    actions.map((action) => ({
+      resultingPlannedSessionId: action.resultingPlannedSessionId,
+      occurredAt: action.occurredAt,
+      snapshotContext: action.decision.snapshotContext,
     })),
   );
 }
