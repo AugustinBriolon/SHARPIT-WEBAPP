@@ -1,5 +1,6 @@
 import { coachSessionRoutinesSchema } from '@sharpit/app/lib/planned-session/routines/session-routines';
 import { z } from 'zod';
+import { coachQuestionsSchema } from '@sharpit/app/lib/coach/chat/cards/coach-cards';
 import {
   coachEndurancePrescriptionGenerationSchema,
   coachEndurancePrescriptionSchema,
@@ -367,9 +368,21 @@ const adaptChangeBase = {
   reason: z.string().describe('Pourquoi cet ajustement.'),
 };
 
+/**
+ * Questions the adjustment may ask before proposing (ADR-154): only when an answer it cannot
+ * find in the request or the context decides the changes. Asked, the changes stay empty.
+ */
+const adaptQuestionsField = coachQuestionsSchema.shape.questions
+  .nullable()
+  .optional()
+  .describe(
+    "1 ou 2 questions à réponses en boutons, seulement s'il manque une information qui change les ajustements (temps disponible cette semaine, jour pris, état d'une douleur). changes vide dans ce cas. null sinon.",
+  );
+
 /** Schéma permissif pour la génération IA (accepte les décimales). */
 export const adaptPlanGenerationSchema = z.object({
   summary: z.string().describe('Synthèse des ajustements proposés et de leur logique.'),
+  questions: adaptQuestionsField,
   changes: z
     .array(
       z.object({
@@ -387,6 +400,7 @@ export const adaptPlanGenerationSchema = z.object({
 
 export const adaptPlanSchema = z.object({
   summary: z.string().describe('Synthèse des ajustements proposés et de leur logique.'),
+  questions: adaptQuestionsField,
   changes: z
     .array(
       z.object({
@@ -415,4 +429,15 @@ export type AdaptPlan = z.infer<typeof adaptPlanSchema>;
 export const adaptRequestSchema = z.object({
   days: z.coerce.number().int().min(1).max(28).optional(),
   focus: z.string().optional().nullable(),
+  /** The athlete's answers to the questions the adjustment asked: it proposes without asking again. */
+  answers: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(100),
+        answer: z.string().trim().min(1).max(40),
+      }),
+    )
+    .max(2)
+    .optional(),
 });
+export type AdaptAnswer = NonNullable<z.infer<typeof adaptRequestSchema>['answers']>[number];

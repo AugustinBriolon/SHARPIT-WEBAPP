@@ -57,6 +57,7 @@ import {
   adaptPlanGenerationSchema,
   adaptPlanSchema,
   adaptRequestSchema,
+  type AdaptAnswer,
   type AdaptPlan,
 } from '@sharpit/app/lib/validators/coach';
 import {
@@ -71,6 +72,10 @@ import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import { buildDecisionSnapshotContext } from '@sharpit/server/lib/decision-memory/build-snapshot-context';
 import { createCoachingDecision } from '@sharpit/server/lib/decision-memory/repository';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
+import {
+  coachQuestionsProblem,
+  type CoachQuestions,
+} from '@sharpit/app/lib/coach/chat/cards/coach-cards';
 import {
   COACH_PROGRESS_HEADERS,
   encodeCoachProgressEvent,
@@ -177,6 +182,7 @@ Principes :
 - durationMin et load doivent être des entiers (pas de décimales).
 - Pour ADD/MODIFY d'une séance STRENGTH : renseigne strengthPrescription. null sinon.
 - Pour ADD/MODIFY d'une séance RUN ou BIKE structurée : renseigne endurancePrescription (étapes et groupes répétés avec leur intensité, jamais d'allure ni de watts).
+- questions : si une information qui CHANGE tes ajustements manque à la fois dans la demande et dans le contexte (temps disponible cette semaine, jour pris, état d'une douleur), renvoie 1 ou 2 questions, chacune avec 2 à 4 réponses courtes écrites à la place de l'athlète (« Moins de 4 h », « 4 à 6 h », « Plus de 6 h »), une synthèse d'une phrase qui dit pourquoi tu demandes, et changes vide. Sinon questions null. Ne demande jamais ce que le contexte dit déjà, ni pour une précision qui ne changerait rien.
 
 ${formatStrengthSessionRules()}
 
@@ -218,8 +224,20 @@ function buildUpcomingLines(upcoming: UpcomingSession[]) {
   });
 }
 
+/** The answers to the questions asked, so the coach proposes with them and does not ask again. */
+function formatAdaptAnswers(answers: readonly AdaptAnswer[]): string {
+  if (answers.length === 0) {
+    return '';
+  }
+  const lines = answers.map(
+    ({ question, answer }) => `- ${athleteText(question)} → ${athleteText(answer)}`,
+  );
+  return `Réponses de l'athlète à tes questions (propose maintenant, ne repose aucune question) :\n${lines.join('\n')}\n\n`;
+}
+
 function buildAdaptPrompt(input: {
   focus: string | undefined;
+  answers: readonly AdaptAnswer[];
   today: Date;
   horizon: Date;
   ctx: Awaited<ReturnType<typeof buildCoachContext>>;
@@ -227,8 +245,8 @@ function buildAdaptPrompt(input: {
   memoryBlock: string;
   knowledgeBlock: string;
 }) {
-  const { focus, today, horizon, ctx, upcomingLines, memoryBlock, knowledgeBlock } = input;
-  return `${focus ? `Demande de l'athlète : ${athleteText(focus)}\n\n` : ''}Fenêtre d'ajustement : du ${format(today, 'd MMM', { locale: fr })} au ${format(horizon, 'd MMM yyyy', { locale: fr })} (dates ADD au format yyyy-MM-dd dans cette fenêtre).
+  const { focus, answers, today, horizon, ctx, upcomingLines, memoryBlock, knowledgeBlock } = input;
+  return `${focus ? `Demande de l'athlète : ${athleteText(focus)}\n\n` : ''}${formatAdaptAnswers(answers)}Fenêtre d'ajustement : du ${format(today, 'd MMM', { locale: fr })} au ${format(horizon, 'd MMM yyyy', { locale: fr })} (dates ADD au format yyyy-MM-dd dans cette fenêtre).
 
 ${formatCoachContext(ctx)}${memoryBlock}${knowledgeBlock}
 
@@ -295,7 +313,8 @@ async function checkAdaptAccess(athleteId: string): Promise<AdaptAccess> {
 }
 
 type AdaptRequestParseResult =
-  { ok: true; days: number; focus: string | undefined } | { ok: false; response: NextResponse };
+  | { ok: true; days: number; focus: string | undefined; answers: AdaptAnswer[] }
+  | { ok: false; response: NextResponse };
 
 async function parseAdaptRequest(req: Request): Promise<AdaptRequestParseResult> {
   const body = await req.json().catch(() => ({}));
@@ -306,8 +325,8 @@ async function parseAdaptRequest(req: Request): Promise<AdaptRequestParseResult>
       response: NextResponse.json({ error: 'Paramètres invalides.' }, { status: 400 }),
     };
   }
-  const { days = 14, focus } = parsed.data;
-  return { ok: true, days, focus: focus ?? undefined };
+  const { days = 14, focus, answers = [] } = parsed.data;
+  return { ok: true, days, focus: focus ?? undefined, answers };
 }
 
 function createAdaptProgressStream(input: {
@@ -317,8 +336,10 @@ function createAdaptProgressStream(input: {
   defaultGoalId: string | null;
   today: Date;
   budgetWarning: boolean;
+  /** Answered already: the result never asks again. */
+  answered: boolean;
 }) {
-  const { athleteId, prompt, upcoming, defaultGoalId, today } = input;
+  const { athleteId, prompt, upcoming, defaultGoalId, today, answered } = input;
   const encoder = new TextEncoder();
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -360,6 +381,7 @@ function createAdaptProgressStream(input: {
             upcoming,
             defaultGoalId,
             today,
+            answered,
           }),
         });
       } catch (error) {
@@ -407,7 +429,7 @@ export async function POST(req: Request) {
     if (!parsedRequest.ok) {
       return parsedRequest.response;
     }
-    const { days, focus } = parsedRequest;
+    const { days, focus, answers } = parsedRequest;
 
     const today = startOfDay(new Date());
     const athleteId = await getCurrentAthleteId();
@@ -464,6 +486,7 @@ export async function POST(req: Request) {
     ]);
     const prompt = buildAdaptPrompt({
       focus,
+      answers,
       today,
       horizon,
       ctx,
@@ -479,6 +502,7 @@ export async function POST(req: Request) {
       defaultGoalId,
       today,
       budgetWarning: access.budgetWarning,
+      answered: answers.length > 0,
     });
 
     return new Response(stream, {
@@ -494,6 +518,8 @@ export type AdaptPayload = {
   summary: string;
   changes: (AdaptChange & { decisionId: string | null })[];
   gate: GateResult;
+  /** What the coach needs to know first (ADR-154); asked, there are no changes yet. */
+  questions?: CoachQuestions['questions'];
 };
 
 type FinalizeAdaptInput = {
@@ -502,7 +528,22 @@ type FinalizeAdaptInput = {
   upcoming: UpcomingSession[];
   defaultGoalId: string | null;
   today: Date;
+  answered?: boolean;
 };
+
+/**
+ * The questions to ask instead of changes, or null to go on with the changes: none once the
+ * athlete has answered (never twice in a row), none that would draw an ambiguous card.
+ */
+export function adaptQuestionsToAsk(
+  questions: CoachQuestions['questions'] | null | undefined,
+  answered: boolean,
+): CoachQuestions['questions'] | null {
+  if (answered || !questions || questions.length === 0) {
+    return null;
+  }
+  return coachQuestionsProblem({ questions }) ? null : questions;
+}
 
 /** Validates the model output, runs the Gate and records the coaching decisions. */
 /** The answer with each change's prescriptions coerced, so one odd step does not void it all. */
@@ -522,12 +563,22 @@ function normalizeAdaptOutput(output: unknown): unknown {
 }
 
 async function finalizeAdapt(input: FinalizeAdaptInput): Promise<AdaptPayload> {
-  const { athleteId, output, upcoming, defaultGoalId, today } = input;
+  const { athleteId, output, upcoming, defaultGoalId, today, answered = false } = input;
   {
     const validated = adaptPlanSchema.safeParse(normalizeAdaptOutput(output));
     if (!validated.success) {
       console.error('[coach/adapt] validation', validated.error.flatten());
       throw new Error('Le coach a renvoyé une réponse invalide. Réessaie.');
+    }
+
+    const questions = adaptQuestionsToAsk(validated.data.questions, answered);
+    if (questions) {
+      return {
+        summary: sanitizeCoachCopy(validated.data.summary),
+        changes: [],
+        gate: { sessions: [], planLevelFindings: [] },
+        questions,
+      };
     }
 
     const existingById = new Map(upcoming.map((s) => [s.id, s] as const));

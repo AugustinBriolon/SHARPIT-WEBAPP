@@ -237,6 +237,98 @@ describe('POST /api/coach/adapt', () => {
     expect(call?.system).toContain("sacrifie d'abord les séances non clés");
   });
 
+  it('asks its questions first, with no changes, when an answer it lacks decides them', async () => {
+    const { runStructuredCoachStream } =
+      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    await givenUpcomingSession();
+    const questions = [
+      { question: 'Combien de temps as-tu cette semaine ?', choices: ['Moins de 4 h', '4 à 6 h'] },
+    ];
+    vi.mocked(runStructuredCoachStream).mockResolvedValue({
+      output: {
+        summary: 'Avant de réorganiser, il me faut ton temps disponible.',
+        questions,
+        changes: [],
+      },
+      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+    } as never);
+
+    const { POST } = await importRoute();
+    const body = await consumeCoachProgressStream<AdaptPayload, unknown>(
+      await POST(
+        new Request('http://localhost/api/coach/adapt', {
+          method: 'POST',
+          body: JSON.stringify({ focus: 'J’ai raté ma sortie longue.' }),
+        }),
+      ),
+    );
+
+    expect(body.questions).toEqual(questions);
+    expect(body.changes).toEqual([]);
+    const call = vi.mocked(runStructuredCoachStream).mock.calls.at(-1)?.[0];
+    expect(call?.system).toContain('questions :');
+  });
+
+  it('proposes with the answers and never asks twice', async () => {
+    const { runStructuredCoachStream } =
+      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    await givenUpcomingSession();
+    vi.mocked(runStructuredCoachStream).mockResolvedValue({
+      output: {
+        summary: 'Semaine allégée.',
+        questions: [{ question: 'Encore une ?', choices: ['Oui', 'Non'] }],
+        changes: [
+          {
+            action: 'REMOVE',
+            sessionId: 'existing-1',
+            date: null,
+            type: null,
+            intensity: null,
+            title: null,
+            description: null,
+            durationMin: null,
+            load: null,
+            reason: 'Moins de 4 h cette semaine',
+          },
+        ],
+      },
+      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+    } as never);
+
+    const { POST } = await importRoute();
+    const body = await consumeCoachProgressStream<AdaptPayload, unknown>(
+      await POST(
+        new Request('http://localhost/api/coach/adapt', {
+          method: 'POST',
+          body: JSON.stringify({
+            focus: 'J’ai raté ma sortie longue.',
+            answers: [
+              { question: 'Combien de temps as-tu cette semaine ?', answer: 'Moins de 4 h' },
+            ],
+          }),
+        }),
+      ),
+    );
+
+    expect(body.questions).toBeUndefined();
+    expect(body.changes).toHaveLength(1);
+    const call = vi.mocked(runStructuredCoachStream).mock.calls.at(-1)?.[0];
+    expect(call?.prompt).toMatch(/Combien de temps as-tu cette semaine \?\S* → \S*Moins de 4 h/);
+    expect(call?.prompt).toContain('ne repose aucune question');
+  });
+
+  it('refuses more than two answers', async () => {
+    const { POST } = await importRoute();
+    const answer = { question: 'Q ?', answer: 'R' };
+    const response = await POST(
+      new Request('http://localhost/api/coach/adapt', {
+        method: 'POST',
+        body: JSON.stringify({ answers: [answer, answer, answer] }),
+      }),
+    );
+    expect(response.status).toBe(400);
+  });
+
   it('does not gate REMOVE changes — they pass through with no gate entry', async () => {
     const { runStructuredCoachStream } =
       await import('@sharpit/server/lib/coach/stream-structured-generation');
@@ -565,5 +657,16 @@ describe('POST /api/coach/adapt · Pro (ADR-097)', () => {
     expect(response.status).toBe(403);
     expect(requirePro).toHaveBeenCalledWith(expect.any(String));
     expect(runStructuredCoachStream).not.toHaveBeenCalled();
+  });
+});
+
+describe('adaptQuestionsToAsk', () => {
+  it('asks only before any answer, and never an ambiguous card', async () => {
+    const { adaptQuestionsToAsk } = await importRoute();
+    const one = { question: 'Combien de temps ?', choices: ['Peu', 'Beaucoup'] };
+    expect(adaptQuestionsToAsk([one], false)).toEqual([one]);
+    expect(adaptQuestionsToAsk([one], true)).toBeNull();
+    expect(adaptQuestionsToAsk(null, false)).toBeNull();
+    expect(adaptQuestionsToAsk([{ ...one, choices: ['Peu', 'peu'] }], false)).toBeNull();
   });
 });
