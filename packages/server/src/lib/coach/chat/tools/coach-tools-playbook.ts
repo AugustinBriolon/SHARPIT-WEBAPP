@@ -60,7 +60,7 @@ async function executeProposePlaybookAction(
     await createTravelMemoryEntry(prisma, athleteId, {
       type: 'NOTE',
       label,
-      note: `[Playbook ${input.action}] ${input.rationale}`,
+      note: input.rationale,
       startDate: toUtcDateOnly(new Date(`${startIso}T12:00:00.000Z`)),
       endDate: toUtcDateOnly(new Date(`${OPEN_ENDED_MEMORY_END_DAY}T12:00:00.000Z`)),
       trainingConstraint: 'FULL',
