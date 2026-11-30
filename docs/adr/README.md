@@ -151,6 +151,7 @@
 | [ADR-156](./ADR-156-a-coach-answer-outlives-its-connection.md)                             | A coach answer outlives its connection: the turn ends on the athlete's Stop (Redis flag), not on a dropped network; the app reads the saved answer back                                                         | Accepted                          |
 | [ADR-157](./ADR-157-guided-threshold-tests.md)                                             | Guided threshold tests: fixed FTP, run-threshold and CSS protocols marked by `PlannedSession.thresholdTest`, owed when a threshold is only estimated, their result applied by the athlete                       | Accepted                          |
 | [ADR-158](./ADR-158-strength-effort-words-and-muscle-freshness-override.md)                | Strength effort in five words stored as RPE, the athlete's 48 h word on a muscle's freshness (Redis), and tired muscles spared by the plan                                                                      | Accepted                          |
+| [ADR-159](./ADR-159-notification-timing-on-the-athletes-clock.md)                          | Pushes timed on the athlete's clock, quiet hours 21:30–07:00 with deferral, `morningTime` driving the verdict, no lost or doubled push                                                                          | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
