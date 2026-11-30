@@ -4,6 +4,7 @@
  */
 
 import { estimateBiologicalAge, type BiologicalAge } from '@sharpit/server/lib/body/biological-age';
+import type { BloodMarkerResult } from '@sharpit/app/lib/blood-markers/catalog';
 
 export const BODY_METRIC_KEYS = [
   'weight',
@@ -126,6 +127,8 @@ export type BodyInputs = {
   demographics: { birthDate: Date | null; sex: string | null } | null;
   /** SharpIt Pro: the biological age is computed by SHARPIT, so it is Pro. */
   isPro: boolean;
+  /** Latest blood test of the last 365 days, still sealed (ADR-166); overview only. */
+  bloodTest?: { sampledAt: Date; open: () => BloodMarkerResult[] } | null;
 };
 
 // ---- Outputs ------------------------------------------------------------------------
@@ -462,12 +465,14 @@ function sortInputs(inputs: BodyInputs): BodyInputs {
   };
 }
 
-/** The ADR-045 estimate, Pro only; shared by Corps and Santé. */
+/** The ADR-045 / ADR-166 estimate, Pro only; shared by Corps and Santé. */
 export function biologicalAgeFor(
-  inputs: Pick<BodyInputs, 'isPro' | 'profile' | 'demographics'>,
+  inputs: Pick<BodyInputs, 'isPro' | 'profile' | 'demographics' | 'bloodTest'> & {
+    daily?: ReadonlyArray<{ date: Date; restingHr: number | null }>;
+  },
   now: Date,
 ): BiologicalAge | null {
-  const { profile, demographics } = inputs;
+  const { profile, demographics, bloodTest } = inputs;
   if (!inputs.isPro || !profile || !demographics) {
     return null;
   }
@@ -477,6 +482,9 @@ export function biologicalAgeFor(
       vo2maxRunning: profile.vo2maxRunning,
       vo2maxCycling: profile.vo2maxCycling,
       vo2maxMeasuredAt: thresholdsMeasuredAt(profile),
+      // Opened here only: below Pro the sealed results are never decrypted.
+      bloodTest: bloodTest ? { sampledAt: bloodTest.sampledAt, results: bloodTest.open() } : null,
+      restingHr: inputs.daily,
     },
     now,
   );

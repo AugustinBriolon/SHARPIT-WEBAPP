@@ -11,6 +11,8 @@ const ALLOWED_IMPORTERS = [
   'packages/server/src/handlers/blood-tests/[id]/handler.ts',
   'packages/server/src/handlers/blood-tests/[id]/reading/handler.ts',
   'packages/server/src/handlers/blood-tests/handler.ts',
+  'packages/server/src/lib/body/body-v1-data.ts',
+  'packages/server/src/lib/health/health-v1-data.ts',
   'packages/server/src/lib/privacy/consent-store.ts',
   'packages/server/src/lib/privacy/export.ts',
 ];

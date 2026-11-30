@@ -9,10 +9,13 @@ import { getGarminAccount } from '@sharpit/server/lib/integrations/garmin/garmin
 import { hasProAccess } from '@sharpit/app/lib/access/tier';
 import { prisma } from '@sharpit/db/client';
 import { getBodyCompositionMeasurements } from '@sharpit/server/lib/queries';
+import { findLatestBloodTestSince } from '@sharpit/server/lib/queries/blood-tests';
 
 /** HRV / resting HR windows reach 30 days back from the latest reading, with margin. */
 const OVERVIEW_DAILY_DAYS = 45;
 const OVERVIEW_COMPOSITION_DAYS = 400;
+/** An older blood test weighs nothing in the biological age (ADR-166). */
+const BLOOD_TEST_DAYS = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function sinceDays(days: number | null): Date | null {
@@ -87,13 +90,17 @@ async function loadBodyInputs(options: {
   };
 }
 
-export function loadBodyOverviewInputs(athleteId: string): Promise<BodyInputs> {
-  return loadBodyInputs({
-    athleteId,
-    compositionDays: OVERVIEW_COMPOSITION_DAYS,
-    dailyDays: OVERVIEW_DAILY_DAYS,
-    snapshotsSince: null,
-  });
+export async function loadBodyOverviewInputs(athleteId: string): Promise<BodyInputs> {
+  const [inputs, bloodTest] = await Promise.all([
+    loadBodyInputs({
+      athleteId,
+      compositionDays: OVERVIEW_COMPOSITION_DAYS,
+      dailyDays: OVERVIEW_DAILY_DAYS,
+      snapshotsSince: null,
+    }),
+    findLatestBloodTestSince(athleteId, sinceDays(BLOOD_TEST_DAYS)!),
+  ]);
+  return { ...inputs, bloodTest };
 }
 
 export function loadBodySeriesInputs(

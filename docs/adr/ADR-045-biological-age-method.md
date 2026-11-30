@@ -1,6 +1,6 @@
 # ADR-045: Biological age — a training estimate from VO₂max, adjusted, never a diagnosis
 
-**Status:** Accepted (2026-09-27) — the « Method proposal v1 » below is what ships; the adjustments of the original decision wait for a v2
+**Status:** Accepted (2026-09-27) — the « Method proposal v1 » below is what ships; extended by [ADR-166](./ADR-166-biological-age-v2-blood-markers-and-confidence.md) (v2: PhenoAge, resting HR, confidence)
 **Date:** 2026-09-24
 **Author:** Augustin Briolon (with Claude Code)
 **Supersedes:** N/A

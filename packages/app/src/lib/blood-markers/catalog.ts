@@ -62,6 +62,7 @@ export const BLOOD_MARKER_CATALOG = [
     unit: 'fL',
     plausible: [4, 20],
   },
+  { key: 'albumin', label: 'Albumine', loinc: '1751-7', unit: 'g/L', plausible: [10, 70] },
   { key: 'creatinine', label: 'Créatinine', loinc: '2160-0', unit: 'mg/L', plausible: [1, 200] },
   {
     key: 'egfr',
@@ -132,6 +133,7 @@ export const BLOOD_MARKER_CATALOG = [
     unit: 'g/L',
     plausible: [0.05, 8],
   },
+  { key: 'crp', label: 'CRP', loinc: '1988-5', unit: 'mg/L', plausible: [0.01, 500] },
   { key: 'tsh', label: 'TSH', loinc: '3016-3', unit: 'mUI/L', plausible: [0.001, 500] },
 ] as const satisfies readonly BloodMarkerEntry[];
 

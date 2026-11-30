@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { BloodMarkerResult } from '@sharpit/app/lib/blood-markers/catalog';
 import {
   projectV1BodyOverview,
   projectV1BodySeries,
@@ -6,6 +7,7 @@ import {
   type CompositionRow,
   type DailyRow,
 } from '@sharpit/server/lib/body/body-v1';
+import { FULL_BLOOD_TEST } from './blood-test.fixture';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -285,5 +287,49 @@ describe('projectV1BodySeries', () => {
       }),
     );
     expect(series.points).toEqual([{ date: '2026-09-22', value: 188 }]);
+  });
+});
+
+describe('biological age v2 in the overview (ADR-166)', () => {
+  const now = new Date('2026-09-27T12:00:00.000Z');
+  const sealed = () => ({
+    sampledAt: new Date('2026-09-01T08:00:00.000Z'),
+    open: vi.fn(() => FULL_BLOOD_TEST as unknown as BloodMarkerResult[]),
+  });
+  const base = {
+    profile: {
+      vo2maxRunning: 49,
+      vo2maxCycling: null,
+      ftpW: null,
+      maxHr: null,
+      lthr: null,
+      runThresholdPaceSecPerKm: null,
+      swimCssSecPer100m: null,
+      thresholdsSyncedAt: new Date('2026-09-20T00:00:00.000Z'),
+      updatedAt: new Date('2026-09-22T00:00:00.000Z'),
+    },
+    demographics: { birthDate: new Date('1980-01-01T00:00:00.000Z'), sex: 'male' },
+    daily: Array.from({ length: 10 }, (_, index) =>
+      daily(`2026-09-${String(17 + index).padStart(2, '0')}`, { restingHr: 48 }),
+    ),
+  };
+
+  it('blends the blood test and the resting HR for SharpIt Pro', () => {
+    const bloodTest = sealed();
+    const overview = projectV1BodyOverview(inputs({ ...base, bloodTest }), now);
+    expect(bloodTest.open).toHaveBeenCalledOnce();
+    expect(overview.biologicalAge?.contributions.map((entry) => entry.key)).toEqual([
+      'vo2max',
+      'phenoAge',
+      'restingHr',
+    ]);
+    expect(overview.biologicalAge?.missingBloodMarkers).toEqual([]);
+  });
+
+  it('never opens the blood test below Pro', () => {
+    const bloodTest = sealed();
+    const overview = projectV1BodyOverview(inputs({ ...base, bloodTest, isPro: false }), now);
+    expect(bloodTest.open).not.toHaveBeenCalled();
+    expect(overview.biologicalAge).toBeNull();
   });
 });

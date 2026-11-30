@@ -34,6 +34,27 @@ export async function listBloodTests(athleteId: string): Promise<BloodTestView[]
   return rows.map(openBloodTest);
 }
 
+/** The latest sampling since `since`, unopened: `open()` decrypts only when a caller needs it. */
+export type SealedBloodTest = { sampledAt: Date; open: () => BloodMarkerResult[] };
+
+/** Biological age (ADR-166): one indexed read, no decryption until `open()`. */
+export async function findLatestBloodTestSince(
+  athleteId: string,
+  since: Date,
+): Promise<SealedBloodTest | null> {
+  const row = await prisma.bloodTest.findFirst({
+    where: { athleteId, sampledAt: { gte: since } },
+    orderBy: { sampledAt: 'desc' },
+    select: { sampledAt: true, sealedResults: true },
+  });
+  return (
+    row && {
+      sampledAt: row.sampledAt,
+      open: () => JSON.parse(decryptSecret(row.sealedResults)) as BloodMarkerResult[],
+    }
+  );
+}
+
 /** One test of the athlete, or null when it is not theirs. */
 export async function getBloodTest(athleteId: string, id: string): Promise<BloodTestView | null> {
   const row = await prisma.bloodTest.findFirst({ where: { id, athleteId }, select: VIEW_SELECT });
