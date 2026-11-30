@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { analyzeBrick, analyzePlannedSession } from './coach-analysis';
 
-const generateText = vi.fn();
-const queries = {
-  getActivePhysicalNotes: vi.fn(),
-  getAthleteProfile: vi.fn(),
-  getBrickEvaluation: vi.fn(),
-  getBrickSessions: vi.fn(),
-  getPlannedSessionById: vi.fn(),
-};
+// Hoisted so the mock factories can reach them when the static import below loads the module.
+const { generateText, queries } = vi.hoisted(() => ({
+  generateText: vi.fn(),
+  queries: {
+    getActivePhysicalNotes: vi.fn(),
+    getAthleteProfile: vi.fn(),
+    getBrickEvaluation: vi.fn(),
+    getBrickSessions: vi.fn(),
+    getPlannedSessionById: vi.fn(),
+  },
+}));
 
 vi.mock('@sharpit/server/lib/ai', () => ({
   COACH_MODEL: 'mock-model',
@@ -25,7 +29,6 @@ describe('session analysis and Strava-only activities (ADR-126)', () => {
       id: 'p1',
       activity: { id: 'a1', source: 'strava', notes: null, type: 'RUN' },
     });
-    const { analyzePlannedSession } = await import('./coach-analysis');
 
     expect(await analyzePlannedSession('athlete-1', 'p1')).toBeNull();
     expect(generateText).not.toHaveBeenCalled();
@@ -36,7 +39,6 @@ describe('session analysis and Strava-only activities (ADR-126)', () => {
       { id: 'p1', type: 'BIKE', activity: { id: 'a1', source: 'garmin' } },
       { id: 'p2', type: 'RUN', activity: { id: 'a2', source: 'strava' } },
     ]);
-    const { analyzeBrick } = await import('./coach-analysis');
 
     expect(await analyzeBrick('athlete-1', 'brick-1')).toBeNull();
     expect(generateText).not.toHaveBeenCalled();

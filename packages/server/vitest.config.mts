@@ -4,7 +4,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
-    testTimeout: 15_000,
-    hookTimeout: 20_000,
+    // Pre-push runs every package's suite at once; under that load these handler tests pass
+    // alone but ran past the old 15 s / 20 s ceilings.
+    testTimeout: 30_000,
+    hookTimeout: 40_000,
   },
 });

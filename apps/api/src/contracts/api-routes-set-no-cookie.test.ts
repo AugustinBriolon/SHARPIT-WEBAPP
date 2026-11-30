@@ -68,7 +68,11 @@ describe('api host contract', () => {
   // routinely land near the default 15s Vitest ceiling.
   it('no route sets a cookie, directly or through a helper', { timeout: 30_000 }, () => {
     const routes = routeFiles(join('src', 'app', 'api'));
-    const reached = new Set(routes.flatMap((route) => [route, ...closureOf(route)]));
+    // One shared walk: a module shared by many routes is read and parsed once.
+    const reached = new Set(routes);
+    for (const route of routes) {
+      closureOf(route, reached);
+    }
     const offenders = [...reached].filter(setsACookieForApiClients);
 
     expect(routes.length).toBeGreaterThan(150);
