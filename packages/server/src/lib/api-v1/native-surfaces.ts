@@ -127,6 +127,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'coach/plan/jobs', methods: ['GET', 'POST'] },
   { path: 'coach/plan/jobs/[id]', methods: ['GET'] },
   { path: 'feedback', methods: ['POST'] },
+  { path: 'coach/answer-feedback', methods: ['POST'] },
   { path: 'journal/analyses', methods: ['GET'] },
   { path: 'goals/race-formats', methods: ['GET'] },
   { path: 'goals/projection-preview', methods: ['POST'] },

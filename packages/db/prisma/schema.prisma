@@ -406,6 +406,7 @@ model AthleteProfile {
   performanceRecords          PerformanceRecord[]
   conversations               Conversation[]
   coachTurnTraces             CoachTurnTrace[]
+  coachAnswerFeedback         CoachAnswerFeedback[]
   plannedSessions             PlannedSession[]
   travelContexts              AthleteTravelContext[]
   dayJournals                 AthleteDayJournal[]
@@ -1791,6 +1792,25 @@ model Conversation {
 
   @@index([updatedAt])
   @@index([athleteId])
+}
+
+/// An athlete's « Pas utile » on one coach answer, with why (ADR-161). The answer's text is kept
+/// as it was read, since the conversation can be edited or deleted afterwards.
+model CoachAnswerFeedback {
+  id             String         @id @default(cuid())
+  athleteId      String
+  athlete        AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  conversationId String
+  messageId      String
+  /// INACCURATE | STALE_DATA | UNSAFE | OFF_TOPIC | TONE | OTHER
+  reason         String
+  note           String?
+  answerText     String         @db.Text
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([athleteId, messageId])
+  @@index([createdAt])
 }
 
 /// One coach turn as the model saw it: the system prompt (health context included), the cost and

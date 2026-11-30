@@ -172,5 +172,10 @@ export async function deleteConversation(athleteId: string, id: string) {
   if (!owned) {
     return null;
   }
-  return prisma.conversation.delete({ where: { id } });
+  // The « Pas utile » kept on its answers hold their text: they go with the conversation.
+  const [, deleted] = await prisma.$transaction([
+    prisma.coachAnswerFeedback.deleteMany({ where: { athleteId, conversationId: id } }),
+    prisma.conversation.delete({ where: { id } }),
+  ]);
+  return deleted;
 }
