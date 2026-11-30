@@ -52,6 +52,35 @@ describe('exercise catalog Phase 1', () => {
     }
   });
 
+  it('resolves coach-written labels with brackets and « ou » alternatives (prod, Nov 2026)', () => {
+    const cases: Array<[string, string]> = [
+      ['Gobelet Squat (Tempo lent)', 'glutes'],
+      ['Gobelet Squat (Tempo lent 3-0-3)', 'glutes'],
+      ['Oiseau avec élastique (Band Pull-Apart)', 'delts'],
+      ["Oiseau avec élastique (épaules vers l'arrière)", 'delts'],
+      ['Tirage horizontal aux anneaux (Rowing)', 'upper back'],
+      ['Tirage face avec élastique (Face Pull)', 'delts'],
+      ['Tirage face à la poulie (Face Pull)', 'delts'],
+      ['Gainage planche (isométrique)', 'abs'],
+      ['Planche antéro-latérale (gainage)', 'abs'],
+      ['Dips lestés ou poids du corps', 'triceps'],
+      ['Dips (poids du corps ou lestés)', 'pectorals'],
+      ['Tractions lestées ou poids du corps', 'lats'],
+      ['Tractions (poids du corps ou lestées)', 'lats'],
+      ['Fente arrière (Unilatéral)', 'glutes'],
+      ['Pont fessier (Glute Bridge)', 'glutes'],
+      ['Excentrique mollets sur une marche (unilatéral)', 'calves'],
+    ];
+    for (const [label, target] of cases) {
+      expect(resolveExerciseMedia(label)?.target, label).toBe(target);
+    }
+  });
+
+  it('leaves mobility work without a muscle', () => {
+    expect(resolveExerciseMedia('Réveil articulaire complet')).toBeNull();
+    expect(resolveExerciseMedia('Mobilité articulaire épaules et poignets')).toBeNull();
+  });
+
   it('soft-fails on unknown labels', () => {
     expect(resolveExerciseMedia('xyzzy inventé 999')).toBeNull();
     expect(resolveExerciseMedia('')).toBeNull();

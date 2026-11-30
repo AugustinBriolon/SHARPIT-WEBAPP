@@ -22,6 +22,32 @@ describe('strengthStimuli', () => {
     ]);
   });
 
+  it('loads the muscles of a coach-written session logged without catalog ids', () => {
+    const session = [
+      'Gobelet Squat (Tempo lent)',
+      'Oiseau avec élastique (Band Pull-Apart)',
+      'Tirage horizontal aux anneaux (Rowing)',
+      'Tirage face avec élastique (Face Pull)',
+      'Gainage planche (isométrique)',
+    ];
+    const muscles = new Set(
+      session
+        .flatMap((exercise) =>
+          strengthStimuli({
+            exercise,
+            exerciseCatalogId: null,
+            sets: 4,
+            rpe: 7,
+            date: day('2026-11-30'),
+          }),
+        )
+        .map((stimulus) => stimulus.muscle),
+    );
+    expect([...muscles]).toEqual(
+      expect.arrayContaining(['glutes', 'delts', 'upper back', 'abs', 'biceps']),
+    );
+  });
+
   it('tires nothing on a stretch or an unknown exercise', () => {
     const date = day('2026-11-20');
     expect(

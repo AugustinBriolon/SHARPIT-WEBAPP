@@ -113,11 +113,58 @@ export function resolveExerciseMedia(rawLabel: string): ResolvedExerciseMedia | 
   }
 
   const tokens = exerciseTokens(key);
-  if (tokens.length < 2) {
-    return null;
-  }
+  const fuzzy = tokens.length < 2 ? null : resolveByTokenScore(tokens);
+  return fuzzy ?? resolveByLabelVariants(rawLabel, byId, byName);
+}
 
-  return resolveByTokenScore(tokens);
+/**
+ * Coach-written labels wrap the movement in extras: « Tractions lestées (ou poids du corps) »,
+ * « Gobelet Squat (Tempo lent 3-0-3) », « Oiseau avec élastique (Band Pull-Apart) ». Read the
+ * label without its brackets and « ou … » alternative, then the bracket alone (often the English
+ * name), each exactly and then by the longest alias the label starts with.
+ */
+function resolveByLabelVariants(
+  rawLabel: string,
+  byId: Map<string, ExerciseCatalogEntry>,
+  byName: Map<string, ExerciseCatalogEntry>,
+): ResolvedExerciseMedia | null {
+  const variants = labelVariants(rawLabel);
+  for (const variant of variants) {
+    const exact = lookupCatalogEntry(variant, byId, byName);
+    if (exact) {
+      return exact;
+    }
+  }
+  for (const variant of variants) {
+    const aliasId = longestAliasPrefix(variant);
+    const entry = aliasId ? byId.get(aliasId) : undefined;
+    if (entry) {
+      return toResolved(entry);
+    }
+  }
+  return null;
+}
+
+function labelVariants(rawLabel: string): string[] {
+  const outside = rawLabel.replace(/\([^)]*\)/g, ' ');
+  const inside = [...rawLabel.matchAll(/\(([^)]*)\)/g)].map((match) => match[1] ?? '');
+  const candidates = [outside, ...inside].flatMap((part) => {
+    const key = normalizeExerciseKey(part);
+    return [key, key.replace(/ ou .*$/, '').trim()];
+  });
+  return [...new Set(candidates)].filter(Boolean);
+}
+
+/** The alias for the longest leading words of `key`: « gainage planche isometrique » → plank. */
+function longestAliasPrefix(key: string): string | null {
+  const words = key.split(' ');
+  for (let length = words.length - 1; length > 0; length -= 1) {
+    const aliasId = EXERCISE_ALIASES[words.slice(0, length).join(' ')];
+    if (aliasId) {
+      return aliasId;
+    }
+  }
+  return null;
 }
 
 /** Test helper — catalog size without bundling concerns. */
