@@ -43,6 +43,8 @@ export type MuscleFreshness = {
   state: MuscleFreshnessState;
   /** When the muscle was last loaded inside the window, else null. */
   lastLoadedAt: string | null;
+  /** When the athlete set this muscle's freshness themselves (ADR-158), else absent. */
+  overriddenAt?: string;
 };
 
 /** One dose of fatigue on one muscle, in hard sets. */
@@ -189,6 +191,27 @@ function stateFor(freshnessPct: number): Exclude<MuscleFreshnessState, 'calibrat
     return 'fatigued';
   }
   return 'exhausted';
+}
+
+/**
+ * The athlete's word over the computation, muscle by muscle (ADR-158): their freshness, its
+ * state, and when they said it. Muscles they did not set stay as computed.
+ */
+export function applyFreshnessOverrides(
+  muscles: readonly MuscleFreshness[],
+  overrides: Partial<Record<Muscle, { freshnessPct: number; at: string }>>,
+): MuscleFreshness[] {
+  return muscles.map((entry) => {
+    const override = overrides[entry.muscle];
+    return override
+      ? {
+          ...entry,
+          freshnessPct: override.freshnessPct,
+          state: stateFor(override.freshnessPct),
+          overriddenAt: override.at,
+        }
+      : entry;
+  });
 }
 
 /** Freshness of every muscle at `asOf`, from the doses given (those after `asOf` are ignored). */

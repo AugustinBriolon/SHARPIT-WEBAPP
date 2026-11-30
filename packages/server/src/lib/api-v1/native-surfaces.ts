@@ -100,7 +100,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'strength-sessions', methods: ['POST'] },
   { path: 'strength-exercises', methods: ['GET', 'PUT'] },
   { path: 'strength-exercises/progression', methods: ['GET'] },
-  { path: 'muscle-freshness', methods: ['GET'] },
+  { path: 'muscle-freshness', methods: ['GET', 'PUT'] },
   { path: 'post-session-check-in', methods: ['GET', 'POST'] },
   { path: 'coach/inbox', methods: ['GET'] },
   { path: 'coach/turn', methods: ['GET', 'DELETE'] },

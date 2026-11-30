@@ -1,3 +1,4 @@
+import { loadMuscleFreshnessBlock } from '@sharpit/server/lib/strength/muscle-freshness-override';
 import { runStructuredCoachStream } from '@sharpit/server/lib/coach/stream-structured-generation';
 import { athleteText } from '@sharpit/server/lib/ai/athlete-text';
 import { normalizeCoachPrescriptions } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
@@ -472,9 +473,10 @@ export async function POST(req: Request) {
           hasActivePain: (ctx.physical?.length ?? 0) > 0,
         }),
     };
-    const [memoryBlock, strengthHistoryBlock, knowledgeBlock] = await Promise.all([
+    const [memoryBlock, strengthHistoryBlock, freshnessBlock, knowledgeBlock] = await Promise.all([
       loadLearningMemoryBlock(athleteId, today),
       loadStrengthHistoryBlock(athleteId),
+      loadMuscleFreshnessBlock(athleteId, new Date()),
       Promise.resolve(
         formatKnowledgeRagBlock(
           retrieveCoachKnowledgeWithCorrection(
@@ -491,7 +493,7 @@ export async function POST(req: Request) {
       horizon,
       ctx,
       upcomingLines: buildUpcomingLines(upcoming),
-      memoryBlock: memoryBlock + strengthHistoryBlock,
+      memoryBlock: memoryBlock + strengthHistoryBlock + freshnessBlock,
       knowledgeBlock,
     });
 

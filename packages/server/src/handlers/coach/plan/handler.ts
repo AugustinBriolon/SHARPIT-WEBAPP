@@ -1,3 +1,4 @@
+import { loadMuscleFreshnessBlock } from '@sharpit/server/lib/strength/muscle-freshness-override';
 import { addDays, format, startOfDay } from 'date-fns';
 import { athleteText } from '@sharpit/server/lib/ai/athlete-text';
 import { fr } from 'date-fns/locale';
@@ -346,7 +347,9 @@ async function buildPreparedPlan(
     (goal ? buildGoalBlock(goal, start) : '') +
     (await buildFeasibilityBlock(athleteId, goal)) +
     buildStepRaceBlock(ctx.races ?? [], start, days) +
-    (await loadStrengthHistoryBlock(athleteId));
+    (await loadStrengthHistoryBlock(athleteId)) +
+    // Tired muscles, the athlete's word included (ADR-158): no heavy strength on them for 48 h.
+    (await loadMuscleFreshnessBlock(athleteId, new Date()));
   const macroBlock = buildMacroBlock({
     effectiveTargetLoad: travelResolved.targetLoad,
     planPhase: planPhase ?? undefined,
