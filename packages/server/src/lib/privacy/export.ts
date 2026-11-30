@@ -76,6 +76,7 @@ export const EXPORT_COVERED_MODELS: readonly string[] = [
   'FoodProduct',
   'AthleteFeedback',
   'CoachAnswerFeedback',
+  'CoachCheckIn',
   'GarminAccount',
   'StravaAccount',
   'GoogleAccount',
@@ -281,6 +282,7 @@ export async function buildAthleteExportJson(athleteId: string) {
     customFoods,
     feedback,
     coachAnswerFeedback,
+    coachCheckIns,
   ] = await Promise.all([
     prisma.activity.findMany({
       where: { athleteId },
@@ -334,6 +336,7 @@ export async function buildAthleteExportJson(athleteId: string) {
     prisma.foodProduct.findMany({ where: { ownerId: athleteId } }),
     prisma.athleteFeedback.findMany({ where: { athleteId }, orderBy: { createdAt: 'desc' } }),
     prisma.coachAnswerFeedback.findMany({ where: { athleteId }, orderBy: { createdAt: 'desc' } }),
+    prisma.coachCheckIn.findMany({ where: { athleteId }, orderBy: { createdAt: 'asc' } }),
   ]);
 
   // Connection status only — never encrypted tokens / passwords.
@@ -397,6 +400,7 @@ export async function buildAthleteExportJson(athleteId: string) {
     performanceRecords,
     feedback,
     coachAnswerFeedback,
+    coachCheckIns,
     ...observationsAndJournal,
     ...planAndCoachingState,
     ...accountRecords,

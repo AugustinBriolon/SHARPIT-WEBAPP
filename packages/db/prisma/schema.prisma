@@ -407,6 +407,7 @@ model AthleteProfile {
   conversations               Conversation[]
   coachTurnTraces             CoachTurnTrace[]
   coachAnswerFeedback         CoachAnswerFeedback[]
+  coachCheckIns               CoachCheckIn[]
   plannedSessions             PlannedSession[]
   travelContexts              AthleteTravelContext[]
   dayJournals                 AthleteDayJournal[]
@@ -1794,6 +1795,28 @@ model Conversation {
   updatedAt DateTime @updatedAt
 
   @@index([updatedAt])
+  @@index([athleteId])
+}
+
+/// A check-in the athlete schedules (ADR-164): on the chosen days, at the morning or midday sync,
+/// the coach reads the athlete's data with their instruction and writes in the inbox.
+model CoachCheckIn {
+  id          String         @id @default(cuid())
+  athleteId   String
+  athlete     AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  instruction String
+  /// MORNING | MIDDAY, on the athlete's clock.
+  moment      String
+  /// ISO weekdays 1 (Monday) … 7; empty is every day.
+  weekdays    Int[]
+  /// Runs once, then stops.
+  once        Boolean        @default(false)
+  active      Boolean        @default(true)
+  /// The athlete's day it last ran, YYYY-MM-DD: never twice a day.
+  lastRunDay  String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
   @@index([athleteId])
 }
 

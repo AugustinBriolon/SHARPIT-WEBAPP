@@ -1,3 +1,4 @@
+import { runDueCoachCheckIns } from '@sharpit/server/lib/coach/check-ins/check-ins';
 import { inAthleteLocale } from '@sharpit/server/lib/locale/locale-context';
 import {
   notifyMissedSessions,
@@ -154,6 +155,11 @@ async function syncOneAthlete(
   // Weekly review loads getHealthEntries — require health consent as well as AI.
   if (hasAiConsent && canRunHealthDerivedAthleteRefresh(hasHealthConsent)) {
     await generateWeeklyReviewIfSunday(athleteId, result, syncStartedAt, clock.timeZone);
+  }
+  // The athlete's own check-ins (ADR-164), on the day just recomputed: the morning and midday
+  // syncs; they read health data, so they need both consents.
+  if (hasAiConsent && canRunHealthDerivedAthleteRefresh(hasHealthConsent)) {
+    await runDueCoachCheckIns(athleteId, clock);
   }
 
   return result;
