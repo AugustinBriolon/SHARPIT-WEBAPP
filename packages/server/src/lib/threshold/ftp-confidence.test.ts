@@ -23,6 +23,15 @@ describe('formatFtpConfidenceBlock', () => {
     expect(block).toContain('UNE séance de qualité vélo par un test');
   });
 
+  it('asks for no second test when a guided one is already planned (ADR-157)', () => {
+    const block = formatFtpConfidenceBlock(
+      { level: 'floor', evidence, bikeLthr: null },
+      { testPlanned: true },
+    );
+    expect(block).toContain('déjà au plan');
+    expect(block).not.toContain('UNE séance de qualité vélo par un test');
+  });
+
   it('gives the observed bike threshold heart rate of a verified effort', () => {
     const block = formatFtpConfidenceBlock({
       level: 'verified',

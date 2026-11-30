@@ -56,7 +56,10 @@ function describeEffort(evidence: FtpEvidence): string {
 }
 
 /** The plan prompt's reading of the bike threshold: what it rests on, and what to do about it. */
-export function formatFtpConfidenceBlock(confidence: FtpConfidence): string {
+export function formatFtpConfidenceBlock(
+  confidence: FtpConfidence,
+  options: { testPlanned?: boolean } = {},
+): string {
   if (confidence.level === 'none') {
     return '';
   }
@@ -73,14 +76,30 @@ FTP non vérifiée : ${
       ? `le meilleur effort récent (${effort}) n'était pas un effort maximal`
       : `rien ne montre que le meilleur effort récent (${effort}) était maximal, sa fréquence cardiaque n'est pas enregistrée`
   }. La FTP du profil est donc un plancher, la vraie valeur est probablement plus haute.
-Si la semaine s'y prête (aucune course dans les 10 jours, fraîcheur correcte, aucune douleur active), remplace UNE séance de qualité vélo par un test (20 min à fond après un échauffement complet, ou test en rampe) et dis-le dans sa justification. Un seul test, jamais deux semaines de suite.
+${
+  options.testPlanned
+    ? "Un test FTP guidé est déjà au plan : n'en ajoute pas d'autre et ne le déplace pas."
+    : `Si la semaine s'y prête (aucune course dans les 10 jours, fraîcheur correcte, aucune douleur active), remplace UNE séance de qualité vélo par un test (20 min à fond après un échauffement complet, ou test en rampe) et dis-le dans sa justification. Un seul test, jamais deux semaines de suite.`
+}
 Sinon, pour toute cible vélo au seuil ou au-dessus, décris aussi l'effort perçu attendu : les watts seuls sous-estimeraient l'effort.`;
 }
 
 /** Empty on any failure: a week must still be written when the evidence cannot be read. */
 export async function loadFtpConfidenceBlock(athleteId: string, now: Date): Promise<string> {
   try {
-    return formatFtpConfidenceBlock(await getFtpConfidence(athleteId, now));
+    const [confidence, testsPlanned] = await Promise.all([
+      getFtpConfidence(athleteId, now),
+      // A guided test already in the plan (ADR-157): the week must not add a second one.
+      prisma.plannedSession.count({
+        where: {
+          athleteId,
+          thresholdTest: 'bike-ftp-20',
+          activityId: null,
+          date: { gte: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`) },
+        },
+      }),
+    ]);
+    return formatFtpConfidenceBlock(confidence, { testPlanned: testsPlanned > 0 });
   } catch (error) {
     console.error('[ftp-confidence]', error);
     return '';

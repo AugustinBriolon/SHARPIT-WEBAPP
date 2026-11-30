@@ -524,7 +524,7 @@ model AthleteThresholdSnapshot {
   id                       String         @id @default(cuid())
   profileId                String
   profile                  AthleteProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  source                   String // estimated | garmin | manual
+  source                   String // estimated | garmin | manual | test (ADR-157)
   ftpW                     Int?
   lthr                     Int?
   runThresholdPaceSecPerKm Float?
@@ -1866,6 +1866,9 @@ model PlannedSession {
   /// One of the week's two or three sessions that matter most (key-sessions.ts). A week with
   /// none marked counts every session as key — the plans made before the flag existed.
   isKey                 Boolean           @default(false)
+  /// A guided threshold test (ADR-157): `bike-ftp-20`, `run-threshold-30` or `swim-css`; null otherwise.
+  /// Its result is read from the linked activity and offered to the athlete.
+  thresholdTest         String?
 
   /// Contextual intention — athlete-declared (not engine output).
   exposureSetting      String? // INDOOR | OUTDOOR | UNKNOWN
