@@ -152,6 +152,7 @@
 | [ADR-157](./ADR-157-guided-threshold-tests.md)                                             | Guided threshold tests: fixed FTP, run-threshold and CSS protocols marked by `PlannedSession.thresholdTest`, owed when a threshold is only estimated, their result applied by the athlete                       | Accepted                          |
 | [ADR-158](./ADR-158-strength-effort-words-and-muscle-freshness-override.md)                | Strength effort in five words stored as RPE, the athlete's 48 h word on a muscle's freshness (Redis), and tired muscles spared by the plan                                                                      | Accepted                          |
 | [ADR-159](./ADR-159-notification-timing-on-the-athletes-clock.md)                          | Pushes timed on the athlete's clock, quiet hours 21:30–07:00 with deferral, `morningTime` driving the verdict, no lost or doubled push                                                                          | Accepted                          |
+| [ADR-160](./ADR-160-sleep-score-reads-the-athletes-own-nights.md)                          | Sleep score reads restorative share against the athlete's baseline and debt against their habit, last night not counted twice                                                                                   | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

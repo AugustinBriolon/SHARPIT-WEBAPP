@@ -280,48 +280,57 @@ When `recovery.hrvDeltaFromBaseline` is `PENDING`:
 
 ### 5.2 Dimension 2 — Sleep Score
 
-**Primary signals:** `recovery.sleepEfficiencyPercent`, `recovery.sleepDebtMin`
+Code: `packages/core/src/inference/recovery/scoring.ts` (`scoreSleep`), features from
+`packages/core/src/features/extractors/recovery-extractor.ts`. Revised by ADR-160.
 
-Sleep efficiency is `(deepMin + remMin) / totalMinutes × 100`.
+**Primary signals:** `sleepEfficiencyPercent` (restorative share), `sleepDurationRatio`,
+`restorativeBaselinePercent`, `sleepDebtExcessMin` (falls back to `sleepDebtMin`).
 
-**Efficiency → SleepEfficiencyRaw:**
-
-```
-efficiency (%)     SleepEfficiencyRaw
-───────────────────────────────────────
-≥ 85%              100  (excellent architecture)
-75–85%              80  (good architecture)
-65–75%              60  (adequate)
-55–65%              40  (poor)
-< 55%               20  (severely fragmented)
-No data            PENDING
-```
-
-**Target sleep efficiency:** ≥ 80% is the approximate threshold in sleep research
-(Walker 2017). Deep sleep target: 13–23% of total; REM target: 20–25% (AASM).
-
-**Debt modifier:**
+**Stages.** The restorative share is `(deepMin + remMin) / (deep + REM + light) × 100`.
+It maps to a raw score on the absolute table below. Once the athlete has 7 earlier nights with
+stages, the share is first shifted by `45 − restorativeBaselinePercent`, clamped to −10…+15.
+So the athlete's usual night scores as a typical adult night (45 % → 85).
 
 ```
-sleepDebtMin         Modifier
-─────────────────────────────
-≤ 30 min             × 1.00
-30–60 min            × 0.90
-60–120 min           × 0.80
-120–240 min          × 0.65
-> 240 min            × 0.50  (4h+ cumulative debt over 7 days is severely impairing)
+share (%)    Raw
+≥ 55         100
+45–55         85
+40–45         70
+32–40         50
+25–32         35
+< 25          20
 ```
 
-**Rationale:** Van Dongen et al. (2003) demonstrated that cumulative sleep restriction
-to 6h/night for 14 days produces cognitive impairment equivalent to 24h total sleep
-deprivation. The debt modifier is linear within ranges for simplicity (v1 approximation).
-Nonlinear modeling deferred to v2.
+**Duration.** `20 + (ratio − 0.5) / 0.5 × 80`, clamped 20–100. The target is reached at 100 and
+half of it gives 20. Stages and duration count half each, and duration alone is used when no
+stages are known.
 
-**Final Sleep Score:**
+**Debt modifier.** It applies to `sleepDebtExcessMin`: the six nights _before_ last night, measured
+against the athlete's habit, which is their 14-night median capped at the target. Last night is
+already in the duration score. `sleepDebtMin`, the absolute 7-day debt against the target, is still
+computed and shown, and is used when fewer than 3 earlier nights exist.
 
 ```
-sleepScore = clamp(SleepEfficiencyRaw × debtModifier, 0, 100)
+debt (min)    Modifier
+≤ 30          × 1.00
+≤ 90          × 0.95
+≤ 150         × 0.90
+≤ 210         × 0.85
+≤ 300         × 0.75
+≤ 420         × 0.65
+> 420         × 0.55
 ```
+
+**Overnight stress modifier.** Garmin's average stress asleep scales the score: > 50 gives ×0.85,
+
+> 35 gives ×0.92, > 25 gives ×0.97.
+
+**Final:** `sleepScore = clamp(base × debtModifier × stressModifier, 0, 100)`.
+`sleepAdequacy` is ≥ 90 EXCELLENT, ≥ 70 ADEQUATE, ≥ 40 INSUFFICIENT, else SEVERELY_INSUFFICIENT.
+
+**Why personal references (ADR-160).** Optical watches stage sleep loosely, and people differ in
+their restorative share. Under the absolute table alone, a habitual 7 h 15 sleeper with a 35 %
+share was rated insufficient on 79 % of the nights Garmin scored 80 or more.
 
 **Fallback when sleep data unavailable:**
 
