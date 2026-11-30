@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
-import { syncPhysicalConditionObservation } from '@sharpit/server/lib/observation/manual-observation-sync';
-import { syncConditionFromNote } from '@sharpit/server/lib/physical-health/sync-condition';
-import { addPhysicalCheckin, getPhysicalNoteById } from '@sharpit/server/lib/queries';
+import { recordPhysicalCheckin } from '@sharpit/server/lib/physical-health/record-checkin';
+import { getPhysicalNoteById } from '@sharpit/server/lib/queries';
 import { createCheckinSchema } from '@sharpit/server/lib/validators/physical-note';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -25,10 +24,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Note introuvable' }, { status: 404 });
     }
 
-    const note = await addPhysicalCheckin(athleteId, id, parsed.data);
-    if (note) {
-      await Promise.all([syncPhysicalConditionObservation(note), syncConditionFromNote(note)]);
-    }
+    const note = await recordPhysicalCheckin(athleteId, id, parsed.data);
     return NextResponse.json(note, { status: 201 });
   } catch (error) {
     console.error(error);
