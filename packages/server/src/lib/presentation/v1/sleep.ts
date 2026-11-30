@@ -3,6 +3,11 @@ import type { RecoveryTone } from '@sharpit/app/lib/recovery/recovery';
 import type { SleepNightStatus, SleepViewModel } from '@sharpit/app/presentation/sleep-view-model';
 import type { SleepAdequacySignal } from '@sharpit/app/lib/today/dashboard/today-mapping';
 import { sleepAdequacySignalForNight } from '@sharpit/server/lib/presentation/sleep/sleep';
+import {
+  tonightWindDown,
+  WIND_DOWN_LEAD_MIN,
+  type TomorrowSessionHint,
+} from '@sharpit/app/lib/daily-phase/evening-context';
 
 export type V1SleepSource = Pick<
   SleepViewModel,
@@ -82,6 +87,16 @@ export type V1SleepResponse = {
   history: Array<{ date: string; minutes: number | null }>;
   insights: Array<{ tone: RecoveryTone; title: string; detail: string }>;
   confidencePct: number | null;
+  /**
+   * The evening reminder: tonight's bedtime, moved earlier for an early session tomorrow, and when
+   * to start winding down (minutes after midnight). Null without a bedtime to aim for. The phone
+   * schedules it only when `tomorrow` has a session.
+   */
+  tonight: {
+    bedtimeMin: number;
+    windDownStartMin: number;
+    tomorrow: { sportLabel: string; startTime: string | null } | null;
+  } | null;
 };
 
 /**
@@ -112,7 +127,11 @@ function projectEmpty(emptyState: V1SleepSource['emptyState']): V1SleepResponse[
 }
 
 /** Canonical Sleep payload for native clients — a projection, no new domain logic. */
-export function projectV1Sleep(source: V1SleepSource, trainingDayId: string): V1SleepResponse {
+export function projectV1Sleep(
+  source: V1SleepSource,
+  trainingDayId: string,
+  tomorrow: TomorrowSessionHint | null = null,
+): V1SleepResponse {
   const { coachView } = source;
   return {
     apiVersion: 1,
@@ -146,7 +165,7 @@ export function projectV1Sleep(source: V1SleepSource, trainingDayId: string): V1
     recommendedBedtimeMin: coachView.recommendedBedtimeMin,
     windDownStartMin:
       coachView.recommendedBedtimeMin !== null
-        ? (coachView.recommendedBedtimeMin - 45 + 24 * 60) % (24 * 60)
+        ? (coachView.recommendedBedtimeMin - WIND_DOWN_LEAD_MIN + 24 * 60) % (24 * 60)
         : null,
     recommendedDurationMin: coachView.hasData ? coachView.recommendedDurationMin : null,
     sleepNeededMin: coachView.hasData ? coachView.sleepNeededMin : null,
@@ -157,5 +176,29 @@ export function projectV1Sleep(source: V1SleepSource, trainingDayId: string): V1
     history: projectHistory(source.barData, trainingDayId),
     insights: coachView.insights.map(({ tone, title, detail }) => ({ tone, title, detail })),
     confidencePct: source.confidencePresentation.pct,
+    tonight: projectTonight(coachView, tomorrow),
+  };
+}
+
+function projectTonight(
+  coachView: V1SleepSource['coachView'],
+  tomorrow: TomorrowSessionHint | null,
+): V1SleepResponse['tonight'] {
+  const windDown = tonightWindDown(
+    {
+      recommendedBedtimeMin: coachView.recommendedBedtimeMin,
+      recommendedDurationMin: coachView.recommendedDurationMin,
+      debt7Min: coachView.debt7Min,
+      hasSleepHistory: coachView.hasData,
+      bedtimeTargetMin: null,
+    },
+    tomorrow,
+  );
+  if (!windDown) {
+    return null;
+  }
+  return {
+    ...windDown,
+    tomorrow: tomorrow ? { sportLabel: tomorrow.sportLabel, startTime: tomorrow.startTime } : null,
   };
 }

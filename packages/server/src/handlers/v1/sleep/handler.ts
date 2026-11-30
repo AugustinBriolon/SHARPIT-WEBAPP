@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { buildSleepViewModel } from '@sharpit/server/lib/presentation/sleep/sleep';
 import { projectV1Sleep } from '@sharpit/server/lib/presentation/v1/sleep';
+import { loadTomorrowSessionHint } from '@sharpit/server/lib/planned-session/tomorrow-session-hint';
 
 /**
  * Canonical Sleep payload for native clients (ADR-040). The web drill-down keeps reading
@@ -19,8 +20,11 @@ export async function GET(request: NextRequest) {
 
   try {
     const athleteId = await getCurrentAthleteId();
-    const viewModel = await buildSleepViewModel(athleteId, trainingDayId);
-    return NextResponse.json(projectV1Sleep(viewModel, trainingDayId));
+    const [viewModel, tomorrow] = await Promise.all([
+      buildSleepViewModel(athleteId, trainingDayId),
+      loadTomorrowSessionHint(athleteId, trainingDayId),
+    ]);
+    return NextResponse.json(projectV1Sleep(viewModel, trainingDayId, tomorrow));
   } catch (error) {
     console.error('[api/v1/sleep]', error);
     return NextResponse.json({ error: 'Impossible de produire la vue Sommeil' }, { status: 500 });

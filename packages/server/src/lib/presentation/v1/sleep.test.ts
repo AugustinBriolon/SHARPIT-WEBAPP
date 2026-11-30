@@ -77,6 +77,22 @@ describe('projectV1Sleep', () => {
     expect(payload.recommendedBedtimeMin).toBe(1350);
   });
 
+  it("gives tonight's bedtime and names the session it prepares", () => {
+    const tomorrow = { sportLabel: 'Natation', startTime: '07:00', startHour: 7 };
+    const payload = projectV1Sleep(source(), '2026-09-21', tomorrow);
+    // 22:30, 45 min earlier for a session before 8 h, wind-down 45 min before that.
+    expect(payload.tonight).toEqual({
+      bedtimeMin: 1305,
+      windDownStartMin: 1260,
+      tomorrow: { sportLabel: 'Natation', startTime: '07:00' },
+    });
+  });
+
+  it("keeps tonight's bedtime without a session tomorrow", () => {
+    const payload = projectV1Sleep(source(), '2026-09-21');
+    expect(payload.tonight).toEqual({ bedtimeMin: 1350, windDownStartMin: 1305, tomorrow: null });
+  });
+
   it('reads a pending night as pending, whatever the score says', () => {
     const payload = projectV1Sleep(
       source({ nightStatus: 'pending', sleepScore: null }),

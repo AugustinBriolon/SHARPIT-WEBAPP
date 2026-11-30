@@ -202,6 +202,24 @@ function resolveTonightBedtime(
   return adjustBedtimeForTomorrow(bed, tomorrow);
 }
 
+/**
+ * Tonight's bedtime and when to start winding down, for the evening reminder: the same bedtime the
+ * evening narrative gives, moved earlier for an early session tomorrow. Minutes after midnight.
+ */
+export function tonightWindDown(
+  sleep: EveningSleepHints,
+  tomorrow: TomorrowSessionHint | null,
+): { bedtimeMin: number; windDownStartMin: number } | null {
+  const bedtimeMin = resolveTonightBedtime(sleep, tomorrow, false);
+  if (!isSet(bedtimeMin)) {
+    return null;
+  }
+  return { bedtimeMin, windDownStartMin: (bedtimeMin - WIND_DOWN_LEAD_MIN + 1440) % 1440 };
+}
+
+/** The sleep page's wind-down starts this long before bedtime. */
+export const WIND_DOWN_LEAD_MIN = 45;
+
 function tomorrowSessionWhen(tomorrow: TomorrowSessionHint): string {
   if (isSet(tomorrow.startTime)) {
     return `séance demain à ${tomorrow.startTime}`;

@@ -29,6 +29,11 @@ export type NotificationPrefs = {
    * User: "fix all" — go-all P2 scheduled check-ins.
    */
   dayCheckIns: boolean;
+  /**
+   * The evening reminder to start winding down, scheduled on-device from `/api/v1/sleep`'s
+   * `tonight`, only on a night before a planned session.
+   */
+  windDown: boolean;
 };
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -42,6 +47,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   syncAlerts: true,
   targetStrain: true,
   dayCheckIns: true,
+  windDown: true,
 };
 
 const morningTime = z
@@ -62,6 +68,7 @@ export const notificationPrefsPatchSchema = z
     syncAlerts: z.boolean(),
     targetStrain: z.boolean(),
     dayCheckIns: z.boolean(),
+    windDown: z.boolean(),
   })
   .partial()
   .strict();

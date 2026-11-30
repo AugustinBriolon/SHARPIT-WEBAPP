@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildEndOfDayNarrativeCopy,
   pickTomorrowSessionHint,
+  tonightWindDown,
 } from '@sharpit/app/lib/daily-phase/evening-context';
 
 const baseSleep = {
@@ -66,5 +67,27 @@ describe('pickTomorrowSessionHint', () => {
 
     expect(hint?.sportLabel).toBe('Course');
     expect(hint?.startTime).toBe('07:30');
+  });
+});
+
+describe('tonightWindDown', () => {
+  it('starts winding down 45 min before the usual bedtime', () => {
+    expect(tonightWindDown(baseSleep, null)).toEqual({
+      bedtimeMin: 22 * 60 + 30,
+      windDownStartMin: 21 * 60 + 45,
+    });
+  });
+
+  it('brings bedtime forward for an early session tomorrow', () => {
+    const tomorrow = { sportLabel: 'Natation', startTime: '07:00', startHour: 7 };
+    expect(tonightWindDown(baseSleep, tomorrow)).toEqual({
+      bedtimeMin: 21 * 60 + 45,
+      windDownStartMin: 21 * 60,
+    });
+  });
+
+  it('gives nothing without a bedtime to aim for', () => {
+    const sleep = { ...baseSleep, recommendedBedtimeMin: null, bedtimeTargetMin: null };
+    expect(tonightWindDown(sleep, null)).toBeNull();
   });
 });
