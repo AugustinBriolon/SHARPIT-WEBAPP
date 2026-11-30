@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkRateLimit } from '@sharpit/server/lib/rate-limit';
+import { prepareNutritionCoachReading } from './nutrition-analysis';
+import { claimNutritionAnalysis, findNutritionAnalysisRow } from './nutrition-analysis-store';
 
 const READING = {
   verdict: { headline: 'Bonne journée de carburant', tone: 'on_track' },
@@ -44,14 +47,11 @@ vi.mock('@sharpit/server/lib/rate-limit', () => ({
 const NOW = new Date('2026-09-12T10:00:00');
 
 async function prepare(row: typeof STALE_ROW | null) {
-  const { findNutritionAnalysisRow } = await import('./nutrition-analysis-store');
   vi.mocked(findNutritionAnalysisRow).mockResolvedValue(row as never);
-  const { prepareNutritionCoachReading } = await import('./nutrition-analysis');
   return prepareNutritionCoachReading('athlete-1', '2026-09-11', NOW);
 }
 
 async function givenLimit(ok: boolean) {
-  const { checkRateLimit } = await import('@sharpit/server/lib/rate-limit');
   vi.mocked(checkRateLimit).mockResolvedValue(
     ok ? { ok: true } : { ok: false, cause: 'limited', retryAfterSeconds: 600 },
   );
@@ -65,7 +65,6 @@ describe('prepareNutritionCoachReading · per-athlete budget', () => {
 
   it('serves the last stored reading, without generating, once the budget is spent', async () => {
     const checkRateLimit = await givenLimit(false);
-    const { claimNutritionAnalysis } = await import('./nutrition-analysis-store');
 
     const prepared = await prepare(STALE_ROW);
 
