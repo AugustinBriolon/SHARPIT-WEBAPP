@@ -155,6 +155,7 @@
 | [ADR-160](./ADR-160-sleep-score-reads-the-athletes-own-nights.md)                          | Sleep score reads restorative share against the athlete's baseline and debt against their habit, last night not counted twice                                                                                   | Accepted                          |
 | [ADR-161](./ADR-161-coach-answer-feedback.md)                                              | « Pas utile » on a coach answer: six reasons, one row per answer with its text, deleted with the conversation                                                                                                   | Accepted                          |
 | [ADR-162](./ADR-162-strength-blocks-saved-as-done.md)                                      | A strength session is saved one row per run of identical sets; readers group rows by exercise                                                                                                                   | Accepted                          |
+| [ADR-163](./ADR-163-strength-set-kinds.md)                                                 | Warm-up, drop and failure sets: a `kind` on the row; a warm-up counts in no volume, load, record or compliance                                                                                                  | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
