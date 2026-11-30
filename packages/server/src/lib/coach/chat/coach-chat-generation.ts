@@ -11,14 +11,19 @@ const DISPLAY_TOOLS: ReadonlySet<string> = new Set([
 
 /**
  * Stops after a step whose display card was drawn. A refused card (`ok: false`) lets the model
- * read why and try again within the step budget.
+ * read why and try again within the step budget. Follow-ups are not an answer on their own: drawn
+ * in the same step as a read tool, before any prose, they ended ~20 % of turns with no text
+ * (prod traces, 2026-11-09 → 11-30), so the turn goes on until the model has written something.
  */
-export const drewCoachCard: StopCondition<ToolSet> = ({ steps }) =>
-  (steps.at(-1)?.toolResults ?? []).some(
+export const drewCoachCard: StopCondition<ToolSet> = ({ steps }) => {
+  const hasProse = steps.some((step) => (step.text ?? '').trim().length > 0);
+  return (steps.at(-1)?.toolResults ?? []).some(
     (result) =>
       DISPLAY_TOOLS.has(result.toolName) &&
+      (hasProse || result.toolName !== 'suggestFollowUps') &&
       (result.output as { ok?: unknown } | undefined)?.ok === true,
   );
+};
 
 /**
  * How the coach chat calls the model, apart from the model itself and the prompt: shared by the

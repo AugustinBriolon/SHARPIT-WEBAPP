@@ -37,8 +37,8 @@ describe('coachChatGenerationSettings', () => {
 });
 
 describe('drewCoachCard', () => {
-  const stepWith = (toolName: string, output: unknown) =>
-    ({ toolResults: [{ toolName, output }] }) as never;
+  const stepWith = (toolName: string, output: unknown, text = 'Voici ce que je vois.') =>
+    ({ text, toolResults: [{ toolName, output }] }) as never;
 
   it('ends the turn once a display card is drawn', () => {
     expect(
@@ -58,5 +58,19 @@ describe('drewCoachCard', () => {
     );
     expect(drewCoachCard({ steps: [stepWith('listPlannedSessions', { ok: true })] })).toBe(false);
     expect(drewCoachCard({ steps: [] })).toBe(false);
+  });
+
+  it('goes on after follow-ups drawn before any prose, so the answer is written', () => {
+    const followUps = { ok: true, schemaVersion: 1 };
+    expect(drewCoachCard({ steps: [stepWith('suggestFollowUps', followUps, '')] })).toBe(false);
+    expect(
+      drewCoachCard({
+        steps: [
+          stepWith('compareSleepVsReadiness', { ok: true }, ''),
+          stepWith('suggestFollowUps', followUps),
+        ],
+      }),
+    ).toBe(true);
+    expect(drewCoachCard({ steps: [stepWith('askQuestions', followUps, '')] })).toBe(true);
   });
 });
