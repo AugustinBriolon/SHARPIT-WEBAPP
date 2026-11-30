@@ -23,6 +23,7 @@ export type CompletedSessionMetricSource = {
     sets?: number | null;
     reps?: number | null;
     weightKg?: number | null;
+    kind?: string | null;
   }[];
 };
 
@@ -136,12 +137,15 @@ function strengthExerciseMetric(sets: { exercise: string }[]): CompletedSessionM
   };
 }
 
-/** Kilos lifted: sets × reps × load, over the sets that carry a load. */
+/** Kilos lifted: sets × reps × load, over the working sets that carry a load (no warm-up). */
 function strengthVolumeMetric(
   sets: CompletedSessionMetricSource['strengthSets'],
 ): CompletedSessionMetric | null {
   const kilos = sets.reduce(
-    (total, set) => total + (set.sets ?? 0) * (set.reps ?? 0) * (set.weightKg ?? 0),
+    (total, set) =>
+      set.kind === 'WARMUP'
+        ? total
+        : total + (set.sets ?? 0) * (set.reps ?? 0) * (set.weightKg ?? 0),
     0,
   );
   if (kilos <= 0) {

@@ -982,6 +982,9 @@ model StrengthSet {
   weightKg          Float?
   rpe               Int?
   restSec           Int?
+  /// WARMUP | DROP | FAILURE; null is a working set (ADR-163). A warm-up counts in no volume,
+  /// load or record; a set to failure reads as RPE 10 when none was given.
+  kind              String?
   videoUrl          String?
   notes             String?
   order             Int     @default(0)

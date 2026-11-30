@@ -11,6 +11,8 @@ export type StrengthSetRow = {
   weightKg: number | null;
   durationSec: number | null;
   notes: string | null;
+  /** WARMUP | DROP | FAILURE, null for a working set (ADR-163). */
+  kind?: string | null;
   date: Date;
 };
 
@@ -42,7 +44,10 @@ export function exerciseKey(name: string): string {
  * written; the best load keeps the repetitions it was lifted for.
  */
 export function summarizeExerciseHistory(rows: StrengthSetRow[]): StrengthExerciseHistory[] {
-  const sorted = [...rows].sort((a, b) => b.date.getTime() - a.date.getTime());
+  // A warm-up sets neither the next load nor a best (ADR-163).
+  const sorted = rows
+    .filter((row) => row.kind !== 'WARMUP')
+    .sort((a, b) => b.date.getTime() - a.date.getTime());
   const byKey = new Map<string, StrengthExerciseHistory & { days: Set<string> }>();
 
   for (const row of sorted) {
@@ -153,6 +158,7 @@ async function loadStrengthSetRows(athleteId: string): Promise<StrengthSetRow[]>
       weightKg: true,
       durationSec: true,
       notes: true,
+      kind: true,
       activity: { select: { date: true } },
     },
     // Newest first and, within a session, its last block first: `last` is what was finished on
@@ -171,7 +177,14 @@ async function loadStrengthSetRows(athleteId: string): Promise<StrengthSetRow[]>
 /** One day an exercise was done: its blocks of sets and what they add up to. */
 export type ExerciseSession = {
   date: string;
-  blocks: { sets: number; reps: number; weightKg: number | null; durationSec: number | null }[];
+  blocks: {
+    sets: number;
+    reps: number;
+    weightKg: number | null;
+    durationSec: number | null;
+    /** WARMUP | DROP | FAILURE, null for a working set (ADR-163). */
+    kind: string | null;
+  }[];
   bestWeightKg: number | null;
   bestDurationSec: number | null;
   volumeKg: number;
@@ -199,7 +212,12 @@ export function summarizeExerciseSessions(rows: StrengthSetRow[], name: string):
     };
     byDay.set(date, session);
     const { sets, reps, weightKg, durationSec } = row;
-    session.blocks.push({ sets, reps, weightKg, durationSec });
+    const kind = row.kind ?? null;
+    session.blocks.push({ sets, reps, weightKg, durationSec, kind });
+    // A warm-up is listed, never counted in the day's best or volume.
+    if (kind === 'WARMUP') {
+      continue;
+    }
     if (weightKg !== null && weightKg > 0) {
       session.bestWeightKg = Math.max(session.bestWeightKg ?? 0, weightKg);
       session.volumeKg += sets * reps * weightKg;

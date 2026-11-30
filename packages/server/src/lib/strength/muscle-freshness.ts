@@ -1,3 +1,4 @@
+import { isWarmup } from '@sharpit/app/lib/validators/activity';
 import type { ActivityType } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
 import { resolveStrengthSetMedia } from '@sharpit/app/lib/exercises';
@@ -270,15 +271,24 @@ export async function loadMuscleFreshness(
       load: true,
       duration: true,
       rpe: true,
-      strengthSets: { select: { exercise: true, exerciseCatalogId: true, sets: true, rpe: true } },
+      strengthSets: {
+        select: { exercise: true, exerciseCatalogId: true, sets: true, rpe: true, kind: true },
+      },
     },
   });
 
   const stimuli = activities.flatMap((activity) =>
     activity.type === 'STRENGTH'
-      ? activity.strengthSets.flatMap((set) =>
-          strengthStimuli({ ...set, rpe: set.rpe ?? activity.rpe, date: activity.date }),
-        )
+      ? activity.strengthSets
+          // A warm-up loads no muscle; a set to failure without an RPE reads as RPE 10 (ADR-163).
+          .filter((set) => !isWarmup(set))
+          .flatMap((set) =>
+            strengthStimuli({
+              ...set,
+              rpe: set.rpe ?? (set.kind === 'FAILURE' ? 10 : activity.rpe),
+              date: activity.date,
+            }),
+          )
       : enduranceStimuli({ ...activity, durationSec: activity.duration }),
   );
   return computeMuscleFreshness(stimuli, asOf);

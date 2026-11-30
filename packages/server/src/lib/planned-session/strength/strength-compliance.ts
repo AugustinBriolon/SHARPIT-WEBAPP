@@ -16,6 +16,8 @@ export type ComparableStrengthSet = {
   sets: number;
   reps: number;
   durationSec?: number | null;
+  /** WARMUP is left out of the work done (ADR-163). */
+  kind?: string | null;
 };
 
 export type StrengthCompliance = {
@@ -121,7 +123,8 @@ export function computeStrengthCompliance(
   }
 
   const planned = byExercise(prescribed);
-  const done = byExercise(realized);
+  // A warm-up prepares the work; it is not the work the plan asked for.
+  const done = byExercise(realized.filter((set) => set.kind !== 'WARMUP'));
   const availableRealized = done.map((set, index) => ({ set, index }));
   const usedRealized = new Set<number>();
   const missing: string[] = [];

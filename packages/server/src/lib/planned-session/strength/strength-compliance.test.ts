@@ -154,3 +154,16 @@ describe('computeStrengthCompliance — an exercise saved as several blocks', ()
     });
   });
 });
+
+describe('computeStrengthCompliance — warm-ups', () => {
+  it('leaves a warm-up out of the work done', () => {
+    const result = computeStrengthCompliance(
+      [{ exercise: 'Squat', sets: 3, reps: 8 }],
+      [
+        { exercise: 'Squat', sets: 2, reps: 10, kind: 'WARMUP' },
+        { exercise: 'Squat', sets: 1, reps: 8 },
+      ],
+    );
+    expect(result?.volumeRatio).toBe(0.33);
+  });
+});

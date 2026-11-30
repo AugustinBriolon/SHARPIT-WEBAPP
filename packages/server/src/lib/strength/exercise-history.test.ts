@@ -161,3 +161,23 @@ describe('an exercise saved as several blocks in one session', () => {
     expect(day.volumeKg).toBe(400 + 960);
   });
 });
+
+describe('a warm-up block', () => {
+  const rows = [
+    row({ sets: 2, reps: 8, weightKg: 60 }),
+    row({ sets: 1, reps: 10, weightKg: 70, kind: 'WARMUP' }),
+  ];
+
+  it('sets neither the last load nor the best', () => {
+    const [bench] = summarizeExerciseHistory(rows);
+    expect(bench.last.weightKg).toBe(60);
+    expect(bench.best.weightKg).toBe(60);
+  });
+
+  it('is listed on its day but counts in no best or volume', () => {
+    const [day] = summarizeExerciseSessions(rows, 'Développé couché');
+    expect(day.blocks.map((block) => block.kind)).toEqual(['WARMUP', null]);
+    expect(day.bestWeightKg).toBe(60);
+    expect(day.volumeKg).toBe(960);
+  });
+});

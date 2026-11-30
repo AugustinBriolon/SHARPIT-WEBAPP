@@ -65,6 +65,16 @@ export const hikeMetricsSchema = z.object({
   avgSpeedMps: optionalNumber,
 });
 
+/** What a block of sets was for (ADR-163); absent is a working set. */
+export const STRENGTH_SET_KINDS = ['WARMUP', 'DROP', 'FAILURE'] as const;
+export const strengthSetKindSchema = z.enum(STRENGTH_SET_KINDS);
+export type StrengthSetKind = z.infer<typeof strengthSetKindSchema>;
+
+/** A warm-up counts in no volume, load or record. */
+export function isWarmup(set: { kind?: string | null }): boolean {
+  return set.kind === 'WARMUP';
+}
+
 export const strengthSetSchema = z.object({
   exercise: z.string().min(1).max(200),
   sets: z.coerce.number().int().min(1),
@@ -76,6 +86,7 @@ export const strengthSetSchema = z.object({
   videoUrl: optionalString,
   notes: optionalString,
   order: z.coerce.number().int().optional(),
+  kind: strengthSetKindSchema.nullish(),
 });
 
 export const createActivitySchema = baseActivitySchema.extend({

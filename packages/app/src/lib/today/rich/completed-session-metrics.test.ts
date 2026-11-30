@@ -168,3 +168,18 @@ describe('buildCompletedSessionMetrics', () => {
     expect(metrics).toEqual([{ label: 'Durée', value: '20:00', unit: 'min' }]);
   });
 });
+
+describe('buildCompletedSessionMetrics — warm-ups', () => {
+  it('leaves a warm-up out of the kilos lifted', () => {
+    const metrics = buildCompletedSessionMetrics(
+      source({
+        type: 'STRENGTH',
+        strengthSets: [
+          { exercise: 'Squat', sets: 1, reps: 10, weightKg: 40, kind: 'WARMUP' },
+          { exercise: 'Squat', sets: 2, reps: 8, weightKg: 60 },
+        ],
+      }),
+    );
+    expect(metrics.find((metric) => metric.label === 'Volume')?.value).toBe('960');
+  });
+});

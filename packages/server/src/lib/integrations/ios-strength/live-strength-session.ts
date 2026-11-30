@@ -63,6 +63,7 @@ type StrengthSetCreate = {
   videoUrl?: string | null;
   notes?: string | null;
   order?: number;
+  kind?: string | null;
 };
 
 function strengthCreates(
@@ -79,6 +80,7 @@ function strengthCreates(
     videoUrl: set.videoUrl ?? null,
     notes: set.notes ?? null,
     order: set.order ?? index,
+    kind: set.kind ?? null,
   }));
 }
 
