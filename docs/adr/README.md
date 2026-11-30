@@ -147,6 +147,7 @@
 | [ADR-152](./ADR-152-the-training-week-is-structured.md)                                    | The training week is structured: hours, slots, long or short days, sports by day and the gap between sessions, read by the coach and warned by the Gate                                                         | Accepted                          |
 | [ADR-153](./ADR-153-the-post-session-question-rides-on-the-session-done-push.md)           | The post-session question rides on the session-done push: one deterministic question, four answer buttons, and « Ajuster le planning » opened when the answer calls for it                                      | Accepted                          |
 | [ADR-154](./ADR-154-the-coach-asks-with-tappable-answers.md)                               | The coach asks with tappable answers: an askQuestions display tool in the chat and optional questions in « Ajuster le planning », asked at most once                                                            | Accepted                          |
+| [ADR-155](./ADR-155-the-coach-keeps-an-inbox.md)                                           | The coach keeps an inbox: the morning proposal, a missed key session and the weekly review written as coach messages in one conversation the athlete can answer, unread counted on the iPhone                   | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
