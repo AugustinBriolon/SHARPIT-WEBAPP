@@ -150,6 +150,7 @@
 | [ADR-155](./ADR-155-the-coach-keeps-an-inbox.md)                                           | The coach keeps an inbox: the morning proposal, a missed key session and the weekly review written as coach messages in one conversation the athlete can answer, unread counted on the iPhone                   | Accepted                          |
 | [ADR-156](./ADR-156-a-coach-answer-outlives-its-connection.md)                             | A coach answer outlives its connection: the turn ends on the athlete's Stop (Redis flag), not on a dropped network; the app reads the saved answer back                                                         | Accepted                          |
 | [ADR-157](./ADR-157-guided-threshold-tests.md)                                             | Guided threshold tests: fixed FTP, run-threshold and CSS protocols marked by `PlannedSession.thresholdTest`, owed when a threshold is only estimated, their result applied by the athlete                       | Accepted                          |
+| [ADR-158](./ADR-158-strength-effort-words-and-muscle-freshness-override.md)                | Strength effort in five words stored as RPE, the athlete's 48 h word on a muscle's freshness (Redis), and tired muscles spared by the plan                                                                      | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
