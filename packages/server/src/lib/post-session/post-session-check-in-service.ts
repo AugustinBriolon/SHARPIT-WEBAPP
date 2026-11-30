@@ -1,0 +1,234 @@
+import type { SessionIntensity } from '@prisma/client';
+import { addTrainingDays, computeTrainingDayId } from '@sharpit/core/training/training-day';
+import {
+  choosePostSessionCheckIn,
+  feelingAnswerValue,
+  painAnswerSeverity,
+  postSessionAdaptFocus,
+  type PostSessionAnswers,
+  type PostSessionCheckIn,
+} from '@sharpit/app/lib/post-session/post-session-check-in';
+import { prisma } from '@sharpit/db/client';
+import { syncManualActivityObservations } from '@sharpit/server/lib/observation/manual-observation-sync';
+import { onWellnessSubmitted } from '@sharpit/server/lib/athlete-state/orchestrator';
+import { recordPhysicalCheckin } from '@sharpit/server/lib/physical-health/record-checkin';
+import { sessionName } from '@sharpit/server/lib/push/session-alerts';
+import { updateActivity } from '@sharpit/server/lib/queries';
+import type { AthleteLocale } from '@sharpit/shared/locale';
+
+/**
+ * The post-session check-in, read and written (ADR-153): which question this session is owed,
+ * what the athlete answered, and whether « Ajuster le planning » should open now. The rules are
+ * in `@sharpit/app/lib/post-session/post-session-check-in`; this file only loads and stores.
+ */
+
+/** Above endurance: a session that a sore zone or heavy legs would not absorb. */
+const DEMANDING_INTENSITIES = new Set<SessionIntensity>(['TEMPO', 'THRESHOLD', 'VO2MAX', 'RACE']);
+/** « The next two days »: today's sessions still to do, tomorrow's and the day after's. */
+const LOOKAHEAD_DAYS = 2;
+
+export type PostSessionStatus = {
+  checkIn: PostSessionCheckIn | null;
+  /** What « Ajuster le planning » is opened with, or null when nothing needs adapting. */
+  adaptFocus: string | null;
+};
+
+export type PostSessionAnswer = {
+  activityId: string;
+  kind: 'pain' | 'feeling';
+  noteId?: string;
+  answer: string;
+};
+
+type SessionContext = {
+  activity: { id: string; date: Date; feeling: string | null };
+  name: string;
+};
+
+async function loadSession(
+  athleteId: string,
+  activityId: string,
+  locale: AthleteLocale,
+): Promise<SessionContext | null> {
+  const activity = await prisma.activity.findFirst({
+    where: { id: activityId, athleteId, mergedIntoId: null },
+    select: { id: true, date: true, feeling: true, type: true },
+  });
+  if (!activity) {
+    return null;
+  }
+  const planned = await prisma.plannedSession.findFirst({
+    where: { athleteId, activityId },
+    select: { type: true, intensity: true },
+  });
+  return {
+    activity,
+    name: sessionName(planned ?? { type: activity.type, intensity: null }, locale),
+  };
+}
+
+function loadFollowedNotes(athleteId: string) {
+  return prisma.physicalNote.findMany({
+    where: { athleteId, resolvedAt: null, category: { in: ['PAIN', 'INJURY'] } },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      status: true,
+      severity: true,
+      resolvedAt: true,
+      checkins: { select: { createdAt: true, severity: true }, orderBy: { createdAt: 'asc' } },
+    },
+  });
+}
+
+type FollowedNote = Awaited<ReturnType<typeof loadFollowedNotes>>[number];
+
+/**
+ * The worst zone read since the session started, with its last reading before it. A zone with no
+ * reading before the session has no « before »: it cannot be said to have got worse.
+ */
+export function painSinceSession(
+  notes: readonly FollowedNote[],
+  startedAt: Date,
+): PostSessionAnswers['pain'] {
+  let worst: PostSessionAnswers['pain'] = null;
+  for (const note of notes) {
+    const rated = note.checkins.filter((checkin) => checkin.severity !== null);
+    const after = rated.filter((checkin) => checkin.createdAt >= startedAt).at(-1);
+    if (!after || after.severity === null) {
+      continue;
+    }
+    const before = rated.filter((checkin) => checkin.createdAt < startedAt).at(-1);
+    if (!worst || after.severity > worst.after) {
+      worst = { title: note.title, before: before?.severity ?? null, after: after.severity };
+    }
+  }
+  return worst;
+}
+
+/** A key session, or one above endurance, still to do in the next two days. */
+async function demandingSessionAhead(athleteId: string, today: string): Promise<boolean> {
+  const upcoming = await prisma.plannedSession.findMany({
+    where: {
+      athleteId,
+      activityId: null,
+      completed: false,
+      date: {
+        gte: new Date(`${today}T00:00:00.000Z`),
+        lte: new Date(`${addTrainingDays(today, LOOKAHEAD_DAYS)}T00:00:00.000Z`),
+      },
+    },
+    select: { isKey: true, intensity: true },
+  });
+  return upcoming.some(
+    (session) =>
+      session.isKey || (session.intensity !== null && DEMANDING_INTENSITIES.has(session.intensity)),
+  );
+}
+
+/** The question for the session-done push, or null when nothing is owed. */
+export async function postSessionCheckInFor(
+  athleteId: string,
+  activityId: string,
+  locale: AthleteLocale,
+  now: Date = new Date(),
+): Promise<PostSessionCheckIn | null> {
+  const session = await loadSession(athleteId, activityId, locale);
+  if (!session) {
+    return null;
+  }
+  return choosePostSessionCheckIn({
+    session: {
+      activityId,
+      startedAt: session.activity.date,
+      feeling: session.activity.feeling,
+      name: session.name,
+    },
+    notes: await loadFollowedNotes(athleteId),
+    now,
+    locale,
+  });
+}
+
+/** The question still owed and whether the answers given call for adapting the plan now. */
+export async function postSessionStatus(
+  athleteId: string,
+  activityId: string,
+  locale: AthleteLocale,
+  now: Date = new Date(),
+): Promise<PostSessionStatus | null> {
+  const session = await loadSession(athleteId, activityId, locale);
+  if (!session) {
+    return null;
+  }
+  const notes = await loadFollowedNotes(athleteId);
+  const checkIn = choosePostSessionCheckIn({
+    session: {
+      activityId,
+      startedAt: session.activity.date,
+      feeling: session.activity.feeling,
+      name: session.name,
+    },
+    notes,
+    now,
+    locale,
+  });
+  const answers: PostSessionAnswers = {
+    pain: painSinceSession(notes, session.activity.date),
+    feeling: session.activity.feeling,
+  };
+  const adaptFocus =
+    answers.pain === null && answers.feeling === null
+      ? null
+      : postSessionAdaptFocus({
+          answers,
+          sessionName: session.name,
+          nextDemanding: await demandingSessionAhead(athleteId, computeTrainingDayId(now)),
+          locale,
+        });
+  return { checkIn, adaptFocus };
+}
+
+export class PostSessionAnswerError extends Error {
+  constructor(readonly status: 400 | 404) {
+    super(status === 404 ? 'not found' : 'invalid answer');
+  }
+}
+
+/**
+ * Stores a button's answer where the activity screen stores it — a zone check-in, the session's
+ * feeling — then reads the status back, so both paths react the same way.
+ */
+export async function recordPostSessionAnswer(
+  athleteId: string,
+  input: PostSessionAnswer,
+  locale: AthleteLocale,
+  now: Date = new Date(),
+): Promise<PostSessionStatus> {
+  if (input.kind === 'pain') {
+    const severity = painAnswerSeverity(input.answer);
+    if (severity === null || !input.noteId) {
+      throw new PostSessionAnswerError(400);
+    }
+    if (!(await recordPhysicalCheckin(athleteId, input.noteId, { severity, date: now }))) {
+      throw new PostSessionAnswerError(404);
+    }
+  } else {
+    const feeling = feelingAnswerValue(input.answer);
+    if (feeling === null) {
+      throw new PostSessionAnswerError(400);
+    }
+    const activity = await updateActivity(athleteId, input.activityId, { feeling });
+    if (!activity) {
+      throw new PostSessionAnswerError(404);
+    }
+    await syncManualActivityObservations(activity);
+    await onWellnessSubmitted(athleteId, computeTrainingDayId(new Date(activity.date)));
+  }
+  const status = await postSessionStatus(athleteId, input.activityId, locale, now);
+  if (!status) {
+    throw new PostSessionAnswerError(404);
+  }
+  return status;
+}

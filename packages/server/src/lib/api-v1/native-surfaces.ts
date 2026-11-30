@@ -101,6 +101,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'strength-exercises', methods: ['GET', 'PUT'] },
   { path: 'strength-exercises/progression', methods: ['GET'] },
   { path: 'muscle-freshness', methods: ['GET'] },
+  { path: 'post-session-check-in', methods: ['GET', 'POST'] },
   { path: 'apple-health/link', methods: ['POST'] },
   { path: 'apple-calendar/link', methods: ['POST'] },
   { path: 'calendar/busy', methods: ['POST'] },

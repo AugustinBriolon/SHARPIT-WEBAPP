@@ -22,6 +22,11 @@ vi.mock('@sharpit/server/lib/planned-session/adherence/plan-adherence-service', 
   loadWeekProgress,
 }));
 
+const postSessionCheckInFor = vi.fn().mockResolvedValue(null);
+vi.mock('@sharpit/server/lib/post-session/post-session-check-in-service', () => ({
+  postSessionCheckInFor,
+}));
+
 vi.mock('@sharpit/server/lib/presentation/v1/day-scores', () => ({
   loadV1DayScores: vi.fn(),
 }));
@@ -129,6 +134,34 @@ describe('notifySessionsDone', () => {
         category: 'SESSION_DONE',
       },
       url: activityPath('act-s1'),
+    });
+  });
+
+  it('asks the post-session question under the title, answerable from its buttons', async () => {
+    findMany.mockResolvedValue([linked('s1', '2026-10-01')]);
+    const checkIn = {
+      kind: 'pain',
+      activityId: 'act-s1',
+      noteId: 'n1',
+      noteTitle: 'Genou droit',
+      question: 'Et « Genou droit » après ton vélo endurance ?',
+    };
+    postSessionCheckInFor.mockResolvedValueOnce(checkIn);
+    await notifySessionsDone('a1', ['s1'], '2026-10-01');
+    expect(postSessionCheckInFor).toHaveBeenCalledWith('a1', 'act-s1', 'fr');
+    expect(sendPushToAthlete).toHaveBeenCalledWith('a1', {
+      aps: {
+        alert: {
+          title: 'Séance dans la boîte · 92 % du plan',
+          subtitle: 'Et « Genou droit » après ton vélo endurance ?',
+          body: '3 sur 5 cette semaine. On se retrouve demain pour ton vélo endurance.',
+        },
+        sound: 'default',
+        'thread-id': 'session-done',
+        category: 'SESSION_CHECK_IN_PAIN',
+      },
+      url: activityPath('act-s1'),
+      checkIn,
     });
   });
 

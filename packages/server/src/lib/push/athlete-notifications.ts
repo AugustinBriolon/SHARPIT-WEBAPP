@@ -6,6 +6,7 @@ import { resolveNotificationPrefs } from '@sharpit/server/lib/notifications/noti
 import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
 import { redis } from '@sharpit/server/lib/redis';
 import { loadWeekProgress } from '@sharpit/server/lib/planned-session/adherence/plan-adherence-service';
+import { postSessionCheckInFor } from '@sharpit/server/lib/post-session/post-session-check-in-service';
 import {
   missedSessionAlert,
   missedSessionLabel,
@@ -13,6 +14,12 @@ import {
   type NextPlannedSession,
 } from '@sharpit/server/lib/push/session-alerts';
 import { resolveAthleteLocale, type AthleteLocale } from '@sharpit/shared/locale';
+
+/** The notification categories whose buttons answer the post-session question (iOS registers them). */
+export const SESSION_CHECK_IN_CATEGORY = {
+  pain: 'SESSION_CHECK_IN_PAIN',
+  feeling: 'SESSION_CHECK_IN_FEELING',
+} as const;
 
 /** Where a tap on each push lands in the app. */
 export const WEEKLY_REVIEW_PATH = '/plan/review';
@@ -142,9 +149,18 @@ export async function notifySessionsDone(
     await loadWeekProgress(athleteId, today),
     locale,
   );
+  // The one question owed for this session rides on the push, answerable from the
+  // notification's buttons (ADR-153); without one, the push stays as it was.
+  const checkIn = await postSessionCheckInFor(athleteId, first.activityId, locale);
   const delivery = await sendPushToAthlete(athleteId, {
-    aps: { alert, sound: 'default', 'thread-id': 'session-done', category: 'SESSION_DONE' },
+    aps: {
+      alert: checkIn ? { ...alert, subtitle: checkIn.question } : alert,
+      sound: 'default',
+      'thread-id': 'session-done',
+      category: checkIn ? SESSION_CHECK_IN_CATEGORY[checkIn.kind] : 'SESSION_DONE',
+    },
     url: activityPath(first.activityId),
+    ...(checkIn ? { checkIn } : {}),
   });
   console.info('[push] session done', delivery);
 }

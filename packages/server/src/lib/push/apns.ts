@@ -14,6 +14,8 @@ export type ApnsPayload = {
     /** Absent on a silent push, which only wakes the app. */
     alert?: {
       title: string;
+      /** A second bold line under the title — the post-session question (ADR-153). */
+      subtitle?: string;
       body: string;
     };
     /** 1 wakes the app in the background (a silent push when there is no alert). */
