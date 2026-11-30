@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { coachEndurancePrescriptionSchema } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
+import {
+  coachEndurancePrescriptionSchema,
+  normalizeCoachEndurancePrescription,
+} from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
 import {
   THRESHOLD_TESTS,
   bestWindowMean,
@@ -17,6 +20,24 @@ const NOW = new Date('2026-11-30T10:00:00.000Z');
 describe('the protocols', () => {
   it.each(Object.values(THRESHOLD_TESTS))('$id is a valid structured session', (test) => {
     expect(coachEndurancePrescriptionSchema.safeParse(test.prescription).success).toBe(true);
+  });
+
+  // A target band on the measured effort caps it (seen 2026-11-30: 162–171 W on a 20-minute FTP test).
+  it.each(Object.values(THRESHOLD_TESTS))('$id sets no target on what it measures', (test) => {
+    const stored = normalizeCoachEndurancePrescription({
+      prescription: test.prescription,
+      type: test.sport,
+      intensity: null,
+    });
+    const measured = stored?.blocks
+      .flatMap((block) => (block.kind === 'step' ? [block.step] : block.steps))
+      .filter(
+        (step) => step.notes?.includes('Note ton temps') || step.notes?.startsWith('Le test'),
+      );
+    expect(measured?.length).toBeGreaterThan(0);
+    for (const step of measured ?? []) {
+      expect(step.target).toEqual({ metric: 'none' });
+    }
   });
 
   it('has one per sport and knows its ids', () => {

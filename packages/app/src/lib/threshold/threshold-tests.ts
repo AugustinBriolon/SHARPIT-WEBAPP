@@ -42,7 +42,6 @@ export const THRESHOLD_TESTS: Record<ThresholdTestId, ThresholdTest> = {
             {
               kind: 'interval',
               minutes: 20,
-              effort: 'RACE',
               notes:
                 'Le test : le plus fort possible, régulier du début à la fin. Pas de départ trop rapide.',
             },
@@ -67,7 +66,6 @@ export const THRESHOLD_TESTS: Record<ThresholdTestId, ThresholdTest> = {
             {
               kind: 'interval',
               minutes: 30,
-              effort: 'RACE',
               notes: 'Le test : le plus fort possible sur 30 minutes, régulier, sur terrain plat.',
             },
           ],
@@ -91,16 +89,13 @@ export const THRESHOLD_TESTS: Record<ThresholdTestId, ThresholdTest> = {
             {
               kind: 'interval',
               meters: 400,
-              effort: 'RACE',
               notes: 'À fond, régulier. Note ton temps.',
             },
           ],
         },
         { steps: [{ kind: 'rest', minutes: 5 }] },
         {
-          steps: [
-            { kind: 'interval', meters: 200, effort: 'RACE', notes: 'À fond. Note ton temps.' },
-          ],
+          steps: [{ kind: 'interval', meters: 200, notes: 'À fond. Note ton temps.' }],
         },
         { steps: [{ kind: 'cooldown', meters: 200, effort: 'RECOVERY' }] },
       ],

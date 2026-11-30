@@ -226,7 +226,8 @@ export async function scheduleThresholdTest(
   const test = THRESHOLD_TESTS[testId];
   const { endurancePrescription, description } = resolveEnduranceFieldsForPersist({
     type: test.sport,
-    intensity: 'THRESHOLD',
+    // No session intensity: the measured efforts carry no effort, so they get no target to cap them.
+    intensity: null,
     endurancePrescription: test.prescription,
   });
   return prisma.plannedSession.create({
