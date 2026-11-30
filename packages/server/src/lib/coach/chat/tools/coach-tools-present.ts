@@ -3,6 +3,8 @@ import type { PracticedSportId } from '@sharpit/app/lib/practiced-sports';
 import {
   COACH_CARDS_SCHEMA_VERSION,
   coachFollowUpsSchema,
+  coachQuestionsProblem,
+  coachQuestionsSchema,
   coachWorkoutCardProblem,
   coachWorkoutCardSchemaFor,
   type CoachCardOutput,
@@ -32,6 +34,15 @@ export function buildPresentCoachTools(
           return rejected;
         }
         const problem = coachWorkoutCardProblem(input as CoachWorkoutCard);
+        return problem ? { ok: false, error: problem } : DRAWN;
+      },
+    }),
+    askQuestions: tool({
+      description:
+        "Pose 1 ou 2 questions à réponses en boutons quand il te manque une information pour répondre ou proposer (temps dispo cette semaine, jour pris, comment va une douleur). 2 à 4 réponses courtes par question, écrites à la place de l'athlète. Ta réponse s'arrête là : l'athlète répond en touchant.",
+      inputSchema: coachQuestionsSchema,
+      execute: async (input): Promise<CoachCardOutput> => {
+        const problem = coachQuestionsProblem(input);
         return problem ? { ok: false, error: problem } : DRAWN;
       },
     }),

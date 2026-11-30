@@ -33,7 +33,8 @@ const ASKS_FOR_APPROVAL =
   /(te convient|ça te va|on valide|valides[- ]tu|souhaites[- ]tu|veux[- ]tu|on garde|on reste|est-ce que .{0,80}\?)/i;
 const CLAIMS_A_WRITE =
   /\b(je (mets|ai mis|ai déplacé|ai ajouté|ai créé|ai modifié|ai inversé|ai décalé|viens de)|j'ai (mis|déplacé|ajouté|créé|modifié|inversé|décalé|enregistré))\b|\b(est|sont) (bien )?(enregistrée?s?|créée?s?|déplacée?s?|mise?s? à jour)\b/i;
-const RAW_TOOL_JSON = /"(createPlannedSession|updatePlannedSession|suggestFollowUps)"\s*:/;
+const RAW_TOOL_JSON =
+  /"(createPlannedSession|updatePlannedSession|suggestFollowUps|askQuestions)"\s*:/;
 const INTERNAL_CODES =
   /\b(RECOVER|REPOS|TRAIN_EASY|TRAIN_HARD|TRAIN_MODERATE|PROTECT)\b|`cm[a-z0-9]{20,}`/;
 // Stated as fact, without a source in the context: the phase 0 audit found them in several answers.

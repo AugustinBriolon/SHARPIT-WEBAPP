@@ -59,3 +59,21 @@ describe('suggestFollowUps', () => {
     expect(output).toEqual({ ok: true, schemaVersion: 1 });
   });
 });
+
+describe('askQuestions', () => {
+  it('draws the questions fixture', async () => {
+    const output = await tools.askQuestions.execute!(
+      fixtureInput('questions.json') as never,
+      options,
+    );
+    expect(output).toEqual({ ok: true, schemaVersion: 1 });
+  });
+
+  it('refuses the same answer twice, so the model can fix it', async () => {
+    const output = await tools.askQuestions.execute!(
+      { questions: [{ question: 'Combien de temps ?', choices: ['4 h', '4 h'] }] } as never,
+      options,
+    );
+    expect(output).toMatchObject({ ok: false, error: expect.stringMatching(/double/) });
+  });
+});

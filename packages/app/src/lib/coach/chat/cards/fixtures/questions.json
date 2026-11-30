@@ -1,0 +1,18 @@
+{
+  "type": "tool-askQuestions",
+  "toolCallId": "call-questions-1",
+  "state": "output-available",
+  "input": {
+    "questions": [
+      {
+        "question": "Combien de temps as-tu cette semaine ?",
+        "choices": ["Moins de 4 h", "4 à 6 h", "Plus de 6 h"]
+      },
+      {
+        "question": "Un jour est-il pris ?",
+        "choices": ["Aucun", "Mercredi", "Jeudi", "Le week-end"]
+      }
+    ]
+  },
+  "output": { "ok": true, "schemaVersion": 1 }
+}

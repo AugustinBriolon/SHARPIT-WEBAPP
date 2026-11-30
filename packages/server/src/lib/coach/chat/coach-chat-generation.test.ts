@@ -47,6 +47,9 @@ describe('drewCoachCard', () => {
     expect(
       drewCoachCard({ steps: [stepWith('presentWorkout', { ok: true, schemaVersion: 1 })] }),
     ).toBe(true);
+    expect(
+      drewCoachCard({ steps: [stepWith('askQuestions', { ok: true, schemaVersion: 1 })] }),
+    ).toBe(true);
   });
 
   it('lets the model retry a refused card and goes on after any other tool', () => {

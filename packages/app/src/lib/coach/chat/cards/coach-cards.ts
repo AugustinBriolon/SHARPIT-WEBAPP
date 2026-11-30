@@ -1,7 +1,7 @@
 /**
  * The coach's native cards (ADR-111): what the model hands the app to draw, beside its prose.
  *
- * Each card is the input of a display tool (`presentWorkout`, `suggestFollowUps`): the AI SDK
+ * Each card is the input of a display tool (`presentWorkout`, `suggestFollowUps`, `askQuestions`): the AI SDK
  * validates it against these schemas before the tool runs, so a card that reaches the client is
  * already whole. The tool's output carries `schemaVersion`; the Swift models
  * (`CoachCards.swift`) decode the same shapes, pinned by the fixtures next to this file.
@@ -67,6 +67,46 @@ export const coachFollowUpsSchema = z.object({
     ),
 });
 export type CoachFollowUps = z.infer<typeof coachFollowUpsSchema>;
+
+/**
+ * What the coach needs to know before it can answer or propose, asked with tappable answers
+ * (ADR-154) so the athlete does not have to type their week out. The answers are written in the
+ * athlete's voice; the app sends the ones tapped back as the athlete's message.
+ */
+export const coachQuestionsSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        question: z
+          .string()
+          .trim()
+          .min(4)
+          .max(100)
+          .describe('La question, courte (« Combien de temps as-tu cette semaine ? »).'),
+        choices: z
+          .array(z.string().trim().min(1).max(40))
+          .min(2)
+          .max(4)
+          .describe('2 à 4 réponses courtes, écrites à la place de l’athlète (« Moins de 4 h »).'),
+      }),
+    )
+    .min(1)
+    .max(2),
+});
+export type CoachQuestions = z.infer<typeof coachQuestionsSchema>;
+
+/** Two questions or two answers that read the same would make a tap ambiguous. */
+export function coachQuestionsProblem(card: CoachQuestions): string | null {
+  const key = (text: string) => text.trim().toLocaleLowerCase('fr');
+  const questions = new Set(card.questions.map((item) => key(item.question)));
+  if (questions.size < card.questions.length) {
+    return 'Deux questions identiques : pose-les une fois.';
+  }
+  const repeated = card.questions.find(
+    (item) => new Set(item.choices.map(key)).size < item.choices.length,
+  );
+  return repeated ? `Réponses en double pour « ${repeated.question} ».` : null;
+}
 
 /** What a display tool answers: nothing to read back, only the contract it was drawn with. */
 export type CoachCardOutput =

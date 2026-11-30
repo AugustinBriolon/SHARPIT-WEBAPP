@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   COACH_CARDS_SCHEMA_VERSION,
   coachFollowUpsSchema,
+  coachQuestionsProblem,
+  coachQuestionsSchema,
   coachWorkoutCardProblem,
   coachWorkoutCardSchema,
   type CoachWorkoutCard,
@@ -44,6 +46,25 @@ describe('coach cards contract v1', () => {
       false,
     );
     expect(coachFollowUpsSchema.safeParse({ suggestions: [] }).success).toBe(false);
+  });
+
+  it('accepts the questions fixture: one or two questions, two to four answers each', () => {
+    const parsed = coachQuestionsSchema.safeParse(fixture('questions.json').input);
+    expect(parsed.success).toBe(true);
+    expect(coachQuestionsProblem(parsed.data!)).toBeNull();
+    const one = { question: 'Combien de temps ?', choices: ['Peu', 'Beaucoup'] };
+    expect(coachQuestionsSchema.safeParse({ questions: [one, one, one] }).success).toBe(false);
+    expect(
+      coachQuestionsSchema.safeParse({ questions: [{ ...one, choices: ['Seul'] }] }).success,
+    ).toBe(false);
+  });
+
+  it('names a question or an answer given twice', () => {
+    const one = { question: 'Combien de temps ?', choices: ['Peu', 'Beaucoup'] };
+    expect(coachQuestionsProblem({ questions: [one, { ...one }] })).toMatch(/identiques/);
+    expect(coachQuestionsProblem({ questions: [{ ...one, choices: ['Peu', 'peu'] }] })).toMatch(
+      /double/,
+    );
   });
 
   it('stamps every fixture output with the current schema version', () => {

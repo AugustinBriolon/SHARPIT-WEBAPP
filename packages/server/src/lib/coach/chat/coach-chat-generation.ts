@@ -3,7 +3,11 @@ import { COACH_MAX_OUTPUT_TOKENS, coachGatewayOptions } from '@sharpit/server/li
 import type { CoachRequestScope } from '@sharpit/server/lib/coach/chat/coach-request-scope';
 
 /** The display tools (ADR-111): once one has drawn its card, the answer is complete. */
-const DISPLAY_TOOLS: ReadonlySet<string> = new Set(['presentWorkout', 'suggestFollowUps']);
+const DISPLAY_TOOLS: ReadonlySet<string> = new Set([
+  'presentWorkout',
+  'suggestFollowUps',
+  'askQuestions',
+]);
 
 /**
  * Stops after a step whose display card was drawn. A refused card (`ok: false`) lets the model

@@ -33,7 +33,8 @@ export type CoachToolName =
   | 'upsertCoachMemoryNote'
   | 'archiveCoachMemoryNote'
   | 'presentWorkout'
-  | 'suggestFollowUps';
+  | 'suggestFollowUps'
+  | 'askQuestions';
 
 export type CoachRequestScope = {
   intent: CoachIntent;
@@ -69,6 +70,7 @@ const READ_ONLY_TOOLS: readonly CoachToolName[] = [
   'explainTargetBand',
   'listCoachMemory',
   'suggestFollowUps',
+  'askQuestions',
 ];
 
 const SCOPES: Record<CoachIntent, Omit<CoachRequestScope, 'intent'>> = {
