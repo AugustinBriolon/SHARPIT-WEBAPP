@@ -99,7 +99,6 @@ async function autoLinkAndCollectSessionIds(
     const { autoLinkActivities } =
       await import('@sharpit/server/lib/planned-session/linking/session-linking');
     const result = await autoLinkActivities(athleteId, activityIds);
-    await announceSessionsDone(athleteId, result.sessionIds);
     return result.sessionIds;
   } catch (error) {
     console.error('[athlete-state/auto-link]', error);
@@ -107,24 +106,29 @@ async function autoLinkAndCollectSessionIds(
   }
 }
 
-/** « Séance dans la boîte » for the sessions a sync just counted. Never throws. */
-async function announceSessionsDone(athleteId: string, sessionIds: string[]): Promise<void> {
-  if (sessionIds.length === 0) {
-    return;
-  }
-  const { notifySessionsDone } = await import('@sharpit/server/lib/push/athlete-notifications');
-  await notifySessionsDone(athleteId, sessionIds).catch((error) =>
-    console.error('[athlete-state/session-done-push]', athleteId, error),
-  );
-}
-
-/** « Cible du jour atteinte » after strain may have moved (activity sync). Never throws. */
-async function announceTargetStrain(athleteId: string, trainingDayId: string): Promise<void> {
-  const { notifyTargetStrainReached } =
+/**
+ * What a sync brought, said once the day is recomputed: « Séance dans la boîte » for the sessions
+ * it counted — carrying the day's target when it reached it too — then « Cible du jour atteinte »
+ * alone when no session said it. Never throws.
+ */
+async function announceAfterSync(
+  athleteId: string,
+  sessionIds: string[],
+  trainingDayId: string,
+  options: { targetStrain: boolean },
+): Promise<void> {
+  const { notifySessionsDone, notifyTargetStrainReached } =
     await import('@sharpit/server/lib/push/athlete-notifications');
-  await notifyTargetStrainReached(athleteId, trainingDayId).catch((error) =>
-    console.error('[athlete-state/target-strain-push]', athleteId, error),
-  );
+  if (sessionIds.length > 0) {
+    await notifySessionsDone(athleteId, sessionIds).catch((error) =>
+      console.error('[athlete-state/session-done-push]', athleteId, error),
+    );
+  }
+  if (options.targetStrain) {
+    await notifyTargetStrainReached(athleteId, trainingDayId).catch((error) =>
+      console.error('[athlete-state/target-strain-push]', athleteId, error),
+    );
+  }
 }
 
 /**
@@ -193,9 +197,9 @@ async function refreshAthleteStateInPlace(
   );
 
   const plannedSessionIdsToAnalyze = await autoLinkAndCollectSessionIds(athleteId, activityIds);
-  if (activityIds.length > 0) {
-    await announceTargetStrain(athleteId, trainingDayId);
-  }
+  await announceAfterSync(athleteId, plannedSessionIdsToAnalyze, trainingDayId, {
+    targetStrain: activityIds.length > 0,
+  });
   scheduleBackgroundTasks({
     athleteId,
     activityIds,
@@ -243,9 +247,9 @@ async function onProviderSyncCompletedInPlace(
     dayId,
     todayState,
   );
-  if (activityIds.length > 0) {
-    await announceTargetStrain(athleteId, dayId);
-  }
+  await announceAfterSync(athleteId, plannedSessionIdsToAnalyze, dayId, {
+    targetStrain: activityIds.length > 0,
+  });
   scheduleBackgroundTasks({
     athleteId,
     activityIds,
@@ -311,6 +315,9 @@ export async function handleAthleteStateEvent(event: AthleteStateEvent): Promise
         ]);
         const todayState = await runFastInference(athleteId, event.trainingDayId);
         await regenerateAthleteSnapshotAfterInference(athleteId, event.trainingDayId, todayState);
+        await announceAfterSync(athleteId, plannedSessionIdsToAnalyze, event.trainingDayId, {
+          targetStrain: false,
+        });
         scheduleBackgroundTasks({
           athleteId,
           activityIds: [...event.activityIds],

@@ -6,6 +6,9 @@ const findFirst = vi.fn();
 const count = vi.fn();
 const keyCount = vi.fn().mockResolvedValue(0);
 const set = vi.fn();
+const del = vi.fn().mockResolvedValue(1);
+const rpush = vi.fn().mockResolvedValue(1);
+const expire = vi.fn().mockResolvedValue(1);
 const sendPushToAthlete = vi.fn().mockResolvedValue({ sent: 1, failed: 0, deactivated: 0 });
 
 vi.mock('@sharpit/db/client', () => ({
@@ -15,7 +18,11 @@ vi.mock('@sharpit/db/client', () => ({
     activity: { count },
   },
 }));
-vi.mock('@sharpit/server/lib/redis', () => ({ redis: { set } }));
+vi.mock('@sharpit/server/lib/redis', () => ({ redis: { set, del, rpush, expire } }));
+vi.mock('@sharpit/server/lib/athlete-time-zone', async (original) => ({
+  ...(await original<typeof import('@sharpit/server/lib/athlete-time-zone')>()),
+  athleteTimeZone: vi.fn().mockResolvedValue('Europe/Paris'),
+}));
 vi.mock('@sharpit/server/lib/push/athlete-push', () => ({ sendPushToAthlete }));
 const loadWeekProgress = vi.fn().mockResolvedValue({ done: 3, planned: 5 });
 vi.mock('@sharpit/server/lib/planned-session/adherence/plan-adherence-service', () => ({
@@ -30,8 +37,15 @@ vi.mock('@sharpit/server/lib/post-session/post-session-check-in-service', () => 
 }));
 
 vi.mock('@sharpit/server/lib/presentation/v1/day-scores', () => ({
-  loadV1DayScores: vi.fn(),
+  loadV1DayScores: vi.fn().mockResolvedValue(null),
 }));
+
+/** Midday in Paris: outside quiet hours. */
+const DAYTIME = new Date('2026-10-01T10:00:00Z');
+/** 23:00 in Paris: inside quiet hours. */
+const NIGHT = new Date('2026-10-01T21:00:00Z');
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(DAYTIME);
 
 const {
   activityPath,
@@ -44,7 +58,9 @@ const {
   reconnectAlert,
   reconnectableSources,
   SOURCES_PATH,
+  targetStrainAlert,
   WEEKLY_REVIEW_PATH,
+  weeklyReviewAlert,
 } = await import('./athlete-notifications');
 const { loadV1DayScores } = await import('@sharpit/server/lib/presentation/v1/day-scores');
 
@@ -66,6 +82,15 @@ describe('athlete notifications', () => {
     expect(reconnectAlert(['Garmin']).title).toBe('Garmin s’est déconnecté');
     expect(reconnectAlert(['Garmin', 'Strava', 'Withings']).title).toBe(
       'Garmin, Strava et Withings se sont déconnectés',
+    );
+  });
+
+  it('tells what stopped and how to fix it', () => {
+    expect(reconnectAlert(['Garmin']).body).toBe(
+      'Tes données ne m’arrivent plus. Touche pour le reconnecter.',
+    );
+    expect(reconnectAlert(['Garmin', 'Strava'], 'en').body).toBe(
+      'Your data no longer reaches me. Tap to reconnect them.',
     );
   });
 
@@ -104,6 +129,40 @@ describe('athlete notifications', () => {
       text: expect.stringContaining('Ta semaine en revue est prête'),
       action: { label: 'Voir le bilan', url: WEEKLY_REVIEW_PATH },
     });
+    expect(sendPushToAthlete.mock.calls[0][1].aps.alert).toEqual({
+      title: 'Ton bilan de la semaine est prêt',
+      body: '3 séances sur 5 faites. Ce qui a marché, ce qui a coincé, et la suite.',
+    });
+  });
+
+  it('words the weekly review with the week’s count when a plan held it', () => {
+    expect(weeklyReviewAlert(null).body).toBe('Ce qui a marché, ce qui a coincé, et la suite.');
+    expect(weeklyReviewAlert({ done: 1, planned: 3 }, 'en')).toEqual({
+      title: 'Your weekly review is ready',
+      body: '1 of 3 sessions done. What worked, what didn’t, and what’s next.',
+    });
+  });
+
+  it('holds a push during quiet hours instead of waking the athlete', async () => {
+    vi.setSystemTime(NIGHT);
+    try {
+      await notifySourcesToReconnect('a1', ['Garmin']);
+    } finally {
+      vi.setSystemTime(DAYTIME);
+    }
+    expect(sendPushToAthlete).not.toHaveBeenCalled();
+    expect(rpush).toHaveBeenCalledWith(
+      'push:deferred:a1',
+      expect.objectContaining({ url: SOURCES_PATH }),
+    );
+    // Held is not lost: the claim stays.
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('frees the claim when no device received the push, so the next sync tries again', async () => {
+    sendPushToAthlete.mockResolvedValueOnce({ sent: 0, failed: 1, deactivated: 0 });
+    await notifySourcesToReconnect('a1', ['Garmin']);
+    expect(del).toHaveBeenCalledWith('push:reconnect:a1:Garmin');
   });
 });
 
@@ -135,7 +194,7 @@ describe('notifySessionsDone', () => {
       aps: {
         alert: {
           title: 'Séance dans la boîte · 92 % du plan',
-          body: '3 sur 5 cette semaine. On se retrouve demain pour ton vélo endurance.',
+          body: '3 sur 5 cette semaine. Demain : ton vélo endurance.',
         },
         sound: 'default',
         'thread-id': 'session-done',
@@ -143,6 +202,37 @@ describe('notifySessionsDone', () => {
       },
       url: activityPath('act-s1'),
     });
+  });
+
+  it('carries the day’s target reached by the same sync, so it is one push', async () => {
+    findMany.mockResolvedValue([linked('s1', '2026-10-01')]);
+    const reached = {
+      stress: null,
+      energyBank: null,
+      targetBand: {
+        algorithmVersion: 'target-strain-v1',
+        low: 6,
+        high: 11,
+        status: 'within' as const,
+      },
+      strainPerformance: null,
+    };
+    vi.mocked(loadV1DayScores).mockResolvedValueOnce(reached);
+    await notifySessionsDone('a1', ['s1'], '2026-10-01');
+    expect(sendPushToAthlete.mock.calls[0][1].aps.alert.body).toBe(
+      'Cible d’effort du jour atteinte. Demain : ton vélo endurance.',
+    );
+    expect(set).toHaveBeenCalledWith(
+      'push:target-strain:a1:2026-10-01',
+      1,
+      expect.objectContaining({ nx: true }),
+    );
+    // The target's own push then finds its day claimed.
+    set.mockResolvedValue(null);
+    sendPushToAthlete.mockClear();
+    vi.mocked(loadV1DayScores).mockResolvedValueOnce(reached);
+    await notifyTargetStrainReached('a1', '2026-10-01');
+    expect(sendPushToAthlete).not.toHaveBeenCalled();
   });
 
   it('asks the post-session question under the title, answerable from its buttons', async () => {
@@ -162,7 +252,7 @@ describe('notifySessionsDone', () => {
         alert: {
           title: 'Séance dans la boîte · 92 % du plan',
           subtitle: 'Et « Genou droit » après ton vélo endurance ?',
-          body: '3 sur 5 cette semaine. On se retrouve demain pour ton vélo endurance.',
+          body: '3 sur 5 cette semaine. Demain : ton vélo endurance.',
         },
         sound: 'default',
         'thread-id': 'session-done',
@@ -312,9 +402,21 @@ describe('notifyTargetStrainReached', () => {
         trainingDayId: '2026-10-12',
         aps: expect.objectContaining({
           category: 'TARGET_STRAIN',
-          alert: expect.objectContaining({ title: 'Cible du jour atteinte' }),
+          alert: {
+            title: 'Cible du jour atteinte',
+            body: 'Ton effort est dans ta cible (6–11). Le reste de la journée peut rester calme.',
+          },
         }),
       }),
+    );
+  });
+
+  it('says a target passed, in either language', () => {
+    expect(targetStrainAlert({ status: 'above', low: 6, high: 11 }).body).toBe(
+      'Ton effort dépasse ta cible (6–11). Garde la soirée calme.',
+    );
+    expect(targetStrainAlert({ status: 'within', low: 6, high: 11 }, 'en').title).toBe(
+      'Today’s target reached',
     );
   });
 

@@ -1,4 +1,5 @@
-import { inAthleteLocale } from '@sharpit/server/lib/locale/locale-context';
+import { currentLocale, inAthleteLocale } from '@sharpit/server/lib/locale/locale-context';
+import { intlTag, type AthleteLocale } from '@sharpit/shared/locale';
 import { prisma } from '@sharpit/db/client';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
 import { todayIsoDate } from '@sharpit/app/lib/health/activity-status';
@@ -107,8 +108,9 @@ async function push(athleteId: string, title: string, body: string, url: string)
   }).catch((error) => console.error('[plan-horizon] push', error));
 }
 
-function frenchDay(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', {
+/** « lundi 8 décembre » / « Monday 8 December ». */
+function dayName(day: string, locale: AthleteLocale): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(intlTag(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -116,9 +118,38 @@ function frenchDay(day: string): string {
   });
 }
 
-function sessionsWord(count: number): string {
-  return `${count} séance${count > 1 ? 's' : ''}`;
-}
+/**
+ * The horizon's three pushes, titled apart from « Ta semaine est prête », which answers a week the
+ * athlete asked for.
+ */
+export const PLAN_HORIZON_COPY = {
+  fr: {
+    readyTitle: 'Ta prochaine semaine est prête',
+    ready: (count: number, start: string) =>
+      `${count} séance${count > 1 ? 's' : ''} à partir du ${start}. Garde celles qui te vont.`,
+    remindTitle: 'Ta prochaine semaine t’attend',
+    remind: (start: string) =>
+      `Elle commence ${start}. Sans réponse, je l’ajoute telle quelle demain.`,
+    appliedTitle: 'Ta semaine est dans ton plan',
+    applied: (count: number) =>
+      count > 1
+        ? `J’ai ajouté les ${count} séances proposées. Tu peux encore les ajuster dans Plan.`
+        : 'J’ai ajouté la séance proposée. Tu peux encore l’ajuster dans Plan.',
+  },
+  en: {
+    readyTitle: 'Your next week is ready',
+    ready: (count: number, start: string) =>
+      `${count} session${count > 1 ? 's' : ''} from ${start}. Keep the ones that suit you.`,
+    remindTitle: 'Your next week is waiting',
+    remind: (start: string) =>
+      `It starts ${start}. If you don’t answer, I’ll add it as is tomorrow.`,
+    appliedTitle: 'Your week is in your plan',
+    applied: (count: number) =>
+      count > 1
+        ? `I added the ${count} sessions I suggested. You can still adjust them in Plan.`
+        : 'I added the session I suggested. You can still adjust it in Plan.',
+  },
+} as const;
 
 async function generateWeek(athleteId: string, startDate: string): Promise<void> {
   const macro = await macroWeekFor(athleteId, startDate);
@@ -135,10 +166,12 @@ async function generateWeek(athleteId: string, startDate: string): Promise<void>
   try {
     const plan = await generatePlan(athleteId, prepared, { onPartial: () => {} }, 'autoplan');
     await updatePlanJob(athleteId, job.id, { status: 'ready', plan, drafts: plan.sessions });
+    const locale = currentLocale();
+    const copy = PLAN_HORIZON_COPY[locale];
     await push(
       athleteId,
-      'Ta semaine est prête',
-      `Ton plan arrive au bout : j’ai préparé ${sessionsWord(plan.sessions.length)} à partir de ${frenchDay(startDate)}. Garde celles qui te vont.`,
+      copy.readyTitle,
+      copy.ready(plan.sessions.length, dayName(startDate, locale)),
       GENERATOR_PATH,
     );
   } catch (error) {
@@ -160,20 +193,18 @@ async function applyWeek(athleteId: string, state: PlanHorizonState, job: PlanJo
     return;
   }
   await writeState(athleteId, { ...state, appliedAt: new Date().toISOString() });
-  await push(
-    athleteId,
-    'Ta semaine est dans ton plan',
-    `J’ai ajouté les ${sessionsWord(inserted.ids.length)} de la semaine telles que je les avais proposées. Tu peux les ajuster dans Plan.`,
-    PLAN_PATH,
-  );
+  const copy = PLAN_HORIZON_COPY[currentLocale()];
+  await push(athleteId, copy.appliedTitle, copy.applied(inserted.ids.length), PLAN_PATH);
 }
 
 async function remind(athleteId: string, state: PlanHorizonState): Promise<void> {
   await writeState(athleteId, { ...state, remindedAt: new Date().toISOString() });
+  const locale = currentLocale();
+  const copy = PLAN_HORIZON_COPY[locale];
   await push(
     athleteId,
-    'Ta semaine t’attend',
-    `Elle commence ${frenchDay(state.startDate)}. Garde les séances qui te vont, sinon je l’ajoute telle quelle demain.`,
+    copy.remindTitle,
+    copy.remind(dayName(state.startDate, locale)),
     GENERATOR_PATH,
   );
 }

@@ -8,7 +8,12 @@ import { trainingDayIdNow } from '@sharpit/server/lib/athlete-state/freshness-se
 import { refreshAthleteState } from '@sharpit/server/lib/athlete-state/orchestrator';
 import { getLatestAthleteSnapshot } from '@sharpit/server/infrastructure/athlete-state/snapshot-repository';
 import { prisma } from '@sharpit/db/client';
-import { wantsMorningVerdict } from '@sharpit/server/lib/notifications/notification-prefs';
+import {
+  resolveNotificationPrefs,
+  wantsMorningVerdict,
+} from '@sharpit/server/lib/notifications/notification-prefs';
+import { minuteOfClock } from '@sharpit/server/lib/athlete-time-zone';
+import { athleteClock, flushDeferredPushes } from '@sharpit/server/lib/push/quiet-hours';
 import type { ApnsPayload } from '@sharpit/server/lib/push/apns';
 import type { OverallVerdict } from '@sharpit/app/lib/today/dashboard/today-mapping';
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
@@ -38,7 +43,12 @@ export type MorningPushAthleteResult = {
   failed: number;
   deactivated: number;
   skippedReason?:
-    'DEACTIVATED' | 'OPTED_OUT' | 'NO_DEVICE_TOKENS' | 'ALREADY_SENT_TODAY' | 'NO_SNAPSHOT';
+    | 'DEACTIVATED'
+    | 'OPTED_OUT'
+    | 'NO_DEVICE_TOKENS'
+    | 'ALREADY_SENT_TODAY'
+    | 'NO_SNAPSHOT'
+    | 'BEFORE_MORNING_TIME';
   verdict?: OverallVerdict | null;
 };
 
@@ -72,10 +82,11 @@ export function buildMorningPushPayload(
     snapshot.decision?.overallVerdict ??
     null) as OverallVerdict | null;
 
-  let title = 'Verdict du jour';
+  let title = MORNING_PUSH_TITLE;
   let instruction: string | null = null;
   if (verdict && verdict in VERDICT_TAG) {
-    title = VERDICT_TAG[verdict as VerdictStateCode];
+    // « · » keeps the pieces apart, so the English copy translates each one.
+    title = `${MORNING_PUSH_TITLE} · ${VERDICT_TAG[verdict as VerdictStateCode]}`;
     instruction = VERDICT_INSTRUCTION[verdict as VerdictStateCode];
   }
 
@@ -85,7 +96,7 @@ export function buildMorningPushPayload(
     morningProposalLine(proposal) ||
     instruction ||
     snapshot.insufficientDataMessage ||
-    'La lecture du jour attend dans SharpIt.';
+    MORNING_READING_WAITING;
 
   // Cap length cleanly for lock screen presentation
   const body = rawBody.length > 140 ? `${rawBody.slice(0, 137).trim()}…` : rawBody;
@@ -105,12 +116,29 @@ export function buildMorningPushPayload(
   };
 }
 
+const MORNING_PUSH_TITLE = 'Verdict du jour';
+const MORNING_READING_WAITING = 'Ta lecture du jour est prête. Touche pour la voir.';
+
 /**
  * Fixed lock-screen body while a morning proposal waits.
  * Never includes changeSummary, durations, scores, HR/HRV, or direction wording.
  */
 export const MORNING_PROPOSAL_PUSH_BODY =
-  "Ton coach propose un ajustement pour ta séance. Ouvre l'app pour le voir.";
+  'J’ai une proposition pour ta séance du jour. Touche pour la voir.';
+
+/** Before 5 a.m. a night still being written could pass for a whole one. */
+const EARLIEST_MORNING_MINUTE = 5 * 60;
+
+/**
+ * The minute of the athlete's day the verdict may go out from: the time they chose
+ * (Paramètres → Notifications), else 5 a.m.
+ */
+export function morningSendMinute(notificationPrefs: unknown): number {
+  return (
+    minuteOfClock(resolveNotificationPrefs(notificationPrefs).morningTime) ??
+    EARLIEST_MORNING_MINUTE
+  );
+}
 
 export function morningProposalLine(
   proposal: MorningRecalibrationPresentation | null,
@@ -154,7 +182,6 @@ export function toApnsPayload(morning: MorningPushPayload): ApnsPayload {
         body: morning.body,
       },
       sound: 'default',
-      badge: 1,
       'thread-id': 'morning-verdict',
       category: 'MORNING_VERDICT',
     },
@@ -180,6 +207,7 @@ function morningPushSkipReason(
   } | null,
   dayId: string,
   force: boolean,
+  localMinute: number,
 ): MorningPushSkipReason | undefined {
   if (!athlete || athlete.deletedAt) {
     return 'DEACTIVATED';
@@ -190,6 +218,9 @@ function morningPushSkipReason(
   }
   if (!force && athlete.lastMorningPushDate === dayId) {
     return 'ALREADY_SENT_TODAY';
+  }
+  if (!force && localMinute < morningSendMinute(athlete.notificationPrefs)) {
+    return 'BEFORE_MORNING_TIME';
   }
   return athlete.deviceTokens.length === 0 ? 'NO_DEVICE_TOKENS' : undefined;
 }
@@ -242,8 +273,9 @@ export async function sendMorningPushForAthlete(
     origin?: string;
   },
 ): Promise<MorningPushAthleteResult> {
-  const dayId = options?.trainingDayId ?? trainingDayIdNow();
   const force = options?.force ?? false;
+  const clock = await athleteClock(athleteId);
+  const dayId = options?.trainingDayId ?? clock.dayId;
 
   const athlete = await prisma.athleteProfile.findUnique({
     where: { id: athleteId },
@@ -259,7 +291,7 @@ export async function sendMorningPushForAthlete(
     },
   });
 
-  const skippedReason = morningPushSkipReason(athlete, dayId, force);
+  const skippedReason = morningPushSkipReason(athlete, dayId, force, clock.minute);
   if (skippedReason || !athlete) {
     return { athleteId, sent: 0, failed: 0, deactivated: 0, skippedReason };
   }
@@ -325,6 +357,9 @@ export async function sendMorningPushForAthlete(
   if (sent === 0 && !force) {
     // Nothing reached a device — free the day so the late cron can try again.
     await releaseMorningPushDayClaim(athleteId, dayId);
+  } else if (sent > 0 && !force) {
+    // The morning is the next slot for what quiet hours held overnight.
+    await flushDeferredPushes(athleteId);
   } else if (sent > 0 && force) {
     // Test pushes still stamp the day so the real morning slot stays quiet after a manual send.
     try {
@@ -348,16 +383,17 @@ export async function sendMorningPushForAthlete(
 
 /**
  * Last night reached the server — a sync, an Apple Health upload: today's morning push goes out
- * now rather than at a fixed hour, once a day (`sendMorningPushForAthlete` skips a day already
- * sent). Nothing for a day back-filled later, or before the night's sleep is in.
+ * now, once a day (`sendMorningPushForAthlete` skips a day already sent) and not before the
+ * athlete's chosen time or 5 a.m. on their clock. Nothing for a day back-filled later, or before
+ * the night's sleep is in.
  */
 export async function sendMorningPushOnceNightIsRead(
   athleteId: string,
-  trainingDayId: string = trainingDayIdNow(),
+  day?: string,
 ): Promise<MorningPushAthleteResult | null> {
-  // Before 5 a.m. a night still being written could pass for a whole one (same rule as the
-  // sync on open, `shouldSyncOnOpen`).
-  if (trainingDayId !== trainingDayIdNow() || new Date().getHours() < 5) {
+  const { dayId: today } = await athleteClock(athleteId);
+  const trainingDayId = day ?? today;
+  if (trainingDayId !== today) {
     return null;
   }
   const night = await prisma.dailyHealth.findUnique({
@@ -397,10 +433,11 @@ export async function sendMorningVerdictPushes(options?: {
 
   const concurrency = options?.concurrency ?? DEFAULT_CONCURRENCY;
 
+  // Each athlete's own day: the cron's day only finds who may still be owed one.
   const results = await mapWithConcurrency(athletes, concurrency, (athlete) =>
     inAthleteLocale(athlete.id, () =>
       sendMorningPushForAthlete(athlete.id, {
-        trainingDayId: dayId,
+        trainingDayId: options?.trainingDayId,
         origin: options?.origin,
       }),
     ),

@@ -38,9 +38,39 @@ vi.mock('@sharpit/server/lib/push/athlete-push', () => ({ sendPushToAthlete: vi.
 vi.mock('@sharpit/server/lib/redis', () => ({ redis: null }));
 vi.mock('@sharpit/server/lib/locale/locale-context', () => ({
   inAthleteLocale: (_id: string, run: () => unknown) => run(),
+  currentLocale: () => 'fr',
 }));
 
-const { runPlanHorizonFor } = await import('./plan-horizon');
+const { PLAN_HORIZON_COPY, runPlanHorizonFor } = await import('./plan-horizon');
+const { weekReadyAlert } = await import('@sharpit/server/handlers/coach/plan/jobs/handler');
+
+describe('plan horizon pushes', () => {
+  it('titles the week written on its own apart from the week the athlete asked for', () => {
+    expect(PLAN_HORIZON_COPY.fr.readyTitle).toBe('Ta prochaine semaine est prête');
+    expect(PLAN_HORIZON_COPY.fr.readyTitle).not.toBe(weekReadyAlert(5).title);
+    expect(PLAN_HORIZON_COPY.en.remindTitle).toBe('Your next week is waiting');
+  });
+
+  it('says how many sessions, from when, and what to do, within two lines', () => {
+    const { fr } = PLAN_HORIZON_COPY;
+    expect(fr.ready(5, 'lundi 8 décembre')).toBe(
+      '5 séances à partir du lundi 8 décembre. Garde celles qui te vont.',
+    );
+    expect(fr.remind('mercredi 30 septembre')).toBe(
+      'Elle commence mercredi 30 septembre. Sans réponse, je l’ajoute telle quelle demain.',
+    );
+    for (const body of [
+      fr.ready(12, 'mercredi 30 septembre'),
+      fr.remind('mercredi 30 septembre'),
+      fr.applied(12),
+    ]) {
+      expect(body.length).toBeLessThanOrEqual(90);
+    }
+    expect(PLAN_HORIZON_COPY.en.applied(1)).toBe(
+      'I added the session I suggested. You can still adjust it in Plan.',
+    );
+  });
+});
 
 describe('runPlanHorizonFor', () => {
   beforeEach(() => {

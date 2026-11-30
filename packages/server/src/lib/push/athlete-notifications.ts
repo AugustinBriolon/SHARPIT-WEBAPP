@@ -1,9 +1,14 @@
-import { addTrainingDays, trainingDayIdForNow } from '@sharpit/core/training/training-day';
+import { addTrainingDays } from '@sharpit/core/training/training-day';
 import { mondayOf } from '@sharpit/app/lib/plan/training-week';
 import { countsAsKey } from '@sharpit/app/lib/planned-session/key-sessions';
 import { prisma } from '@sharpit/db/client';
 import { resolveNotificationPrefs } from '@sharpit/server/lib/notifications/notification-prefs';
 import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
+import {
+  athleteClock,
+  sendWhenAwake,
+  type TimedDelivery,
+} from '@sharpit/server/lib/push/quiet-hours';
 import { redis } from '@sharpit/server/lib/redis';
 import { loadWeekProgress } from '@sharpit/server/lib/planned-session/adherence/plan-adherence-service';
 import { postSessionCheckInFor } from '@sharpit/server/lib/post-session/post-session-check-in-service';
@@ -12,6 +17,7 @@ import {
   missedSessionAlert,
   missedSessionLabel,
   sessionDoneAlert,
+  targetStrainLine,
   type NextPlannedSession,
 } from '@sharpit/server/lib/push/session-alerts';
 import { resolveAthleteLocale, type AthleteLocale } from '@sharpit/shared/locale';
@@ -65,16 +71,44 @@ async function firstTime(key: string, ttlSeconds: number): Promise<boolean> {
   return (await redis.set(key, 1, { nx: true, ex: ttlSeconds })) === 'OK';
 }
 
-const WEEKLY_REVIEW_ALERT: Record<AthleteLocale, { title: string; body: string }> = {
+/**
+ * Frees the claims of a push no device received, so the next sync tries again instead of the
+ * news being lost. A push held for the morning counts as delivered.
+ */
+async function releaseWhenUndelivered(delivery: TimedDelivery, keys: readonly string[]) {
+  if (!redis || delivery.deferred || delivery.sent > 0 || delivery.failed === 0) {
+    return;
+  }
+  await Promise.all(keys.map((key) => redis?.del(key))).catch((error) =>
+    console.error('[push] release claim', error),
+  );
+}
+
+const WEEKLY_REVIEW_WORDS: Record<
+  AthleteLocale,
+  { title: string; body: string; sessions: (done: number, planned: number) => string }
+> = {
   fr: {
-    title: 'Ta semaine en revue est prête',
-    body: 'Le bilan et la suite sont prêts.',
+    title: 'Ton bilan de la semaine est prêt',
+    body: 'Ce qui a marché, ce qui a coincé, et la suite.',
+    sessions: (done, planned) => `${done} séance${done > 1 ? 's' : ''} sur ${planned} faites.`,
   },
   en: {
-    title: 'Your week in review is ready',
-    body: 'The review and what’s next are ready.',
+    title: 'Your weekly review is ready',
+    body: 'What worked, what didn’t, and what’s next.',
+    sessions: (done, planned) => `${done} of ${planned} sessions done.`,
   },
 };
+
+/** « Ton bilan de la semaine est prêt » / « 4 séances sur 5 faites. Ce qui a marché… » */
+export function weeklyReviewAlert(
+  week: { done: number; planned: number } | null,
+  locale: AthleteLocale = 'fr',
+): { title: string; body: string } {
+  const words = WEEKLY_REVIEW_WORDS[locale];
+  const count = week && week.planned > 0 ? `${words.sessions(week.done, week.planned)} ` : '';
+  return { title: words.title, body: `${count}${words.body}` };
+}
 
 /** The same moment kept in the coach's inbox, where the athlete can answer it (ADR-155). */
 const WEEKLY_REVIEW_INBOX: Record<AthleteLocale, { text: string; action: string }> = {
@@ -94,17 +128,15 @@ export async function notifyWeeklyReviewReady(athleteId: string, weekStart: stri
   if (!locale) {
     return;
   }
-  if (
-    !(await firstTime(
-      `push:weekly-review:${athleteId}:${weekStart}`,
-      WEEKLY_REVIEW_ALERT_TTL_SECONDS,
-    ))
-  ) {
+  const key = `push:weekly-review:${athleteId}:${weekStart}`;
+  if (!(await firstTime(key, WEEKLY_REVIEW_ALERT_TTL_SECONDS))) {
     return;
   }
-  const delivery = await sendPushToAthlete(athleteId, {
+  // Read on the week's Sunday: every day of it counts.
+  const week = await loadWeekProgress(athleteId, addTrainingDays(weekStart, 6)).catch(() => null);
+  const delivery = await sendWhenAwake(athleteId, {
     aps: {
-      alert: WEEKLY_REVIEW_ALERT[locale],
+      alert: weeklyReviewAlert(week, locale),
       sound: 'default',
       'thread-id': 'weekly-review',
       category: 'WEEKLY_REVIEW',
@@ -112,6 +144,7 @@ export async function notifyWeeklyReviewReady(athleteId: string, weekStart: stri
     url: WEEKLY_REVIEW_PATH,
   });
   console.info('[push] weekly review', delivery);
+  await releaseWhenUndelivered(delivery, [key]);
   await postToCoachInbox(athleteId, {
     kind: 'weekly',
     key: `weekly:${weekStart}`,
@@ -128,12 +161,13 @@ export async function notifyWeeklyReviewReady(athleteId: string, weekStart: stri
 export async function notifySessionsDone(
   athleteId: string,
   sessionIds: readonly string[],
-  today: string = trainingDayIdForNow(),
+  day?: string,
 ) {
   const locale = sessionIds.length === 0 ? null : await wantedIn(athleteId, 'sessionDone');
   if (!locale) {
     return;
   }
+  const today = day ?? (await athleteClock(athleteId)).dayId;
   const recentDays = new Set([today, addTrainingDays(today, -1)]);
   const linked = await prisma.plannedSession.findMany({
     where: { id: { in: [...sessionIds] }, athleteId, activityId: { not: null } },
@@ -146,17 +180,25 @@ export async function notifySessionsDone(
     },
   });
   const counted: typeof linked = [];
+  const keys: string[] = [];
   for (const session of linked) {
+    const key = `push:session-done:${session.id}`;
     if (
       recentDays.has(dayOf(session.date)) &&
-      (await firstTime(`push:session-done:${session.id}`, SESSION_DONE_ALERT_TTL_SECONDS))
+      (await firstTime(key, SESSION_DONE_ALERT_TTL_SECONDS))
     ) {
       counted.push(session);
+      keys.push(key);
     }
   }
   const [first] = counted;
   if (!first?.activityId) {
     return;
+  }
+  // The day's target reached by the same sync rides on this push rather than a second one.
+  const target = await claimTargetStrain(athleteId, today);
+  if (target) {
+    keys.push(target.key);
   }
   const alert = sessionDoneAlert(
     counted.map((session) => ({
@@ -165,13 +207,16 @@ export async function notifySessionsDone(
     })),
     await nextPlannedSession(athleteId, today),
     today,
-    await loadWeekProgress(athleteId, today),
+    {
+      week: await loadWeekProgress(athleteId, today),
+      target: target ? targetStrainLine(target.status, locale) : null,
+    },
     locale,
   );
   // The one question owed for this session rides on the push, answerable from the
   // notification's buttons (ADR-153); without one, the push stays as it was.
   const checkIn = await postSessionCheckInFor(athleteId, first.activityId, locale);
-  const delivery = await sendPushToAthlete(athleteId, {
+  const delivery = await sendWhenAwake(athleteId, {
     aps: {
       alert: checkIn ? { ...alert, subtitle: checkIn.question } : alert,
       sound: 'default',
@@ -182,6 +227,7 @@ export async function notifySessionsDone(
     ...(checkIn ? { checkIn } : {}),
   });
   console.info('[push] session done', delivery);
+  await releaseWhenUndelivered(delivery, keys);
 }
 
 /**
@@ -190,14 +236,12 @@ export async function notifySessionsDone(
  * trained anyway (another sport, a session the plan did not pair) and about a recovery session,
  * which nothing needs to make up.
  */
-export async function notifyMissedSessions(
-  athleteId: string,
-  today: string = trainingDayIdForNow(),
-) {
+export async function notifyMissedSessions(athleteId: string, trainingDayId?: string) {
   const locale = await wantedIn(athleteId, 'missedSession');
   if (!locale) {
     return;
   }
+  const today = trainingDayId ?? (await athleteClock(athleteId)).dayId;
   const yesterday = addTrainingDays(today, -1);
   const day = {
     gte: new Date(`${yesterday}T00:00:00.000Z`),
@@ -210,16 +254,12 @@ export async function notifyMissedSessions(
   ) {
     return;
   }
-  if (
-    !(await firstTime(
-      `push:missed-session:${athleteId}:${yesterday}`,
-      MISSED_SESSION_ALERT_TTL_SECONDS,
-    ))
-  ) {
+  const key = `push:missed-session:${athleteId}:${yesterday}`;
+  if (!(await firstTime(key, MISSED_SESSION_ALERT_TTL_SECONDS))) {
     return;
   }
   const alert = missedSessionAlert(missed, locale);
-  const delivery = await sendPushToAthlete(athleteId, {
+  const delivery = await sendWhenAwake(athleteId, {
     aps: {
       alert,
       sound: 'default',
@@ -230,6 +270,7 @@ export async function notifyMissedSessions(
     catchUp: { label: missedSessionLabel(missed, locale), day: yesterday },
   });
   console.info('[push] missed session', delivery);
+  await releaseWhenUndelivered(delivery, [key]);
   await postToCoachInbox(athleteId, {
     kind: 'missed',
     key: `missed:${yesterday}`,
@@ -303,15 +344,18 @@ export async function notifySourcesToReconnect(athleteId: string, providers: rea
     return;
   }
   const fresh: string[] = [];
+  const keys: string[] = [];
   for (const provider of reconnectableSources(providers)) {
-    if (await firstTime(`push:reconnect:${athleteId}:${provider}`, RECONNECT_ALERT_TTL_SECONDS)) {
+    const key = `push:reconnect:${athleteId}:${provider}`;
+    if (await firstTime(key, RECONNECT_ALERT_TTL_SECONDS)) {
       fresh.push(provider);
+      keys.push(key);
     }
   }
   if (fresh.length === 0) {
     return;
   }
-  const delivery = await sendPushToAthlete(athleteId, {
+  const delivery = await sendWhenAwake(athleteId, {
     aps: {
       alert: reconnectAlert(fresh, locale),
       sound: 'default',
@@ -321,6 +365,7 @@ export async function notifySourcesToReconnect(athleteId: string, providers: rea
     url: SOURCES_PATH,
   });
   console.info('[push] reconnect', fresh, delivery);
+  await releaseWhenUndelivered(delivery, keys);
 }
 
 /**
@@ -343,29 +388,24 @@ export function reconnectAlert(
   if (locale === 'en') {
     return {
       title: `${names} got disconnected`,
-      body: `Reconnect ${one ? 'it' : 'them'} in Data sources, or your data stops reaching me.`,
+      body: `Your data no longer reaches me. Tap to reconnect ${one ? 'it' : 'them'}.`,
     };
   }
   return {
     title: `${names} ${one ? 's’est déconnecté' : 'se sont déconnectés'}`,
-    body: `Reconnecte-${one ? 'le' : 'les'} dans Sources de données, sinon tes données ne m’arrivent plus.`,
+    body: `Tes données ne m’arrivent plus. Touche pour ${one ? 'le' : 'les'} reconnecter.`,
   };
 }
 
 /**
- * « Cible du jour atteinte » when today’s strain first enters or exceeds the target band
- * (ADR-079). Once per training day. Callers: athlete-state orchestrator after activity sync.
- * API: APNs category TARGET_STRAIN → Today. Pref: notificationPrefs.targetStrain.
+ * Claims today's target-strain push when the strain first enters or passes the target band
+ * (ADR-079), for an athlete who wants it: the band's status and the claimed key, else null.
+ * Claimed only once the band is reached — a day still below would burn the slot.
  */
-export async function notifyTargetStrainReached(
-  athleteId: string,
-  trainingDayId: string = trainingDayIdForNow(),
-) {
-  const locale = await wantedIn(athleteId, 'targetStrain');
-  if (!locale) {
-    return;
+async function claimTargetStrain(athleteId: string, trainingDayId: string) {
+  if (!(await wantedIn(athleteId, 'targetStrain'))) {
+    return null;
   }
-
   const { loadV1DayScores } = await import('@sharpit/server/lib/presentation/v1/day-scores');
   const scores = await loadV1DayScores(athleteId, trainingDayId).catch((error) => {
     console.error('[push] target-strain scores', athleteId, error);
@@ -373,29 +413,58 @@ export async function notifyTargetStrainReached(
   });
   const band = scores?.targetBand;
   if (!band || (band.status !== 'within' && band.status !== 'above')) {
-    return;
+    return null;
   }
-  // Claim only after the band is reached — otherwise a below day would burn the slot.
-  if (
-    !(await firstTime(
-      `push:target-strain:${athleteId}:${trainingDayId}`,
-      TARGET_STRAIN_ALERT_TTL_SECONDS,
-    ))
-  ) {
-    return;
+  const key = `push:target-strain:${athleteId}:${trainingDayId}`;
+  if (!(await firstTime(key, TARGET_STRAIN_ALERT_TTL_SECONDS))) {
+    return null;
   }
+  return { key, status: band.status, low: band.low, high: band.high };
+}
 
+const TARGET_STRAIN_WORDS: Record<
+  AthleteLocale,
+  { title: string; within: (range: string) => string; above: (range: string) => string }
+> = {
+  fr: {
+    title: 'Cible du jour atteinte',
+    within: (range) =>
+      `Ton effort est dans ta cible (${range}). Le reste de la journée peut rester calme.`,
+    above: (range) => `Ton effort dépasse ta cible (${range}). Garde la soirée calme.`,
+  },
+  en: {
+    title: 'Today’s target reached',
+    within: (range) =>
+      `Your effort is within your target (${range}). The rest of the day can stay easy.`,
+    above: (range) => `Your effort is past your target (${range}). Keep the evening easy.`,
+  },
+};
+
+/** « Cible du jour atteinte » / « Ton effort est dans ta cible (10–14). … » */
+export function targetStrainAlert(
+  band: { status: 'within' | 'above'; low: number; high: number },
+  locale: AthleteLocale = 'fr',
+): { title: string; body: string } {
+  const words = TARGET_STRAIN_WORDS[locale];
   const range = `${band.low}–${band.high}`;
-  const statusLine =
-    locale === 'en'
-      ? `${band.status === 'above' ? 'Above' : 'Within'} the band (${range}).`
-      : `${band.status === 'above' ? 'Au-dessus de la bande' : 'Dans la bande'} (${range}).`;
-  const delivery = await sendPushToAthlete(athleteId, {
+  return { title: words.title, body: words[band.status](range) };
+}
+
+/**
+ * « Cible du jour atteinte » when today’s strain first enters or exceeds the target band
+ * (ADR-079), once per training day — unless « Séance dans la boîte » already said it.
+ * Callers: athlete-state orchestrator after activity sync. Pref: notificationPrefs.targetStrain.
+ */
+export async function notifyTargetStrainReached(athleteId: string, day?: string) {
+  const trainingDayId = day ?? (await athleteClock(athleteId)).dayId;
+  const target = await claimTargetStrain(athleteId, trainingDayId);
+  const locale = target ? await wantedIn(athleteId, 'targetStrain') : null;
+  if (!target || !locale) {
+    return;
+  }
+  const delivery = await sendWhenAwake(athleteId, {
     aps: {
-      alert: {
-        title: locale === 'en' ? 'Today’s target reached' : 'Cible du jour atteinte',
-        body: statusLine,
-      },
+      alert: targetStrainAlert(target, locale),
       sound: 'default',
       'thread-id': 'target-strain',
       category: 'TARGET_STRAIN',
@@ -404,6 +473,7 @@ export async function notifyTargetStrainReached(
     trainingDayId,
   });
   console.info('[push] target strain', delivery);
+  await releaseWhenUndelivered(delivery, [target.key]);
 }
 
 /**

@@ -51,6 +51,20 @@ vi.mock('@sharpit/server/infrastructure/athlete-state/snapshot-repository', () =
   getLatestAthleteSnapshot: vi.fn(),
 }));
 
+vi.mock('@sharpit/server/lib/athlete-time-zone', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sharpit/server/lib/athlete-time-zone')>()),
+  athleteTimeZone: vi.fn().mockResolvedValue('Europe/Paris'),
+}));
+
+// 08:00 in Paris unless a test says otherwise: past the default 5 a.m. morning.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-02T06:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('morning-push', () => {
   const dummySnapshot = {
     athleteId: 'ath-1',
@@ -66,7 +80,7 @@ describe('morning-push', () => {
   describe('buildMorningPushPayload', () => {
     it('maps TRAIN_HARD verdict to glossary tag + instruction (never explanation)', () => {
       const payload = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app');
-      expect(payload.title).toBe('Intense');
+      expect(payload.title).toBe('Verdict du jour · Intense');
       expect(payload.body).toBe('Enchaîne la séance prévue avec engagement.');
       expect(payload.body).not.toMatch(/VFC|explanation|récupéré/i);
       expect(payload.url).toBe('https://sharpit.app/coach?discuss=morning-brief&day=2026-09-24');
@@ -100,7 +114,7 @@ describe('morning-push', () => {
       } as unknown as AthleteSnapshot;
 
       const payload = buildMorningPushPayload(recoverSnap, 'https://sharpit.app');
-      expect(payload.title).toBe('Repos');
+      expect(payload.title).toBe('Verdict du jour · Repos');
       expect(payload.body).toBe('Privilégie le repos ou une marche très légère.');
     });
 
@@ -124,9 +138,10 @@ describe('morning-push', () => {
       const morning = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app');
       const apns = toApnsPayload(morning);
 
-      expect(apns.aps.alert?.title).toBe('Intense');
+      expect(apns.aps.alert?.title).toBe('Verdict du jour · Intense');
       expect(apns.aps.sound).toBe('default');
-      expect(apns.aps.badge).toBe(1);
+      // Nothing to clear: the verdict is read, not handled.
+      expect(apns.aps.badge).toBeUndefined();
       expect(apns.aps.category).toBe('MORNING_VERDICT');
       expect(apns.url).toBe('https://sharpit.app/coach?discuss=morning-brief&day=2026-09-24');
       expect(apns.trainingDayId).toBe('2026-09-24');
@@ -395,9 +410,9 @@ describe('morning-push', () => {
 
     it('uses a fixed lock-screen body with no duration or health values', () => {
       const payload = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app', proposal);
-      expect(payload.title).toBe('Intense');
+      expect(payload.title).toBe('Verdict du jour · Intense');
       expect(payload.body).toBe(
-        "Ton coach propose un ajustement pour ta séance. Ouvre l'app pour le voir.",
+        'J’ai une proposition pour ta séance du jour. Touche pour la voir.',
       );
       expect(payload.body).not.toMatch(DIGIT_OR_HEALTH);
       expect(payload.title).not.toMatch(DIGIT_OR_HEALTH);
@@ -412,7 +427,7 @@ describe('morning-push', () => {
       };
       const payload = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app', up);
       expect(payload.body).toBe(
-        "Ton coach propose un ajustement pour ta séance. Ouvre l'app pour le voir.",
+        'J’ai une proposition pour ta séance du jour. Touche pour la voir.',
       );
       expect(payload.body).not.toMatch(DIGIT_OR_HEALTH);
       expect(payload.title).not.toMatch(/\d/);
@@ -427,18 +442,43 @@ describe('morning-push', () => {
   describe('sendMorningPushOnceNightIsRead', () => {
     beforeEach(() => {
       vi.clearAllMocks();
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-10-02T08:00:00'));
     });
 
-    afterEach(() => {
-      vi.useRealTimers();
+    const athleteWith = (notificationPrefs: object | null) => ({
+      id: 'ath-1',
+      deletedAt: null,
+      lastMorningPushDate: null,
+      notificationPrefs,
+      deviceTokens: [{ id: 't1', token: 'x', bundleId: 'b', environment: 'production' }],
     });
 
     it('waits for the morning: a night still being written is not a night', async () => {
-      vi.setSystemTime(new Date('2026-10-02T03:00:00'));
+      vi.setSystemTime(new Date('2026-10-02T01:00:00Z')); // 03:00 in Paris
       vi.mocked(prisma.dailyHealth.findUnique).mockResolvedValue({ sleepMinutes: 200 } as never);
-      expect(await sendMorningPushOnceNightIsRead('ath-1')).toBeNull();
+      vi.mocked(prisma.athleteProfile.findUnique).mockResolvedValue(athleteWith(null) as never);
+      const result = await sendMorningPushOnceNightIsRead('ath-1');
+      expect(result?.skippedReason).toBe('BEFORE_MORNING_TIME');
+      expect(prisma.athleteProfile.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('waits for the time the athlete chose, on their own clock', async () => {
+      vi.mocked(prisma.dailyHealth.findUnique).mockResolvedValue({ sleepMinutes: 420 } as never);
+      vi.mocked(prisma.athleteProfile.findUnique).mockResolvedValue(
+        athleteWith({ version: 1, morningTime: '08:30' }) as never,
+      );
+      // 08:00 in Paris: half an hour early.
+      expect((await sendMorningPushOnceNightIsRead('ath-1'))?.skippedReason).toBe(
+        'BEFORE_MORNING_TIME',
+      );
+      expect(prisma.athleteProfile.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('reads the day on the athlete’s clock, not the server’s', async () => {
+      const { athleteTimeZone } = await import('@sharpit/server/lib/athlete-time-zone');
+      vi.mocked(athleteTimeZone).mockResolvedValueOnce('America/New_York');
+      vi.setSystemTime(new Date('2026-10-02T03:00:00Z'));
+      // 03:00 UTC is still the 1st in New York: the 2nd is a day not yet begun there.
+      expect(await sendMorningPushOnceNightIsRead('ath-1', '2026-10-02')).toBeNull();
       expect(prisma.dailyHealth.findUnique).not.toHaveBeenCalled();
     });
 

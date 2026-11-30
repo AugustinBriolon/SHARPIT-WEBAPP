@@ -5,8 +5,9 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
+import { DEFAULT_TRAINING_DAY_TIMEZONE } from '@sharpit/core/training/training-day';
 
-export const DEFAULT_ATHLETE_TIME_ZONE = 'Europe/Paris';
+export const DEFAULT_ATHLETE_TIME_ZONE = DEFAULT_TRAINING_DAY_TIMEZONE;
 
 export async function athleteTimeZone(
   athleteId: string,

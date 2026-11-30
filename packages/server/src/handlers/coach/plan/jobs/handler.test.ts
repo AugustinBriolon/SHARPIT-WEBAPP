@@ -50,6 +50,23 @@ vi.mock('@sharpit/server/lib/coach/plan/plan-jobs', () => ({
   getLatestPlanJob: vi.fn(async () => ({ id: 'job-1', status: 'running' })),
 }));
 
+const prefs = vi.hoisted(() => ({ value: null as object | null }));
+vi.mock('@sharpit/db/client', () => ({
+  prisma: {
+    athleteProfile: {
+      findUnique: vi.fn(async () => ({ notificationPrefs: prefs.value, deletedAt: null })),
+    },
+  },
+}));
+
+const claims = vi.hoisted(() => new Set<string>());
+vi.mock('@sharpit/server/lib/redis', () => ({
+  redis: {
+    set: vi.fn(async (key: string) => (claims.has(key) ? null : (claims.add(key), 'OK'))),
+    del: vi.fn(async (key: string) => claims.delete(key)),
+  },
+}));
+
 vi.mock('@sharpit/server/lib/push/athlete-push', () => ({
   sendPushToAthlete: vi.fn(async (_athleteId: string, payload: unknown) => {
     state.pushes.push(payload);
@@ -65,6 +82,8 @@ describe('background plan generation', () => {
     state.afterCallbacks = [];
     state.updates = [];
     state.pushes = [];
+    prefs.value = null;
+    claims.clear();
   });
 
   it('answers at once, then stores the week and tells the athlete it is ready', async () => {
@@ -79,8 +98,25 @@ describe('background plan generation', () => {
     expect(state.updates.at(-1)).toMatchObject({ status: 'ready' });
     expect(state.pushes[0]).toMatchObject({
       url: '/plan/generator',
-      aps: { alert: { title: 'Ta semaine est prête' } },
+      aps: {
+        alert: {
+          title: 'Ta semaine est prête',
+          body: '2 séances t’attendent. Garde celles qui te vont, puis ajoute-les.',
+        },
+      },
     });
+  });
+
+  it('says a week is ready once, and not to an athlete who switched plan pushes off', async () => {
+    const { tellAthleteTheWeekIsReady } = await import('./handler');
+    const plan = { sessions: [{ title: 'Footing' }] } as never;
+    await tellAthleteTheWeekIsReady('athlete-1', 'job-2', plan);
+    await tellAthleteTheWeekIsReady('athlete-1', 'job-2', plan);
+    expect(state.pushes).toHaveLength(1);
+
+    prefs.value = { version: 1, sessionReminder: false };
+    await tellAthleteTheWeekIsReady('athlete-1', 'job-3', plan);
+    expect(state.pushes).toHaveLength(1);
   });
 
   it('stores why a generation failed, and sends no push', async () => {

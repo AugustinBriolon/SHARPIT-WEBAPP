@@ -21,7 +21,11 @@ import {
   getStravaAccount,
   syncStravaActivities,
 } from '@sharpit/server/lib/integrations/strava/strava-sync';
-import { generateAndStoreWeeklyReview, isSunday } from '@sharpit/server/lib/coach/weekly-review';
+import { generateAndStoreWeeklyReview } from '@sharpit/server/lib/coach/weekly-review';
+import {
+  DEFAULT_ATHLETE_TIME_ZONE,
+  localDayAndMinute,
+} from '@sharpit/server/lib/athlete-time-zone';
 import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { notifyWeeklyReviewReady } from '@sharpit/server/lib/push/athlete-notifications';
 import { isCoachConfigured } from '@sharpit/server/lib/ai';
@@ -286,22 +290,36 @@ export async function refreshAthleteBriefing(athleteId: string, result: AthleteS
 }
 
 /**
- * Sunday's last sync, once the week is done: the three Sunday runs used to write it three
- * times, the first before the day's session.
+ * Sunday's last sync, once the week is done — Sunday evening on the athlete's clock: the three
+ * Sunday runs used to write it three times, the first before the day's session.
  */
-export function isWeeklyReviewSlot(now: Date = new Date()): boolean {
-  return isSunday(now) && now.getUTCHours() >= WEEKLY_REVIEW_UTC_HOUR;
+export function isWeeklyReviewSlot(
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_ATHLETE_TIME_ZONE,
+): boolean {
+  const { dayId, minute } = localDayAndMinute(now, timeZone);
+  const sunday = new Date(`${dayId}T12:00:00.000Z`).getUTCDay() === 0;
+  return sunday && minute >= WEEKLY_REVIEW_LOCAL_MINUTE;
 }
 
-const WEEKLY_REVIEW_UTC_HOUR = 18;
+const WEEKLY_REVIEW_LOCAL_MINUTE = 18 * 60;
 
-export async function generateWeeklyReviewIfSunday(athleteId: string, result: AthleteSyncResult) {
+export async function generateWeeklyReviewIfSunday(
+  athleteId: string,
+  result: AthleteSyncResult,
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_ATHLETE_TIME_ZONE,
+) {
   // The review is SharpIt Pro: written for an athlete who cannot read it, it was cost only.
-  if (!isCoachConfigured() || !isWeeklyReviewSlot() || !(await isProAthlete(athleteId))) {
+  if (
+    !isCoachConfigured() ||
+    !isWeeklyReviewSlot(now, timeZone) ||
+    !(await isProAthlete(athleteId))
+  ) {
     return;
   }
   try {
-    const review = await generateAndStoreWeeklyReview(athleteId, new Date(), { current: true });
+    const review = await generateAndStoreWeeklyReview(athleteId, now, { current: true });
     result.weeklyReview = true;
     await notifyWeeklyReviewReady(athleteId, review.weekStart.toISOString().slice(0, 10));
   } catch (error) {

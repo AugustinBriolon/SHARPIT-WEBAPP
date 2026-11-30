@@ -6,6 +6,7 @@ import {
   relativeDay,
   sessionDoneAlert,
   sessionName,
+  targetStrainLine,
 } from '@sharpit/server/lib/push/session-alerts';
 
 const today = '2026-10-01'; // a Thursday
@@ -20,7 +21,7 @@ describe('session done alert', () => {
       ),
     ).toEqual({
       title: 'Séance dans la boîte · 92 % du plan',
-      body: 'On se retrouve demain pour ton vélo endurance.',
+      body: 'Demain : ton vélo endurance.',
     });
   });
 
@@ -34,30 +35,52 @@ describe('session done alert', () => {
       today,
     );
     expect(alert.title).toBe('2 séances dans la boîte · 95 % du plan');
-    expect(alert.body).toBe('Rien d’autre de prévu pour l’instant : profite.');
+    expect(alert.body).toBe('Rien d’autre de prévu : profite de ta récup.');
   });
 
   it('has a word for a session well short of the plan or well beyond it', () => {
     const next = { type: 'RUN', intensity: 'THRESHOLD', day: today } as const;
     expect(sessionDoneAlert([{ plannedMin: 60, doneSec: 30 * 60 }], next, today).body).toBe(
-      'Pas tout le plan, mais c’est fait. On se retrouve plus tard pour ta course seuil.',
+      'Pas tout le plan, mais c’est fait. Plus tard aujourd’hui : ta course seuil.',
     );
     expect(sessionDoneAlert([{ plannedMin: 60, doneSec: 90 * 60 }], null, today).body).toMatch(
-      /^Plus que prévu : pense à bien récupérer\./,
+      /^Plus que prévu : récupère bien\./,
     );
   });
 
   it('says where the week stands once it holds more than one session', () => {
     const done = [{ plannedMin: 50, doneSec: 50 * 60 }];
-    expect(sessionDoneAlert(done, null, today, { done: 3, planned: 5 }).body).toBe(
-      '3 sur 5 cette semaine. Rien d’autre de prévu pour l’instant : profite.',
+    expect(sessionDoneAlert(done, null, today, { week: { done: 3, planned: 5 } }).body).toBe(
+      '3 sur 5 cette semaine. Rien d’autre de prévu : profite de ta récup.',
     );
-    expect(sessionDoneAlert(done, null, today, { done: 4, planned: 4 }).body).toMatch(
+    expect(sessionDoneAlert(done, null, today, { week: { done: 4, planned: 4 } }).body).toMatch(
       /^Semaine bouclée : 4 sur 4\./,
     );
-    expect(sessionDoneAlert(done, null, today, { done: 1, planned: 1 }).body).toBe(
-      'Rien d’autre de prévu pour l’instant : profite.',
+    expect(sessionDoneAlert(done, null, today, { week: { done: 1, planned: 1 } }).body).toBe(
+      'Rien d’autre de prévu : profite de ta récup.',
     );
+  });
+
+  it('says one remark before what comes next: the plan’s share, then the target, then the week', () => {
+    const next = { type: 'BIKE', intensity: 'ENDURANCE', day: '2026-10-02' } as const;
+    const week = { done: 3, planned: 5 };
+    const target = targetStrainLine('within');
+    expect(
+      sessionDoneAlert([{ plannedMin: 50, doneSec: 50 * 60 }], next, today, { week, target }).body,
+    ).toBe('Cible d’effort du jour atteinte. Demain : ton vélo endurance.');
+    expect(
+      sessionDoneAlert([{ plannedMin: 60, doneSec: 30 * 60 }], next, today, { week, target }).body,
+    ).toBe('Pas tout le plan, mais c’est fait. Demain : ton vélo endurance.');
+    expect(targetStrainLine('above', 'en')).toBe('Today’s effort target passed.');
+  });
+
+  it('keeps every body within a lock screen’s two lines', () => {
+    const next = { type: 'TRIATHLON', intensity: 'THRESHOLD', day: '2026-10-12' } as const;
+    const { body } = sessionDoneAlert([{ plannedMin: 60, doneSec: 30 * 60 }], next, today, {
+      week: { done: 3, planned: 5 },
+      target: targetStrainLine('within'),
+    });
+    expect(body.length).toBeLessThanOrEqual(90);
   });
 
   it('leaves the share out when the plan had no duration', () => {
@@ -120,12 +143,12 @@ describe('in English', () => {
         [{ plannedMin: 50, doneSec: 46 * 60 }],
         { type: 'BIKE', intensity: 'ENDURANCE', day: '2026-10-02' },
         today,
-        { done: 3, planned: 5 },
+        { week: { done: 3, planned: 5 } },
         'en',
       ),
     ).toEqual({
       title: 'Session in the bag · 92% of the plan',
-      body: '3 of 5 this week. See you tomorrow for your endurance ride.',
+      body: '3 of 5 this week. Tomorrow: your endurance ride.',
     });
   });
 

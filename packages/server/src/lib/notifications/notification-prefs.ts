@@ -5,13 +5,14 @@ import { z } from 'zod';
  * `AthleteProfile.notificationPrefs`; null or anything unreadable means the defaults.
  *
  * `morningVerdict` goes out as soon as the night reaches the server (a sync, an Apple Health
- * upload), with a 09:30 UTC fallback; `sessionDone` once a synced activity counts for a planned
- * session; `missedSession` the day after a session nothing counted for. `morningTime` is stored, unused since the push follows the night rather than a clock.
+ * upload), never before `morningTime` on the athlete's clock (5 a.m. when unset), with a 09:30
+ * UTC fallback; `sessionDone` once a synced activity counts for a planned session;
+ * `missedSession` the day after a session nothing counted for.
  */
 export type NotificationPrefs = {
   version: 1;
   morningVerdict: boolean;
-  /** "HH:mm", athlete-local. Null = the default morning slot. */
+  /** "HH:mm", athlete-local: the verdict waits for it. Null = as soon as the night is read. */
   morningTime: string | null;
   weeklyReview: boolean;
   sessionReminder: boolean;

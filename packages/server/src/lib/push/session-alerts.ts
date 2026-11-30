@@ -62,6 +62,8 @@ type AlertWords = {
   later: string;
   onDate: (date: string) => string;
   seeYou: (when: string, session: string) => string;
+  targetWithin: string;
+  targetAbove: string;
   missedTitle: string;
   missedBody: (subject: string) => string;
   brickMissed: (chain: string) => string;
@@ -108,15 +110,17 @@ const WORDS: Record<AthleteLocale, AlertWords> = {
     inTheBag: (count) => (count > 1 ? `${count} séances dans la boîte` : 'Séance dans la boîte'),
     ofPlan: (share) => `${share} % du plan`,
     shortOfPlan: 'Pas tout le plan, mais c’est fait.',
-    beyondPlan: 'Plus que prévu : pense à bien récupérer.',
+    beyondPlan: 'Plus que prévu : récupère bien.',
     weekDone: (planned) => `Semaine bouclée : ${planned} sur ${planned}.`,
     weekSoFar: (done, planned) => `${done} sur ${planned} cette semaine.`,
-    nothingNext: 'Rien d’autre de prévu pour l’instant : profite.',
+    nothingNext: 'Rien d’autre de prévu : profite de ta récup.',
     today: 'aujourd’hui',
     tomorrow: 'demain',
-    later: 'plus tard',
+    later: 'plus tard aujourd’hui',
     onDate: (date) => `le ${date}`,
-    seeYou: (when, session) => `On se retrouve ${when} pour ${session}.`,
+    seeYou: (when, session) => `${capitalize(when)} : ${session}.`,
+    targetWithin: 'Cible d’effort du jour atteinte.',
+    targetAbove: 'Cible d’effort du jour dépassée.',
     missedTitle: 'Dommage pour hier',
     missedBody: (subject) => `${capitalize(subject)}. On réorganise ta semaine ensemble ?`,
     brickMissed: (chain) => `ton enchaînement ${chain} n’a pas eu lieu`,
@@ -140,15 +144,17 @@ const WORDS: Record<AthleteLocale, AlertWords> = {
     inTheBag: (count) => (count > 1 ? `${count} sessions in the bag` : 'Session in the bag'),
     ofPlan: (share) => `${share}% of the plan`,
     shortOfPlan: 'Not the whole plan, but it’s done.',
-    beyondPlan: 'More than planned: take your recovery seriously.',
+    beyondPlan: 'More than planned: recover well.',
     weekDone: (planned) => `Week wrapped up: ${planned} of ${planned}.`,
     weekSoFar: (done, planned) => `${done} of ${planned} this week.`,
-    nothingNext: 'Nothing else planned for now: enjoy it.',
+    nothingNext: 'Nothing else planned: enjoy the recovery.',
     today: 'today',
     tomorrow: 'tomorrow',
     later: 'later today',
     onDate: (date) => `on ${date}`,
-    seeYou: (when, session) => `See you ${when} for ${session}.`,
+    seeYou: (when, session) => `${capitalize(when)}: ${session}.`,
+    targetWithin: 'Today’s effort target reached.',
+    targetAbove: 'Today’s effort target passed.',
     missedTitle: 'Shame about yesterday',
     missedBody: (subject) => `${capitalize(subject)}. Shall we rework your week together?`,
     brickMissed: (chain) => `your ${chain} brick didn’t happen`,
@@ -158,27 +164,33 @@ const WORDS: Record<AthleteLocale, AlertWords> = {
 };
 
 /**
- * « Séance dans la boîte · 92 % du plan » / « 3 sur 5 cette semaine. On se retrouve demain pour
- * ton vélo endurance. » The share is the recorded time against the planned time, the one measure
- * every source and every sport has; a word is added only when it sits well short of the plan or
- * well beyond it. The week's count is the outcome the plan is measured by, said to the athlete.
+ * « Séance dans la boîte · 92 % du plan » / « 3 sur 5 cette semaine. Demain : ton vélo
+ * endurance. » The share is the recorded time against the planned time, the one measure every
+ * source and every sport has. One remark before what comes next, so the body stays short: a word
+ * when the share sits well off the plan, else the day's target reached by the same sync, else the
+ * week's count — the outcome the plan is measured by.
  */
 export function sessionDoneAlert(
   counted: readonly CountedSession[],
   next: NextPlannedSession | null,
   today: string,
-  week: WeekProgress | null = null,
+  { week = null, target = null }: { week?: WeekProgress | null; target?: string | null } = {},
   locale: AthleteLocale = 'fr',
 ): { title: string; body: string } {
   const words = WORDS[locale];
   const lead = words.inTheBag(counted.length);
   const share = planShare(counted);
+  const remark = shareRemark(share, words) ?? target ?? weekLine(week, words);
   return {
     title: share === null ? lead : `${lead} · ${words.ofPlan(share)}`,
-    body: [shareRemark(share, words), weekLine(week, words), nextSessionLine(next, today, locale)]
-      .filter(Boolean)
-      .join(' '),
+    body: [remark, nextSessionLine(next, today, locale)].filter(Boolean).join(' '),
   };
+}
+
+/** The day's target, said inside « Séance dans la boîte » when the same sync reached it. */
+export function targetStrainLine(status: 'within' | 'above', locale: AthleteLocale = 'fr'): string {
+  const words = WORDS[locale];
+  return status === 'above' ? words.targetAbove : words.targetWithin;
 }
 
 /** « Dommage pour hier » / « Ta course seuil n’a pas eu lieu. On réorganise ta semaine ensemble ? » */

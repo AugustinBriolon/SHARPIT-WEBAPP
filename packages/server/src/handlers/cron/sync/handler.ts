@@ -12,6 +12,7 @@ import {
   autoLinkActivitiesOfDay,
 } from '@sharpit/server/lib/planned-session/linking/session-linking';
 import { sendMorningPushOnceNightIsRead } from '@sharpit/server/lib/push/morning-push';
+import { athleteClock, flushDeferredPushes } from '@sharpit/server/lib/push/quiet-hours';
 import { prisma } from '@sharpit/db/client';
 import { mapWithConcurrency } from '@sharpit/server/lib/async/map-with-concurrency';
 import { verifyCronSecret } from '@sharpit/server/lib/cron/verify-cron-secret';
@@ -39,7 +40,8 @@ import {
   type AthleteSyncResult,
 } from '@sharpit/server/lib/sync/athlete-provider-sync';
 
-const MISSED_SESSION_UTC_HOUR = 11;
+/** « Dommage pour hier » waits for late morning on the athlete's clock. */
+export const MISSED_SESSION_LOCAL_MINUTE = 11 * 60;
 
 /** Bounded concurrency across athletes — each provider call is already rate-limit-aware per account. */
 const ATHLETE_CONCURRENCY = 3;
@@ -65,9 +67,8 @@ async function athleteStateNeedsRefresh(
  * them only once opened. Pairs today's and yesterday's now, so the day is computed with the
  * session done and the athlete hears « Séance dans la boîte » without opening the app.
  */
-async function countRecentSessions(athleteId: string): Promise<void> {
+async function countRecentSessions(athleteId: string, today: string): Promise<void> {
   try {
-    const today = trainingDayIdNow();
     const linked = await Promise.all(
       [addTrainingDays(today, -1), today].map((day) =>
         autoLinkActivitiesOfDay(athleteId, new Date(`${day}T12:00:00`)),
@@ -107,6 +108,9 @@ async function syncOneAthlete(
   const { accounts, hasHealthConsent, hasAiConsent } = await loadAthleteSyncContext(athleteId);
 
   const syncStartedAt = new Date();
+  const clock = await athleteClock(athleteId, syncStartedAt);
+  // What quiet hours held overnight goes out with the first sync after them.
+  await flushDeferredPushes(athleteId, syncStartedAt);
   await syncConnectedProviders(athleteId, accounts, result, { hasHealthConsent });
   breaker.recordAthleteProcessed({ authenticityFailure: result.decryptAuthenticity });
   // The in-app sync shows what to reconnect; only the scheduled one, unseen, needs a push.
@@ -119,11 +123,11 @@ async function syncOneAthlete(
     return result;
   }
 
-  await countRecentSessions(athleteId);
-  // Midday, once yesterday's late sessions had every chance to arrive and away from the morning
-  // verdict: « Dommage pour hier », at most once a day.
-  if (new Date().getUTCHours() >= MISSED_SESSION_UTC_HOUR) {
-    await notifyMissedSessions(athleteId).catch((error) =>
+  await countRecentSessions(athleteId, clock.dayId);
+  // Late morning on the athlete's clock, once yesterday's late sessions had every chance to
+  // arrive and away from the morning verdict: « Dommage pour hier », at most once a day.
+  if (clock.minute >= MISSED_SESSION_LOCAL_MINUTE) {
+    await notifyMissedSessions(athleteId, clock.dayId).catch((error) =>
       console.error('[cron/sync] missed session push', athleteId, error),
     );
   }
@@ -149,7 +153,7 @@ async function syncOneAthlete(
   }
   // Weekly review loads getHealthEntries — require health consent as well as AI.
   if (hasAiConsent && canRunHealthDerivedAthleteRefresh(hasHealthConsent)) {
-    await generateWeeklyReviewIfSunday(athleteId, result);
+    await generateWeeklyReviewIfSunday(athleteId, result, syncStartedAt, clock.timeZone);
   }
 
   return result;

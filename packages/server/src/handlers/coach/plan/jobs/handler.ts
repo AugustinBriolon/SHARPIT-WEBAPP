@@ -17,6 +17,9 @@ import {
   planGenerationErrorMessage,
 } from '@sharpit/server/lib/coach/plan/plan-generation-errors';
 import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
+import { prisma } from '@sharpit/db/client';
+import { resolveNotificationPrefs } from '@sharpit/server/lib/notifications/notification-prefs';
+import { redis } from '@sharpit/server/lib/redis';
 
 /** What the app opens on the notification's tap: Plan, with its generator. */
 export const PLAN_READY_PATH = '/plan/generator';
@@ -29,14 +32,45 @@ function draftSessions(partial: unknown): unknown[] {
   return Array.isArray(sessions) ? sessions : [];
 }
 
-async function tellAthleteTheWeekIsReady(athleteId: string, plan: PlanPayload) {
-  const count = plan.sessions.length;
+/** A job's push is sent once, even when the generation's end is written twice. */
+const PLAN_READY_PUSH_TTL_SECONDS = 24 * 3600;
+
+/** « Ta semaine est prête » once the week the athlete asked for is written. */
+export function weekReadyAlert(count: number): { title: string; body: string } {
+  return {
+    title: 'Ta semaine est prête',
+    body: `${count} séance${count > 1 ? 's' : ''} t’attend${count > 1 ? 'ent' : ''}. Garde celles qui te vont, puis ajoute-les.`,
+  };
+}
+
+/** Plan pushes follow « Rappel de séance », as the plan horizon's do. */
+async function wantsPlanPushes(athleteId: string): Promise<boolean> {
+  const profile = await prisma.athleteProfile.findUnique({
+    where: { id: athleteId },
+    select: { notificationPrefs: true, deletedAt: true },
+  });
+  return (
+    !!profile &&
+    !profile.deletedAt &&
+    resolveNotificationPrefs(profile.notificationPrefs).sessionReminder
+  );
+}
+
+export async function tellAthleteTheWeekIsReady(
+  athleteId: string,
+  jobId: string,
+  plan: PlanPayload,
+) {
+  if (!(await wantsPlanPushes(athleteId))) {
+    return;
+  }
+  const key = `push:plan-ready:${athleteId}:${jobId}`;
+  if (redis && (await redis.set(key, 1, { nx: true, ex: PLAN_READY_PUSH_TTL_SECONDS })) !== 'OK') {
+    return;
+  }
   const delivery = await sendPushToAthlete(athleteId, {
     aps: {
-      alert: {
-        title: 'Ta semaine est prête',
-        body: `J’ai préparé ${count} séance${count > 1 ? 's' : ''} pour toi. Jette un œil et garde celles qui te vont.`,
-      },
+      alert: weekReadyAlert(plan.sessions.length),
       sound: 'default',
       'thread-id': 'plan-generation',
       category: 'PLAN_WEEK_READY',
@@ -47,6 +81,10 @@ async function tellAthleteTheWeekIsReady(athleteId: string, plan: PlanPayload) {
     return null;
   });
   console.info('[coach/plan/jobs] week ready push', delivery);
+  // Nothing reached a device: the claim is freed, as the other pushes do.
+  if (redis && delivery && delivery.sent === 0 && delivery.failed > 0) {
+    await redis.del(key).catch(() => {});
+  }
 }
 
 /**
@@ -82,7 +120,10 @@ export async function POST(req: NextRequest) {
         },
       });
       await updatePlanJob(athleteId, job.id, { status: 'ready', plan, drafts: plan.sessions });
-      await tellAthleteTheWeekIsReady(athleteId, plan);
+      // A push that cannot go out never fails the week already stored.
+      await tellAthleteTheWeekIsReady(athleteId, job.id, plan).catch((error) =>
+        console.error('[coach/plan/jobs] push', error),
+      );
     } catch (error) {
       const details = coachGenerationErrorDetails(error);
       console.error('[coach/plan/jobs]', error, details ? { zod: details } : undefined);
