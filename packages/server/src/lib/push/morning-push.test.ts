@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   buildMorningPushPayload,
+  morningProposalInboxEntry,
   morningProposalLine,
   toApnsPayload,
   sendMorningPushForAthlete,
@@ -35,6 +36,8 @@ vi.mock('@sharpit/server/lib/locale/locale-context', async (importOriginal) => (
   ...(await importOriginal<typeof import('@sharpit/server/lib/locale/locale-context')>()),
   inAthleteLocale: (_athleteId: string, work: () => Promise<unknown>) => work(),
 }));
+const postToCoachInbox = vi.hoisted(() => vi.fn().mockResolvedValue('posted'));
+vi.mock('@sharpit/server/lib/coach/coach-inbox', () => ({ postToCoachInbox }));
 vi.mock('@sharpit/server/lib/morning-recalibration/service', () => ({
   ensureMorningRecalibration: vi.fn().mockResolvedValue({ presentation: null, created: false }),
 }));
@@ -188,6 +191,39 @@ describe('morning-push', () => {
         where: { id: 'ath-1' },
         data: { lastMorningPushDate: '2026-09-24' },
       });
+      // No proposal waiting: nothing for the coach's inbox.
+      expect(postToCoachInbox).not.toHaveBeenCalled();
+    });
+
+    it('keeps a waiting morning proposal in the coach’s inbox (ADR-155)', async () => {
+      const { ensureMorningRecalibration } =
+        await import('@sharpit/server/lib/morning-recalibration/service');
+      vi.mocked(ensureMorningRecalibration).mockResolvedValueOnce({
+        presentation: { status: 'PRESENTED' },
+        created: true,
+      } as never);
+      vi.mocked(prisma.athleteProfile.findUnique).mockResolvedValueOnce({
+        id: 'ath-1',
+        deletedAt: null,
+        lastMorningPushDate: null,
+        deviceTokens: [
+          { id: 'dev-1', token: 'token123', bundleId: 'app.sharpit.ios', environment: 'sandbox' },
+        ],
+      } as never);
+      vi.mocked(prisma.athleteProfile.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+      vi.mocked(snapshotRepo.getLatestAthleteSnapshot).mockResolvedValueOnce(dummySnapshot);
+      vi.spyOn(apnsModule, 'sendApnsNotification').mockResolvedValueOnce({
+        success: true,
+        status: 200,
+        deviceToken: 'token123',
+      });
+
+      await sendMorningPushForAthlete('ath-1', { trainingDayId: '2026-09-24' });
+
+      expect(postToCoachInbox).toHaveBeenCalledWith(
+        'ath-1',
+        expect.objectContaining({ kind: 'morning', key: 'morning:2026-09-24' }),
+      );
     });
 
     it('claims the day before sending so after()+cron cannot double-deliver', async () => {
@@ -430,6 +466,17 @@ describe('morning-push', () => {
       const result = await sendMorningPushOnceNightIsRead('ath-1');
 
       expect(result?.skippedReason).toBe('ALREADY_SENT_TODAY');
+    });
+  });
+});
+
+describe('morningProposalInboxEntry', () => {
+  it('says the verdict then the offer, opening Today', () => {
+    expect(morningProposalInboxEntry('Séance à alléger', '2026-11-30')).toEqual({
+      kind: 'morning',
+      key: 'morning:2026-11-30',
+      text: "Séance à alléger. Je te propose un ajustement pour ta séance du jour. Tu peux l'accepter ou le refuser dans Résumé, ou m'en parler ici.",
+      action: { label: 'Voir la proposition', url: '/today' },
     });
   });
 });

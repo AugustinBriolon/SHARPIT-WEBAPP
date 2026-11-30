@@ -7,6 +7,7 @@ import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
 import { redis } from '@sharpit/server/lib/redis';
 import { loadWeekProgress } from '@sharpit/server/lib/planned-session/adherence/plan-adherence-service';
 import { postSessionCheckInFor } from '@sharpit/server/lib/post-session/post-session-check-in-service';
+import { postToCoachInbox } from '@sharpit/server/lib/coach/coach-inbox';
 import {
   missedSessionAlert,
   missedSessionLabel,
@@ -75,6 +76,18 @@ const WEEKLY_REVIEW_ALERT: Record<AthleteLocale, { title: string; body: string }
   },
 };
 
+/** The same moment kept in the coach's inbox, where the athlete can answer it (ADR-155). */
+const WEEKLY_REVIEW_INBOX: Record<AthleteLocale, { text: string; action: string }> = {
+  fr: {
+    text: 'Ta semaine en revue est prête : ce qui a marché, ce qui a coincé et la suite. Dis-moi si quelque chose change pour la semaine qui vient.',
+    action: 'Voir le bilan',
+  },
+  en: {
+    text: 'Your week in review is ready: what worked, what got in the way and what comes next. Tell me if anything changes for the week ahead.',
+    action: 'See the review',
+  },
+};
+
 /** « Ta semaine en revue est prête » — once per week, for an athlete who wants it. */
 export async function notifyWeeklyReviewReady(athleteId: string, weekStart: string) {
   const locale = await wantedIn(athleteId, 'weeklyReview');
@@ -99,6 +112,12 @@ export async function notifyWeeklyReviewReady(athleteId: string, weekStart: stri
     url: WEEKLY_REVIEW_PATH,
   });
   console.info('[push] weekly review', delivery);
+  await postToCoachInbox(athleteId, {
+    kind: 'weekly',
+    key: `weekly:${weekStart}`,
+    text: WEEKLY_REVIEW_INBOX[locale].text,
+    action: { label: WEEKLY_REVIEW_INBOX[locale].action, url: WEEKLY_REVIEW_PATH },
+  });
 }
 
 /**
@@ -199,9 +218,10 @@ export async function notifyMissedSessions(
   ) {
     return;
   }
+  const alert = missedSessionAlert(missed, locale);
   const delivery = await sendPushToAthlete(athleteId, {
     aps: {
-      alert: missedSessionAlert(missed, locale),
+      alert,
       sound: 'default',
       'thread-id': 'missed-session',
       category: 'MISSED_SESSION',
@@ -210,6 +230,16 @@ export async function notifyMissedSessions(
     catchUp: { label: missedSessionLabel(missed, locale), day: yesterday },
   });
   console.info('[push] missed session', delivery);
+  await postToCoachInbox(athleteId, {
+    kind: 'missed',
+    key: `missed:${yesterday}`,
+    text: `${alert.title}. ${alert.body}`,
+    action: {
+      label: locale === 'en' ? 'Catch up my week' : 'Rattraper ma semaine',
+      url: CATCH_UP_PATH,
+      catchUp: { label: missedSessionLabel(missed, locale), day: yesterday },
+    },
+  });
 }
 
 /** Yesterday's sessions nothing counted for, the key ones only — all of them in a week with none. */

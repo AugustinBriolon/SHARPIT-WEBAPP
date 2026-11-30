@@ -1,4 +1,6 @@
-import { inAthleteLocale } from '@sharpit/server/lib/locale/locale-context';
+import { currentLocale, inAthleteLocale } from '@sharpit/server/lib/locale/locale-context';
+import { postToCoachInbox } from '@sharpit/server/lib/coach/coach-inbox';
+import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
 import { sendPushToDevices } from '@sharpit/server/lib/push/athlete-push';
 import { appOrigin } from '@sharpit/server/lib/app-origin';
 import { mapWithConcurrency } from '@sharpit/server/lib/async/map-with-concurrency';
@@ -117,6 +119,31 @@ export function morningProposalLine(
     return null;
   }
   return MORNING_PROPOSAL_PUSH_BODY;
+}
+
+const MORNING_PROPOSAL_INBOX = {
+  fr: {
+    text: "Je te propose un ajustement pour ta séance du jour. Tu peux l'accepter ou le refuser dans Résumé, ou m'en parler ici.",
+    action: 'Voir la proposition',
+  },
+  en: {
+    text: "I'm suggesting an adjustment to today's session. You can accept or decline it in Today, or talk it over with me here.",
+    action: 'See the proposal',
+  },
+} as const;
+
+/** The morning proposal as the coach's inbox keeps it: the day's verdict, then the offer. */
+export function morningProposalInboxEntry(verdictTitle: string, dayId: string) {
+  const locale = currentLocale();
+  const words = MORNING_PROPOSAL_INBOX[locale];
+  // The verdict's tag is French copy; the inbox keeps the athlete's language.
+  const title = locale === 'en' ? englishCopy(verdictTitle) : verdictTitle;
+  return {
+    kind: 'morning' as const,
+    key: `morning:${dayId}`,
+    text: `${title}. ${words.text}`,
+    action: { label: words.action, url: '/today' },
+  };
 }
 
 export function toApnsPayload(morning: MorningPushPayload): ApnsPayload {
@@ -290,6 +317,10 @@ export async function sendMorningPushForAthlete(
   const apnsPayload = toApnsPayload(morningPayload);
 
   const { sent, failed, deactivated } = await sendPushToDevices(athlete.deviceTokens, apnsPayload);
+  // A proposal waiting is kept in the coach's inbox, where it can be talked over (ADR-155).
+  if (!force && proposal?.status === 'PRESENTED') {
+    await postToCoachInbox(athleteId, morningProposalInboxEntry(morningPayload.title, dayId));
+  }
 
   if (sent === 0 && !force) {
     // Nothing reached a device — free the day so the late cron can try again.

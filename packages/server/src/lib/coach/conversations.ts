@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
 import { sanitizeCoachCopy } from '@sharpit/app/lib/coach/sanitize-coach-copy';
 import { prisma } from '@sharpit/db/client';
+import { keepInboxMessages } from '@sharpit/server/lib/coach/coach-inbox';
 
 const DEFAULT_TITLE = 'Nouvelle conversation';
 const TITLE_MAX = 60;
@@ -127,13 +128,16 @@ export async function createConversation(athleteId: string, messages: unknown) {
 export async function saveConversationMessages(athleteId: string, id: string, messages: unknown) {
   const existing = await prisma.conversation.findFirst({
     where: { id, athleteId },
-    select: { title: true },
+    select: { title: true, messages: true },
   });
   if (!existing) {
     return null;
   }
 
-  const cleanedMessages = sanitizeConversationMessages(messages ?? []);
+  // A coach message the inbox wrote while this copy was open stays (ADR-155).
+  const cleanedMessages = sanitizeConversationMessages(
+    keepInboxMessages(existing.messages, messages ?? []),
+  );
   const shouldRetitle = existing.title === DEFAULT_TITLE;
   const { count } = await prisma.conversation.updateMany({
     where: { id, athleteId },

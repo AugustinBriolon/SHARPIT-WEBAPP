@@ -73,6 +73,7 @@ import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
 import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coach-chat-generation';
 import { readCoachChatHistory } from '@sharpit/server/lib/coach/chat/coach-chat-history';
 import { getConversation, saveConversationMessages } from '@sharpit/server/lib/coach/conversations';
+import { inboxSafeHistory } from '@sharpit/server/lib/coach/chat/coach-inbox-history';
 
 /** What the athlete reads when the answer breaks mid-stream. */
 export const COACH_STREAM_ERROR_COPY =
@@ -354,9 +355,10 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
   const { athleteId, timing, scope } = input;
   // A tool call a stream left without result (a cut connection) is dropped rather than sent:
   // the provider would reject the whole request.
-  const messages = await convertToModelMessages(input.messages, {
-    ignoreIncompleteToolCalls: true,
-  });
+  // An inbox thread opens on the coach's own messages (ADR-155).
+  const messages = inboxSafeHistory(
+    await convertToModelMessages(input.messages, { ignoreIncompleteToolCalls: true }),
+  );
   const tools = createCoachTools(athleteId, { practicedSports: input.practicedSports });
   return (attempt: CoachAttempt) => {
     let end: CoachAttemptEnd | undefined;

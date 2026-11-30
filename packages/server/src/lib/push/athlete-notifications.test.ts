@@ -22,6 +22,8 @@ vi.mock('@sharpit/server/lib/planned-session/adherence/plan-adherence-service', 
   loadWeekProgress,
 }));
 
+const postToCoachInbox = vi.fn().mockResolvedValue('posted');
+vi.mock('@sharpit/server/lib/coach/coach-inbox', () => ({ postToCoachInbox }));
 const postSessionCheckInFor = vi.fn().mockResolvedValue(null);
 vi.mock('@sharpit/server/lib/post-session/post-session-check-in-service', () => ({
   postSessionCheckInFor,
@@ -96,6 +98,12 @@ describe('athlete notifications', () => {
       expect.objectContaining({ nx: true }),
     );
     expect(sendPushToAthlete.mock.calls[0][1].url).toBe(WEEKLY_REVIEW_PATH);
+    expect(postToCoachInbox).toHaveBeenCalledWith('a1', {
+      kind: 'weekly',
+      key: 'weekly:2026-09-28',
+      text: expect.stringContaining('Ta semaine en revue est prête'),
+      action: { label: 'Voir le bilan', url: WEEKLY_REVIEW_PATH },
+    });
   });
 });
 
@@ -216,6 +224,17 @@ describe('notifyMissedSessions', () => {
       },
       url: CATCH_UP_PATH,
       catchUp: { label: 'Course seuil', day: '2026-10-01' },
+    });
+    // Kept in the coach's inbox, with the same catch-up one tap away (ADR-155).
+    expect(postToCoachInbox).toHaveBeenCalledWith('a1', {
+      kind: 'missed',
+      key: 'missed:2026-10-01',
+      text: 'Dommage pour hier. Ta course seuil n’a pas eu lieu. On réorganise ta semaine ensemble ?',
+      action: {
+        label: 'Rattraper ma semaine',
+        url: CATCH_UP_PATH,
+        catchUp: { label: 'Course seuil', day: '2026-10-01' },
+      },
     });
   });
 
