@@ -146,6 +146,7 @@
 | [ADR-151](./ADR-151-muscle-freshness-is-computed-on-read.md)                               | Muscle freshness is computed on read: hard sets from strength blocks and TSS from endurance, decayed per muscle, read against the biggest day; `GET /api/v1/muscle-freshness`                                   | Accepted                          |
 | [ADR-152](./ADR-152-the-training-week-is-structured.md)                                    | The training week is structured: hours, slots, long or short days, sports by day and the gap between sessions, read by the coach and warned by the Gate                                                         | Accepted                          |
 | [ADR-153](./ADR-153-the-post-session-question-rides-on-the-session-done-push.md)           | The post-session question rides on the session-done push: one deterministic question, four answer buttons, and « Ajuster le planning » opened when the answer calls for it                                      | Accepted                          |
+| [ADR-154](./ADR-154-the-coach-asks-with-tappable-answers.md)                               | The coach asks with tappable answers: an askQuestions display tool in the chat and optional questions in « Ajuster le planning », asked at most once                                                            | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
