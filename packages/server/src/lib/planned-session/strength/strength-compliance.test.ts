@@ -134,3 +134,23 @@ describe('applyStrengthScoringGuards', () => {
     expect(guarded.complianceScore).toBe(70);
   });
 });
+
+describe('computeStrengthCompliance — an exercise saved as several blocks', () => {
+  it('reads the blocks of one exercise as one exercise done, their work summed', () => {
+    const result = computeStrengthCompliance(
+      [{ exercise: 'Squat', sets: 3, reps: 8 }],
+      [
+        { exercise: 'Squat', sets: 1, reps: 10 },
+        { exercise: 'Squat', sets: 2, reps: 8 },
+      ],
+    );
+    expect(result).toMatchObject({
+      prescribedCount: 1,
+      realizedCount: 1,
+      matchedCount: 1,
+      extra: [],
+      volumeRatio: 1,
+      score: 100,
+    });
+  });
+});

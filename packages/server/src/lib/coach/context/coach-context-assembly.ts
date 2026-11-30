@@ -144,14 +144,21 @@ function appendStrengthDetailParts(a: CoachActivity, parts: string[]): void {
   if (a.type !== 'STRENGTH' || !a.strengthSets.length) {
     return;
   }
-  const exos = a.strengthSets
-    .slice(0, 5)
-    .map((s) => {
-      const w = isSet(s.weightKg) ? ` ${s.weightKg}kg` : '';
-      const note = athleteNote(s.notes);
-      return `${s.exercise} ${s.sets}x${s.reps}${w}${note ? ` (note ${note})` : ''}`;
-    })
-    .join(', ');
+  // The first five exercises, each with all its blocks: one is saved per run of identical sets
+  // (ADR-162), so « Squat 1x10 40kg + 2x8 60kg » stays one exercise.
+  const byExercise = new Map<string, string[]>();
+  for (const s of a.strengthSets) {
+    const w = isSet(s.weightKg) ? ` ${s.weightKg}kg` : '';
+    const note = athleteNote(s.notes);
+    const block = `${s.sets}x${s.reps}${w}${note ? ` (note ${note})` : ''}`;
+    const blocks = byExercise.get(s.exercise);
+    if (blocks) {
+      blocks.push(block);
+    } else if (byExercise.size < 5) {
+      byExercise.set(s.exercise, [block]);
+    }
+  }
+  const exos = [...byExercise].map(([name, blocks]) => `${name} ${blocks.join(' + ')}`).join(', ');
   parts.push(exos);
 }
 

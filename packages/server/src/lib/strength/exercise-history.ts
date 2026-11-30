@@ -155,7 +155,13 @@ async function loadStrengthSetRows(athleteId: string): Promise<StrengthSetRow[]>
       notes: true,
       activity: { select: { date: true } },
     },
-    orderBy: { activity: { date: 'desc' } },
+    // Newest first and, within a session, its last block first: `last` is what was finished on
+    // (an exercise is saved as one block per run of identical sets, ADR-162).
+    orderBy: [
+      { activity: { date: 'desc' } },
+      { activity: { createdAt: 'desc' } },
+      { order: 'desc' },
+    ],
     // Two years of a daily lifter stay well under this; older sets no longer set a default.
     take: 5000,
   });
@@ -178,7 +184,8 @@ const PROGRESSION_SESSION_LIMIT = 60;
 export function summarizeExerciseSessions(rows: StrengthSetRow[], name: string): ExerciseSession[] {
   const key = exerciseKey(name);
   const byDay = new Map<string, ExerciseSession>();
-  for (const row of rows) {
+  // Rows come newest first, last block first; a day lists its blocks in the order done.
+  for (const row of [...rows].reverse()) {
     if (exerciseKey(row.exercise) !== key) {
       continue;
     }

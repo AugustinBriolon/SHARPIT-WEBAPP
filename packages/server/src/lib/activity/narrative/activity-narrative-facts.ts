@@ -1,3 +1,4 @@
+import { normalizeExerciseKey } from '@sharpit/app/lib/exercises/normalize';
 import { athleteText } from '@sharpit/server/lib/ai/athlete-text';
 import { ActivityType } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
@@ -371,7 +372,9 @@ export function buildStrengthFacts(sets: NarrativeStrengthSet[]): string[] {
     return [];
   }
   const totalSets = sets.reduce((sum, set) => sum + set.sets, 0);
-  return [`${sets.length} exercices, ${totalSets} séries au total.`, ...sets.map(strengthSetLine)];
+  // An exercise saved as several blocks (one per run of identical sets, ADR-162) counts once.
+  const exercises = new Set(sets.map((set) => normalizeExerciseKey(set.exercise))).size;
+  return [`${exercises} exercices, ${totalSets} séries au total.`, ...sets.map(strengthSetLine)];
 }
 
 /** A triathlon, or an activity done for a goal, is read as a race. Empty otherwise. */

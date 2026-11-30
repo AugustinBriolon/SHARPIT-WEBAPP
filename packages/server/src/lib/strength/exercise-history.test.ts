@@ -144,3 +144,20 @@ describe('summarizeExerciseSessions', () => {
     expect(session.volumeKg).toBe(0);
   });
 });
+
+describe('an exercise saved as several blocks in one session', () => {
+  // As the database returns them: newest first, within a session its last block first.
+  const rows = [row({ sets: 2, reps: 8, weightKg: 60 }), row({ sets: 1, reps: 10, weightKg: 40 })];
+
+  it('takes the block finished on as the last time', () => {
+    const [bench] = summarizeExerciseHistory(rows);
+    expect(bench.last).toMatchObject({ sets: 2, reps: 8, weightKg: 60 });
+    expect(bench.sessions).toBe(1);
+  });
+
+  it("lists the day's blocks in the order done", () => {
+    const [day] = summarizeExerciseSessions(rows, 'Développé couché');
+    expect(day.blocks.map((block) => block.weightKg)).toEqual([40, 60]);
+    expect(day.volumeKg).toBe(400 + 960);
+  });
+});

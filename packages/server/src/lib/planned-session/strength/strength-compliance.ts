@@ -48,6 +48,26 @@ function workUnits(set: ComparableStrengthSet): number {
   return Math.max(1, set.sets) * perSet;
 }
 
+/**
+ * One entry per exercise, its blocks' work summed: an exercise saved as several blocks (one per
+ * run of identical sets, ADR-162) is one exercise done, on either side.
+ */
+function byExercise(
+  sets: readonly ComparableStrengthSet[],
+): Array<{ exercise: string; units: number }> {
+  const merged = new Map<string, { exercise: string; units: number }>();
+  for (const set of sets) {
+    const key = normalizeExerciseKey(set.exercise);
+    const entry = merged.get(key);
+    if (entry) {
+      entry.units += workUnits(set);
+    } else {
+      merged.set(key, { exercise: set.exercise, units: workUnits(set) });
+    }
+  }
+  return [...merged.values()];
+}
+
 function similarity(a: string, b: string): number {
   if (normalizeExerciseKey(a) === normalizeExerciseKey(b)) {
     return 1;
@@ -67,8 +87,8 @@ function similarity(a: string, b: string): number {
 }
 
 function findBestRealizedMatch(
-  plannedSet: ComparableStrengthSet,
-  availableRealized: Array<{ set: ComparableStrengthSet; index: number }>,
+  plannedSet: { exercise: string },
+  availableRealized: Array<{ set: { exercise: string }; index: number }>,
   usedRealized: Set<number>,
 ): { index: number; score: number } | null {
   let best: { index: number; score: number } | null = null;
@@ -100,12 +120,14 @@ export function computeStrengthCompliance(
     return null;
   }
 
-  const availableRealized = realized.map((set, index) => ({ set, index }));
+  const planned = byExercise(prescribed);
+  const done = byExercise(realized);
+  const availableRealized = done.map((set, index) => ({ set, index }));
   const usedRealized = new Set<number>();
   const missing: string[] = [];
   const volumeRatios: number[] = [];
 
-  for (const plannedSet of prescribed) {
+  for (const plannedSet of planned) {
     const best = findBestRealizedMatch(plannedSet, availableRealized, usedRealized);
 
     if (!best) {
@@ -113,22 +135,21 @@ export function computeStrengthCompliance(
       continue;
     }
     usedRealized.add(best.index);
-    const done = realized[best.index];
-    volumeRatios.push(Math.min(1, workUnits(done) / workUnits(plannedSet)));
+    volumeRatios.push(Math.min(1, done[best.index].units / plannedSet.units));
   }
 
-  const matchedCount = prescribed.length - missing.length;
-  const extra = realized.filter((_, index) => !usedRealized.has(index)).map((set) => set.exercise);
+  const matchedCount = planned.length - missing.length;
+  const extra = done.filter((_, index) => !usedRealized.has(index)).map((set) => set.exercise);
 
-  const coverage = matchedCount / prescribed.length;
+  const coverage = matchedCount / planned.length;
   const volumeRatio =
     volumeRatios.length > 0
       ? volumeRatios.reduce((sum, ratio) => sum + ratio, 0) / volumeRatios.length
       : 0;
 
   return {
-    prescribedCount: prescribed.length,
-    realizedCount: realized.length,
+    prescribedCount: planned.length,
+    realizedCount: done.length,
     matchedCount,
     missing,
     extra,
