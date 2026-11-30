@@ -240,9 +240,31 @@ export function mapSleepDurationRatioToRaw(ratio: number): number {
  * Stages and duration each count for half when both are known. A night without
  * stages is scored on its duration alone, at a lower quality, rather than not at all.
  */
+/** A typical adult night (45 % restorative) scores 85 on the absolute table. */
+const RESTORATIVE_NORM_PERCENT = 45;
+const RESTORATIVE_SHIFT_MIN = -10;
+const RESTORATIVE_SHIFT_MAX = 15;
+
+/**
+ * Last night's restorative share, read against the athlete's usual one when known: a usual night
+ * scores as a typical adult night does. The shift is bounded so a watch that barely stages sleep
+ * cannot pass a poor night as a usual one.
+ */
+export function restorativeRaw(ratioPercent: number, baselinePercent?: number | null): number {
+  if (!isSet(baselinePercent)) {
+    return mapRestorativeSleepRatioToRaw(ratioPercent);
+  }
+  const shift = clamp(
+    RESTORATIVE_NORM_PERCENT - baselinePercent,
+    RESTORATIVE_SHIFT_MIN,
+    RESTORATIVE_SHIFT_MAX,
+  );
+  return mapRestorativeSleepRatioToRaw(ratioPercent + shift);
+}
+
 function sleepBaseScore(features: RecoveryFeatureSet): { base: number; quality: number } | null {
   const stages = isSet(features.sleepEfficiencyPercent)
-    ? mapRestorativeSleepRatioToRaw(features.sleepEfficiencyPercent)
+    ? restorativeRaw(features.sleepEfficiencyPercent, features.restorativeBaselinePercent)
     : null;
   const duration = isSet(features.sleepDurationRatio)
     ? mapSleepDurationRatioToRaw(features.sleepDurationRatio)
@@ -266,7 +288,9 @@ export function scoreSleep(features: RecoveryFeatureSet): DimensionScore {
     return { score: null, available: false, qualityFactor: 0.0 };
   }
 
-  const debtModifier = sleepDebtModifier(features.sleepDebtMin);
+  // The debt beyond the athlete's habit, without last night; the absolute debt when too few
+  // nights are known, or on feature sets stored before it existed.
+  const debtModifier = sleepDebtModifier(features.sleepDebtExcessMin ?? features.sleepDebtMin);
   const stressModifier = sleepStressModifier(features.avgStressDuringSleep);
   const score = clamp(night.base * debtModifier * stressModifier, 0, 100);
 

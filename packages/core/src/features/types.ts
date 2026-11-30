@@ -303,6 +303,21 @@ export type RecoveryFeatureSet = {
   readonly sleepDebtMin: number | null;
 
   /**
+   * The six nights before last night, against the athlete's own habit (their 14-night median,
+   * capped at the target): what the readiness score penalizes. `sleepDebtMin` stays the absolute
+   * figure shown to the athlete. Last night is left out: its duration is already scored.
+   * Optional: feature sets stored before it existed do not carry it.
+   */
+  readonly sleepDebtExcessMin?: number | null;
+
+  /**
+   * The athlete's usual restorative share, (deep + REM) / asleep × 100: median of the nights before
+   * last night, from 7 of them. The stage score reads last night against it.
+   * Optional: feature sets stored before it existed do not carry it.
+   */
+  readonly restorativeBaselinePercent?: number | null;
+
+  /**
    * Standard deviation of bedtime (minutes from midnight) over last 14 nights.
    * Higher values indicate irregular sleep schedule.
    */
@@ -643,6 +658,9 @@ export type RecoveryHistory = {
   readonly sleep14d: readonly {
     readonly totalMinutes: number;
     readonly bedtimeMinFromMidnight?: number;
+    readonly deepMin?: number;
+    readonly remMin?: number;
+    readonly lightMin?: number;
     readonly timestamp: Date;
   }[];
 };

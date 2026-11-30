@@ -114,6 +114,61 @@ function computeSleepDebt(
   return target * last7d.length - totalActual;
 }
 
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+/** The history without last night, which is scored on its own. */
+function nightsBefore(
+  sleep14d: RecoveryHistory['sleep14d'],
+  lastNight: SleepObservation | null,
+): RecoveryHistory['sleep14d'] {
+  const lastNightAt = lastNight?.timestamp.getTime();
+  return sleep14d.filter((night) => night.timestamp.getTime() !== lastNightAt);
+}
+
+const RESTORATIVE_BASELINE_MIN_NIGHTS = 7;
+const DEBT_EXCESS_MIN_NIGHTS = 3;
+
+/**
+ * The athlete's usual restorative share. Wearables stage sleep loosely and people differ, so a
+ * night is read against the athlete's own nights rather than a population norm.
+ */
+function computeRestorativeBaseline(
+  sleep14d: RecoveryHistory['sleep14d'],
+  lastNight: SleepObservation | null,
+): number | null {
+  const ratios = nightsBefore(sleep14d, lastNight).flatMap((night) => {
+    const { deepMin, remMin, lightMin } = night;
+    if (!deepMin || !remMin || !lightMin) {
+      return [];
+    }
+    return [((deepMin + remMin) / (deepMin + remMin + lightMin)) * 100];
+  });
+  return ratios.length >= RESTORATIVE_BASELINE_MIN_NIGHTS ? median(ratios) : null;
+}
+
+/**
+ * Sleep missed over the six nights before last night, against the athlete's habit (their median
+ * night, never above the target). A habitual short sleeper is not penalized every day for the
+ * same habit; a week shorter than usual still is.
+ */
+function computeSleepDebtExcess(
+  sleep14d: RecoveryHistory['sleep14d'],
+  lastNight: SleepObservation | null,
+  ctx: ExtractionContext,
+): number | null {
+  const before = nightsBefore(sleep14d, lastNight);
+  const recent = before.slice(0, 6);
+  if (recent.length < DEBT_EXCESS_MIN_NIGHTS) {
+    return null;
+  }
+  const habit = Math.min(effectiveSleepTarget(ctx), median(before.map((n) => n.totalMinutes)));
+  return recent.reduce((acc, night) => acc + (habit - night.totalMinutes), 0);
+}
+
 function computeSleepOnsetConsistency(sleep14d: RecoveryHistory['sleep14d']): number | null {
   const bedtimes = sleep14d
     .filter((s) => isSet(s.bedtimeMinFromMidnight))
@@ -364,6 +419,8 @@ export function extractRecoveryFeatures(input: RecoveryExtractorInput): Recovery
   const sleepEfficiencyPercent = computeSleepEfficiency(sleep);
   const sleepDurationRatio = computeSleepDurationRatio(sleep, ctx);
   const sleepDebtMin = computeSleepDebt(history.sleep14d, ctx);
+  const sleepDebtExcessMin = computeSleepDebtExcess(history.sleep14d, sleep, ctx);
+  const restorativeBaselinePercent = computeRestorativeBaseline(history.sleep14d, sleep);
   const sleepOnsetConsistencyMin = computeSleepOnsetConsistency(history.sleep14d);
   const sleepDurationTrend = computeSleepDurationTrend(history.sleep14d);
 
@@ -392,6 +449,8 @@ export function extractRecoveryFeatures(input: RecoveryExtractorInput): Recovery
     sleepEfficiencyPercent,
     sleepDurationRatio,
     sleepDebtMin,
+    sleepDebtExcessMin,
+    restorativeBaselinePercent,
     sleepOnsetConsistencyMin,
     sleepDurationTrend,
 

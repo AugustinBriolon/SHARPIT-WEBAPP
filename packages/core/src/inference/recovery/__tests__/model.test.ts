@@ -251,6 +251,38 @@ describe('scoreSleep', () => {
     expect(withDebtScore!).toBeCloseTo(withoutDebtScore! * 0.75, 5);
   });
 
+  it("reads the stages against the athlete's usual share", () => {
+    // A usual night for someone at 34 % scores as a typical adult night (45 % → 85), not 50.
+    const usual = scoreSleep(
+      makeRecovery({ sleepEfficiencyPercent: 34, restorativeBaselinePercent: 34, sleepDebtMin: 0 }),
+    );
+    expect(usual.score).toBe(85);
+    // A night well under their own usual still scores low.
+    const poor = scoreSleep(
+      makeRecovery({ sleepEfficiencyPercent: 22, restorativeBaselinePercent: 34, sleepDebtMin: 0 }),
+    );
+    expect(poor.score).toBe(50);
+  });
+
+  it('caps the shift so a watch that barely stages sleep cannot pass a poor night', () => {
+    const dim = scoreSleep(
+      makeRecovery({ sleepEfficiencyPercent: 12, restorativeBaselinePercent: 12, sleepDebtMin: 0 }),
+    );
+    // 12 + 15 = 27 → 35, not 85.
+    expect(dim.score).toBe(35);
+  });
+
+  it('penalizes the debt beyond the habit, not the absolute debt', () => {
+    const dim = scoreSleep(
+      makeRecovery({
+        sleepEfficiencyPercent: 58,
+        sleepDebtMin: 300,
+        sleepDebtExcessMin: 0,
+      }),
+    );
+    expect(dim.score).toBe(100);
+  });
+
   it('returns unavailable when restorative ratio is null', () => {
     const dim = scoreSleep(makeRecovery({ sleepEfficiencyPercent: null }));
     expect(dim.available).toBe(false);

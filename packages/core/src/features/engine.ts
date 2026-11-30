@@ -988,6 +988,9 @@ export class FeatureEngine {
         .map((s) => ({
           totalMinutes: s.totalMinutes,
           bedtimeMinFromMidnight: s.bedtimeMinFromMidnight,
+          deepMin: s.deepMin,
+          remMin: s.remMin,
+          lightMin: s.lightMin,
           timestamp: s.timestamp,
         })),
     };

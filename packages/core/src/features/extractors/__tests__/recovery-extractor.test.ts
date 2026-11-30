@@ -731,3 +731,107 @@ describe('extractRecoveryFeatures — audit F4/F5', () => {
     expect(features.hrvZScore!).toBeLessThan(-2);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sleep read against the athlete's own nights
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Night i before 2026-07-01 22:00 (i = 0 is last night), with its stages. */
+function nightBefore(i: number, totalMinutes: number, stages = { deep: 80, rem: 70, light: 300 }) {
+  return {
+    totalMinutes,
+    deepMin: stages.deep,
+    remMin: stages.rem,
+    lightMin: stages.light,
+    timestamp: new Date(Date.UTC(2026, 6, 1 - i, 22)),
+  };
+}
+
+describe("extractRecoveryFeatures — sleep against the athlete's habit", () => {
+  const lastNight = makeSleep(500, {
+    deep: 90,
+    rem: 70,
+    timestamp: new Date('2026-07-01T22:00:00Z'),
+  });
+
+  it('counts the six nights before last night against the habit, not the target', () => {
+    // A habitual 7 h 15 sleeper (435 min), target 8 h, a week like any other.
+    const sleep14d = [
+      nightBefore(0, 500),
+      ...Array.from({ length: 10 }, (_, i) => nightBefore(i + 1, 435)),
+    ];
+    const result = extractRecoveryFeatures({
+      hrv: null,
+      rhr: null,
+      sleep: lastNight,
+      subjective: null,
+      history: { ...EMPTY_HISTORY, sleep14d },
+      ctx: makeContext({ sleepTargetMinutes: 480 }),
+    });
+    expect(result.sleepDebtExcessMin).toBe(0);
+    // The absolute debt shown to the athlete is unchanged.
+    expect(result.sleepDebtMin).toBe(480 * 7 - (500 + 6 * 435));
+  });
+
+  it('still counts a week shorter than usual', () => {
+    const sleep14d = [
+      nightBefore(0, 500),
+      ...Array.from({ length: 6 }, (_, i) => nightBefore(i + 1, 375)),
+      ...Array.from({ length: 7 }, (_, i) => nightBefore(i + 7, 450)),
+    ];
+    const result = extractRecoveryFeatures({
+      hrv: null,
+      rhr: null,
+      sleep: lastNight,
+      subjective: null,
+      history: { ...EMPTY_HISTORY, sleep14d },
+      ctx: makeContext({ sleepTargetMinutes: 480 }),
+    });
+    // Habit = median of the 13 nights before = 450; six nights at 375 → 6 × 75.
+    expect(result.sleepDebtExcessMin).toBe(450);
+  });
+
+  it('never takes a habit above the target', () => {
+    const sleep14d = Array.from({ length: 8 }, (_, i) => nightBefore(i + 1, 540));
+    const result = extractRecoveryFeatures({
+      hrv: null,
+      rhr: null,
+      sleep: lastNight,
+      subjective: null,
+      history: { ...EMPTY_HISTORY, sleep14d },
+      ctx: makeContext({ sleepTargetMinutes: 480 }),
+    });
+    expect(result.sleepDebtExcessMin).toBe(6 * (480 - 540));
+  });
+
+  it('reads the usual restorative share from 7 earlier nights, without last night', () => {
+    // 150 / 450 = 33.3 % on every earlier night; last night differs and is left out.
+    const sleep14d = [
+      nightBefore(0, 500, { deep: 200, rem: 100, light: 200 }),
+      ...Array.from({ length: 7 }, (_, i) => nightBefore(i + 1, 450)),
+    ];
+    const result = extractRecoveryFeatures({
+      hrv: null,
+      rhr: null,
+      sleep: lastNight,
+      subjective: null,
+      history: { ...EMPTY_HISTORY, sleep14d },
+      ctx: makeContext(),
+    });
+    expect(result.restorativeBaselinePercent).toBeCloseTo(33.33, 1);
+  });
+
+  it('has no usual share or habit debt with too few nights', () => {
+    const sleep14d = [nightBefore(1, 450), nightBefore(2, 450)];
+    const result = extractRecoveryFeatures({
+      hrv: null,
+      rhr: null,
+      sleep: lastNight,
+      subjective: null,
+      history: { ...EMPTY_HISTORY, sleep14d },
+      ctx: makeContext(),
+    });
+    expect(result.restorativeBaselinePercent).toBeNull();
+    expect(result.sleepDebtExcessMin).toBeNull();
+  });
+});
