@@ -103,6 +103,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'muscle-freshness', methods: ['GET'] },
   { path: 'post-session-check-in', methods: ['GET', 'POST'] },
   { path: 'coach/inbox', methods: ['GET'] },
+  { path: 'coach/turn', methods: ['GET', 'DELETE'] },
   { path: 'apple-health/link', methods: ['POST'] },
   { path: 'apple-calendar/link', methods: ['POST'] },
   { path: 'calendar/busy', methods: ['POST'] },

@@ -74,6 +74,12 @@ import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coac
 import { readCoachChatHistory } from '@sharpit/server/lib/coach/chat/coach-chat-history';
 import { getConversation, saveConversationMessages } from '@sharpit/server/lib/coach/conversations';
 import { inboxSafeHistory } from '@sharpit/server/lib/coach/chat/coach-inbox-history';
+import {
+  canOutliveTheRequest,
+  markTurnEnded,
+  markTurnRunning,
+  turnStopSignal,
+} from '@sharpit/server/lib/coach/chat/coach-turn-registry';
 
 /** What the athlete reads when the answer breaks mid-stream. */
 export const COACH_STREAM_ERROR_COPY =
@@ -190,11 +196,41 @@ const EMPTY_ANSWER_RETRY: CoachAttempt = {
   reasoning: 'none',
 };
 
+/**
+ * How the turn ends (ADR-156). In a stored conversation, with Redis to say a stop through, the
+ * answer outlives its connection: it ends on the athlete's Stop or when it is written, and the
+ * function is kept alive until it is saved. Otherwise it ends with the request, as before.
+ */
+export async function turnLifetime(conversationId: string | null, requestSignal: AbortSignal) {
+  if (!conversationId || !canOutliveTheRequest()) {
+    return { signal: requestSignal, ended: async (_saved: Promise<void>) => {} };
+  }
+  await markTurnRunning(conversationId);
+  const stop = turnStopSignal(conversationId);
+  let finish: () => void = () => {};
+  const done = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  after(() => done);
+  return {
+    signal: stop.signal,
+    // « Running » is cleared once the answer is saved: a client that lost the stream reads the
+    // conversation then and finds the whole answer.
+    ended: async (saved: Promise<void>) => {
+      stop.dispose();
+      await saved.catch(() => undefined);
+      await markTurnEnded(conversationId).catch(() => undefined);
+      finish();
+    },
+  };
+}
+
 async function streamCoachReply(
   input: CoachReplyInput,
-  abortSignal: AbortSignal,
+  requestSignal: AbortSignal,
 ): Promise<Response> {
-  const generate = await coachGenerator(input, abortSignal);
+  const lifetime = await turnLifetime(input.conversationId, requestSignal);
+  const generate = await coachGenerator(input, lifetime.signal);
   const save = saveWhenTheAnswerEnds(input);
   const recordTrace = coachTurnRecorder(input);
   let lastEnd: CoachAttemptEnd | undefined;
@@ -203,7 +239,7 @@ async function streamCoachReply(
     onError: () => COACH_STREAM_ERROR_COPY,
     onEnd: ({ messages, isAborted }) => {
       // Save what landed: the full answer, or the user turn + any partial if the athlete stopped.
-      save(messages);
+      void lifetime.ended(save(messages));
       recordTrace({ isAborted, end: lastEnd, messages });
       if (isAborted) {
         console.info('[coach-chat] aborted', { conversationId: input.conversationId });
@@ -230,8 +266,8 @@ async function streamCoachReply(
   return createUIMessageStreamResponse({
     stream,
     headers: withAiBudgetWarningHeader({}, input.budgetWarning),
-    // Consume so `onEnd` still runs when the client aborts. Do not wrap in `after`: that kept
-    // generation alive after stop and saved a full answer the athlete had cancelled.
+    // Consume so `onEnd` still runs once the client is gone. A Stop ends the turn through
+    // `turnLifetime`'s signal, never the connection (ADR-156).
     consumeSseStream: consumeStream,
   });
 }
@@ -302,13 +338,14 @@ function coachTurnRecorder(
  */
 function saveWhenTheAnswerEnds(
   input: Pick<CoachReplyInput, 'athleteId' | 'conversationId'>,
-): (messages: UIMessage[]) => void {
+): (messages: UIMessage[]) => Promise<void> {
   let pending: Promise<void> | undefined;
   if (input.conversationId) {
     after(() => pending);
   }
   return (messages) => {
     pending = saveServerHistory(input, messages);
+    return pending;
   };
 }
 

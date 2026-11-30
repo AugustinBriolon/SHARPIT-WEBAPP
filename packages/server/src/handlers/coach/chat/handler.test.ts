@@ -89,6 +89,14 @@ vi.mock('@sharpit/server/lib/queries', () => ({
 
 vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 
+const turnRegistry = vi.hoisted(() => ({
+  canOutliveTheRequest: vi.fn(() => false),
+  markTurnRunning: vi.fn(async () => {}),
+  markTurnEnded: vi.fn(async () => {}),
+  turnStopSignal: vi.fn(),
+}));
+vi.mock('@sharpit/server/lib/coach/chat/coach-turn-registry', () => turnRegistry);
+
 vi.mock('@sharpit/server/lib/coach/conversations', () => ({
   getConversation: vi.fn(),
   saveConversationMessages: vi.fn(),
@@ -774,5 +782,47 @@ describe('POST /api/coach/chat · off-scope guard (ADR-099)', () => {
     const response = await POST(chatRequest(undefined, override));
 
     expect(response.status).toBe(403);
+  });
+});
+
+describe('turnLifetime (ADR-156)', () => {
+  it('ends with the request without a stored conversation or without Redis', async () => {
+    const { turnLifetime } = await import('./handler');
+    const request = new AbortController();
+    expect((await turnLifetime(null, request.signal)).signal).toBe(request.signal);
+    turnRegistry.canOutliveTheRequest.mockReturnValueOnce(false);
+    expect((await turnLifetime('c1', request.signal)).signal).toBe(request.signal);
+    expect(turnRegistry.markTurnRunning).not.toHaveBeenCalled();
+  });
+
+  it('outlives a dropped connection, ends on the stop, and clears « running » once saved', async () => {
+    const { turnLifetime } = await import('./handler');
+    const stop = new AbortController();
+    const dispose = vi.fn();
+    turnRegistry.canOutliveTheRequest.mockReturnValueOnce(true);
+    turnRegistry.turnStopSignal.mockReturnValueOnce({ signal: stop.signal, dispose });
+    const request = new AbortController();
+    const kept = afterCallbacks.length;
+
+    const lifetime = await turnLifetime('c1', request.signal);
+    expect(turnRegistry.markTurnRunning).toHaveBeenCalledWith('c1');
+    expect(lifetime.signal).toBe(stop.signal);
+    request.abort();
+    expect(lifetime.signal.aborted).toBe(false);
+    expect(afterCallbacks.length).toBe(kept + 1);
+
+    let saved = false;
+    await lifetime.ended(
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          saved = true;
+          resolve();
+        }, 5),
+      ),
+    );
+    expect(saved).toBe(true);
+    expect(turnRegistry.markTurnEnded).toHaveBeenCalledWith('c1');
+    expect(dispose).toHaveBeenCalled();
+    await expect(afterCallbacks.at(-1)!()).resolves.toBeUndefined();
   });
 });
