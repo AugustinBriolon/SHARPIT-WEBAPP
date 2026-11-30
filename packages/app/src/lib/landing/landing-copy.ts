@@ -13,7 +13,7 @@ const WEB_ORIGIN = 'https://web.sharpit.app';
 export const LANDING_LINKS = {
   signIn: `${WEB_ORIGIN}/sign-in`,
   demo: `${WEB_ORIGIN}/demo`,
-  // The beta's public TestFlight link (group « Beta-test », 10 testers). Swap for the App Store page at release.
+  // Still the TestFlight invite until v1's App Store page exists: swap the URL, the copy already says App Store.
   download: 'https://testflight.apple.com/join/wgkSyMNr',
   privacy: '/privacy',
   terms: '/terms',
@@ -23,10 +23,10 @@ export const LANDING_LINKS = {
 } as const;
 
 export const LANDING_HERO = {
-  titleLines: ['Tu rates une séance, ton plan se recale.', 'Une décision chaque matin.'],
+  titleLines: ['Tu rates une séance, ton plan triathlon se recale.', 'Une décision chaque matin.'],
   body: 'SharpIt construit ta semaine vers ta course, la relit chaque matin avec ce que ta montre a mesuré, et la répare quand la vie s’en mêle.',
-  download: { label: 'Rejoindre la bêta iPhone', href: LANDING_LINKS.download },
-  downloadNote: 'Via TestFlight, l’app d’Apple pour les bêtas.',
+  download: { label: 'Télécharger sur l’App Store', href: LANDING_LINKS.download },
+  downloadNote: 'Gratuit sur iPhone, sans carte bancaire.',
   demo: { label: 'Voir la démo', href: LANDING_LINKS.demo },
   signIn: { label: 'Connexion', href: LANDING_LINKS.signIn },
 } as const;
@@ -130,7 +130,11 @@ export const LANDING_DIAGRAMS = {
     verdict: 'Séance facile',
     rule: 'La prudence gagne',
   },
-  programme: { days: ['L', 'M', 'M', 'J', 'V', 'S', 'D'], key: 'Clé', checks: `${LANDING_GATE_RULE_COUNT} / ${LANDING_GATE_RULE_COUNT} contrôles` },
+  programme: {
+    days: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
+    key: 'Clé',
+    checks: `${LANDING_GATE_RULE_COUNT} / ${LANDING_GATE_RULE_COUNT} contrôles`,
+  },
   repair: { missed: 'Ratée', proposal: 'Proposé, à valider' },
 } as const;
 
@@ -151,6 +155,17 @@ export const LANDING_SOURCES = {
   upcoming: ['Polar'],
 } as const;
 
+const PRO_MONTHLY_EUR = 12.99;
+const PRO_YEARLY_EUR = 99.99;
+
+function formatEuros(amount: number): string {
+  // A no-break space keeps the amount with its currency.
+  return `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€`;
+}
+
+/** The yearly plan said per month, the way athletes compare training apps. */
+export const LANDING_PRO_YEARLY_PER_MONTH = formatEuros(PRO_YEARLY_EUR / 12);
+
 /**
  * The prices chosen on 2026-10-20 (iOS ADR 0020); the App Store shows the ones that bind. The
  * first month is the monthly's pay-as-you-go introductory offer (6,49 € in France), which Apple
@@ -166,7 +181,7 @@ export const LANDING_PRICING = {
     },
     {
       name: 'SharpIt Pro',
-      price: '12,99 € par mois ou 99,99 € par an',
+      price: `${formatEuros(PRO_MONTHLY_EUR)} par mois, ou ${formatEuros(PRO_YEARLY_EUR)} par an\u00a0(${LANDING_PRO_YEARLY_PER_MONTH}\u00a0par\u00a0mois)`,
       offer: 'Premier mois à 6,49 €',
       body: 'Le plan construit vers ta course, réparé par le coach quand tu rates une séance. Le coach, l’analyse de chaque séance, le bilan de la semaine. Sans engagement.',
     },
@@ -194,6 +209,10 @@ export const LANDING_FAQ = {
         'SharpIt planifie et ajuste à partir de tes données, et te laisse le dernier mot. Un coach humain peut travailler à côté : rien ne change sans ton accord.',
     },
     {
+      question: 'Pourquoi pas un plan fait avec ChatGPT ?',
+      answer: `Un plan écrit une fois ne voit ni ta nuit ni ta séance ratée. SharpIt relit ta semaine chaque matin avec ce que ta montre a mesuré, et ${LANDING_GATE_RULE_COUNT} règles fixes vérifient chaque séance avant qu’elle entre dans ton plan.`,
+    },
+    {
       question: 'Où sont mes données ?',
       answer:
         'Sur nos serveurs en Europe, jamais sur iCloud. Tu peux tout exporter ou supprimer ton compte à tout moment, depuis l’app ou le site.',
@@ -201,7 +220,7 @@ export const LANDING_FAQ = {
     {
       question: 'Comment commencer ?',
       answer:
-        'Ton compte se crée dans l’app iPhone, aujourd’hui en bêta. En attendant l’App Store, la démo ouvre le carnet web sur un compte d’exemple.',
+        'Télécharge SharpIt sur l’App Store et connecte-toi avec Apple ou Google : ton compte se crée à la première connexion. Pour regarder avant, la démo ouvre le carnet web sur un compte d’exemple.',
     },
   ] satisfies LandingQuestion[],
 } as const;

@@ -7,6 +7,8 @@ import {
   LANDING_GATE_RULE_COUNT,
   LANDING_HERO,
   LANDING_LINKS,
+  LANDING_PRICING,
+  LANDING_PRO_YEARLY_PER_MONTH,
   LANDING_SOCIAL_LINKS,
   LANDING_SOURCES,
   landingCopyStrings,
@@ -40,6 +42,21 @@ describe('landing copy', () => {
   it('never names the model behind the coach', () => {
     const text = landingCopyStrings().join('\n');
     expect(text).not.toMatch(/\bIA\b|\bAI\b|intelligence artificielle/i);
+  });
+
+  it('names triathlon in the headline, as every competitor does', () => {
+    expect(LANDING_HERO.titleLines.join(' ')).toContain('triathlon');
+  });
+
+  it('tells the visitor under the button that the free tier needs no card', () => {
+    expect(LANDING_HERO.downloadNote).toContain('sans carte bancaire');
+  });
+
+  it('shows the yearly Pro price per month, rounded to the cent', () => {
+    expect(LANDING_PRO_YEARLY_PER_MONTH).toBe('8,33\u00a0€');
+    expect(LANDING_PRICING.tiers[1].price).toBe(
+      '12,99\u00a0€ par mois, ou 99,99\u00a0€ par an\u00a0(8,33\u00a0€\u00a0par\u00a0mois)',
+    );
   });
 
   it('sends account actions to the web app and keeps legal pages on the apex', () => {
@@ -76,7 +93,12 @@ describe('landing copy', () => {
 });
 
 describe('landing download button', () => {
-  it('sends the header to the beta TestFlight page', () => {
-    expect(LANDING_HERO.download.href).toMatch(/^https:\/\/testflight\.apple\.com\/join\//);
+  it('sends the button to Apple, the TestFlight invite until the App Store page exists', () => {
+    expect(LANDING_HERO.download.href).toMatch(/^https:\/\/(testflight|apps)\.apple\.com\//);
+  });
+
+  it('no longer talks about a beta, since v1 ships on the App Store', () => {
+    const text = landingCopyStrings().join('\n');
+    expect(text).not.toMatch(/bêta|testflight/i);
   });
 });

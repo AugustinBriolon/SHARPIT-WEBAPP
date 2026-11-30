@@ -34,15 +34,15 @@ Un outil d’aide à l’entraînement, pas un dispositif médical. Ses lectures
       slug: 'creer-ton-compte',
       title: 'Créer ton compte',
       summary:
-        'Ton compte se crée dans l’app iPhone, avec Apple ou Google. L’app est aujourd’hui en bêta, avant sa sortie sur l’App Store.',
+        'Ton compte se crée dans l’app iPhone, avec Apple ou Google. L’app se télécharge sur l’App Store.',
       body: `
 ### Dans l’app iPhone
 
-Ouvre SharpIt et connecte-toi avec **Apple** ou **Google**. Aucun mot de passe à inventer : ton compte est créé à la première connexion.
+Télécharge SharpIt sur l’App Store, ouvre-la et connecte-toi avec **Apple** ou **Google**. Aucun mot de passe à inventer : ton compte est créé à la première connexion.
 
-### Pendant la bêta
+### Regarder avant de t’inscrire
 
-L’app est distribuée par TestFlight à un petit groupe d’athlètes qui préparent une course, avant sa sortie sur l’App Store. En attendant, la [démo](https://web.sharpit.app/demo) ouvre le carnet web sur un compte d’exemple.
+La [démo](https://web.sharpit.app/demo) ouvre le carnet web sur un compte d’exemple.
 
 ### Sur le web
 
