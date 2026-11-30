@@ -1,4 +1,4 @@
-import { ActivityType } from '@prisma/client';
+import { ActivityType, HrZoneMethod } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
 
 /** Seuils athlète pour le calcul des zones et métriques avancées. */
@@ -6,8 +6,12 @@ export interface AthleteThresholds {
   ftp: number | null;
   maxHr: number | null;
   lthr: number | null;
+  /** Resting pulse the heart-rate reserve zones read, null when unknown. */
+  restingHr: number | null;
   runThresholdPaceSecPerKm: number | null;
   source: 'profile' | 'estimate';
+  /** How the heart-rate zones are bounded — after the fallback when a reference is missing. */
+  hrZoneMethod: HrZoneMethod;
 }
 
 export interface ZoneBucket {
@@ -44,6 +48,8 @@ export interface ActivityAnalysis {
     efficiencyLabel: string;
     avgHr: number | null;
     maxHr: number | null;
+    /** The method the zones above were bounded with; null when there are no zones. */
+    hrZoneMethod: HrZoneMethod | null;
   };
   power: {
     normalized: number | null;
@@ -131,6 +137,77 @@ const HR_ZONE_DEFS: ZoneDef[] = [
     maxPct: null,
   },
 ];
+
+/** The common five-zone model, used for both %HRmax and %HRR (Karvonen) — ADR-165. */
+const HR_PERCENT_BOUNDS = [0, 60, 70, 80, 90, null] as const;
+const HR_PERCENT_ZONE_DEFS: ZoneDef[] = HR_ZONE_DEFS.map((zone, i) => ({
+  ...zone,
+  minPct: HR_PERCENT_BOUNDS[i] as number,
+  maxPct: HR_PERCENT_BOUNDS[i + 1],
+}));
+
+/** Where a pulse sits: pct = (hr − offset) / ref × 100 against the zone bounds. */
+interface HrZoneScale {
+  offset: number;
+  ref: number;
+  defs: ZoneDef[];
+}
+
+function hrZoneScale(
+  thresholds: Pick<AthleteThresholds, 'lthr' | 'maxHr' | 'restingHr' | 'hrZoneMethod'>,
+): HrZoneScale | null {
+  const { lthr, maxHr, restingHr, hrZoneMethod } = thresholds;
+  if (hrZoneMethod === HrZoneMethod.HR_RESERVE && maxHr && restingHr) {
+    return { offset: restingHr, ref: maxHr - restingHr, defs: HR_PERCENT_ZONE_DEFS };
+  }
+  if (hrZoneMethod === HrZoneMethod.MAX_HR && maxHr) {
+    return { offset: 0, ref: maxHr, defs: HR_PERCENT_ZONE_DEFS };
+  }
+  return lthr ? { offset: 0, ref: lthr, defs: HR_ZONE_DEFS } : null;
+}
+
+/** The athlete's method fields as stored on the profile (ADR-165). */
+export interface HrZoneMethodSetting {
+  hrZoneMethod: HrZoneMethod;
+  hrZoneMethodSince: string | null;
+  hrZoneMethodBefore: HrZoneMethod | null;
+}
+
+/**
+ * The method in effect on a training day: the current one from `since` on (or always when the
+ * switch rewrote history), the one before it earlier. No day = today = the current one.
+ */
+export function hrZoneMethodForDay(
+  setting: HrZoneMethodSetting | null | undefined,
+  trainingDayId: string | null | undefined,
+): HrZoneMethod {
+  if (!setting) {
+    return HrZoneMethod.LTHR;
+  }
+  const { hrZoneMethod, hrZoneMethodSince: since, hrZoneMethodBefore: before } = setting;
+  if (!since || !trainingDayId || trainingDayId >= since) {
+    return hrZoneMethod;
+  }
+  return before ?? HrZoneMethod.LTHR;
+}
+
+/**
+ * The reserve needs a resting pulse, %HRmax a measured max (never a session's peak): without
+ * them the zones fall back to %HRmax, then to the lactate threshold.
+ */
+export function effectiveHrZoneMethod(
+  requested: HrZoneMethod,
+  refs: { maxHr: number | null | undefined; restingHr: number | null | undefined },
+): HrZoneMethod {
+  const { maxHr, restingHr } = refs;
+  if (requested === HrZoneMethod.HR_RESERVE && maxHr && restingHr && restingHr < maxHr) {
+    return HrZoneMethod.HR_RESERVE;
+  }
+  if (requested !== HrZoneMethod.LTHR && maxHr) {
+    return HrZoneMethod.MAX_HR;
+  }
+  return HrZoneMethod.LTHR;
+}
 
 const POWER_ZONE_DEFS: ZoneDef[] = [
   {
@@ -250,6 +327,7 @@ function computeZoneTimes(
   times: number[],
   ref: number,
   defs: ZoneDef[],
+  offset = 0,
 ): ZoneBucket[] {
   const seconds = new Array(defs.length).fill(0);
   for (let i = 1; i < values.length; i++) {
@@ -261,7 +339,7 @@ function computeZoneTimes(
     if (dt <= 0 || dt > 120) {
       continue;
     }
-    seconds[zoneIndex(v, ref, defs)] += dt;
+    seconds[zoneIndex(Math.max(0, v - offset), ref, defs)] += dt;
   }
   const total = seconds.reduce((s, v) => s + v, 0) || 1;
   return defs.map((z, i) => ({
@@ -521,6 +599,10 @@ export interface ProfileInput {
   maxHr: number | null;
   lthr: number | null;
   runThresholdPaceSecPerKm: number | null;
+  /** Resting pulse for the reserve zones (as of the session's day when the caller has it). */
+  restingHr?: number | null;
+  /** The method asked for on the session's day — see `hrZoneMethodForDay`. Default LTHR. */
+  hrZoneMethod?: HrZoneMethod;
 }
 
 function estimateFtpFromStreamPeaks(watts: number[]): number | null {
@@ -579,8 +661,13 @@ export function resolveThresholds(
     ftp: estimateFtpFromStreams(profile?.ftpW, ctx, raw.watts),
     maxHr: maxHr ?? null,
     lthr: resolveLthr(profile, maxHr),
+    restingHr: profile?.restingHr ?? null,
     runThresholdPaceSecPerKm: profile?.runThresholdPaceSecPerKm ?? null,
     source: thresholdSource(profile),
+    hrZoneMethod: effectiveHrZoneMethod(profile?.hrZoneMethod ?? HrZoneMethod.LTHR, {
+      maxHr: profile?.maxHr,
+      restingHr: profile?.restingHr,
+    }),
   };
 }
 
@@ -720,18 +807,22 @@ function buildPowerAnalysis(
 function buildHrAnalysis(input: {
   raw: { heartrate: number[]; time: number[] };
   lthr: number | null;
+  zoneScale: HrZoneScale | null;
+  zoneMethod: HrZoneMethod;
   points: RawPoint[];
   decouplingMode: 'pace' | 'power';
   ctx: AnalysisContext;
   avgWatts: number | null;
   rawVelocity: number[];
 }) {
-  const { raw, lthr, points, decouplingMode, ctx, avgWatts, rawVelocity } = input;
+  const { raw, lthr, zoneScale, points, decouplingMode, ctx, avgWatts, rawVelocity } = input;
   const hrs = raw.heartrate.filter((h) => h > 0);
   const avgHr = hrs.length ? mean(hrs) : null;
   const efficiency = computeEfficiencyMetrics(ctx, avgHr, avgWatts, rawVelocity);
   const hrZones =
-    lthr && hrs.length ? computeZoneTimes(raw.heartrate, raw.time, lthr, HR_ZONE_DEFS) : [];
+    zoneScale && hrs.length
+      ? computeZoneTimes(raw.heartrate, raw.time, zoneScale.ref, zoneScale.defs, zoneScale.offset)
+      : [];
   const decoupling = lthr && hrs.length ? computeDecoupling(points, decouplingMode) : null;
 
   return {
@@ -743,6 +834,7 @@ function buildHrAnalysis(input: {
       efficiencyLabel: efficiency.efficiencyLabel,
       avgHr: isSet(avgHr) ? Math.round(avgHr) : null,
       maxHr: hrs.length ? Math.max(...hrs) : null,
+      hrZoneMethod: hrZones.length ? input.zoneMethod : null,
     },
   };
 }
@@ -792,6 +884,8 @@ function prepareActivityStreamAnalysis(
   const hr = buildHrAnalysis({
     raw,
     lthr,
+    zoneScale: hrZoneScale(thresholds),
+    zoneMethod: thresholds.hrZoneMethod,
     points,
     decouplingMode,
     ctx,

@@ -1,11 +1,12 @@
 import { ActivityType } from '@prisma/client';
 import type { MultisportLeg, MultisportLegKind } from '@sharpit/app/lib/activity/multisport';
 import type { RaceAnalysis } from '@sharpit/app/lib/activity/race-analysis-types';
-import { getAthleteProfile, getMultisportLegsForActivity } from '@sharpit/server/lib/queries';
+import { getMultisportLegsForActivity } from '@sharpit/server/lib/queries';
 import {
   buildMultisportLegStreams,
   getActivityStreams,
   getCachedActivityStreams,
+  loadStreamProfile,
 } from '@sharpit/server/lib/streams/streams';
 import {
   buildRaceAnalysis,
@@ -65,7 +66,7 @@ async function triathlonLegInputs(
 ): Promise<RaceLegInput[]> {
   const [legs, profile] = await Promise.all([
     getMultisportLegsForActivity(athleteId, activity),
-    getAthleteProfile(athleteId),
+    loadStreamProfile(athleteId),
   ]);
   const all = legs ?? [];
   const sportLegs = all.filter((leg) => leg.kind !== 'transition');

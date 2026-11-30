@@ -1,4 +1,4 @@
-import { ActivityType, type PrismaClient } from '@prisma/client';
+import { ActivityType, type HrZoneMethod, type PrismaClient } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
 import type { ExtractionContext } from '@sharpit/core/features/context';
 import type { SessionStreamProvider } from '@sharpit/core/features/engine';
@@ -6,6 +6,7 @@ import type { SessionObservation } from '@sharpit/core/observation/types';
 import { sampledTrimpTss } from '@sharpit/core/features/extractors/session-extractor';
 import {
   analyzeActivityStreams,
+  hrZoneMethodForDay,
   resolveThresholds,
   type AthleteThresholds,
 } from '@sharpit/app/lib/activity/detail/activity-analysis';
@@ -27,12 +28,14 @@ function toActivityType(sportType: SessionObservation['sportType']): ActivityTyp
   return SPORT_TO_ACTIVITY_TYPE[sportType] ?? ActivityType.OTHER;
 }
 
-function profileThresholdInput(ctx: ExtractionContext) {
+function profileThresholdInput(ctx: ExtractionContext, hrZoneMethod: HrZoneMethod) {
   return {
     ftpW: ctx.ftpW ?? null,
     maxHr: ctx.maxHr ?? null,
     lthr: ctx.lthr ?? null,
     runThresholdPaceSecPerKm: ctx.runThresholdPaceSecPerKm ?? null,
+    restingHr: ctx.restingHr ?? null,
+    hrZoneMethod,
   };
 }
 
@@ -49,8 +52,13 @@ function buildThresholds(
   ctx: ExtractionContext,
   raw: RawStreams,
   session: SessionObservation,
+  hrZoneMethod: HrZoneMethod,
 ): AthleteThresholds {
-  return resolveThresholds(profileThresholdInput(ctx), raw, sessionAnalysisContext(session));
+  return resolveThresholds(
+    profileThresholdInput(ctx, hrZoneMethod),
+    raw,
+    sessionAnalysisContext(session),
+  );
 }
 
 function findSessionWhere(session: SessionObservation) {
@@ -156,8 +164,9 @@ function analyzeSessionStream(
   session: SessionObservation,
   ctx: ExtractionContext,
   raw: RawStreams,
+  hrZoneMethod: HrZoneMethod,
 ) {
-  const thresholds = buildThresholds(ctx, raw, session);
+  const thresholds = buildThresholds(ctx, raw, session, hrZoneMethod);
   return analyzeActivityStreams(raw, thresholds, {
     type: activity.type,
     durationSec: activity.duration,
@@ -196,11 +205,26 @@ export class PrismaSessionStreamProvider implements SessionStreamProvider {
     }
 
     const raw = stream.data as unknown as RawStreams;
-    const analysis = analyzeSessionStream({ type, duration, stream }, session, ctx, raw);
+    const analysis = analyzeSessionStream(
+      { type, duration, stream },
+      session,
+      ctx,
+      raw,
+      await this.hrZoneMethodOn(ctx.athleteId, ctx.trainingDayId),
+    );
     if (!analysis) {
       return null;
     }
 
     return buildStreamResult(analysis, session, sampledHeartRateLoad(raw, ctx));
+  }
+
+  /** The zone method the athlete had on that day (ADR-165). */
+  private async hrZoneMethodOn(athleteId: string, trainingDayId: string): Promise<HrZoneMethod> {
+    const setting = await this.prisma.athleteProfile.findUnique({
+      where: { id: athleteId },
+      select: { hrZoneMethod: true, hrZoneMethodSince: true, hrZoneMethodBefore: true },
+    });
+    return hrZoneMethodForDay(setting, trainingDayId);
   }
 }

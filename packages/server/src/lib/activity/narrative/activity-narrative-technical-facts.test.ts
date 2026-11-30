@@ -11,8 +11,10 @@ function baseAnalysis(overrides?: Partial<ActivityAnalysis>): ActivityAnalysis {
       ftp: 250,
       maxHr: 190,
       lthr: 170,
+      restingHr: null,
       runThresholdPaceSecPerKm: 300,
       source: 'profile',
+      hrZoneMethod: 'LTHR',
     },
     load: { tss: 55, intensityFactor: 0.75, method: 'hr' },
     hr: {
@@ -63,6 +65,7 @@ function baseAnalysis(overrides?: Partial<ActivityAnalysis>): ActivityAnalysis {
       efficiencyLabel: 'Efficacité',
       avgHr: 145,
       maxHr: 172,
+      hrZoneMethod: 'LTHR',
     },
     power: null,
     run: { splits: [], paceVariabilityPct: 4, avgPaceSecPerKm: 320 },

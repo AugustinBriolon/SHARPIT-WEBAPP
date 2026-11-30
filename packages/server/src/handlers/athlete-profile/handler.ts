@@ -7,6 +7,12 @@ import {
   athleteProfileSchema,
   type AthleteProfileInput,
 } from '@sharpit/server/lib/validators/athlete-profile';
+import {
+  hrZoneMethodChange,
+  invalidateSessionZones,
+  type HrZoneMethodChange,
+} from '@sharpit/server/lib/threshold/hr-zone-method';
+import { todayTrainingDayIdForAthlete } from '@sharpit/server/lib/journal/wellness-checkin';
 import { invalidateCoachContext } from '@sharpit/server/lib/coach/context/coach-context';
 import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
 import { sanitizePracticedSportsForPersist } from '@sharpit/app/lib/practiced-sports';
@@ -126,6 +132,25 @@ async function featurePrefsPatch(
   return { featurePrefs: mergeFeaturePrefs(stored, patch) as Prisma.InputJsonValue };
 }
 
+/** The zone-method columns a PATCH writes, null when it sends no method or changes nothing. */
+async function zoneMethodChange(
+  athleteId: string,
+  method: AthleteProfileInput['hrZoneMethod'],
+  scope: AthleteProfileInput['hrZoneMethodScope'],
+): Promise<HrZoneMethodChange | null> {
+  if (method === undefined) {
+    return null;
+  }
+  const stored = await getAthleteProfile(athleteId);
+  const current = {
+    hrZoneMethod: stored?.hrZoneMethod ?? 'LTHR',
+    hrZoneMethodSince: stored?.hrZoneMethodSince ?? null,
+    hrZoneMethodBefore: stored?.hrZoneMethodBefore ?? null,
+  };
+  const today = scope === 'fromToday' ? await todayTrainingDayIdForAthlete(athleteId) : '';
+  return hrZoneMethodChange(current, method, scope ?? 'history', today);
+}
+
 /** The profile as served: notification and feature prefs always resolved, defaults included. */
 function withResolvedPrefs<T extends object>(profile: T) {
   const stored = 'notificationPrefs' in profile ? profile.notificationPrefs : null;
@@ -185,17 +210,24 @@ export async function PATCH(request: NextRequest) {
       trainingAvailability,
       notificationPrefs,
       featurePrefs,
+      hrZoneMethod,
+      hrZoneMethodScope,
       ...rest
     } = parsed.data;
     const athleteId = await getCurrentAthleteId();
+    const zoneChange = await zoneMethodChange(athleteId, hrZoneMethod, hrZoneMethodScope);
     const profile = await upsertAthleteProfile(athleteId, {
       ...rest,
+      ...zoneChange?.patch,
       ...equipmentPatch(equipment),
       ...practicedSportsPatch(practicedSports),
       ...trainingAvailabilityPatch(trainingAvailability),
       ...(await notificationPrefsPatch(athleteId, notificationPrefs)),
       ...(await featurePrefsPatch(athleteId, featurePrefs)),
     });
+    if (zoneChange) {
+      await invalidateSessionZones(athleteId, zoneChange.invalidateFrom);
+    }
     // Any profile field can affect coach prompts / twin — clear the 30s cache.
     invalidateCoachContext();
     const response = NextResponse.json(withResolvedPrefs(profile));

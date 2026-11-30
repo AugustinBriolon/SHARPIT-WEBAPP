@@ -157,6 +157,7 @@
 | [ADR-162](./ADR-162-strength-blocks-saved-as-done.md)                                      | A strength session is saved one row per run of identical sets; readers group rows by exercise                                                                                                                   | Accepted                          |
 | [ADR-163](./ADR-163-strength-set-kinds.md)                                                 | Warm-up, drop and failure sets: a `kind` on the row; a warm-up counts in no volume, load, record or compliance                                                                                                  | Accepted                          |
 | [ADR-164](./ADR-164-coach-check-ins-the-athlete-schedules.md)                              | Coach check-ins the athlete schedules: instruction, days, morning or midday; run at the scheduled syncs into the inbox                                                                                          | Accepted                          |
+| [ADR-165](./ADR-165-heart-rate-zone-method-and-the-history-question.md)                    | Heart-rate zones by % LTHR, % max HR or % HR reserve; a method change rewrites history or applies from today (last switch only)                                                                                 | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

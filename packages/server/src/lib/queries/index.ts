@@ -17,6 +17,7 @@ import {
   ActivityType,
   type AthleteSex,
   FunctionalImpact,
+  type HrZoneMethod,
   type PhysicalStatus,
   Prisma,
 } from '@prisma/client';
@@ -679,6 +680,9 @@ export async function upsertAthleteProfile(
     notificationPrefs?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     featurePrefs?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     displayMode?: DisplayMode;
+    hrZoneMethod?: HrZoneMethod;
+    hrZoneMethodSince?: string | null;
+    hrZoneMethodBefore?: HrZoneMethod | null;
   },
 ) {
   const {

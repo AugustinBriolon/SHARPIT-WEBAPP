@@ -300,6 +300,12 @@ model AthleteProfile {
   vo2maxRunning             Int? // VO2max course
   vo2maxCycling             Int? // VO2max vélo
   thresholdsSyncedAt        DateTime? // dernier import depuis Garmin
+  /// How heart-rate zones are bounded (ADR-165). `hrZoneMethodSince` (YYYY-MM-DD training day) is
+  /// set when the last switch applied from that day on; earlier days keep `hrZoneMethodBefore`.
+  /// Null since = the method applies to the whole history. Only the last switch is remembered.
+  hrZoneMethod              HrZoneMethod        @default(LTHR)
+  hrZoneMethodSince         String?
+  hrZoneMethodBefore        HrZoneMethod?
 
   context String? @db.Text // contexte libre éditable (dispos, contraintes pro, préférences) injecté dans le coach IA
 
@@ -729,6 +735,13 @@ model FoodProduct {
 enum NutritionTargetMode {
   GRAMS
   PERCENT
+}
+
+/// Heart-rate zone bounds (ADR-165): % of lactate threshold, % of max HR, or % of HR reserve.
+enum HrZoneMethod {
+  LTHR
+  MAX_HR
+  HR_RESERVE
 }
 
 /// Open Food Facts product data given by the manufacturer, or checked by a moderator (ADR-069).

@@ -13,6 +13,7 @@ import {
 } from '@sharpit/app/lib/training-availability/types';
 import { notificationPrefsPatchSchema } from '@sharpit/server/lib/notifications/notification-prefs';
 import { featurePrefsPatchSchema } from '@sharpit/server/lib/features/feature-prefs';
+import { HR_ZONE_METHOD_SCOPES } from '@sharpit/server/lib/threshold/hr-zone-method';
 
 export const ATHLETE_SEXES = ['female', 'male', 'other'] as const;
 
@@ -160,6 +161,9 @@ export const athleteProfileSchema = z
     /** Any subset; merged over what is stored. Null resets to the defaults. */
     notificationPrefs: notificationPrefsPatchSchema.nullable(),
     featurePrefs: featurePrefsPatchSchema.nullable(),
+    hrZoneMethod: z.enum(['LTHR', 'MAX_HR', 'HR_RESERVE']),
+    /** Where a new zone method applies (ADR-165); absent = 'history'. */
+    hrZoneMethodScope: z.enum(HR_ZONE_METHOD_SCOPES),
   })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {

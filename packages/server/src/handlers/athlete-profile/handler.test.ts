@@ -44,3 +44,83 @@ describe('GET /api/athlete-profile', () => {
     expect(body).toHaveProperty('onboardingCompletedAt', null);
   });
 });
+
+vi.mock('@sharpit/server/lib/coach/context/coach-context', () => ({
+  invalidateCoachContext: vi.fn(),
+}));
+vi.mock('@sharpit/server/lib/journal/wellness-checkin', () => ({
+  todayTrainingDayIdForAthlete: vi.fn().mockResolvedValue('2026-11-30'),
+}));
+vi.mock('@sharpit/db/client', () => ({
+  prisma: { featureSet: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) } },
+}));
+
+async function patch(body: unknown) {
+  const { PATCH } = await import('./handler');
+  return PATCH(
+    new NextRequest('https://sharpit.app/api/athlete-profile', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+      headers: { authorization: 'Bearer token' },
+    }),
+  );
+}
+
+describe('PATCH /api/athlete-profile — heart-rate zone method', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { upsertAthleteProfile } = await import('@sharpit/server/lib/queries');
+    vi.mocked(upsertAthleteProfile).mockResolvedValue({ id: 'athlete-1', tier: 'PRO' } as never);
+  });
+
+  it('from today: keeps the old method before today and recomputes sessions from today', async () => {
+    const { upsertAthleteProfile } = await import('@sharpit/server/lib/queries');
+    const { prisma } = await import('@sharpit/db/client');
+
+    const response = await patch({ hrZoneMethod: 'HR_RESERVE', hrZoneMethodScope: 'fromToday' });
+
+    expect(response.status).toBe(200);
+    expect(upsertAthleteProfile).toHaveBeenCalledWith('athlete-1', {
+      hrZoneMethod: 'HR_RESERVE',
+      hrZoneMethodSince: '2026-11-30',
+      hrZoneMethodBefore: 'LTHR',
+    });
+    expect(prisma.featureSet.updateMany).toHaveBeenCalledWith({
+      where: {
+        athleteId: 'athlete-1',
+        category: 'SESSION',
+        status: 'COMPUTED',
+        trainingDayId: { gte: '2026-11-30' },
+      },
+      data: { status: 'INVALIDATED' },
+    });
+  });
+
+  it('defaults to the whole history and recomputes every session', async () => {
+    const { upsertAthleteProfile } = await import('@sharpit/server/lib/queries');
+    const { prisma } = await import('@sharpit/db/client');
+
+    await patch({ hrZoneMethod: 'MAX_HR' });
+
+    expect(upsertAthleteProfile).toHaveBeenCalledWith('athlete-1', {
+      hrZoneMethod: 'MAX_HR',
+      hrZoneMethodSince: null,
+      hrZoneMethodBefore: null,
+    });
+    expect(prisma.featureSet.updateMany).toHaveBeenCalledWith({
+      where: { athleteId: 'athlete-1', category: 'SESSION', status: 'COMPUTED' },
+      data: { status: 'INVALIDATED' },
+    });
+  });
+
+  it('rejects an unknown method', async () => {
+    const response = await patch({ hrZoneMethod: 'KARVONEN' });
+    expect(response.status).toBe(400);
+  });
+
+  it('recomputes nothing when the method is unchanged', async () => {
+    const { prisma } = await import('@sharpit/db/client');
+    await patch({ hrZoneMethod: 'LTHR', hrZoneMethodScope: 'fromToday' });
+    expect(prisma.featureSet.updateMany).not.toHaveBeenCalled();
+  });
+});

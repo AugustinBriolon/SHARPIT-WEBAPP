@@ -2,8 +2,10 @@ import { prisma } from '@sharpit/db/client';
 import { isSet } from '@sharpit/shared/value';
 import {
   analyzeActivityStreams,
+  hrZoneMethodForDay,
   resolveThresholds,
 } from '@sharpit/app/lib/activity/detail/activity-analysis';
+import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import { rawStreamsHaveSignal, type RawStreams } from './stream-raw-types';
 import { getAthleteProfile } from '@sharpit/server/lib/queries';
 import {
@@ -291,17 +293,38 @@ function buildStreamStats(raw: RawStreams, has: ReturnType<typeof buildStreamHas
   };
 }
 
+/** The profile the analysis reads, with the resting pulse the reserve zones need (ADR-165). */
+export type StreamProfile =
+  | (NonNullable<Awaited<ReturnType<typeof getAthleteProfile>>> & { restingHr?: number | null })
+  | null;
+
+/** The athlete's latest resting pulse — read only when a reserve-zone method is in play. */
+export async function loadStreamProfile(athleteId: string): Promise<StreamProfile> {
+  const profile = await getAthleteProfile(athleteId);
+  const usesReserve = [profile?.hrZoneMethod, profile?.hrZoneMethodBefore].includes('HR_RESERVE');
+  if (!profile || !usesReserve) {
+    return profile;
+  }
+  const latest = await prisma.observation.findFirst({
+    where: { athleteId, type: 'RESTING_HR' },
+    orderBy: { timestamp: 'desc' },
+    select: { data: true },
+  });
+  return { ...profile, restingHr: (latest?.data as { valueBpm?: number } | null)?.valueBpm };
+}
+
 function buildStreamAnalysis(
   raw: RawStreams,
   activity: {
     type: ActivityType;
+    date?: Date;
     duration: number | null;
     bikeMetrics: {
       normalizedPower: number | null;
       intensityFactor: number | null;
     } | null;
   },
-  profile: Awaited<ReturnType<typeof getAthleteProfile>>,
+  profile: StreamProfile,
 ) {
   const analysisCtx = {
     type: activity.type,
@@ -316,6 +339,11 @@ function buildStreamAnalysis(
           maxHr: profile.maxHr,
           lthr: profile.lthr,
           runThresholdPaceSecPerKm: profile.runThresholdPaceSecPerKm,
+          restingHr: profile.restingHr,
+          hrZoneMethod: hrZoneMethodForDay(
+            profile,
+            activity.date ? computeTrainingDayId(activity.date) : null,
+          ),
         }
       : null,
     raw,
@@ -343,13 +371,14 @@ function buildPayload(
   raw: RawStreams & { liveHr?: LiveHrStoredMeta },
   activity: {
     type: ActivityType;
+    date?: Date;
     duration: number | null;
     bikeMetrics: {
       normalizedPower: number | null;
       intensityFactor: number | null;
     } | null;
   },
-  profile: Awaited<ReturnType<typeof getAthleteProfile>>,
+  profile: StreamProfile,
 ): ActivityStreamPayload {
   const length = Math.max(raw.time.length, raw.distance.length, raw.latlng.length);
   const has = buildStreamHas(raw);
@@ -402,12 +431,12 @@ function buildLegStreamPayload(
   raw: RawStreams,
   type: ActivityType,
   durationSec: number | null,
-  profile: Awaited<ReturnType<typeof getAthleteProfile>>,
+  options: Pick<LegStreamOptions, 'profile' | 'date'>,
 ): ActivityStreamPayload {
   return buildPayload(
     normalizeMultisportLegRawStreams(raw),
-    { type, duration: durationSec, bikeMetrics: null },
-    profile,
+    { type, date: options.date, duration: durationSec, bikeMetrics: null },
+    options.profile,
   );
 }
 
@@ -429,7 +458,9 @@ function isGarminLegMissing(entry: GarminLegCacheEntry | undefined): entry is Ga
 
 export type LegStreamOptions = {
   parentId: string;
-  profile: Awaited<ReturnType<typeof getAthleteProfile>>;
+  profile: StreamProfile;
+  /** The parent session's date: the zone method in effect that day (ADR-165). */
+  date?: Date;
   /** Never call a provider: legs without stored streams are skipped (narrative path). */
   cacheOnly?: boolean;
 };
@@ -462,7 +493,7 @@ async function cachedLegStream(
   }
   const entry = (await loadParentStreamData(options.parentId))?.garminLegs?.[leg.garminActivityId];
   return entry && !isGarminLegMissing(entry)
-    ? buildLegStreamPayload(entry, type, leg.durationSec, options.profile)
+    ? buildLegStreamPayload(entry, type, leg.durationSec, options)
     : null;
 }
 
@@ -484,7 +515,7 @@ async function fetchLegStreamOnce(
       leg.garminActivityId
     ];
     if (cached && !isGarminLegMissing(cached)) {
-      return buildLegStreamPayload(cached, type, leg.durationSec, options.profile);
+      return buildLegStreamPayload(cached, type, leg.durationSec, options);
     }
   }
   return null;
@@ -529,9 +560,9 @@ export async function getMultisportLegStreams(
   const [activity, profile] = await Promise.all([
     prisma.activity.findFirst({
       where: { id: activityId, athleteId },
-      select: { multisportLegs: true, garminId: true },
+      select: { multisportLegs: true, garminId: true, date: true },
     }),
-    getAthleteProfile(athleteId),
+    loadStreamProfile(athleteId),
   ]);
 
   if (!activity?.multisportLegs || !isMultisportLegArray(activity.multisportLegs)) {
@@ -541,7 +572,7 @@ export async function getMultisportLegStreams(
   const legStreams = await buildMultisportLegStreams(
     athleteId,
     sportLegsOnly(activity.multisportLegs),
-    { parentId: activityId, profile },
+    { parentId: activityId, profile, date: activity.date },
   );
   const results = legStreams.filter((stream): stream is MultisportLegStream => isSet(stream));
 
@@ -681,10 +712,11 @@ type ActivityWithStream = NonNullable<
 
 async function loadCachedActivityStream(
   activity: ActivityWithStream,
-  profile: Awaited<ReturnType<typeof getAthleteProfile>>,
+  profile: StreamProfile,
 ): Promise<ActivityStreamPayload | null> {
   const activityCtx = {
     type: activity.type,
+    date: activity.date,
     duration: activity.duration,
     bikeMetrics: activity.bikeMetrics,
   };
@@ -785,7 +817,7 @@ export async function getActivityStreams(
       where: { id: activityId, athleteId },
       include: { stream: true, bikeMetrics: true },
     }),
-    getAthleteProfile(athleteId),
+    loadStreamProfile(athleteId),
   ]);
   if (!activity) {
     return null;
@@ -798,7 +830,12 @@ export async function getActivityStreams(
     const raw = await upgradeThinStream(athleteId, activity, stored);
     return buildPayload(
       raw,
-      { type: activity.type, duration: activity.duration, bikeMetrics: activity.bikeMetrics },
+      {
+        type: activity.type,
+        date: activity.date,
+        duration: activity.duration,
+        bikeMetrics: activity.bikeMetrics,
+      },
       profile,
     );
   }
@@ -818,6 +855,7 @@ export async function getActivityStreams(
     const available = await persistStream(athleteId, activityId, raw);
     const activityCtx = {
       type: activity.type,
+      date: activity.date,
       duration: activity.duration,
       bikeMetrics: activity.bikeMetrics,
     };
@@ -841,7 +879,7 @@ export async function getCachedActivityStreams(
       where: { id: activityId, athleteId },
       include: { stream: true, bikeMetrics: true },
     }),
-    getAthleteProfile(athleteId),
+    loadStreamProfile(athleteId),
   ]);
   if (
     !activity?.stream?.available ||
@@ -855,6 +893,7 @@ export async function getCachedActivityStreams(
     activity.stream.data as unknown as RawStreams,
     {
       type: activity.type,
+      date: activity.date,
       duration: activity.duration,
       bikeMetrics: activity.bikeMetrics,
     },
