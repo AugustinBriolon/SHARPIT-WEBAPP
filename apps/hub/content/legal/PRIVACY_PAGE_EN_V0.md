@@ -103,6 +103,8 @@ Depending on the service configuration, technical providers may process data on 
 
 The services **you** connect (Garmin, Strava, Withings, Google Calendar) receive or expose data under **their** policies and the scope you authorise.
 
+If **you** connect SharpIt to your own AI assistant (read-only MCP connector), that assistant reads your SharpIt data, blood tests excepted, at your request and under **its** policy; you can disconnect it from your assistant at any time.
+
 Some providers may process data outside the European Union; these transfers are covered by the safeguards provided by the GDPR (standard contractual clauses or an adequacy decision).
 
 ### 9. Retention

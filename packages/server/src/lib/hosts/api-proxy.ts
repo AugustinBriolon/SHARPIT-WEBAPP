@@ -3,6 +3,7 @@ import { clerkMiddleware } from '@clerk/nextjs/server';
 import { isDevClerkBypass } from '@sharpit/app/lib/dev/dev-auth';
 import {
   apiHostError,
+  isMcpPath,
   isSelfAuthenticatedPath,
   screenApiHostRequest,
   sealApiHostResponse,
@@ -62,10 +63,17 @@ function asNextResponse(response: Response): NextResponse {
  * Store notifications carry none: they skip Clerk and their route authenticates the caller
  * (cron secret, signed `state`, signed payload) and refuses everything it cannot verify.
  *
+ * `/mcp` and its `/.well-known` metadata (ADR-167) pass untouched: OAuth access tokens are not
+ * session tokens, and the route answers its own challenge.
+ *
  * The local dev bypass (`DEV_BYPASS_CLERK`, development only) has no Clerk session to send:
  * it skips the Bearer and Clerk, and `getCurrentAthleteId` resolves the local athlete.
  */
 export async function apiProxy(req: NextRequest, event: NextFetchEvent): Promise<NextResponse> {
+  // The MCP connector authenticates OAuth tokens in its route and sets its own headers.
+  if (isMcpPath(req.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
   const devBypass = isDevClerkBypass();
   const screened = screenApiHostRequest(req, { requireBearer: !devBypass });
   if (screened) {

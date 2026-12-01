@@ -99,6 +99,19 @@ async function findOrCreateAthleteProfile(userId: string): Promise<string> {
   return createAthleteProfile(userId);
 }
 
+/**
+ * The athlete a Clerk user already is, for read-only callers (the MCP connector, ADR-167): the
+ * same `clerkUserId` row as `getCurrentAthleteId`, but it never provisions a profile nor
+ * cancels a pending deletion — null when there is no active athlete.
+ */
+export async function findActiveAthleteIdForClerkUser(userId: string): Promise<string | null> {
+  const existing = await prisma.athleteProfile.findUnique({
+    where: { clerkUserId: userId },
+    select: { id: true, deletedAt: true },
+  });
+  return existing && !existing.deletedAt ? existing.id : null;
+}
+
 async function createAthleteProfile(userId: string): Promise<string> {
   await assertClerkIdentityExists(userId);
   try {

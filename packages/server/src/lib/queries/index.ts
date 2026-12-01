@@ -72,9 +72,15 @@ export async function getActivitiesList(
     before?: Date;
     /** Lower bound: only activities started at or after this instant. */
     after?: Date;
+    /** Read for an AI model: Strava-only activities left out (ADR-126). */
+    forAi?: boolean;
   },
 ) {
-  const where: Prisma.ActivityWhereInput = { athleteId, ...visibleActivityWhere };
+  const where: Prisma.ActivityWhereInput = {
+    athleteId,
+    ...visibleActivityWhere,
+    ...(params?.forAi ? aiReadableActivityWhere : {}),
+  };
   if (params?.type) {
     where.type = params.type;
   }

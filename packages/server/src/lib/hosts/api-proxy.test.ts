@@ -125,6 +125,21 @@ describe('apiProxy', () => {
     });
   });
 
+  it.each([
+    '/mcp',
+    '/.well-known/oauth-protected-resource/mcp',
+    '/.well-known/oauth-authorization-server',
+  ])(
+    'lets the MCP connector path %s reach its route untouched, without asking Clerk',
+    async (path) => {
+      const response = await run(`https://api.sharpit.app${path}`);
+      expect(response.status).toBe(200);
+      expect(state.authCalls).toBe(0);
+      expect(response.headers.get('cache-control')).toBeNull();
+      expect((await run(`https://api.sharpit.app${path}/other`)).status).toBe(404);
+    },
+  );
+
   it('serves no other path', async () => {
     const response = await run('https://api.sharpit.app/api/cron/sync/../../../welcome', {
       authorization: 'Bearer t',

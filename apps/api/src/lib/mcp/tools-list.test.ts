@@ -1,0 +1,39 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createMcpHandler } from 'mcp-handler';
+
+vi.mock('server-only', () => ({}));
+
+describe('MCP tool registration (ADR-167)', () => {
+  it('lists the seven read-only tools with their JSON input schemas', async () => {
+    const { registerAthleteDataTools } = await import('./server');
+    const handler = createMcpHandler(registerAthleteDataTools);
+    const response = await handler(
+      new Request('http://localhost/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      }),
+    );
+    const text = await response.text();
+    const payload = JSON.parse(text.startsWith('{') ? text : text.split('data: ')[1]) as {
+      result: {
+        tools: Array<{
+          name: string;
+          inputSchema: { type: string; properties?: Record<string, unknown> };
+          annotations: { readOnlyHint: boolean };
+        }>;
+      };
+    };
+    const { tools } = payload.result;
+
+    expect(tools.map((tool) => tool.name)).toHaveLength(7);
+    expect(tools.every((tool) => tool.annotations.readOnlyHint)).toBe(true);
+    expect(tools.every((tool) => tool.inputSchema.type === 'object')).toBe(true);
+    expect(
+      tools.find((tool) => tool.name === 'list_activities')?.inputSchema.properties,
+    ).toHaveProperty('limit');
+  });
+});

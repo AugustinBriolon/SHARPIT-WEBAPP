@@ -15,9 +15,14 @@ const COMPOSITION_DAYS = 90;
 const BLOOD_TEST_DAYS = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * `blood: false` leaves the blood test unread (the MCP connector, ADR-167): the biological age
+ * is then estimated from fitness and resting heart rate only, still Pro only.
+ */
 export async function loadHealthOverviewInputs(
   athleteId: string,
   now = new Date(),
+  { blood = true }: { blood?: boolean } = {},
 ): Promise<HealthInputs> {
   const [daily, composition, profile, bloodTest] = await Promise.all([
     prisma.dailyHealth.findMany({
@@ -55,7 +60,9 @@ export async function loadHealthOverviewInputs(
       },
     }),
     // Sealed until the Pro estimate opens it.
-    findLatestBloodTestSince(athleteId, new Date(now.getTime() - BLOOD_TEST_DAYS * DAY_MS)),
+    blood
+      ? findLatestBloodTestSince(athleteId, new Date(now.getTime() - BLOOD_TEST_DAYS * DAY_MS))
+      : null,
   ]);
 
   const isPro = hasProAccess(profile?.tier ?? 'FREE');

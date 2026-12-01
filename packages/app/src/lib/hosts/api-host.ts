@@ -38,6 +38,21 @@ const PUBLIC_PATHS = [
   /^\/api\/garmin\/push(\/[^/]+)?$/,
 ];
 
+/**
+ * The athlete's MCP connector (ADR-167) and its OAuth discovery metadata: the route verifies the
+ * Clerk OAuth access token itself (audience = `/mcp`) and answers its own 401 challenge, so the
+ * proxy neither screens nor rewrites it.
+ */
+const MCP_PATHS = [
+  /^\/mcp$/,
+  /^\/\.well-known\/oauth-protected-resource\/mcp$/,
+  /^\/\.well-known\/oauth-authorization-server$/,
+];
+
+export function isMcpPath(pathname: string): boolean {
+  return MCP_PATHS.some((pattern) => pattern.test(pathname));
+}
+
 /** What `api.` serves: route handlers under `/api/` — never a page. */
 const API_HOST_PATH = /^\/api\//;
 

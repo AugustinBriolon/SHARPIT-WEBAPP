@@ -108,6 +108,8 @@ Selon la configuration du service, des prestataires techniques peuvent traiter d
 
 Les services que **vous** connectez (Garmin, Strava, Withings, Google Agenda) reçoivent ou exposent des données selon **leurs** politiques et le périmètre que vous autorisez.
 
+Si **vous** connectez Sharpit à votre propre assistant IA (connecteur MCP, en lecture seule), cet assistant lit à votre demande vos données Sharpit, hors analyses de sang, selon **sa** politique ; vous pouvez le déconnecter depuis votre assistant à tout moment.
+
 Certains prestataires peuvent traiter des données hors de l’Union européenne ; ces transferts sont encadrés par les garanties prévues par le RGPD (clauses contractuelles types ou décision d’adéquation).
 
 ### 9. Durée de conservation

@@ -478,14 +478,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@clerk/backend@npm:^3.17.1":
-  version: 3.17.1
-  resolution: "@clerk/backend@npm:3.17.1"
+"@clerk/backend@npm:^3.34.0":
+  version: 3.34.0
+  resolution: "@clerk/backend@npm:3.34.0"
   dependencies:
-    "@clerk/shared": "npm:^4.31.0"
+    "@clerk/shared": "npm:^4.50.0"
     standardwebhooks: "npm:^1.0.0"
-    tslib: "npm:2.8.1"
-  checksum: 10c0/b7c3c1b9f297c6045cac7c741553dcf86d79d15e81863856400d3f4cdcbedeb075f30a1861d2c8fc61103314d35b7854911e731af77b7c7357f4026ea0368ea3
+  checksum: 10c0/1b7e5dda0ae083755e66b91e732673561a4791f25402c1d7c7647c6d40294022d5cfd7aa73784e28a18941172ea74c05bd85d6910860a7906a4e076e45836b1e
   languageName: node
   linkType: hard
 
@@ -498,33 +497,79 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@clerk/nextjs@npm:^7.5.9":
-  version: 7.9.1
-  resolution: "@clerk/nextjs@npm:7.9.1"
+"@clerk/mcp-tools@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "@clerk/mcp-tools@npm:1.0.0"
+  peerDependencies:
+    "@clerk/backend": ^3.19.0
+    "@clerk/express": ^2.1.70
+    "@clerk/nextjs": ^7.9.5
+    "@modelcontextprotocol/sdk": ^1.32.0
+    "@modelcontextprotocol/server": ^2.3.0
+    better-sqlite3: ^8.7.0
+    express: ^5.0.0
+    hono: ^4.0.0
+    mcp-handler: ^2.0.0
+    next: ^15.2.8 || ^15.3.8 || ^15.4.10 || ^15.5.9 || ^15.6.0-0 || ^16.0.10 || ^16.1.0-0
+    pg: ^8.11.0
+    redis: ^4.0.0
+    zod: ^3.25 || ^4.0
+  peerDependenciesMeta:
+    "@clerk/backend":
+      optional: true
+    "@clerk/express":
+      optional: true
+    "@clerk/nextjs":
+      optional: true
+    "@modelcontextprotocol/sdk":
+      optional: true
+    "@modelcontextprotocol/server":
+      optional: true
+    better-sqlite3:
+      optional: true
+    express:
+      optional: true
+    hono:
+      optional: true
+    mcp-handler:
+      optional: true
+    next:
+      optional: true
+    pg:
+      optional: true
+    redis:
+      optional: true
+    zod:
+      optional: true
+  checksum: 10c0/06ddaf091c1a98398d45694366ed499b13ca9f1d1c906549667a01df1af7558f683ee028509020963512b642726aaff368d083e1d79ca5c61e8429ae8267ec5d
+  languageName: node
+  linkType: hard
+
+"@clerk/nextjs@npm:^7.10.11":
+  version: 7.10.11
+  resolution: "@clerk/nextjs@npm:7.10.11"
   dependencies:
-    "@clerk/backend": "npm:^3.17.1"
-    "@clerk/react": "npm:^6.15.1"
-    "@clerk/shared": "npm:^4.31.0"
+    "@clerk/backend": "npm:^3.34.0"
+    "@clerk/react": "npm:^6.19.7"
+    "@clerk/shared": "npm:^4.50.0"
     server-only: "npm:0.0.1"
-    tslib: "npm:2.8.1"
   peerDependencies:
     next: ^15.2.8 || ^15.3.8 || ^15.4.10 || ^15.5.9 || ^15.6.0-0 || ^16.0.10 || ^16.1.0-0
     react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
     react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
-  checksum: 10c0/8cd8127efa48b9bcb4c6bfe9a4575b8db81873415178e26c223b4da34fed1767bde2b0cc157136761fc5e6710791bb7c5a6fd74f87d1f3d2eeb1d331db98689d
+  checksum: 10c0/fe5fb8282b707cb13063686900581de18d7e259ba435c1ab0e459910fbadc29bee42487aa18867e1b6eeea5c27ca9dd098e292c85fed904600e0c7bc919060f6
   languageName: node
   linkType: hard
 
-"@clerk/react@npm:^6.15.1":
-  version: 6.15.1
-  resolution: "@clerk/react@npm:6.15.1"
+"@clerk/react@npm:^6.19.7":
+  version: 6.19.7
+  resolution: "@clerk/react@npm:6.19.7"
   dependencies:
-    "@clerk/shared": "npm:^4.31.0"
-    tslib: "npm:2.8.1"
+    "@clerk/shared": "npm:^4.50.0"
   peerDependencies:
     react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
     react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
-  checksum: 10c0/b4206ac9718c045a00d4d18d1c137d60e7061f5a11a2efe76a25e6668ed76255e2cd91817c172184e23ad050dfeab570bbe2821bf83482fc221969a505c7fb21
+  checksum: 10c0/81bebe1c847b7398800a9a6755ad6bceef42a6509a1cb9c0579129f87d8768db5f1fa66f5a385114f90d2ea6e95f6ea66e042d822a5face881659639716abc0e
   languageName: node
   linkType: hard
 
@@ -567,6 +612,26 @@ __metadata:
     react-dom:
       optional: true
   checksum: 10c0/cdc4d0dd5e8ef283d7e7f052a45f26ee06f325f9d66a6cd9938b9937d68c8caa5b9aefe1d38a45f3182dde6344be8a47d7d51be49267c6650cfc8ba75f4c44c8
+  languageName: node
+  linkType: hard
+
+"@clerk/shared@npm:^4.50.0":
+  version: 4.50.0
+  resolution: "@clerk/shared@npm:4.50.0"
+  dependencies:
+    "@tanstack/query-core": "npm:^5.101.4"
+    dequal: "npm:2.0.3"
+    glob-to-regexp: "npm:0.4.1"
+    js-cookie: "npm:3.0.8"
+  peerDependencies:
+    react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
+    react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
+  peerDependenciesMeta:
+    react:
+      optional: true
+    react-dom:
+      optional: true
+  checksum: 10c0/647f1f53a9affe7e80b0f728cea6c4adbbf4a705d5b7b9a754a998c8350f09ce67cf9e547a4dc8e7c4cc6945eafcf4f116ecca75c0068818d53abe37177f0920
   languageName: node
   linkType: hard
 
@@ -1567,6 +1632,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@modelcontextprotocol/core@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@modelcontextprotocol/core@npm:2.4.0"
+  dependencies:
+    zod: "npm:^4.2.0"
+  checksum: 10c0/4dd07f18c7eee3f3cf7bcea9a7dd11799f13ce2255fda9ae77aff9978a21d16ee4026f63e5a3e13d5d91209acc3e7d6b97d459c1ff1b78f3b872eb0597b3dd53
+  languageName: node
+  linkType: hard
+
 "@modelcontextprotocol/sdk@npm:^1.26.0":
   version: 1.30.0
   resolution: "@modelcontextprotocol/sdk@npm:1.30.0"
@@ -1597,6 +1671,16 @@ __metadata:
     zod:
       optional: false
   checksum: 10c0/6d12d5c88048b42b0d64906222f804eecbfc0aae02fc42a200d2438f037276cc7863510a8ce649e82c96d5972f62a58bfbdedf79624b0558a607738f5e58b97e
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/server@npm:^2.4.0":
+  version: 2.4.0
+  resolution: "@modelcontextprotocol/server@npm:2.4.0"
+  dependencies:
+    "@modelcontextprotocol/core": "npm:2.4.0"
+    zod: "npm:^4.2.0"
+  checksum: 10c0/e52966e6f115296c6dbfd08550e81773f5f71fb4809c7411b11fcc619b3bd621b07f296a5571de777ea2351eca7003e6b3f4d172fe8c21563be1205b1ee4f0ec
   languageName: node
   linkType: hard
 
@@ -2760,7 +2844,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@sharpit/api@workspace:apps/api"
   dependencies:
-    "@clerk/nextjs": "npm:^7.5.9"
+    "@clerk/mcp-tools": "npm:^1.0.0"
+    "@clerk/nextjs": "npm:^7.10.11"
+    "@modelcontextprotocol/server": "npm:^2.4.0"
     "@prisma/client": "npm:^6.19.3"
     "@sentry/nextjs": "npm:^11.1.0"
     "@sharpit/app": "workspace:*"
@@ -2771,6 +2857,7 @@ __metadata:
     "@types/react": "npm:^19"
     dotenv: "npm:^16.4.7"
     eslint: "npm:^9"
+    mcp-handler: "npm:^2.4.0"
     next: "npm:16.3.0"
     prisma: "npm:^6.19.3"
     react: "npm:19.2.4"
@@ -2778,6 +2865,7 @@ __metadata:
     tsx: "npm:^4.22.4"
     typescript: "npm:^5"
     vitest: "npm:^4.1.9"
+    zod: "npm:^4.4.3"
   languageName: unknown
   linkType: soft
 
@@ -2785,7 +2873,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@sharpit/app@workspace:packages/app"
   dependencies:
-    "@clerk/nextjs": "npm:^7.5.9"
+    "@clerk/nextjs": "npm:^7.10.11"
     "@clerk/themes": "npm:2.4.57"
     "@prisma/client": "npm:^6.19.3"
     "@sentry/nextjs": "npm:^11.1.0"
@@ -2860,7 +2948,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@sharpit/hub@workspace:apps/hub"
   dependencies:
-    "@clerk/nextjs": "npm:^7.5.9"
+    "@clerk/nextjs": "npm:^7.10.11"
     "@gsap/react": "npm:^2.1.2"
     "@sharpit/app": "workspace:*"
     "@sharpit/core": "workspace:*"
@@ -2891,7 +2979,7 @@ __metadata:
   resolution: "@sharpit/server@workspace:packages/server"
   dependencies:
     "@apple/app-store-server-library": "npm:3.1.0"
-    "@clerk/nextjs": "npm:^7.5.9"
+    "@clerk/nextjs": "npm:^7.10.11"
     "@clerk/themes": "npm:2.4.57"
     "@flow-js/garmin-connect": "npm:^1.6.17"
     "@garmin/fitsdk": "npm:^21.218.0"
@@ -2947,7 +3035,7 @@ __metadata:
   dependencies:
     "@base-ui/react": "npm:^1.6.0"
     "@clerk/localizations": "npm:^4.11.0"
-    "@clerk/nextjs": "npm:^7.5.9"
+    "@clerk/nextjs": "npm:^7.10.11"
     "@clerk/themes": "npm:2.4.57"
     "@sharpit/app": "workspace:*"
     "@sharpit/eslint-config": "workspace:*"
@@ -2971,7 +3059,7 @@ __metadata:
   resolution: "@sharpit/web@workspace:apps/web"
   dependencies:
     "@base-ui/react": "npm:^1.6.0"
-    "@clerk/nextjs": "npm:^7.5.9"
+    "@clerk/nextjs": "npm:^7.10.11"
     "@prisma/client": "npm:^6.19.3"
     "@sentry/nextjs": "npm:^11.1.0"
     "@sharpit/app": "workspace:*"
@@ -3211,6 +3299,13 @@ __metadata:
   version: 5.102.8
   resolution: "@tanstack/query-core@npm:5.102.8"
   checksum: 10c0/b8b8413c2372ff26605f63283f2bfe0edc17be1daad858a437d154ca38b30e8b6e47a5b8a0eb5c40b93fd66b8461f1cf2ac6cf5e1c9a03919d0079a0b4ae8bfa
+  languageName: node
+  linkType: hard
+
+"@tanstack/query-core@npm:^5.101.4":
+  version: 5.108.4
+  resolution: "@tanstack/query-core@npm:5.108.4"
+  checksum: 10c0/3ea20c613e0800b82ccee872a3946b8030156003b8cc15a9c6615b6ce1bd49e4c77935585353f7409a2168c52fc2c02f2d0b619637e77d4f0028f270fb64f17e
   languageName: node
   linkType: hard
 
@@ -7417,6 +7512,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"js-cookie@npm:3.0.8":
+  version: 3.0.8
+  resolution: "js-cookie@npm:3.0.8"
+  checksum: 10c0/421912a4a55535bda32b3059835864e1182c3af5b4516df00a060edc1fa5a53d38bb8d5a91d5d305e396206f4fd11e829f17850aa5aa8164118c04d8ebf1ff5d
+  languageName: node
+  linkType: hard
+
 "js-tokens@npm:^3.0.0 || ^4.0.0, js-tokens@npm:^4.0.0":
   version: 4.0.0
   resolution: "js-tokens@npm:4.0.0"
@@ -8107,6 +8209,34 @@ __metadata:
   version: 1.1.0
   resolution: "math-intrinsics@npm:1.1.0"
   checksum: 10c0/7579ff94e899e2f76ab64491d76cf606274c874d8f2af4a442c016bd85688927fcfca157ba6bf74b08e9439dc010b248ce05b96cc7c126a354c3bae7fcb48b7f
+  languageName: node
+  linkType: hard
+
+"mcp-handler@npm:^2.4.0":
+  version: 2.4.0
+  resolution: "mcp-handler@npm:2.4.0"
+  dependencies:
+    chalk: "npm:^5.3.0"
+    commander: "npm:^11.1.0"
+  peerDependencies:
+    "@modelcontextprotocol/server": ^2.0.0
+    "@opentelemetry/api": ^1.9.0
+    "@vercel/otel": ^2.0.0
+    next: ">=13.0.0"
+  peerDependenciesMeta:
+    "@modelcontextprotocol/server":
+      optional: false
+    "@opentelemetry/api":
+      optional: true
+    "@vercel/otel":
+      optional: true
+    next:
+      optional: true
+  bin:
+    create-mcp-route: dist/cli/index.js
+    mcp-adapter: dist/cli/index.js
+    mcp-handler: dist/cli/index.js
+  checksum: 10c0/31b13e3092dbbbffcd618645adb01e0c514d4fed0fd934d279939b778ae0ab4c6e8fe3806e95dfbc6275f20a6bc6c693d35ba4881a01c28648619ab08be38d7c
   languageName: node
   linkType: hard
 
@@ -12148,6 +12278,13 @@ __metadata:
   version: 4.5.4
   resolution: "zod@npm:4.5.4"
   checksum: 10c0/511a2a4d1a6f875dfdd70a1586989a8b14ef126776cd6218a2c760b9f65f14ef389ec20d92ee1aa4fcb4566d4ff3fa012956044f9dc503510d82e4c756a8ba92
+  languageName: node
+  linkType: hard
+
+"zod@npm:^4.2.0":
+  version: 4.6.7
+  resolution: "zod@npm:4.6.7"
+  checksum: 10c0/4ce2eb14034317b7254e347ca37b5ad591cf8333147030cf05b9b5d31692d45073f7f2747aa50cf8c6b29012194d2b22978cecc89969cf34a0d18e89d0ee7d7b
   languageName: node
   linkType: hard
 
