@@ -81,7 +81,14 @@ vi.mock('@sharpit/server/lib/health/health-v1-data', () => ({
   })),
 }));
 
+vi.mock('@sharpit/server/lib/health/health-v1', () => ({
+  projectV1HealthOverview: vi.fn(() => ({
+    synthesis: { biologicalAge: { years: 23, missingBloodMarkers: ['albumin', 'crp'] } },
+  })),
+}));
+
 const { ATHLETE_DATA_TOOLS } = await import('./athlete-data-tools');
+const pmc = await import('@sharpit/server/lib/training/pmc/pmc-server');
 const queries = await import('@sharpit/server/lib/queries');
 const healthData = await import('@sharpit/server/lib/health/health-v1-data');
 
@@ -120,6 +127,7 @@ describe('athlete data tools (ADR-167)', () => {
       ['list_activities', { limit: 51 }],
       ['list_activities', { from: '01/12/2026' }],
       ['list_activities', { sport: 'CHESS' }],
+      ['list_activities', { from: '2026-12-10', to: '2026-12-01' }],
       ['get_activity', { id: '' }],
       ['get_training_plan', { from: '2026-12-01', to: '2027-01-30' }],
       ['get_training_plan', { from: '2026-12-10', to: '2026-12-01' }],
@@ -179,10 +187,23 @@ describe('athlete data tools (ADR-167)', () => {
   });
 
   it('reads the health overview without the blood test (ADR-128)', async () => {
-    await tool('get_health_overview').run(ME, {});
+    const overview = (await tool('get_health_overview').run(ME, {})) as {
+      synthesis: { biologicalAge: Record<string, unknown> };
+    };
     expect(healthData.loadHealthOverviewInputs).toHaveBeenCalledWith(ME, expect.any(Date), {
       blood: false,
     });
+    // Unread blood is not « missing »: the assistant would ask for a test the athlete has.
+    expect(JSON.parse(JSON.stringify(overview)).synthesis.biologicalAge).toEqual({ years: 23 });
+  });
+
+  it('gives fitness, fatigue and form, never a TSS sum that carries Strava-only sessions (ADR-126)', async () => {
+    vi.mocked(pmc.loadAthletePmcPoints).mockResolvedValueOnce([
+      { date: '2026-12-01', tss: 80, ctl: 40.04, atl: 55.5, tsb: -15.46 },
+    ] as never);
+    const load = (await tool('get_training_load').run(ME, {})) as Record<string, unknown>;
+    expect(load.days).toEqual([{ date: '2026-12-01', ctl: 40, atl: 55.5, tsb: -15.5 }]);
+    expect(load).not.toHaveProperty('weeklyTss');
   });
 });
 

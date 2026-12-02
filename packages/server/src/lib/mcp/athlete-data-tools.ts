@@ -149,12 +149,15 @@ const listActivitiesTool = defineTool({
   name: 'list_activities',
   description:
     'Completed workouts between two dates (inclusive, YYYY-MM-DD; default the last 14 days), newest first: sport, name, duration, distance, training load/TSS, average power or swim pace. Use get_activity for one workout in detail.',
-  inputSchema: z.object({
-    from: day.optional().describe('First day, YYYY-MM-DD.'),
-    to: day.optional().describe("Last day, YYYY-MM-DD (default: the athlete's today)."),
-    sport: z.enum(ActivityType).optional(),
-    limit: z.number().int().min(1).max(MAX_ACTIVITIES).optional().describe('Default 20, max 50.'),
-  }),
+  inputSchema: z
+    .object({
+      from: day.optional().describe('First day, YYYY-MM-DD.'),
+      to: day.optional().describe("Last day, YYYY-MM-DD (default: the athlete's today)."),
+      sport: z.enum(ActivityType).optional(),
+      limit: z.number().int().min(1).max(MAX_ACTIVITIES).optional().describe('Default 20, max 50.'),
+    })
+    // An inverted range answered an empty list, which an assistant reads as « no workouts ».
+    .refine(({ from, to }) => !from || !to || from <= to, 'from must be on or before to'),
   run: async (athleteId, input) => {
     const { from, to } = await resolveRange(athleteId, input, 14);
     const activities = await getActivitiesList(athleteId, {
@@ -329,7 +332,7 @@ const getDayReadinessTool = defineTool({
 const getTrainingLoadTool = defineTool({
   name: 'get_training_load',
   description:
-    'Training load over the last N days (default 42, max 180) up to today: daily TSS, fitness (CTL), fatigue (ATL) and form (TSB), plus the TSS of the last 8 rolling weeks.',
+    'Training load over the last N days (default 42, max 180) up to today: fitness (CTL), fatigue (ATL) and form (TSB) per day. Per-workout load is in list_activities.',
   inputSchema: z.object({ days: z.number().int().min(1).max(MAX_LOAD_DAYS).optional() }),
   run: async (athleteId, input) => {
     const today = await todayTrainingDayIdForAthlete(athleteId);
@@ -339,18 +342,16 @@ const getTrainingLoadTool = defineTool({
       loadDailyTrainingStressEntries(athleteId, { refDate }),
     ]);
     const load = projectV1TrainingLoad(today, points, dailyStress);
+    // CTL/ATL/TSB only, as the coach reads them: a daily or weekly TSS is a direct sum that
+    // would carry Strava-only sessions' figures to the assistant (ADR-126, amended 2026-11-29).
     return {
       referenceDay: today,
-      days: slicePmcWindow(points, input.days ?? 42, refDate).map(
-        ({ date, tss, ctl, atl, tsb }) => ({
-          date,
-          tss: round(tss, 1),
-          ctl: round(ctl, 1),
-          atl: round(atl, 1),
-          tsb: round(tsb, 1),
-        }),
-      ),
-      weeklyTss: load.weeks.map(({ weekEnd, tss }) => ({ weekEnd, tss: round(tss, 1) })),
+      days: slicePmcWindow(points, input.days ?? 42, refDate).map(({ date, ctl, atl, tsb }) => ({
+        date,
+        ctl: round(ctl, 1),
+        atl: round(atl, 1),
+        tsb: round(tsb, 1),
+      })),
       calibration: load.calibration,
     };
   },
@@ -361,10 +362,24 @@ const getHealthOverviewTool = defineTool({
   description:
     "The athlete's health overview: vital signs (resting HR, HRV, respiration), body composition and daily markers, each against a published norm and the athlete's own month, what deserves attention, and the biological age when the athlete has SharpIt Pro. Blood test results are never included.",
   inputSchema: z.object({}),
-  run: async (athleteId) =>
-    projectV1HealthOverview(
+  run: async (athleteId) => {
+    const overview = projectV1HealthOverview(
       await loadHealthOverviewInputs(athleteId, new Date(), { blood: false }),
-    ),
+    );
+    const age = overview.synthesis.biologicalAge;
+    if (!age) {
+      return overview;
+    }
+    // Blood is never read here, so « missing » would be false: the assistant would ask for a
+    // test the athlete already has.
+    return {
+      ...overview,
+      synthesis: {
+        ...overview.synthesis,
+        biologicalAge: { ...age, missingBloodMarkers: undefined },
+      },
+    };
+  },
 });
 
 export const ATHLETE_DATA_TOOLS: readonly AthleteDataTool[] = [

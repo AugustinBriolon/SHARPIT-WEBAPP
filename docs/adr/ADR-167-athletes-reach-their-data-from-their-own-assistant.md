@@ -85,3 +85,24 @@ athlete sends to an assistant whose provider may train on it.
   turns on audience claims and, with public clients allowed, CIMD.
 - Time in zones per activity is not exposed: the session features are not tied to an activity
   id cheaply.
+
+## Amendment (2026-12-02): review after the first real connection
+
+Measured on the founder's account through claude.ai and against production:
+
+- **Auth holds.** No token → 401 with the resource-metadata challenge; a forged RS256 token →
+  401 `invalid_token`; an unsigned `alg:none` token is stopped by Vercel's firewall (403) before
+  the app; a 5 MB body → 413. Another athlete's activity id answers `found: false`.
+- **Training load drops its TSS sums.** 31 of 259 activities of the last 180 days are
+  Strava-only. A daily or weekly TSS is a direct sum that carries their figures to the
+  assistant, which ADR-126 (amended 2026-11-29) forbids in prompts. `get_training_load` now
+  gives CTL, ATL and TSB only — the smoothed metrics the coach already reads; per-workout load
+  stays in `list_activities`, Strava-only sessions left out.
+- **`missingBloodMarkers` is dropped** from the biological age: the connector never reads blood,
+  so « all nine missing » was false and made the assistant ask for a test the athlete has.
+- **`list_activities` refuses an inverted range**, as `get_training_plan` does: an empty list read
+  as « no workouts ».
+- **Still open before opening the connector to other athletes:** the athlete cannot see or
+  revoke a connected assistant inside SharpIt (only by removing it in the assistant; the refresh
+  token from `offline_access` stays valid at Clerk); the Garmin licence text is not in the
+  repository, so its AI clause is unchecked.
