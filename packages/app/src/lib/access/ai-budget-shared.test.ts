@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
-  FREE_DAILY_TOKEN_BUDGET,
-  PRO_DAILY_TOKEN_BUDGET,
+  FREE_DAILY_BUDGET_USD,
+  PRO_DAILY_BUDGET_USD,
   formatBudgetRetryEta,
   questionsFor,
 } from './ai-budget-shared';
@@ -35,10 +35,11 @@ describe('formatBudgetRetryEta', () => {
 });
 
 describe('questionsFor', () => {
-  it('turns a budget of tokens into whole questions, never below zero', () => {
-    expect(questionsFor(FREE_DAILY_TOKEN_BUDGET)).toBe(6);
-    expect(questionsFor(PRO_DAILY_TOKEN_BUDGET)).toBe(62);
-    expect(questionsFor(-4_000)).toBe(0);
+  it('turns a budget in dollars into whole questions, never below zero', () => {
+    expect(questionsFor(FREE_DAILY_BUDGET_USD)).toBe(5);
+    expect(questionsFor(PRO_DAILY_BUDGET_USD)).toBe(25);
+    expect(questionsFor(PRO_DAILY_BUDGET_USD - 0.05)).toBe(20);
+    expect(questionsFor(-0.04)).toBe(0);
   });
 });
 
@@ -46,7 +47,7 @@ describe('Pro perks', () => {
   it('sells the coach with the real Pro budget, and no Free coach since ADR-097', () => {
     const perk = PRO_ONLY_PERKS.find((candidate) => candidate.id === 'coach');
     expect(perk?.status).toBe('pro');
-    expect(perk?.description).toContain('environ 62 par 24 h');
+    expect(perk?.description).toContain('environ 25 par 24 h');
     expect(PRO_ONLY_PERKS.map((candidate) => candidate.id)).not.toContain('extended-coach');
   });
 });

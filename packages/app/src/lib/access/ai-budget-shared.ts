@@ -12,32 +12,36 @@ import { format } from 'date-fns';
 export const AI_BUDGET_WARNING_HEADER = 'X-Ai-Budget-Warning';
 
 /**
- * The coach's daily spend, in tokens over a rolling 24 h. The coach is Pro-only (ADR-097): Free's
- * budget only caps the onboarding's first-week preview (one plan run and a retry); Pro's is a soft
- * ceiling that only stops a runaway loop.
+ * The coach's daily spend, in US dollars over a rolling 24 h, priced like the admin cost page
+ * (ADR-104), so cached input counts at the cache price (ADR-169). The coach is Pro-only
+ * (ADR-097): Free's budget only caps the onboarding's first-week preview (one plan run and a
+ * retry). Pro's is a ceiling against runaway use: an athlete spending it every day costs about
+ * 7.5 $ a month, under the ~10 $ a subscription nets after VAT and Apple's commission.
  */
-export const FREE_DAILY_TOKEN_BUDGET = 50_000;
-export const PRO_DAILY_TOKEN_BUDGET = 500_000;
+export const FREE_DAILY_BUDGET_USD = 0.05;
+export const PRO_DAILY_BUDGET_USD = 0.25;
 
 /**
- * What one coach question costs on average — chat turns with their tools, measured in prod in
- * October 2026 (≈ 8k tokens). Turns the budget into questions an athlete can count.
+ * What one coach question costs on average: 78 chat turns with their tools, priced, in prod in
+ * November 2026 (mean 0.0100 $, median 0.0102 $). Turns the budget into questions an athlete can
+ * count; re-measure when the coach's prompt or model changes.
  */
-export const AVERAGE_COACH_QUESTION_TOKENS = 8_000;
+export const AVERAGE_COACH_QUESTION_USD = 0.01;
 
-export function dailyTokenBudget(isPro: boolean): number {
-  return isPro ? PRO_DAILY_TOKEN_BUDGET : FREE_DAILY_TOKEN_BUDGET;
+export function dailyBudgetUsd(isPro: boolean): number {
+  return isPro ? PRO_DAILY_BUDGET_USD : FREE_DAILY_BUDGET_USD;
 }
 
-/** About how many questions a budget of tokens buys, never below zero. */
-export function questionsFor(tokens: number): number {
-  return Math.max(0, Math.floor(tokens / AVERAGE_COACH_QUESTION_TOKENS));
+/** About how many questions a budget in dollars buys, never below zero. */
+export function questionsFor(budgetUsd: number): number {
+  // The epsilon absorbs float error: 0.2 / 0.01 is 19.999… in binary floating point.
+  return Math.max(0, Math.floor(budgetUsd / AVERAGE_COACH_QUESTION_USD + 1e-9));
 }
 
 /** `/api/v1/coach/quota`: what is left of the athlete's coach budget, in questions. */
 export type CoachQuota = {
   isPro: boolean;
-  /** About how many questions the full budget buys: 6 Free, 62 Pro. */
+  /** About how many questions the full budget buys: 25 Pro, 0 Free (ADR-097). */
   dailyQuestions: number;
   /** About how many are left in the rolling 24 h. */
   remainingQuestions: number;

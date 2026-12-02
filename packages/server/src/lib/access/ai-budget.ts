@@ -1,11 +1,12 @@
 import { addHours, subHours } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { hasProAccess } from '@sharpit/app/lib/access/tier';
+import { aiCostUsd } from '@sharpit/app/lib/admin/ai-cost';
 import {
   AI_BUDGET_WARNING_HEADER,
   RETRY_AFTER_HEADER,
   aiBudgetWarningMessage,
-  dailyTokenBudget,
+  dailyBudgetUsd,
   formatRetryDuration,
   questionsFor,
   type CoachQuota,
@@ -14,7 +15,7 @@ import {
 /**
  * Global cost ceiling for the coach conversation surface (chat/plan/adapt),
  * distinct from the per-endpoint rate limiters in rate-limit.ts (those cap
- * request *frequency*; this caps daily *spend* in tokens). Scoped to the
+ * request *frequency*; this caps daily *spend* in dollars, ADR-169). Scoped to the
  * 'coach' AiUsageEvent feature only — session-narrative analysis is gated by
  * Pro alone (narrative-access.ts) and must not eat into or be eaten into by
  * this budget. Coaching is Pro-only (ADR-097): the Free budget only caps the
@@ -32,7 +33,7 @@ import {
  */
 const BUDGET_WINDOW_HOURS = 24;
 
-/** Ratio of the daily budget at which a still-allowed FREE athlete gets a heads-up before the cutoff. */
+/** Ratio of the daily budget at which a still-allowed athlete gets a heads-up before the cutoff. */
 const WARNING_THRESHOLD_RATIO = 0.8;
 
 export type AiBudgetStatus = {
@@ -43,51 +44,67 @@ export type AiBudgetStatus = {
   retryAfterSeconds: number | null;
 };
 
-/**
- * Walks usage oldest-first, dropping events until the remaining sum clears
- * the budget — the moment that dropped event ages past the window is the
- * real "available again" time. Only called once the aggregate has already
- * confirmed the athlete is over budget, so this second query stays rare.
- */
-async function computeRetryAfterSeconds(
-  athleteId: string,
-  since: Date,
-  budget: number,
-): Promise<number> {
-  const events = await prisma.aiUsageEvent.findMany({
-    where: { athleteId, feature: 'coach', createdAt: { gte: since } },
-    select: { createdAt: true, totalTokens: true },
-    orderBy: { createdAt: 'asc' },
+type CoachCall = {
+  createdAt: Date;
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cacheReadTokens: number | null;
+};
+
+/** What one recorded coach call cost, at the gateway's list prices (ADR-104). */
+function callCostUsd(call: CoachCall): number {
+  return aiCostUsd({
+    model: call.model,
+    feature: 'coach',
+    inputTokens: call.inputTokens ?? 0,
+    outputTokens: call.outputTokens ?? 0,
+    cacheReadTokens: call.cacheReadTokens ?? 0,
   });
-  let remaining = events.reduce((sum, event) => sum + (event.totalTokens ?? 0), 0);
-  for (const event of events) {
-    remaining -= event.totalTokens ?? 0;
+}
+
+/**
+ * Walks the calls oldest-first, dropping them until the remaining spend clears
+ * the budget — the moment that dropped call ages past the window is the real
+ * "available again" time.
+ */
+function retryAfterSeconds(calls: { createdAt: Date; usd: number }[], budget: number): number {
+  let remaining = calls.reduce((sum, call) => sum + call.usd, 0);
+  for (const call of calls) {
+    remaining -= call.usd;
     if (remaining < budget) {
-      const availableAt = addHours(event.createdAt, BUDGET_WINDOW_HOURS);
+      const availableAt = addHours(call.createdAt, BUDGET_WINDOW_HOURS);
       return Math.max(1, Math.ceil((availableAt.getTime() - Date.now()) / 1000));
     }
   }
-  // Defensive fallback — the aggregate that triggered this call already
-  // guarantees the loop above returns before exhausting `events`.
+  // Defensive fallback — only reached when the spend is not over budget at all.
   return BUDGET_WINDOW_HOURS * 3600;
 }
 
 /** The athlete's tier, budget and coach spend over the rolling window. */
 async function readCoachSpend(athleteId: string) {
   const since = subHours(new Date(), BUDGET_WINDOW_HOURS);
-  const [profile, usage] = await Promise.all([
+  const [profile, calls] = await Promise.all([
     prisma.athleteProfile.findUnique({ where: { id: athleteId }, select: { tier: true } }),
-    prisma.aiUsageEvent.aggregate({
+    prisma.aiUsageEvent.findMany({
       where: { athleteId, feature: 'coach', createdAt: { gte: since } },
-      _sum: { totalTokens: true },
+      select: {
+        createdAt: true,
+        model: true,
+        inputTokens: true,
+        outputTokens: true,
+        cacheReadTokens: true,
+      },
+      orderBy: { createdAt: 'asc' },
     }),
   ]);
   const isPro = hasProAccess(profile?.tier ?? 'FREE');
+  const pricedCalls = calls.map((call) => ({ createdAt: call.createdAt, usd: callCostUsd(call) }));
   return {
-    since,
     isPro,
-    budget: dailyTokenBudget(isPro),
-    usedRecently: usage._sum.totalTokens ?? 0,
+    budget: dailyBudgetUsd(isPro),
+    usedRecently: pricedCalls.reduce((sum, call) => sum + call.usd, 0),
+    pricedCalls,
   };
 }
 
@@ -98,20 +115,20 @@ export async function ensureFreeAiBudget(athleteId: string): Promise<AiBudgetSta
     return { allowed: true, isPro: true, warning: false, retryAfterSeconds: null };
   }
 
-  const { since, isPro, budget, usedRecently } = await readCoachSpend(athleteId);
+  const { isPro, budget, usedRecently, pricedCalls } = await readCoachSpend(athleteId);
   const allowed = usedRecently < budget;
 
   return {
     allowed,
     isPro,
     warning: allowed && usedRecently >= budget * WARNING_THRESHOLD_RATIO,
-    retryAfterSeconds: allowed ? null : await computeRetryAfterSeconds(athleteId, since, budget),
+    retryAfterSeconds: allowed ? null : retryAfterSeconds(pricedCalls, budget),
   };
 }
 
 /** What is left of the coach budget, in questions — the coach's gauge reads it. */
 export async function coachQuota(athleteId: string): Promise<CoachQuota> {
-  const { since, isPro, budget, usedRecently } = await readCoachSpend(athleteId);
+  const { isPro, budget, usedRecently, pricedCalls } = await readCoachSpend(athleteId);
   if (!isPro) {
     // No coach questions without Pro (ADR-097): the Free budget is the onboarding preview's.
     return {
@@ -128,7 +145,7 @@ export async function coachQuota(athleteId: string): Promise<CoachQuota> {
     dailyQuestions: questionsFor(budget),
     remainingQuestions: questionsFor(budget - usedRecently),
     usedRatio: Math.min(1, usedRecently / budget),
-    retryAfterSeconds: spent ? await computeRetryAfterSeconds(athleteId, since, budget) : null,
+    retryAfterSeconds: spent ? retryAfterSeconds(pricedCalls, budget) : null,
   };
 }
 

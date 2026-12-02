@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PRO_DAILY_BUDGET_USD, questionsFor } from '@sharpit/app/lib/access/ai-budget-shared';
 import {
   HELP_CATEGORIES,
   allArticles,
@@ -110,5 +111,14 @@ describe('help centre search', () => {
     expect(titles('')).toEqual([]);
     expect(titles('le la')).toEqual([]);
     expect(titles('zzzzqx')).toEqual([]);
+  });
+
+  // « Environ 60 » was printed while the budget bought about 21 (ADR-169): the page quotes what
+  // the server's gate allows.
+  it('quotes the Pro coach volume the server actually allows', () => {
+    const pro = findArticle('compte', 'sharpit-pro');
+    expect(pro?.article.body).toContain(
+      `environ ${questionsFor(PRO_DAILY_BUDGET_USD)} questions au coach par 24 h`,
+    );
   });
 });

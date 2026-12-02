@@ -1,4 +1,4 @@
-import { PRO_DAILY_TOKEN_BUDGET, questionsFor } from './ai-budget-shared';
+import { PRO_DAILY_BUDGET_USD, questionsFor } from './ai-budget-shared';
 
 /**
  * SharpIt Pro perks — the one list, shared by the web Pro page and `/api/v1/pro` (the
@@ -27,7 +27,7 @@ export const PRO_ONLY_PERKS: ProPerkData[] = [
   {
     id: 'coach',
     title: 'Coach à la demande',
-    description: `Pose tes questions au coach qui connaît tes données : environ ${questionsFor(PRO_DAILY_TOKEN_BUDGET)} par 24 h.`,
+    description: `Pose tes questions au coach qui connaît tes données : environ ${questionsFor(PRO_DAILY_BUDGET_USD)} par 24 h.`,
     status: 'pro',
   },
   {
