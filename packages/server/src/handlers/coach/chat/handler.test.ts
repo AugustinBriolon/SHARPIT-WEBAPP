@@ -599,7 +599,13 @@ describe('POST /api/coach/chat · server-owned conversation', () => {
           start(controller) {
             controller.enqueue({ type: 'start' });
             controller.enqueue({ type: 'text-start', id: 't1' });
-            controller.enqueue({ type: 'text-delta', id: 't1', delta: 'Vendredi est libre.' });
+            // A tool call pasted as a fenced block, cut across two deltas: never shown, never saved.
+            controller.enqueue({
+              type: 'text-delta',
+              id: 't1',
+              delta: '```json\n{ "meal": 1 }\n`',
+            });
+            controller.enqueue({ type: 'text-delta', id: 't1', delta: '``Vendredi est libre.' });
             controller.enqueue({ type: 'text-end', id: 't1' });
             controller.close();
           },

@@ -70,6 +70,7 @@ import {
 } from '@sharpit/server/lib/coach/chat/coach-scope-guard';
 import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
+import { createCodeBlockFilter } from '@sharpit/server/lib/coach/chat/coach-answer-text';
 import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coach-chat-generation';
 import { readCoachChatHistory } from '@sharpit/server/lib/coach/chat/coach-chat-history';
 import { getConversation, saveConversationMessages } from '@sharpit/server/lib/coach/conversations';
@@ -382,8 +383,26 @@ async function pipeAttempt(
   // The SDK default is an English « An error occurred. »; the cause is in the logs.
   const chunks = toUIMessageStream({ stream, onError: coachStreamErrorCopy, ...options });
   const reader = chunks.getReader();
+  // One filter per text part: what reaches the app is also what is saved and traced.
+  const filters = new Map<string, ReturnType<typeof createCodeBlockFilter>>();
   for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    writer.write(next.value);
+    const chunk = next.value;
+    if (chunk.type === 'text-start') {
+      filters.set(chunk.id, createCodeBlockFilter());
+    }
+    if (chunk.type !== 'text-delta' && chunk.type !== 'text-end') {
+      writer.write(chunk);
+      continue;
+    }
+    const filter = filters.get(chunk.id);
+    const shown =
+      chunk.type === 'text-delta' ? (filter?.push(chunk.delta) ?? chunk.delta) : filter?.end();
+    if (shown) {
+      writer.write({ type: 'text-delta', id: chunk.id, delta: shown });
+    }
+    if (chunk.type === 'text-end') {
+      writer.write(chunk);
+    }
   }
 }
 

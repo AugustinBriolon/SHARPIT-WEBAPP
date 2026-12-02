@@ -43,6 +43,12 @@ describe('checkTurn', () => {
     expect(checksOf('{ "updatePlannedSession": { "id": "x" } }')).toContain('raw-tool-json');
   });
 
+  it('flags a fenced block of data pasted into the answer, whatever the tool', () => {
+    expect(
+      checksOf('Je l’ajoute.\n```json\n{ "meal": "BREAKFAST" }\n```\nC’est enregistré.'),
+    ).toContain('raw-tool-json');
+  });
+
   it('flags an internal verdict code shown to the athlete', () => {
     expect(checksOf('Ton verdict est RECOVER aujourd’hui.')).toContain('internal-codes');
   });
