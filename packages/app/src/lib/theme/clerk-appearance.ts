@@ -58,6 +58,7 @@ const sharedElements = {
 
 export const clerkAppearance = {
   theme: shadcn,
+  cssLayerName: 'clerk',
   variables: {
     ...clerkColorVariables,
     borderRadius: BRAND.radius,
@@ -135,6 +136,7 @@ const authElements = {
 
 export const authAppearance = {
   theme: shadcn,
+  cssLayerName: 'clerk',
   variables: {
     ...authColorVariables,
     borderRadius: BRAND.radius,

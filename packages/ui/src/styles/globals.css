@@ -1,3 +1,8 @@
+/* Clerk's widgets sit in their own layer, under Tailwind's utilities: the `elements` classes in
+   clerk-appearance.ts then override Clerk's card, shadow and fill (its styles are unlayered
+   otherwise, and an unlayered rule beats every layered utility). Declared before the import
+   so the order holds. */
+@layer theme, base, clerk, components, utilities;
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';

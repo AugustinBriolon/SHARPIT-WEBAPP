@@ -59,3 +59,10 @@ describe('authAppearance lecture-critique override', () => {
     expect(authAppearance.elements.formFieldErrorText).toBe('text-destructive!');
   });
 });
+
+describe('Clerk CSS layer', () => {
+  it('puts Clerk in the `clerk` layer, which globals.css orders under the utilities', () => {
+    expect(clerkAppearance.cssLayerName).toBe('clerk');
+    expect(authAppearance.cssLayerName).toBe('clerk');
+  });
+});
