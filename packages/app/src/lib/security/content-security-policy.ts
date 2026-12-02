@@ -15,6 +15,12 @@ export type ContentSecurityPolicyInput = {
   /** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` — names the instance's Frontend API host. */
   clerkPublishableKey?: string;
   isDev: boolean;
+  /**
+   * The OAuth consent page (ADR-167): its Allow form posts to Clerk, which redirects to the
+   * client's own callback (claude.ai…) — any https origin a client registered, checked by Clerk.
+   * Browsers hold that whole chain to `form-action`, so this page alone widens it.
+   */
+  oauthConsent?: boolean;
 };
 
 const CLOUDFLARE_TURNSTILE = 'https://challenges.cloudflare.com';
@@ -71,7 +77,11 @@ export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): s
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
-    'form-action': ["'self'"],
+    'form-action': present([
+      "'self'",
+      input.oauthConsent === true && clerk,
+      input.oauthConsent === true && 'https:',
+    ]),
     'frame-ancestors': ["'none'"],
   };
   return Object.entries(directives)

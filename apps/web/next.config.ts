@@ -3,10 +3,15 @@ import type { NextConfig } from 'next';
 import { buildContentSecurityPolicy } from '@sharpit/app/lib/security/content-security-policy';
 
 /** Enforced, built from the hosts this deployment talks to (ADR-088). */
-const contentSecurityPolicy = buildContentSecurityPolicy({
+const cspInput = {
   apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN,
   clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   isDev: process.env.NODE_ENV === 'development',
+};
+const contentSecurityPolicy = buildContentSecurityPolicy(cspInput);
+const consentContentSecurityPolicy = buildContentSecurityPolicy({
+  ...cspInput,
+  oauthConsent: true,
 });
 
 function loadAllowedDevOrigins(): string[] {
@@ -71,6 +76,11 @@ const nextConfig: NextConfig = {
           // Vercel's CDN answers `*` by default; nothing on another origin reads these pages.
           { key: 'Access-Control-Allow-Origin', value: 'https://web.sharpit.app' },
         ],
+      },
+      // Last, so it overrides the policy above on this page only (same key, later wins).
+      {
+        source: '/oauth-consent',
+        headers: [{ key: 'Content-Security-Policy', value: consentContentSecurityPolicy }],
       },
     ];
   },

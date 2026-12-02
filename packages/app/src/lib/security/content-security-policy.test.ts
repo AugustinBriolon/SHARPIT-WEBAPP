@@ -58,4 +58,19 @@ describe('buildContentSecurityPolicy', () => {
     expect(directive(production, 'frame-ancestors')).toEqual(["'none'"]);
     expect(directive(production, 'base-uri')).toEqual(["'self'"]);
   });
+
+  it('posts forms to the app only, except the OAuth consent page, which reaches Clerk and the client', () => {
+    expect(directive(production, 'form-action')).toEqual(["'self'"]);
+    const consent = buildContentSecurityPolicy({
+      apiOrigin: 'https://api.sharpit.app',
+      clerkPublishableKey: keyFor('clerk.sharpit.app'),
+      isDev: false,
+      oauthConsent: true,
+    });
+    expect(directive(consent, 'form-action')).toEqual([
+      "'self'",
+      'https://clerk.sharpit.app',
+      'https:',
+    ]);
+  });
 });
