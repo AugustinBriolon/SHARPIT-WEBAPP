@@ -28,3 +28,18 @@ export async function deletePrivacyAccount(): Promise<void> {
     throw new Error('Suppression impossible');
   }
 }
+
+/** `revoke_failed` when Clerk refused: the assistant may still read, and the athlete must know. */
+export async function revokeConnectedAssistant(id: string): Promise<'revoked' | 'revoke_failed'> {
+  const response = await apiFetch(`/api/v1/connected-assistants/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  // 404: already gone from this athlete's list, which is what they asked for.
+  if (response.ok || response.status === 404) {
+    return 'revoked';
+  }
+  if (response.status === 502) {
+    return 'revoke_failed';
+  }
+  throw new Error('Retrait impossible');
+}

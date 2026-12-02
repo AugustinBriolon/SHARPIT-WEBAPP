@@ -2,6 +2,7 @@ import { isClerkAuthInfo } from '@clerk/mcp-tools/next';
 import type { CallToolResult, McpServer, ServerContext } from '@modelcontextprotocol/server';
 import { findActiveAthleteIdForClerkUser } from '@sharpit/server/lib/auth/current-athlete';
 import { checkRateLimit, rateLimiters } from '@sharpit/server/lib/rate-limit';
+import { recordAssistantCall } from '@sharpit/server/lib/mcp/connected-assistants';
 import {
   ATHLETE_DATA_TOOLS,
   type AthleteDataTool,
@@ -24,9 +25,33 @@ async function athleteFor(ctx: ServerContext): Promise<string | CallToolResult> 
     return errorResult('Too many requests to SharpIt, try again in a minute.');
   }
   const athleteId = await findActiveAthleteIdForClerkUser(userId);
-  return (
-    athleteId ?? errorResult('No SharpIt athlete for this account. Open the SharpIt app first.')
-  );
+  if (!athleteId) {
+    return errorResult('No SharpIt athlete for this account. Open the SharpIt app first.');
+  }
+  const use = await recordUse({
+    athleteId,
+    clientId: authInfo.clientId,
+    token: authInfo.token,
+    tokenId: authInfo.extra.auth?.id ?? '',
+  });
+  return use === 'revoked'
+    ? errorResult('Access to SharpIt was removed. Connect SharpIt again in your assistant.')
+    : athleteId;
+}
+
+/**
+ * Lists the assistant for the athlete to see and revoke. A failed write never fails the call:
+ * the Clerk revocation is what cuts access, the refusal only covers a revoked JWT until expiry.
+ */
+async function recordUse(
+  call: Parameters<typeof recordAssistantCall>[0],
+): Promise<'ok' | 'revoked'> {
+  try {
+    return await recordAssistantCall(call);
+  } catch (error) {
+    console.error('[mcp] recording the assistant failed', (error as Error)?.name);
+    return 'ok';
+  }
 }
 
 export async function callAthleteDataTool(

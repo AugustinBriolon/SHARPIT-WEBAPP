@@ -49,6 +49,8 @@ export async function clearAthleteProviderCredentials(athleteId: string): Promis
       where: { athleteId },
       data: { passwordEnc: '' },
     }),
+    // Their sealed MCP access tokens; the grants die with the Clerk identity at purge.
+    prisma.connectedAssistant.deleteMany({ where: { athleteId } }),
   ]);
 }
 

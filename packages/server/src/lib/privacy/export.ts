@@ -77,6 +77,7 @@ export const EXPORT_COVERED_MODELS: readonly string[] = [
   'AthleteFeedback',
   'CoachAnswerFeedback',
   'CoachCheckIn',
+  'ConnectedAssistant',
   'GarminAccount',
   'StravaAccount',
   'GoogleAccount',
@@ -197,7 +198,7 @@ async function loadPlanAndCoachingState(athleteId: string) {
 /** Account-side rows. Push tokens and store transaction ids are credentials, left out. */
 async function loadAccountRecords(athleteId: string) {
   const where = { athleteId };
-  const [calendarBusy, subscriptions, devices] = await Promise.all([
+  const [calendarBusy, subscriptions, devices, connectedAssistants] = await Promise.all([
     prisma.calendarBusySnapshot.findMany({ where }),
     prisma.subscription.findMany({
       where,
@@ -207,8 +208,13 @@ async function loadAccountRecords(athleteId: string) {
       where,
       select: { platform: true, enabled: true, lastUsedAt: true, createdAt: true },
     }),
+    // Never the sealed access token: it exists only to revoke the grant.
+    prisma.connectedAssistant.findMany({
+      where,
+      select: { name: true, clientId: true, firstUsedAt: true, lastUsedAt: true, revokedAt: true },
+    }),
   ]);
-  return { calendarBusy, subscriptions, devices };
+  return { calendarBusy, subscriptions, devices, connectedAssistants };
 }
 
 /**

@@ -106,3 +106,41 @@ Measured on the founder's account through claude.ai and against production:
   revoke a connected assistant inside SharpIt (only by removing it in the assistant; the refresh
   token from `offline_access` stays valid at Clerk); the Garmin licence text is not in the
   repository, so its AI clause is unchecked.
+
+## Amendment (2026-12-02): connected assistants and revocation
+
+Closes the first open point above. Clerk has no API listing a user's OAuth grants, so SharpIt
+keeps its own list.
+
+- **Recorded on use.** Each tool call upserts a `ConnectedAssistant` row (athlete, OAuth client
+  id): the name comes from Clerk's OAuth application for that client id, else the Client ID
+  Metadata Document's `client_name` (https only, 2 s, no redirect), else the client's host —
+  looked up once, when the row is created. `lastUsedAt` and the token move only when the token
+  changed or after 5 minutes, so most calls read one row and write nothing. A failed write is
+  logged by error name and never fails the call.
+- **The latest access token is kept, sealed** with `secret-box`, and only to revoke: Clerk's
+  `oauthApplications.revokeToken` needs the application id (found with `list({ nameQuery:
+clientId })`) and a token of the grant, and revokes both the access and the refresh token.
+  The token is never exported, never logged; account deletion drops the rows with the provider
+  credentials, and the purge deletes the Clerk identity.
+- **`GET /api/v1/connected-assistants`** lists `{ id, name, clientHost, firstUsedAt, lastUsedAt }`;
+  **`DELETE /api/v1/connected-assistants/{id}`** answers 204 once Clerk revoked, 404 for a row
+  that is not the athlete's, 502 `revoke_failed` when Clerk refused or has no application for the
+  client. On 502 the row stays and the athlete is told to remove the connector in the assistant
+  too: SharpIt never says access is cut when it is not. The web shows them in Compte →
+  Confidentialité et données.
+- **After a revocation the row is kept, marked `revokedAt`, token wiped**, and the MCP refuses
+  the very token id it revoked: a JWT access token keeps verifying until it expires. Any other
+  token is a new consent (the old grant's refresh token is dead), which clears `revokedAt`. A
+  refreshed token of a grant Clerk did not really revoke would look the same — tokens alone
+  cannot tell a refresh from a new grant — so the guard only covers the revoked token's life.
+
+**Unverified offline:** whether a CIMD client such as claude.ai has an OAuth application record
+`list` finds (if not, every revoke answers 502); whether `revokeToken` accepts an access token
+that already expired; whether it accepts a JWT access token or only opaque ones. Check: connect
+Claude, call one tool, revoke in Compte, then ask Claude again — it must need a new consent.
+Repeat after leaving the connector idle past the access token's lifetime.
+
+**Trade-off:** storing a live bearer token is a new secret at rest, accepted because without it
+SharpIt cannot cut a grant at all; it is sealed like provider credentials and replaced as it
+rotates.

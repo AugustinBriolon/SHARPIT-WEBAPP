@@ -414,6 +414,7 @@ model AthleteProfile {
   coachTurnTraces             CoachTurnTrace[]
   coachAnswerFeedback         CoachAnswerFeedback[]
   coachCheckIns               CoachCheckIn[]
+  connectedAssistants         ConnectedAssistant[]
   plannedSessions             PlannedSession[]
   travelContexts              AthleteTravelContext[]
   dayJournals                 AthleteDayJournal[]
@@ -2237,4 +2238,27 @@ model AiUsageEvent {
   createdAt       DateTime       @default(now())
 
   @@index([athleteId, createdAt])
+}
+
+/// An AI assistant (Claude…) that read the athlete's data through the MCP connector (ADR-167,
+/// amended 2026-12-02). One row per athlete and OAuth client, written on use, so the athlete can
+/// see it and revoke it. Clerk has no API listing a user's grants: the latest access token is kept
+/// sealed (secret-box) only to revoke the grant at Clerk.
+model ConnectedAssistant {
+  id          String         @id @default(cuid())
+  athleteId   String
+  athlete     AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  /// OAuth client id: a Clerk client id, or a Client ID Metadata Document URL.
+  clientId    String
+  name        String
+  firstUsedAt DateTime       @default(now())
+  lastUsedAt  DateTime       @default(now())
+  /// Latest access token seen, sealed with secret-box. Empty once revoked.
+  sealedToken String
+  /// Id of that token (Clerk's, or a hash of it when Clerk gives none).
+  tokenId     String?
+  /// Set when the athlete revoked it in SharpIt; the token `tokenId` is refused from then on.
+  revokedAt   DateTime?
+
+  @@unique([athleteId, clientId])
 }

@@ -135,6 +135,8 @@ export const NATIVE_V1_ONLY = [
   { path: 'goals/projection-preview', methods: ['POST'] },
   { path: 'food-log/entries/batch', methods: ['POST'] },
   { path: 'food-log/groups/[id]', methods: ['DELETE'] },
+  { path: 'connected-assistants', methods: ['GET'] },
+  { path: 'connected-assistants/[id]', methods: ['DELETE'] },
 ] as const;
 
 /**

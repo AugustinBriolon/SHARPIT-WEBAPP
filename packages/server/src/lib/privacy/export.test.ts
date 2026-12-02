@@ -52,6 +52,7 @@ vi.mock('@sharpit/db/client', () => ({
     calendarBusySnapshot: { findMany: (...args: unknown[]) => findManyMock(...args) },
     subscription: { findMany: (...args: unknown[]) => findManyMock(...args) },
     deviceToken: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    connectedAssistant: { findMany: (...args: unknown[]) => findManyMock(...args) },
     garminAccount: { findUnique: (...args: unknown[]) => findUniqueMock(...args) },
     stravaAccount: { findUnique: (...args: unknown[]) => findUniqueMock(...args) },
     googleAccount: { findUnique: (...args: unknown[]) => findUniqueMock(...args) },
@@ -144,6 +145,17 @@ describe('buildAthleteExportJson', () => {
     expect(findManyMock).toHaveBeenCalledWith({
       where: { athleteId: 'athlete-1' },
       select: { platform: true, enabled: true, lastUsedAt: true, createdAt: true },
+    });
+  });
+
+  it('exports connected assistants by name and dates, never their sealed token', async () => {
+    const { buildAthleteExportJson } = await import('./export');
+    const payload = await buildAthleteExportJson('athlete-1');
+
+    expect(payload).toHaveProperty('connectedAssistants');
+    expect(findManyMock).toHaveBeenCalledWith({
+      where: { athleteId: 'athlete-1' },
+      select: { name: true, clientId: true, firstUsedAt: true, lastUsedAt: true, revokedAt: true },
     });
   });
 });

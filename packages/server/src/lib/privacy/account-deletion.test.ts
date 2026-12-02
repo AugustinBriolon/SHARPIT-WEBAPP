@@ -6,6 +6,7 @@ const updateManyMock = vi.fn();
 const transactionMock = vi.fn();
 const findManyMock = vi.fn();
 const deleteManyMock = vi.fn();
+const deleteAssistantsMock = vi.fn();
 const deleteUserMock = vi.fn();
 const getUserMock = vi.fn();
 const findSubscriptionMock = vi.fn();
@@ -26,6 +27,7 @@ vi.mock('@sharpit/db/client', () => ({
     withingsAccount: { updateMany: (...args: unknown[]) => updateManyMock(...args) },
     renphoAccount: { updateMany: (...args: unknown[]) => updateManyMock(...args) },
     subscription: { findFirst: (...args: unknown[]) => findSubscriptionMock(...args) },
+    connectedAssistant: { deleteMany: (...args: unknown[]) => deleteAssistantsMock(...args) },
   },
 }));
 
@@ -108,6 +110,15 @@ describe('deleteAthleteAccount', () => {
     expect(email.text).toContain('Abonnements');
   });
 
+  it('drops the connected assistants and their sealed tokens with the credentials', async () => {
+    const { deleteAthleteAccount } = await import('./account-deletion');
+
+    await deleteAthleteAccount('athlete-1', now);
+
+    expect(deleteAssistantsMock).toHaveBeenCalledWith({ where: { athleteId: 'athlete-1' } });
+    expect(transactionMock).toHaveBeenCalledTimes(1);
+  });
+
   it('still marks deleted and revokes when the address cannot be read', async () => {
     getUserMock.mockRejectedValue(new Error('clerk down'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -133,8 +144,8 @@ describe('deleteAthleteAccount', () => {
       data: { deletedAt: now },
       select: { id: true, clerkUserId: true },
     });
-    // 5 providers cleared in transaction: garmin, strava, google, withings, renpho
-    expect((transactionMock.mock.calls[0]?.[0] as unknown[]).length).toBe(5);
+    // 5 providers cleared, plus the connected assistants' sealed tokens, in one transaction
+    expect((transactionMock.mock.calls[0]?.[0] as unknown[]).length).toBe(6);
     // Hard purge not called immediately during soft delete
     expect(deleteUserMock).not.toHaveBeenCalled();
     expect(deleteManyMock).not.toHaveBeenCalled();

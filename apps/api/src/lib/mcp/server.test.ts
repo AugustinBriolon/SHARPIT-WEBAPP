@@ -13,9 +13,13 @@ vi.mock('@sharpit/server/lib/rate-limit', () => ({
   rateLimiters: { apiGeneral: {} },
 }));
 vi.mock('@sharpit/server/lib/mcp/athlete-data-tools', () => ({ ATHLETE_DATA_TOOLS: [] }));
+vi.mock('@sharpit/server/lib/mcp/connected-assistants', () => ({
+  recordAssistantCall: vi.fn(async () => 'ok'),
+}));
 
 const { callAthleteDataTool } = await import('./server');
 const { checkRateLimit } = await import('@sharpit/server/lib/rate-limit');
+const { recordAssistantCall } = await import('@sharpit/server/lib/mcp/connected-assistants');
 
 const tool = {
   name: 'get_athlete_profile',
@@ -87,5 +91,29 @@ describe('callAthleteDataTool (ADR-167)', () => {
       expect.stringMatching(/^\[mcp\] get_athlete_profile error \d+ms$/),
     );
     error.mockRestore();
+  });
+
+  it('records the assistant behind the token, and a failed write never fails the call', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await callAthleteDataTool(tool, {}, contextFor('user_known'));
+    expect(recordAssistantCall).toHaveBeenCalledWith({
+      athleteId: 'athlete_known',
+      clientId: 'client_1',
+      token: 'token',
+      tokenId: 'oat_1',
+    });
+
+    vi.mocked(recordAssistantCall).mockRejectedValueOnce(new Error('db down token'));
+    const result = await callAthleteDataTool(tool, {}, contextFor('user_known'));
+    expect(result.isError).toBeUndefined();
+    expect(error).toHaveBeenCalledWith('[mcp] recording the assistant failed', 'Error');
+    error.mockRestore();
+  });
+
+  it('refuses the token of an assistant the athlete revoked in SharpIt', async () => {
+    vi.mocked(recordAssistantCall).mockResolvedValueOnce('revoked');
+    const result = await callAthleteDataTool(tool, {}, contextFor('user_known'));
+    expect(result.isError).toBe(true);
+    expect(tool.run).not.toHaveBeenCalled();
   });
 });
