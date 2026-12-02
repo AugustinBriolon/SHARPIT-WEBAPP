@@ -2,7 +2,7 @@ const FENCE = '```';
 
 /** The longest run of backticks ending `text` that could still grow into a fence. */
 function fenceStart(text: string): string {
-  return text.endsWith('``') ? '``' : text.endsWith('`') ? '`' : '';
+  return /`{1,2}$/.exec(text)?.[0] ?? '';
 }
 
 /**
