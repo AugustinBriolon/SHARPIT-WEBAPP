@@ -29,7 +29,7 @@ import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/conse
 import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { prisma } from '@sharpit/db/client';
 import { getActivities, getPlannedSessions } from '@sharpit/server/lib/queries';
-import { startOfDay } from 'date-fns';
+import { addDays, startOfDay, subDays } from 'date-fns';
 
 async function resolveAthleteCentricBriefingPhase(athleteId: string, refDate: Date) {
   const dayStart = startOfDay(refDate);
@@ -103,16 +103,14 @@ function utcDateOnly(d: Date): Date {
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 }
 
-/** Génère le texte du bilan du jour (sans le persister). */
-export async function generateDailyBriefingContent(
-  athleteId: string,
-  refDate: Date = new Date(),
-  options: { allowLlm?: boolean } = {},
-): Promise<{
-  content: string;
-  readiness: number | null;
-  phaseAtGeneration: ReturnType<typeof resolveBriefingPhase>;
-}> {
+type BriefingInputs = {
+  phase: ReturnType<typeof resolveBriefingPhase>;
+  ctx: Awaited<ReturnType<typeof buildCoachContext>>;
+  dayCtx: Awaited<ReturnType<typeof buildBriefingDayContext>>;
+};
+
+/** Everything the briefing is written from, read once whether it is then kept or rewritten. */
+async function loadBriefingInputs(athleteId: string, refDate: Date): Promise<BriefingInputs> {
   invalidateCoachContext();
   const { briefingPhase: phase, dailyPhase } = await resolveAthleteCentricBriefingPhase(
     athleteId,
@@ -122,6 +120,20 @@ export async function generateDailyBriefingContent(
     buildCoachContext(athleteId, refDate),
     buildBriefingDayContext(athleteId, refDate, dailyPhase),
   ]);
+  return { phase, ctx, dayCtx };
+}
+
+/** Génère le texte du bilan du jour (sans le persister). */
+export async function generateDailyBriefingContent(
+  athleteId: string,
+  refDate: Date = new Date(),
+  options: { allowLlm?: boolean; inputs?: BriefingInputs } = {},
+): Promise<{
+  content: string;
+  readiness: number | null;
+  phaseAtGeneration: ReturnType<typeof resolveBriefingPhase>;
+}> {
+  const { phase, ctx, dayCtx } = options.inputs ?? (await loadBriefingInputs(athleteId, refDate));
 
   const allowLlm = options.allowLlm ?? (await athleteHasAiProcessingConsent(athleteId));
   if (!allowLlm) {
@@ -182,22 +194,124 @@ export function isBriefingFresh(generatedAt: Date, now: Date, minIntervalMinutes
   return now.getTime() - generatedAt.getTime() < minIntervalMinutes * 60_000;
 }
 
+/**
+ * Whether a stored briefing still says what the day says: same phase, same readiness, and no
+ * session done or planned differently since it was written (ADR-168).
+ */
+export function briefingStillStands(
+  stored: { phaseAtGeneration: string | null; readiness: number | null },
+  current: { phase: string; readiness: number | null; sessionsChanged: boolean },
+): boolean {
+  return (
+    stored.phaseAtGeneration === current.phase &&
+    stored.readiness === current.readiness &&
+    !current.sessionsChanged
+  );
+}
+
+/** A session recorded for today or yesterday, or today's plan edited, after `since`. */
+async function sessionsChangedSince(athleteId: string, refDate: Date, since: Date) {
+  const today = startOfDay(refDate);
+  const [recorded, replanned] = await Promise.all([
+    prisma.activity.count({
+      where: {
+        athleteId,
+        createdAt: { gt: since },
+        date: { gte: subDays(today, 1), lt: addDays(today, 1) },
+      },
+    }),
+    prisma.plannedSession.count({
+      where: { athleteId, date: utcDateOnly(refDate), updatedAt: { gt: since } },
+    }),
+  ]);
+  return recorded + replanned > 0;
+}
+
+type StoredBriefing = NonNullable<Awaited<ReturnType<typeof prisma.dailyBriefing.findUnique>>>;
+
+/**
+ * Takes the right to rewrite the day's briefing, so that syncs landing in the same second do not
+ * each pay the model (ADR-168). An existing row is claimed by moving its `generatedAt` only if no
+ * other call moved it first; a missing one by creating it with the deterministic text and no
+ * phase, which the next call rewrites if the model never answers. Returns how to give the claim
+ * back, or null when another call holds it.
+ */
+async function claimBriefingRewrite(
+  athleteId: string,
+  date: Date,
+  existing: StoredBriefing | null,
+  inputs: BriefingInputs,
+): Promise<{ release: () => Promise<void> } | null> {
+  if (!existing) {
+    const { count } = await prisma.dailyBriefing.createMany({
+      data: [
+        {
+          athleteId,
+          date,
+          content: sanitizeCoachCopy(buildDeterministicBriefingFallback(inputs.dayCtx, inputs.ctx)),
+          readiness: inputs.ctx.health.readinessToday,
+          phaseAtGeneration: null,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1 ? { release: async () => undefined } : null;
+  }
+  const claimedAt = new Date();
+  const { count } = await prisma.dailyBriefing.updateMany({
+    where: { id: existing.id, generatedAt: existing.generatedAt },
+    data: { generatedAt: claimedAt },
+  });
+  if (count === 0) {
+    return null;
+  }
+  return {
+    release: async () => {
+      await prisma.dailyBriefing.updateMany({
+        where: { id: existing.id, generatedAt: claimedAt },
+        data: { generatedAt: existing.generatedAt },
+      });
+    },
+  };
+}
+
 /** Génère le bilan du jour et le stocke (upsert sur la date).
  * Without AI consent, Pro or the AI gateway, stores the deterministic fallback only.
  * `minIntervalMinutes` keeps a briefing written that recently instead of asking the model again:
- * a history import syncs in batches, and each batch regenerated it (ADR-092). */
+ * a history import syncs in batches, and each batch regenerated it (ADR-092).
+ * `keepWhileItStands` keeps the stored briefing until its phase, readiness or sessions change,
+ * and lets one call at a time rewrite it: syncs and inferences that move none of them, and syncs
+ * racing each other, used to rewrite it (ADR-168). */
 export async function generateAndStoreDailyBriefing(
   athleteId: string,
   refDate: Date = new Date(),
-  options: { minIntervalMinutes?: number } = {},
+  options: { minIntervalMinutes?: number; keepWhileItStands?: boolean } = {},
 ) {
-  if (options.minIntervalMinutes) {
-    const existing = await prisma.dailyBriefing.findUnique({
-      where: { athleteId_date: { athleteId, date: utcDateOnly(refDate) } },
-    });
-    if (existing && isBriefingFresh(existing.generatedAt, new Date(), options.minIntervalMinutes)) {
-      return existing;
-    }
+  const date = utcDateOnly(refDate);
+  const existing =
+    options.minIntervalMinutes || options.keepWhileItStands
+      ? await prisma.dailyBriefing.findUnique({
+          where: { athleteId_date: { athleteId, date } },
+        })
+      : null;
+  if (
+    existing &&
+    options.minIntervalMinutes &&
+    isBriefingFresh(existing.generatedAt, new Date(), options.minIntervalMinutes)
+  ) {
+    return existing;
+  }
+  const inputs = await loadBriefingInputs(athleteId, refDate);
+  if (
+    existing &&
+    options.keepWhileItStands &&
+    briefingStillStands(existing, {
+      phase: inputs.phase,
+      readiness: inputs.ctx.health.readinessToday,
+      sessionsChanged: await sessionsChangedSince(athleteId, refDate, existing.generatedAt),
+    })
+  ) {
+    return existing;
   }
   // The coach-written briefing is Pro (ADR-097); a Free athlete keeps the deterministic one.
   const [hasAiConsent, isPro] = await Promise.all([
@@ -205,12 +319,24 @@ export async function generateAndStoreDailyBriefing(
     isProAthlete(athleteId),
   ]);
   const allowLlm = hasAiConsent && isPro && isCoachConfigured();
+  const claim =
+    allowLlm && options.keepWhileItStands
+      ? await claimBriefingRewrite(athleteId, date, existing, inputs)
+      : { release: async () => undefined };
+  if (!claim) {
+    return (
+      existing ??
+      prisma.dailyBriefing.findUnique({ where: { athleteId_date: { athleteId, date } } })
+    );
+  }
   const { content, readiness, phaseAtGeneration } = await generateDailyBriefingContent(
     athleteId,
     refDate,
-    { allowLlm },
-  );
-  const date = utcDateOnly(refDate);
+    { allowLlm, inputs },
+  ).catch(async (error: unknown) => {
+    await claim.release();
+    throw error;
+  });
   return prisma.dailyBriefing.upsert({
     where: { athleteId_date: { athleteId, date } },
     create: { athleteId, date, content, readiness, phaseAtGeneration },

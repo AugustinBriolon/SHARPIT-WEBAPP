@@ -136,6 +136,7 @@ async function runBackgroundTasks(params: BackgroundTaskParams): Promise<void> {
     // Deterministic fallback when AI consent missing — Twin engines stay OK.
     await generateAndStoreDailyBriefing(athleteId, refDate, {
       minIntervalMinutes: BACKGROUND_BRIEFING_MIN_INTERVAL_MINUTES,
+      keepWhileItStands: true,
     });
     await regenerateAthleteSnapshotAfterBriefing(athleteId, dayId);
   }
