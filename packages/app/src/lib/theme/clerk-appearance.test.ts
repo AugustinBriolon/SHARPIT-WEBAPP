@@ -60,9 +60,12 @@ describe('authAppearance lecture-critique override', () => {
   });
 });
 
-describe('Clerk CSS layer', () => {
-  it('puts Clerk in the `clerk` layer, which globals.css orders under the utilities', () => {
-    expect(clerkAppearance.cssLayerName).toBe('clerk');
-    expect(authAppearance.cssLayerName).toBe('clerk');
+describe('auth widget sits flat in AuthShell', () => {
+  it('forces Clerk box and card flat and full width over its unlayered styles', () => {
+    const { elements } = authAppearance;
+    expect(elements.cardBox).toContain('shadow-none!');
+    expect(elements.cardBox).toContain('w-full!');
+    expect(elements.card).toContain('p-0!');
+    expect(elements.footerAction).toContain('px-0!');
   });
 });

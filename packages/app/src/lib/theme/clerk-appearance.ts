@@ -58,7 +58,6 @@ const sharedElements = {
 
 export const clerkAppearance = {
   theme: shadcn,
-  cssLayerName: 'clerk',
   variables: {
     ...clerkColorVariables,
     borderRadius: BRAND.radius,
@@ -97,8 +96,16 @@ const authElements = {
   headerTitle: 'hidden',
   headerSubtitle: 'hidden',
   logoBox: 'hidden',
-  footer: 'bg-transparent pt-2',
-  cardBox: 'shadow-none border-0 rounded-none bg-transparent',
+  /**
+   * AuthShell draws the one card: Clerk's own box, card and footer become flat and full width.
+   * `!` because Clerk's styles are unlayered and so beat any Tailwind utility (layered).
+   */
+  rootBox: 'mx-auto w-full! max-w-none!',
+  cardBox:
+    'w-full! max-w-none! shadow-none! border-0! rounded-none! bg-transparent! overflow-visible!',
+  card: 'p-0! shadow-none! border-0! rounded-none! bg-transparent! gap-4',
+  footer: 'bg-transparent! px-0! pt-2',
+  footerAction: 'justify-center! gap-1! px-0!',
   socialButtonsBlockButton:
     'rounded-full border border-auth-input bg-auth-input text-foreground! shadow-none hover:bg-muted/60',
   socialButtonsBlockButtonText: 'font-medium text-foreground!',
@@ -136,7 +143,6 @@ const authElements = {
 
 export const authAppearance = {
   theme: shadcn,
-  cssLayerName: 'clerk',
   variables: {
     ...authColorVariables,
     borderRadius: BRAND.radius,
