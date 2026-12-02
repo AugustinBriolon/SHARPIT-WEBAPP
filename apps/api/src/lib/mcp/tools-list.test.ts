@@ -35,5 +35,6 @@ describe('MCP tool registration (ADR-167)', () => {
     expect(
       tools.find((tool) => tool.name === 'list_activities')?.inputSchema.properties,
     ).toHaveProperty('limit');
-  });
+    // The cold import pulls the whole server library: past the 15 s default on a CI runner.
+  }, 60_000);
 });
