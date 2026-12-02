@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const inbox = { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), deleteMany: vi.fn() };
+const inbox = {
+  create: vi.fn(),
+  findUnique: vi.fn(),
+  findMany: vi.fn(),
+  update: vi.fn(),
+  deleteMany: vi.fn(),
+};
+const processActivityFiles = vi.fn();
 const sync = {
   forgetGarminUser: vi.fn(),
   getGarminAccountByUserId: vi.fn(),
@@ -23,10 +30,14 @@ vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-sync', () => ({
 }));
 vi.mock('@sharpit/server/lib/athlete-state/orchestrator', () => ({ onProviderSyncCompleted }));
 vi.mock('@sharpit/server/lib/streams/streams', () => ({ persistStream: vi.fn() }));
+vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-files', () => ({
+  processActivityFiles,
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
   inbox.create.mockImplementation(({ data }) => Promise.resolve({ id: `row-${data.summaryType}` }));
+  inbox.findMany.mockResolvedValue([]);
 });
 
 describe('receiveGarminPush', () => {
@@ -119,6 +130,47 @@ describe('processGarminPushRow', () => {
 
     const [[, activities]] = ingestGarminActivities.mock.calls;
     expect(activities.map((a: { activityId: number }) => a.activityId)).toEqual([2]);
+  });
+
+  it('reads a FIT that arrived before its session once the session lands', async () => {
+    sync.getGarminAccountByUserId.mockResolvedValue({ athleteId: 'athlete-1' });
+    ingestGarminActivities.mockResolvedValue({
+      imported: 1,
+      updated: 0,
+      merged: 0,
+      skipped: 0,
+      changedActivityIds: ['a1'],
+      changedTypes: [],
+    });
+    const file = { userId: 'u1', activityId: 7, fileType: 'FIT', callbackURL: 'https://x' };
+    inbox.findUnique.mockImplementation(({ where }) =>
+      Promise.resolve(
+        where.id === 'file'
+          ? { id: 'file', summaryType: 'activityFiles', payload: [file], processedAt: null }
+          : {
+              id: 'r',
+              summaryType: 'activities',
+              payload: [
+                {
+                  userId: 'u1',
+                  activityId: 7,
+                  activityType: 'LAP_SWIMMING',
+                  startTimeInSeconds: 1,
+                },
+              ],
+              processedAt: null,
+            },
+      ),
+    );
+    inbox.findMany.mockResolvedValue([{ id: 'file' }]);
+    const { processGarminPushRow } = await import('./garmin-push');
+
+    await processGarminPushRow('r');
+
+    expect(inbox.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ summaryType: 'activityFiles' }) }),
+    );
+    expect(processActivityFiles).toHaveBeenCalledWith('athlete-1', [file]);
   });
 
   it('counts a failed attempt and rethrows, so the cron replays the row', async () => {

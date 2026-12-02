@@ -195,6 +195,10 @@ export async function processGarminPushRow(id: string): Promise<void> {
   try {
     await applyGarminPush(row.summaryType, row.payload as Json[]);
     await prisma.garminPushInbox.update({ where: { id }, data: { processedAt: new Date() } });
+    if (ACTIVITY_TYPES.has(row.summaryType) || row.summaryType === 'activityDetails') {
+      // This row is done: a failed replay must not count against it.
+      await replayWaitingActivityFiles().catch(() => undefined);
+    }
   } catch (error) {
     await prisma.garminPushInbox.update({
       where: { id },
@@ -204,6 +208,23 @@ export async function processGarminPushRow(id: string): Promise<void> {
       },
     });
     throw error;
+  }
+}
+
+/**
+ * Garmin often pushes a session's FIT a split second before the session itself, and the file
+ * waits for its activity. Once activities land, read the waiting files right away rather than
+ * at the next cron hours later (a swim's lengths, the watch's RPE). A failure stays for the cron.
+ */
+async function replayWaitingActivityFiles(): Promise<void> {
+  const rows = await prisma.garminPushInbox.findMany({
+    where: { summaryType: 'activityFiles', processedAt: null, attempts: { lt: 5 } },
+    orderBy: { receivedAt: 'asc' },
+    take: 10,
+    select: { id: true },
+  });
+  for (const { id } of rows) {
+    await processGarminPushRow(id).catch(() => undefined);
   }
 }
 
