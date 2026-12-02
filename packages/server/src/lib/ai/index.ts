@@ -96,10 +96,16 @@ const googleThinkingOptions = {
 /**
  * Mise en cache du préfixe de prompt.
  *
- * Chaque requête chat renvoie ~6 000 tokens identiques : prompt système,
- * contexte athlète et schémas des 9 outils. Ce préfixe est identique d'un tour
- * à l'autre d'une conversation, et repart à chaque étape d'un tour à outils.
- * Le cache le facture une fraction du prix plein, sans rien changer à la réponse.
+ * Chaque requête chat renvoie le prompt système, le contexte athlète et les schémas
+ * d'outils (~18 000 tokens en décembre 2026). Le cache les facture une fraction du
+ * prix plein, sans rien changer à la réponse.
+ *
+ * Measured on Gemini 3 Flash through the gateway (2026-12-02,
+ * docs/audits/2026-12-02-coach-prompt-cache.md): the hit is all or nothing on the
+ * system string. An identical request is 89 % cached; one changed character
+ * anywhere in the system prompt, even on its last line, caches nothing. Never put
+ * a value that moves between two turns (a clock time, a counter) in the system
+ * prompt.
  *
  * Pas de `has: ['implicit-caching']` ici : ce filtre restreint le routage aux
  * fournisseurs annonçant la capacité, et l'ajouter a fait basculer /adapt sur un
