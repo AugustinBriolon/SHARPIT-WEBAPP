@@ -165,6 +165,7 @@
 | [ADR-170](./ADR-170-a-notification-states-a-fact-under-one-topic-emoji.md)                 | A notification states a fact under one topic emoji: no quiz-question title, no emoji on a verdict or a setback, each one opens the page it speaks of (amends ADR-159's wording)                                 | Accepted                          |
 | [ADR-171](./ADR-171-a-quiet-zone-is-asked-about-less-and-offered-for-closing-sooner.md)    | A quiet zone is asked about less and offered for closing sooner: no after-session question at 2/10 or under watch, closing proposed after three faint weeks (amends ADR-068, ADR-037)                           | Accepted                          |
 | [ADR-173](./ADR-173-a-strava-only-session-gets-a-computed-compliance-reading.md)           | A Strava-only session gets a computed compliance reading: score, verdict and remarks from plain arithmetic, no model call, nothing derived entering a prompt (amends ADR-126)                                   | Accepted                          |
+| [ADR-174](./ADR-174-a-strava-ride-with-power-is-scored-from-its-power.md)                  | A Strava ride with power is scored from its power: hours x IF² x 100 against the FTP, not Strava's suffer score, which read a sixth of it                                                                       | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

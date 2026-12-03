@@ -114,6 +114,20 @@ describe('computeMuscleFreshness', () => {
     expect(threeDaysOn.pectorals.state).toBe('recovered');
   });
 
+  it('reads the quads as worked an hour after a 75-minute ride scored from its power', () => {
+    // The athlete's ride of 2026-12-03, after a run two days before. Stored with Strava's
+    // suffer score (13) the legs read as fresh; with the load its power gives (75), as worked.
+    const ride = (load: number) => [
+      ...enduranceStimuli({ type: 'RUN', date: day('2026-12-01'), load: 34, durationSec: 2213 }),
+      ...enduranceStimuli({ type: 'BIKE', date: day('2026-12-03'), load, durationSec: 4521 }),
+    ];
+    const asOf = new Date('2026-12-03T12:15:00Z');
+    expect(freshness(ride(13), asOf).quads).toMatchObject({ state: 'recovered' });
+    const scored = freshness(ride(75), asOf).quads;
+    expect(scored.state).toBe('fatigued');
+    expect(scored.freshnessPct).toBeLessThan(80);
+  });
+
   it('ignores sessions after the day read and before the window', () => {
     const history = [...bench(day('2026-09-01'), 12), ...bench(day('2026-11-25'), 12)];
     expect(freshness(history, day('2026-11-20')).pectorals.state).toBe('calibrating');

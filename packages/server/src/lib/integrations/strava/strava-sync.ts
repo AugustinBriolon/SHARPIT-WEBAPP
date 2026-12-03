@@ -19,6 +19,7 @@ import {
   stravaIdString,
 } from '@sharpit/server/lib/integrations/strava/strava';
 import { stravaWallClockStart } from '@sharpit/server/lib/integrations/strava/strava-time';
+import { stravaSessionLoad } from '@sharpit/server/lib/integrations/strava/strava-load';
 import { observationEngine } from '@sharpit/server/lib/engines/observation-engine';
 import { stravaActivityToSession } from '@sharpit/server/adapters/strava-adapter';
 import { mapWithConcurrency } from '@sharpit/server/lib/async/map-with-concurrency';
@@ -36,6 +37,17 @@ async function athleteTimeZone(athleteId: string): Promise<string> {
     select: { timeZone: true },
   });
   return google?.timeZone ?? DEFAULT_ATHLETE_TIME_ZONE;
+}
+
+/** What a sync reads of the athlete once, to place and to score every activity. */
+type StravaAthleteContext = { timeZone: string; ftpW: number | null };
+
+async function stravaAthleteContext(athleteId: string): Promise<StravaAthleteContext> {
+  const [timeZone, profile] = await Promise.all([
+    athleteTimeZone(athleteId),
+    prisma.athleteProfile.findUnique({ where: { id: athleteId }, select: { ftpW: true } }),
+  ]);
+  return { timeZone, ftpW: profile?.ftpW ?? null };
 }
 
 async function ingestStravaActivity(athleteId: string, activity: StravaActivity): Promise<void> {
@@ -123,6 +135,7 @@ function attachStravaRunMetrics(
 function attachStravaBikeMetrics(
   base: Omit<Prisma.ActivityUncheckedCreateInput, 'athleteId'>,
   strava: StravaActivity,
+  ftpW: number | null,
 ): void {
   base.bikeMetrics = {
     create: {
@@ -132,7 +145,7 @@ function attachStravaBikeMetrics(
       avgCadence: strava.average_cadence ? Math.round(strava.average_cadence) : null,
       elevationM: strava.total_elevation_gain || null,
       calories: strava.kilojoules ? Math.round(strava.kilojoules) : null,
-      tss: strava.suffer_score ?? null,
+      tss: stravaSessionLoad(strava, true, ftpW),
     },
   };
 }
@@ -153,7 +166,11 @@ function attachStravaSwimMetrics(
 const STRAVA_SPORT_METRIC_ATTACHERS: Partial<
   Record<
     ActivityType,
-    (base: Omit<Prisma.ActivityUncheckedCreateInput, 'athleteId'>, strava: StravaActivity) => void
+    (
+      base: Omit<Prisma.ActivityUncheckedCreateInput, 'athleteId'>,
+      strava: StravaActivity,
+      ftpW: number | null,
+    ) => void
   >
 > = {
   [ActivityType.RUN]: attachStravaRunMetrics,
@@ -164,19 +181,19 @@ const STRAVA_SPORT_METRIC_ATTACHERS: Partial<
 function buildActivityData(
   strava: StravaActivity,
   type: ActivityType,
-  timeZone: string,
+  { timeZone, ftpW }: StravaAthleteContext,
 ): Omit<Prisma.ActivityUncheckedCreateInput, 'athleteId'> {
   const base: Omit<Prisma.ActivityUncheckedCreateInput, 'athleteId'> = {
     type,
     date: stravaWallClockStart(strava, timeZone),
     title: strava.name,
     duration: strava.moving_time || strava.elapsed_time || null,
-    load: strava.suffer_score ?? null,
+    load: stravaSessionLoad(strava, type === ActivityType.BIKE, ftpW),
     source: 'strava',
     stravaId: stravaIdString(strava),
   };
 
-  STRAVA_SPORT_METRIC_ATTACHERS[type]?.(base, strava);
+  STRAVA_SPORT_METRIC_ATTACHERS[type]?.(base, strava, ftpW);
   return base;
 }
 
@@ -212,7 +229,7 @@ function enrichStravaRunMetrics(data: Prisma.ActivityUpdateInput, strava: Strava
   };
 }
 
-function stravaBikeEnrichmentCreate(strava: StravaActivity) {
+function stravaBikeEnrichmentCreate(strava: StravaActivity, ftpW: number | null) {
   return {
     distanceM: strava.distance || null,
     normalizedPower: strava.weighted_average_watts ?? null,
@@ -220,26 +237,30 @@ function stravaBikeEnrichmentCreate(strava: StravaActivity) {
     avgCadence: strava.average_cadence ? Math.round(strava.average_cadence) : null,
     elevationM: strava.total_elevation_gain || null,
     calories: strava.kilojoules ? Math.round(strava.kilojoules) : null,
-    tss: strava.suffer_score ?? null,
+    tss: stravaSessionLoad(strava, true, ftpW),
   };
 }
 
-function stravaBikeEnrichmentUpdate(strava: StravaActivity) {
+function stravaBikeEnrichmentUpdate(strava: StravaActivity, ftpW: number | null) {
   return {
     distanceM: strava.distance || undefined,
     normalizedPower: strava.weighted_average_watts ?? undefined,
     avgPower: strava.average_watts ?? undefined,
     avgCadence: strava.average_cadence ? Math.round(strava.average_cadence) : undefined,
     elevationM: strava.total_elevation_gain || undefined,
-    tss: strava.suffer_score ?? undefined,
+    tss: stravaSessionLoad(strava, true, ftpW) ?? undefined,
   };
 }
 
-function enrichStravaBikeMetrics(data: Prisma.ActivityUpdateInput, strava: StravaActivity): void {
+function enrichStravaBikeMetrics(
+  data: Prisma.ActivityUpdateInput,
+  strava: StravaActivity,
+  ftpW: number | null,
+): void {
   data.bikeMetrics = {
     upsert: {
-      create: stravaBikeEnrichmentCreate(strava),
-      update: stravaBikeEnrichmentUpdate(strava),
+      create: stravaBikeEnrichmentCreate(strava, ftpW),
+      update: stravaBikeEnrichmentUpdate(strava, ftpW),
     },
   };
 }
@@ -262,7 +283,10 @@ function enrichStravaSwimMetrics(data: Prisma.ActivityUpdateInput, strava: Strav
 }
 
 const STRAVA_ENRICHMENT_ATTACHERS: Partial<
-  Record<ActivityType, (data: Prisma.ActivityUpdateInput, strava: StravaActivity) => void>
+  Record<
+    ActivityType,
+    (data: Prisma.ActivityUpdateInput, strava: StravaActivity, ftpW: number | null) => void
+  >
 > = {
   [ActivityType.RUN]: enrichStravaRunMetrics,
   [ActivityType.BIKE]: enrichStravaBikeMetrics,
@@ -275,6 +299,7 @@ function stravaEnrichmentUpdate(
   type: ActivityType,
   existingGarminId: string | null,
   existingSource: string,
+  ftpW: number | null,
 ): Prisma.ActivityUpdateInput {
   const data: Prisma.ActivityUpdateInput = {
     stravaId: stravaIdString(strava),
@@ -286,10 +311,10 @@ function stravaEnrichmentUpdate(
     ),
     title: strava.name,
     duration: strava.moving_time || strava.elapsed_time || undefined,
-    load: strava.suffer_score ?? undefined,
+    load: stravaSessionLoad(strava, type === ActivityType.BIKE, ftpW) ?? undefined,
   };
 
-  STRAVA_ENRICHMENT_ATTACHERS[type]?.(data, strava);
+  STRAVA_ENRICHMENT_ATTACHERS[type]?.(data, strava, ftpW);
   return data;
 }
 
@@ -306,10 +331,11 @@ type MergeStravaMatchInput = {
   strava: StravaActivity;
   type: ActivityType;
   stravaId: string;
+  ftpW: number | null;
 };
 
 async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<StravaProcessOutcome> {
-  const { athleteId, match, strava, type, stravaId } = input;
+  const { athleteId, match, strava, type, stravaId, ftpW } = input;
   if (match.stravaId && match.stravaId !== stravaId) {
     return { kind: 'skipped' };
   }
@@ -335,7 +361,7 @@ async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<Strav
       console.error('[strava-sync] skip merge: fill snapshot missing for Garmin row', match.id);
       return { kind: 'skipped' };
     }
-    const enrichment = stravaEnrichmentUpdate(strava, type, match.garminId, match.source);
+    const enrichment = stravaEnrichmentUpdate(strava, type, match.garminId, match.source, ftpW);
     // Always fill blanks only for scalars/metrics; ids/source always land.
     // Strava may still be "primary" vs Apple Health for ownership, but never wipe filled fields.
     const data = existing
@@ -368,11 +394,11 @@ async function importNewStravaActivity(
   athleteId: string,
   strava: StravaActivity,
   type: ActivityType,
-  timeZone: string,
+  athlete: StravaAthleteContext,
 ): Promise<StravaProcessOutcome> {
   try {
     const created = await prisma.activity.create({
-      data: { ...buildActivityData(strava, type, timeZone), athleteId },
+      data: { ...buildActivityData(strava, type, athlete), athleteId },
     });
     await ingestStravaActivity(athleteId, strava);
     return { kind: 'imported', type, activityId: created.id };
@@ -387,9 +413,9 @@ async function importNewStravaActivity(
 async function processStravaCandidate(
   athleteId: string,
   { stravaId, type, strava }: StravaCandidate,
-  timeZone: string,
+  athlete: StravaAthleteContext,
 ): Promise<StravaProcessOutcome> {
-  const date = stravaWallClockStart(strava, timeZone);
+  const date = stravaWallClockStart(strava, athlete.timeZone);
   const duration = strava.moving_time || strava.elapsed_time || null;
   const altDurations = [strava.moving_time, strava.elapsed_time].filter(
     (value): value is number => typeof value === 'number' && value > 0 && value !== duration,
@@ -404,9 +430,9 @@ async function processStravaCandidate(
   });
 
   if (match) {
-    return mergeStravaIntoMatch({ athleteId, match, strava, type, stravaId });
+    return mergeStravaIntoMatch({ athleteId, match, strava, type, stravaId, ftpW: athlete.ftpW });
   }
-  return importNewStravaActivity(athleteId, strava, type, timeZone);
+  return importNewStravaActivity(athleteId, strava, type, athlete);
 }
 
 function collectStravaCandidates(
@@ -453,7 +479,7 @@ async function processStravaActivityPage(
     importedTypes: Set<ActivityType>;
     importedActivityIds: string[];
   },
-  timeZone: string,
+  athlete: StravaAthleteContext,
 ): Promise<number> {
   const { candidates, skipped: dedupeSkipped } = collectStravaCandidates(activities, seenStravaIds);
   counters.skipped += dedupeSkipped;
@@ -471,7 +497,7 @@ async function processStravaActivityPage(
   counters.skipped += candidates.length - pending.length;
 
   const outcomes = await mapWithConcurrency(pending, STRAVA_ACTIVITY_CONCURRENCY, (candidate) =>
-    processStravaCandidate(athleteId, candidate, timeZone),
+    processStravaCandidate(athleteId, candidate, athlete),
   );
 
   for (const outcome of outcomes) {
@@ -524,7 +550,7 @@ export async function syncStravaActivities(athleteId: string): Promise<SyncResul
   };
   let fetched = 0;
   const seenStravaIds = new Set<string>();
-  const timeZone = await athleteTimeZone(athleteId);
+  const athlete = await stravaAthleteContext(athleteId);
 
   while (page <= 10) {
     const activities = await fetchActivities(accessToken, { after, page });
@@ -536,7 +562,7 @@ export async function syncStravaActivities(athleteId: string): Promise<SyncResul
       activities,
       seenStravaIds,
       counters,
-      timeZone,
+      athlete,
     );
 
     if (activities.length < 100) {
