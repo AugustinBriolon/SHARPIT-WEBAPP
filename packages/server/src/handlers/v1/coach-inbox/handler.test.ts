@@ -5,6 +5,9 @@ const inbox = vi.hoisted(() => ({ coachInboxStatus: vi.fn() }));
 
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => auth);
 vi.mock('@sharpit/server/lib/coach/coach-inbox', () => inbox);
+vi.mock('@sharpit/server/lib/journal/wellness-checkin', () => ({
+  todayTrainingDayIdForAthlete: vi.fn(async () => '2026-11-30'),
+}));
 
 const { GET } = await import('./handler');
 
@@ -26,7 +29,7 @@ describe('GET /api/v1/coach/inbox', () => {
       conversationId: 'c1',
       recent: ['2026-11-30T06:00:00.000Z'],
     });
-    expect(inbox.coachInboxStatus).toHaveBeenCalledWith('athlete-1');
+    expect(inbox.coachInboxStatus).toHaveBeenCalledWith('athlete-1', '2026-11-30');
   });
 
   it('is a 500 without detail when the read fails', async () => {

@@ -128,15 +128,28 @@ export type CoachInboxStatus = {
   recent: string[];
 };
 
-export async function coachInboxStatus(athleteId: string): Promise<CoachInboxStatus> {
+/**
+ * A morning proposal is about its own day: past it, « Voir la proposition » opens nothing, so it
+ * stays in the thread but is no longer counted as news (the athlete's call, 2026-12-03).
+ */
+export function isExpiredInboxMessage(inbox: InboxMetadata, todayDayId: string): boolean {
+  return inbox.kind === 'morning' && inbox.key !== `morning:${todayDayId}`;
+}
+
+export async function coachInboxStatus(
+  athleteId: string,
+  todayDayId: string,
+): Promise<CoachInboxStatus> {
   const inbox = await findInbox(athleteId);
   if (!inbox) {
     return { conversationId: null, recent: [] };
   }
   const messages = Array.isArray(inbox.messages) ? inbox.messages : [];
   const recent = messages
-    .map((message) => inboxMetadataOf(message)?.at)
-    .filter((at): at is string => typeof at === 'string')
+    .map((message) => inboxMetadataOf(message))
+    .filter((inbox): inbox is InboxMetadata => inbox !== null)
+    .filter((inbox) => !isExpiredInboxMessage(inbox, todayDayId))
+    .map((inbox) => inbox.at)
     .sort((a, b) => b.localeCompare(a))
     .slice(0, 20);
   return { conversationId: inbox.id, recent };

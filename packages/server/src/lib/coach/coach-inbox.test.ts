@@ -97,6 +97,23 @@ describe('postToCoachInbox', () => {
 describe('coachInboxStatus', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('no longer counts a morning proposal once its day is over', async () => {
+    const morning = (day: string) =>
+      buildInboxMessage(
+        { kind: 'morning', key: `morning:${day}`, text: 'Verdict du jour', action: null },
+        new Date(`${day}T08:00:00.000Z`),
+      );
+    db.$queryRaw.mockResolvedValue([{ id: 'c1' }]);
+    db.conversation.findUnique.mockResolvedValue({
+      id: 'c1',
+      messages: [morning('2026-12-02'), buildInboxMessage(missed, NOW), morning('2026-12-03')],
+    });
+    expect(await coachInboxStatus('a1', '2026-12-03')).toEqual({
+      conversationId: 'c1',
+      recent: ['2026-12-03T08:00:00.000Z', NOW.toISOString()],
+    });
+  });
+
   it('lists when the coach’s messages arrived, newest first, the athlete’s left out', async () => {
     db.$queryRaw.mockResolvedValue([{ id: 'c1' }]);
     db.conversation.findUnique.mockResolvedValue({
@@ -107,7 +124,7 @@ describe('coachInboxStatus', () => {
         buildInboxMessage({ ...missed, key: 'k2' }, NOW),
       ],
     });
-    expect(await coachInboxStatus('a1')).toEqual({
+    expect(await coachInboxStatus('a1', '2026-11-30')).toEqual({
       conversationId: 'c1',
       recent: ['2026-11-30T06:00:00.000Z', '2026-11-29T06:00:00.000Z'],
     });
@@ -115,7 +132,10 @@ describe('coachInboxStatus', () => {
 
   it('is empty without an inbox', async () => {
     db.$queryRaw.mockResolvedValue([]);
-    expect(await coachInboxStatus('a1')).toEqual({ conversationId: null, recent: [] });
+    expect(await coachInboxStatus('a1', '2026-11-30')).toEqual({
+      conversationId: null,
+      recent: [],
+    });
   });
 });
 
