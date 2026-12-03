@@ -5,8 +5,9 @@ import { revokeConnectedAssistant } from '@sharpit/server/lib/mcp/connected-assi
 type RouteContext = { params: Promise<{ id: string }> };
 
 /**
- * Cuts one assistant's access at Clerk. 502 `revoke_failed` when Clerk refused: the row stays and
- * the athlete is told to remove the connector in the assistant too.
+ * Cuts one assistant's access: best effort at Clerk, enforced by the MCP (ADR-167). 502
+ * `revoke_failed` only when SharpIt could not record it: the athlete is told to remove the
+ * connector in the assistant too.
  */
 export async function DELETE(_request: Request, context: RouteContext) {
   try {

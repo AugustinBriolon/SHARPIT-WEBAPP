@@ -16,10 +16,13 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 process.env.SECRET_ENCRYPTION_KEY = 'test-key';
+process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY =
+  'pk_live_' + Buffer.from('clerk.sharpit.app$').toString('base64');
 const { decryptSecret, encryptSecret } = await import('@sharpit/server/lib/secret-box');
 const {
   listConnectedAssistants,
   recordAssistantCall,
+  recordAssistantConsent,
   resolveAssistantName,
   revokeConnectedAssistant,
 } = await import('./connected-assistants');
@@ -32,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'info').mockImplementation(() => {});
   listApps.mockResolvedValue({ data: [], totalCount: 0 });
 });
 
@@ -114,16 +118,50 @@ describe('recordAssistantCall', () => {
     expect(listApps).not.toHaveBeenCalled();
   });
 
-  it('refuses the very token SharpIt revoked, and takes a new consent back', async () => {
-    const revoked = { name: 'Claude', tokenId: 'oat_1', revokedAt: now, lastUsedAt: now };
-    db.findUnique.mockResolvedValue(revoked);
-    expect(await recordAssistantCall(call, now)).toBe('revoked');
+  it('refuses every token of a revoked client until the athlete consents again', async () => {
+    const revokedAt = new Date(now.getTime() - 60_000);
+    const revoked = { name: 'Claude', tokenId: 'oat_1', revokedAt, lastUsedAt: revokedAt };
+    for (const consentedAt of [null, new Date(revokedAt.getTime() - 1)]) {
+      db.findUnique.mockResolvedValue({ ...revoked, consentedAt });
+      expect(await recordAssistantCall(call, now)).toBe('revoked');
+      // A refreshed token of the revoked grant is refused too.
+      expect(await recordAssistantCall({ ...call, token: 'tok-9', tokenId: 'oat_9' }, now)).toBe(
+        'revoked',
+      );
+    }
     expect(db.upsert).not.toHaveBeenCalled();
+  });
 
+  it('takes the client back after a consent later than the revocation, and lists it again', async () => {
+    const revokedAt = new Date(now.getTime() - 60_000);
+    db.findUnique.mockResolvedValue({
+      name: 'Claude',
+      tokenId: 'oat_1',
+      revokedAt,
+      lastUsedAt: revokedAt,
+      consentedAt: new Date(revokedAt.getTime() + 1_000),
+    });
     expect(await recordAssistantCall({ ...call, token: 'tok-9', tokenId: 'oat_9' }, now)).toBe(
       'ok',
     );
-    expect(db.upsert.mock.calls[0]![0].update).toMatchObject({ revokedAt: null, firstUsedAt: now });
+    expect(db.upsert.mock.calls[0]![0].update).toMatchObject({
+      revokedAt: null,
+      firstUsedAt: now,
+      tokenId: 'oat_9',
+    });
+  });
+
+  it('names a row the consent page created on its first call', async () => {
+    db.findUnique.mockResolvedValue({
+      name: '',
+      tokenId: null,
+      revokedAt: null,
+      consentedAt: now,
+      lastUsedAt: now,
+    });
+    listApps.mockResolvedValue({ data: [{ id: 'oa_1', clientId: CIMD, name: 'Claude' }] });
+    expect(await recordAssistantCall(call, now)).toBe('ok');
+    expect(db.upsert.mock.calls[0]![0].update).toMatchObject({ name: 'Claude', tokenId: 'oat_1' });
   });
 
   it('hashes a token Clerk gives no id for, never storing it in clear', async () => {
@@ -149,7 +187,22 @@ describe('listConnectedAssistants', () => {
         lastUsedAt: now.toISOString(),
       },
     ]);
-    expect(db.findMany.mock.calls[0]![0].where).toEqual({ athleteId: 'a1', revokedAt: null });
+    expect(db.findMany.mock.calls[0]![0].where).toEqual({
+      athleteId: 'a1',
+      revokedAt: null,
+      tokenId: { not: null },
+    });
+  });
+});
+
+describe('recordAssistantConsent', () => {
+  it('stamps the consent on the athlete’s row for that client, creating it if absent', async () => {
+    await recordAssistantConsent('a1', CIMD, now);
+    expect(db.upsert).toHaveBeenCalledWith({
+      where: { athleteId_clientId: { athleteId: 'a1', clientId: CIMD } },
+      create: { athleteId: 'a1', clientId: CIMD, name: '', sealedToken: '', consentedAt: now },
+      update: { consentedAt: now },
+    });
   });
 });
 
@@ -179,13 +232,53 @@ describe('revokeConnectedAssistant', () => {
     expect(revokeToken).not.toHaveBeenCalled();
   });
 
-  it('keeps the row when Clerk refuses or has no application for the client', async () => {
+  it('without an OAuth application, posts the token to Clerk’s revocation endpoint as the public client', async () => {
     db.findFirst.mockResolvedValue(row);
-    expect(await revokeConnectedAssistant('a1', 'ca1', now)).toBe('revoke_failed');
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await revokeConnectedAssistant('a1', 'ca1', now)).toBe('revoked');
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://clerk.sharpit.app/oauth/token/revoke');
+    expect(init.method).toBe('POST');
+    expect(Object.fromEntries(init.body as URLSearchParams)).toEqual({
+      token: 'tok-1',
+      token_type_hint: 'access_token',
+      client_id: CIMD,
+    });
+    expect(revokeToken).not.toHaveBeenCalled();
+    expect(db.update).toHaveBeenCalledWith({
+      where: { id: 'ca1' },
+      data: { revokedAt: now, sealedToken: '' },
+    });
+  });
+
+  it('marks the row revoked whatever Clerk answers, never logging the token', async () => {
+    db.findFirst.mockResolvedValue(row);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 400 }));
+    fetchMock.mockRejectedValueOnce(Object.assign(new Error('timeout'), { name: 'TimeoutError' }));
+    expect(await revokeConnectedAssistant('a1', 'ca1', now)).toBe('revoked');
+    expect(await revokeConnectedAssistant('a1', 'ca1', now)).toBe('revoked');
 
     listApps.mockResolvedValue({ data: [{ id: 'oa_1', clientId: CIMD, name: 'Claude' }] });
     revokeToken.mockRejectedValue(Object.assign(new Error('gone'), { status: 400 }));
+    expect(await revokeConnectedAssistant('a1', 'ca1', now)).toBe('revoked');
+
+    expect(db.update).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain('tok-1');
+  });
+
+  it('answers revoke_failed only when the row cannot be marked', async () => {
+    db.findFirst.mockResolvedValue(row);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 200 })),
+    );
+    db.update.mockRejectedValueOnce(new Error('db down'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await revokeConnectedAssistant('a1', 'ca1', now)).toBe('revoke_failed');
-    expect(db.update).not.toHaveBeenCalled();
   });
 });

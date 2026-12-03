@@ -2257,8 +2257,11 @@ model ConnectedAssistant {
   sealedToken String
   /// Id of that token (Clerk's, or a hash of it when Clerk gives none).
   tokenId     String?
-  /// Set when the athlete revoked it in SharpIt; the token `tokenId` is refused from then on.
+  /// Set when the athlete revoked it in SharpIt; every call of this client is refused from then on.
   revokedAt   DateTime?
+  /// Last time the athlete opened SharpIt's consent page for this client; later than `revokedAt`
+  /// lets the client back in (ADR-167).
+  consentedAt DateTime?
 
   @@unique([athleteId, clientId])
 }

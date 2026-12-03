@@ -155,7 +155,14 @@ describe('buildAthleteExportJson', () => {
     expect(payload).toHaveProperty('connectedAssistants');
     expect(findManyMock).toHaveBeenCalledWith({
       where: { athleteId: 'athlete-1' },
-      select: { name: true, clientId: true, firstUsedAt: true, lastUsedAt: true, revokedAt: true },
+      select: {
+        name: true,
+        clientId: true,
+        firstUsedAt: true,
+        lastUsedAt: true,
+        revokedAt: true,
+        consentedAt: true,
+      },
     });
   });
 });

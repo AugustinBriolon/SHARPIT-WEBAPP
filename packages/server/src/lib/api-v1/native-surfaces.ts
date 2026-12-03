@@ -137,6 +137,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'food-log/groups/[id]', methods: ['DELETE'] },
   { path: 'connected-assistants', methods: ['GET'] },
   { path: 'connected-assistants/[id]', methods: ['DELETE'] },
+  { path: 'connected-assistants/consent', methods: ['POST'] },
 ] as const;
 
 /**

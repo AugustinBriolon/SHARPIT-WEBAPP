@@ -29,7 +29,7 @@ export async function deletePrivacyAccount(): Promise<void> {
   }
 }
 
-/** `revoke_failed` when Clerk refused: the assistant may still read, and the athlete must know. */
+/** `revoke_failed` when SharpIt could not record it: the assistant may still read, and the athlete must know. */
 export async function revokeConnectedAssistant(id: string): Promise<'revoked' | 'revoke_failed'> {
   const response = await apiFetch(`/api/v1/connected-assistants/${encodeURIComponent(id)}`, {
     method: 'DELETE',
@@ -42,4 +42,16 @@ export async function revokeConnectedAssistant(id: string): Promise<'revoked' | 
     return 'revoke_failed';
   }
   throw new Error('Retrait impossible');
+}
+
+/** The athlete opened the consent page for this assistant: lets a revoked one back in (ADR-167). */
+export async function postAssistantConsent(clientId: string): Promise<void> {
+  const response = await apiFetch('/api/v1/connected-assistants/consent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientId }),
+  });
+  if (!response.ok) {
+    throw new Error(`consent ${response.status}`);
+  }
 }

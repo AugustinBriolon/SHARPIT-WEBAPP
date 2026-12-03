@@ -211,7 +211,14 @@ async function loadAccountRecords(athleteId: string) {
     // Never the sealed access token: it exists only to revoke the grant.
     prisma.connectedAssistant.findMany({
       where,
-      select: { name: true, clientId: true, firstUsedAt: true, lastUsedAt: true, revokedAt: true },
+      select: {
+        name: true,
+        clientId: true,
+        firstUsedAt: true,
+        lastUsedAt: true,
+        revokedAt: true,
+        consentedAt: true,
+      },
     }),
   ]);
   return { calendarBusy, subscriptions, devices, connectedAssistants };

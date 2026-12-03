@@ -35,13 +35,16 @@ async function athleteFor(ctx: ServerContext): Promise<string | CallToolResult> 
     tokenId: authInfo.extra.auth?.id ?? '',
   });
   return use === 'revoked'
-    ? errorResult('Access to SharpIt was removed. Connect SharpIt again in your assistant.')
+    ? errorResult(
+        'Access to SharpIt was removed. Remove and add the SharpIt connector again in your assistant to reconnect.',
+      )
     : athleteId;
 }
 
 /**
- * Lists the assistant for the athlete to see and revoke. A failed write never fails the call:
- * the Clerk revocation is what cuts access, the refusal only covers a revoked JWT until expiry.
+ * Lists the assistant for the athlete to see and revoke, and refuses a client they revoked. A
+ * failed read or write never fails the call: the tools read the same database, so an outage
+ * stops them anyway.
  */
 async function recordUse(
   call: Parameters<typeof recordAssistantCall>[0],

@@ -144,3 +144,42 @@ Repeat after leaving the connector idle past the access token's lifetime.
 **Trade-off:** storing a live bearer token is a new secret at rest, accepted because without it
 SharpIt cannot cut a grant at all; it is sealed like provider credentials and replaced as it
 rotates.
+
+## Amendment (2026-12-03): revocation is enforced by SharpIt
+
+**What failed.** The owner's first real revoke of Claude answered 502 `revoke_failed`: Claude
+registers through a Client ID Metadata Document (`https://claude.ai/oauth/mcp-oauth-client-metadata`),
+and Clerk keeps no OAuth application for such a client, so `oauthApplications.list` found nothing
+and SharpIt had no Clerk call to make. The row stayed, access stayed.
+
+**Why Clerk alone cannot be trusted here.** For a CIMD client the only Clerk call left is the
+RFC 7009 revocation endpoint (`<Frontend API>/oauth/token/revoke`, public client, `client_id` and
+no secret). RFC 7009 answers 200 for an unknown or expired token too, so a 200 does not prove the
+grant and its refresh token are dead. And tokens alone cannot tell a refreshed token of the old
+grant from a new grant, which made the previous « another token = new consent » rule a hole.
+The MCP tokens are audience-bound to `/mcp`, so refusing them there is a complete revocation of
+access to SharpIt data, whatever Clerk does.
+
+**Decision.**
+
+- **Revoke = best effort at Clerk + authoritative local block.** `DELETE
+/api/v1/connected-assistants/{id}` tries `revokeToken` through the OAuth application when one
+  exists, else POSTs the sealed latest access token to the revocation endpoint (origin from the
+  publishable key, as the CSP does; 3 s timeout). The outcome is logged by status or error name,
+  never the token. Whatever Clerk answered, the row gets `revokedAt` and loses its token, and the
+  answer is 204. 502 `revoke_failed` now means only that this write failed.
+- **The MCP refuses every call of a revoked client** for that athlete, whatever the token, with
+  « Access to SharpIt was removed. Remove and add the SharpIt connector again in your assistant to
+  reconnect. », and never reactivates the row on its own.
+- **Consent marker.** `ConnectedAssistant.consentedAt` (migration
+  `20261203120000_connected_assistant_consent`). The web's `/oauth-consent` page — reachable only
+  signed in, and only the OAuth flow sends anyone there — POSTs the URL's `client_id` to
+  `POST /api/v1/connected-assistants/consent` (Bearer; a CIMD https URL or a plain id, ≤ 512
+  chars), which upserts the athlete's row with `consentedAt = now`. A row whose `consentedAt` is
+  later than `revokedAt` serves calls again and clears `revokedAt` on the next call, so it shows
+  in the list again. A row created by the consent page alone has no token and stays out of the
+  list until its first call names it.
+
+**Limit.** Opening the consent page and then cancelling still stamps `consentedAt`: if Clerk did
+not really kill the old grant, its refreshed token gets back in. Only the athlete can cause this,
+on their own account, and the next revoke closes it again.
