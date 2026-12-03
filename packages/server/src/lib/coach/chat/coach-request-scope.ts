@@ -264,6 +264,18 @@ export function classifyCoachIntent(input: {
   return byScreen ?? byWords ?? 'general';
 }
 
+/**
+ * The same turn without one tool — a part the athlete hid (Pages et widgets). A turn open to every
+ * tool is narrowed to `allTools` minus that one.
+ */
+export function withoutTool(
+  scope: CoachRequestScope,
+  tool: CoachToolName,
+  allTools: readonly CoachToolName[],
+): CoachRequestScope {
+  return { ...scope, tools: (scope.tools ?? allTools).filter((name) => name !== tool) };
+}
+
 export function coachRequestScope(intent: CoachIntent): CoachRequestScope {
   return { intent, ...SCOPES[intent] };
 }

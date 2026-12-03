@@ -61,7 +61,9 @@ import {
   coachRequestScope,
   isPlanningThread,
   lastUserText,
+  withoutTool,
   type CoachRequestScope,
+  type CoachToolName,
 } from '@sharpit/server/lib/coach/chat/coach-request-scope';
 import { buildCoachSystemPrompt } from '@sharpit/server/lib/coach/chat/coach-system-prompt';
 import {
@@ -170,6 +172,8 @@ type CoachReplyInput = {
   system: string;
   messages: UIMessage[];
   practicedSports: Awaited<ReturnType<typeof buildCoachContext>>['practicedSports'];
+  /** Nutrition hidden in Pages et widgets: the coach cannot write to the food log. */
+  nutritionIsOn: boolean;
   budgetWarning: BudgetWarning;
   timing: CoachChatTiming;
   scope: CoachRequestScope;
@@ -408,7 +412,7 @@ async function pipeAttempt(
 
 /** The shared parts of every attempt of this turn, built once: history, tools, logging. */
 async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) {
-  const { athleteId, timing, scope } = input;
+  const { athleteId, timing } = input;
   // A tool call a stream left without result (a cut connection) is dropped rather than sent:
   // the provider would reject the whole request.
   // An inbox thread opens on the coach's own messages (ADR-155).
@@ -416,6 +420,10 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
     await convertToModelMessages(input.messages, { ignoreIncompleteToolCalls: true }),
   );
   const tools = createCoachTools(athleteId, { practicedSports: input.practicedSports });
+  // Nutrition hidden: the coach cannot write to the food log.
+  const scope = input.nutritionIsOn
+    ? input.scope
+    : withoutTool(input.scope, 'logFoods', Object.keys(tools) as CoachToolName[]);
   return (attempt: CoachAttempt) => {
     let end: CoachAttemptEnd | undefined;
     const result = streamText({
@@ -529,7 +537,7 @@ export async function POST(req: Request) {
   if ('blocked' in guard) {
     return guard.blocked;
   }
-  const { system, practicedSports } = await prompt;
+  const { system, practicedSports, nutritionIsOn } = await prompt;
   timing.mark('prompt');
   timing.note('promptChars', system.length);
   timing.note('messages', messages.length);
@@ -541,6 +549,7 @@ export async function POST(req: Request) {
         system,
         messages,
         practicedSports,
+        nutritionIsOn,
         budgetWarning: guard.budgetWarning,
         timing,
         scope,

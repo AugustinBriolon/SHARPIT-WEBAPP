@@ -804,6 +804,32 @@ function coachContextSections(ctx: CoachContext): Array<[CoachContextSection, st
   ];
 }
 
+const HIDDEN_FEATURE_LABELS: Record<'journal' | 'nutrition' | 'health' | 'regularity', string> = {
+  journal: 'le journal (habitudes, humeur, alcool, écrans)',
+  nutrition: 'la nutrition (repas, calories, macros, carburant)',
+  health: 'la santé (poids, composition corporelle, âge biologique)',
+  regularity: 'la régularité (jours d’affilée)',
+};
+
+/**
+ * The parts the athlete turned off in Pages et widgets, said once: the coach does not bring them
+ * up, ask about them or suggest logging them. Always written, whatever the turn's sections.
+ */
+export function formatHiddenFeaturesLine(features: CoachContext['features'] | undefined): string[] {
+  if (!features) {
+    return [];
+  }
+  const hidden = (Object.keys(HIDDEN_FEATURE_LABELS) as (keyof typeof HIDDEN_FEATURE_LABELS)[])
+    .filter((key) => !features[key])
+    .map((key) => HIDDEN_FEATURE_LABELS[key]);
+  if (hidden.length === 0) {
+    return [];
+  }
+  return [
+    `Pages masquées par l’athlète : ${hidden.join(' ; ')}. N’en parle pas de toi-même, ne pose pas de question dessus et ne propose pas de les noter. S’il en parle lui-même, réponds sans insister.`,
+  ];
+}
+
 function collectCoachContextLines(
   ctx: CoachContext,
   sections?: ReadonlySet<CoachContextSection>,
@@ -812,6 +838,7 @@ function collectCoachContextLines(
   return [
     `# Profil athlète — ${ctx.today}`,
     formatDisplayModeCoachLine(mode),
+    ...formatHiddenFeaturesLine(ctx.features),
     ...coachContextSections(ctx)
       .filter(([section]) => !sections || sections.has(section))
       .flatMap(([, lines]) => lines),

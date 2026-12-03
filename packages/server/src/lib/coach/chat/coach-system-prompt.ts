@@ -154,6 +154,7 @@ export async function buildCoachSystemPrompt(
     : '';
   return {
     practicedSports: ctx.practicedSports,
+    nutritionIsOn: ctx.features?.nutrition ?? true,
     system: inAnswerLanguage(
       `${SYSTEM_PROMPT}\n\n---\n${formatCoachContext(ctx, scope.sections ?? undefined)}${memoryBlock}${playbookKnowledge}${playbookHint}${agendaSection(scope, busySummary)}${discussSection}`,
     ),

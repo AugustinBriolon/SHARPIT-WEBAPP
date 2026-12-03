@@ -67,6 +67,7 @@ import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-spor
 import { resolveZone2PaceSecPerKm } from '@sharpit/app/lib/training/reference-paces';
 import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 import { WEEKDAY_LABELS_FR } from '@sharpit/app/lib/training-availability/types';
+import { resolveFeaturePrefs } from '@sharpit/server/lib/features/feature-prefs';
 import { dayKeyFromDate, toLocalCalendarDate } from '@sharpit/app/lib/date/day-key';
 import type {
   CoachContextSources,
@@ -806,6 +807,8 @@ export function assembleCoachContextPayload(
   const trainingZones = buildTrainingZones(physicalNotes);
   const { travel, constraints, durableMemory } = buildTravelMemory(travelContexts, refDate);
   const { fatigue, adaptation, decision } = buildCoachIntelligence(athleteSnapshot);
+  // Pages et widgets: a part the athlete hid is neither read to the coach nor talked about.
+  const features = resolveFeaturePrefs(profile?.featurePrefs);
 
   return {
     ...profileSections,
@@ -831,7 +834,8 @@ export function assembleCoachContextPayload(
     decision,
     environment,
     scenarioComparison: formatScenarioComparisonForCoach(scenarioComparison),
-    nutrition: nutritionToday,
+    nutrition: features.nutrition ? nutritionToday : null,
+    features,
     activityStatus: buildCoachActivityStatus(activityStatusStore),
   };
 }
