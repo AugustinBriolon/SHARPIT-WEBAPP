@@ -21,6 +21,22 @@ describe('notification prefs', () => {
     });
   });
 
+  it('keeps the water reminder off for an athlete who had switched the journal reminders off', () => {
+    const before = resolveNotificationPrefs({ version: 1, dayCheckIns: false });
+    expect(before.hydrationReminder).toBe(false);
+    expect(before.caffeineReminder).toBe(false);
+    expect(
+      resolveNotificationPrefs({ version: 1, dayCheckIns: false, hydrationReminder: true })
+        .hydrationReminder,
+    ).toBe(true);
+  });
+
+  it('rings for water and not for caffeine unless asked', () => {
+    expect(DEFAULT_NOTIFICATION_PREFS.hydrationReminder).toBe(true);
+    expect(DEFAULT_NOTIFICATION_PREFS.caffeineReminder).toBe(false);
+    expect(mergeNotificationPrefs(null, { caffeineReminder: true }).caffeineReminder).toBe(true);
+  });
+
   it('merges a partial PATCH without dropping the other preferences', () => {
     const stored = { ...DEFAULT_NOTIFICATION_PREFS, syncAlerts: false };
     expect(mergeNotificationPrefs(stored, { morningTime: '06:30' })).toEqual({

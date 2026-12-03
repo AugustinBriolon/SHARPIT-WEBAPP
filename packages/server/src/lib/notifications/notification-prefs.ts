@@ -24,11 +24,17 @@ export type NotificationPrefs = {
   /** « Cible du jour atteinte » when today’s strain enters the target band (ADR-079). */
   targetStrain: boolean;
   /**
-   * Local check-in reminders (hydratation / humeur / caféine) scheduled on-device.
-   * Callers: SettingsPages, DayCheckInReminders. API: athlete-profile notificationPrefs.
-   * User: "fix all" — go-all P2 scheduled check-ins.
+   * The one switch the journal reminders had before 2026-12-03. Kept so an iPhone build that
+   * still reads or writes it is not refused; `hydrationReminder` takes its value until set.
    */
   dayCheckIns: boolean;
+  /** The on-device 10:00 reminder while no water is logged that day. */
+  hydrationReminder: boolean;
+  /**
+   * The on-device 16:00 reminder to log the last coffee's time. Off unless asked for: an
+   * athlete who rarely drinks coffee heard it every day (logged 6 days out of 27).
+   */
+  caffeineReminder: boolean;
   /**
    * The evening reminder to start winding down, scheduled on-device from `/api/v1/sleep`'s
    * `tonight`, only on a night before a planned session.
@@ -47,6 +53,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   syncAlerts: true,
   targetStrain: true,
   dayCheckIns: true,
+  hydrationReminder: true,
+  caffeineReminder: false,
   windDown: true,
 };
 
@@ -68,6 +76,8 @@ export const notificationPrefsPatchSchema = z
     syncAlerts: z.boolean(),
     targetStrain: z.boolean(),
     dayCheckIns: z.boolean(),
+    hydrationReminder: z.boolean(),
+    caffeineReminder: z.boolean(),
     windDown: z.boolean(),
   })
   .partial()
@@ -83,7 +93,16 @@ export function resolveNotificationPrefs(stored: unknown): NotificationPrefs {
   if (!parsed.success) {
     return DEFAULT_NOTIFICATION_PREFS;
   }
-  return { ...DEFAULT_NOTIFICATION_PREFS, ...parsed.data, version: 1 };
+  return {
+    ...DEFAULT_NOTIFICATION_PREFS,
+    ...parsed.data,
+    // An athlete who had switched the journal reminders off keeps the water one off.
+    hydrationReminder:
+      parsed.data.hydrationReminder ??
+      parsed.data.dayCheckIns ??
+      DEFAULT_NOTIFICATION_PREFS.hydrationReminder,
+    version: 1,
+  };
 }
 
 /** Applies a PATCH to what is stored; null resets to the defaults. */
