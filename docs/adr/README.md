@@ -164,6 +164,7 @@
 | [ADR-169](./ADR-169-the-coach-budget-is-counted-in-dollars.md)                             | The coach budget is counted in dollars: priced calls, 0.25 $ Pro ceiling from the margin, about 25 questions (amends ADR-077)                                                                                   | Accepted                          |
 | [ADR-170](./ADR-170-a-notification-states-a-fact-under-one-topic-emoji.md)                 | A notification states a fact under one topic emoji: no quiz-question title, no emoji on a verdict or a setback, each one opens the page it speaks of (amends ADR-159's wording)                                 | Accepted                          |
 | [ADR-171](./ADR-171-a-quiet-zone-is-asked-about-less-and-offered-for-closing-sooner.md)    | A quiet zone is asked about less and offered for closing sooner: no after-session question at 2/10 or under watch, closing proposed after three faint weeks (amends ADR-068, ADR-037)                           | Accepted                          |
+| [ADR-173](./ADR-173-a-strava-only-session-gets-a-computed-compliance-reading.md)           | A Strava-only session gets a computed compliance reading: score, verdict and remarks from plain arithmetic, no model call, nothing derived entering a prompt (amends ADR-126)                                   | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
