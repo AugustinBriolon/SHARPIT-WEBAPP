@@ -87,10 +87,10 @@ describe('athlete notifications', () => {
 
   it('tells what stopped and how to fix it', () => {
     expect(reconnectAlert(['Garmin']).body).toBe(
-      'Tes données ne m’arrivent plus. Touche pour le reconnecter.',
+      'Je ne reçois plus tes données. Reconnecte-le pour que je continue à te suivre.',
     );
     expect(reconnectAlert(['Garmin', 'Strava'], 'en').body).toBe(
-      'Your data no longer reaches me. Tap to reconnect them.',
+      'I’m no longer getting your data. Reconnect them so I can keep following you.',
     );
   });
 
@@ -130,7 +130,7 @@ describe('athlete notifications', () => {
       action: { label: 'Voir le bilan', url: WEEKLY_REVIEW_PATH },
     });
     expect(sendPushToAthlete.mock.calls[0][1].aps.alert).toEqual({
-      title: 'Ton bilan de la semaine est prêt',
+      title: '📊 Ton bilan de la semaine est prêt',
       body: '3 séances sur 5 faites. Ce qui a marché, ce qui a coincé, et la suite.',
     });
   });
@@ -138,7 +138,7 @@ describe('athlete notifications', () => {
   it('words the weekly review with the week’s count when a plan held it', () => {
     expect(weeklyReviewAlert(null).body).toBe('Ce qui a marché, ce qui a coincé, et la suite.');
     expect(weeklyReviewAlert({ done: 1, planned: 3 }, 'en')).toEqual({
-      title: 'Your weekly review is ready',
+      title: '📊 Your weekly review is ready',
       body: '1 of 3 sessions done. What worked, what didn’t, and what’s next.',
     });
   });
@@ -193,7 +193,7 @@ describe('notifySessionsDone', () => {
     expect(sendPushToAthlete).toHaveBeenCalledWith('a1', {
       aps: {
         alert: {
-          title: 'Séance dans la boîte · 92 % du plan',
+          title: '✅ Séance dans la boîte · 92 % du plan',
           body: '3 sur 5 cette semaine. Demain : ton vélo endurance.',
         },
         sound: 'default',
@@ -250,7 +250,7 @@ describe('notifySessionsDone', () => {
     expect(sendPushToAthlete).toHaveBeenCalledWith('a1', {
       aps: {
         alert: {
-          title: 'Séance dans la boîte · 92 % du plan',
+          title: '✅ Séance dans la boîte · 92 % du plan',
           subtitle: 'Et « Genou droit » après ton vélo endurance ?',
           body: '3 sur 5 cette semaine. Demain : ton vélo endurance.',
         },
@@ -403,7 +403,7 @@ describe('notifyTargetStrainReached', () => {
         aps: expect.objectContaining({
           category: 'TARGET_STRAIN',
           alert: {
-            title: 'Cible du jour atteinte',
+            title: '🎯 Cible du jour atteinte',
             body: 'Ton effort est dans ta cible (6–11). Le reste de la journée peut rester calme.',
           },
         }),
@@ -416,7 +416,7 @@ describe('notifyTargetStrainReached', () => {
       'Ton effort dépasse ta cible (6–11). Garde la soirée calme.',
     );
     expect(targetStrainAlert({ status: 'within', low: 6, high: 11 }, 'en').title).toBe(
-      'Today’s target reached',
+      '🎯 Today’s target reached',
     );
   });
 

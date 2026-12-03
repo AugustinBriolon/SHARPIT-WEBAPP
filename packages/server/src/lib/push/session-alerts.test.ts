@@ -20,7 +20,7 @@ describe('session done alert', () => {
         today,
       ),
     ).toEqual({
-      title: 'Séance dans la boîte · 92 % du plan',
+      title: '✅ Séance dans la boîte · 92 % du plan',
       body: 'Demain : ton vélo endurance.',
     });
   });
@@ -34,17 +34,17 @@ describe('session done alert', () => {
       null,
       today,
     );
-    expect(alert.title).toBe('2 séances dans la boîte · 95 % du plan');
+    expect(alert.title).toBe('✅ 2 séances dans la boîte · 95 % du plan');
     expect(alert.body).toBe('Rien d’autre de prévu : profite de ta récup.');
   });
 
   it('has a word for a session well short of the plan or well beyond it', () => {
     const next = { type: 'RUN', intensity: 'THRESHOLD', day: today } as const;
     expect(sessionDoneAlert([{ plannedMin: 60, doneSec: 30 * 60 }], next, today).body).toBe(
-      'Pas tout le plan, mais c’est fait. Plus tard aujourd’hui : ta course seuil.',
+      'Plus court que prévu, mais c’est fait. Plus tard aujourd’hui : ta course seuil.',
     );
     expect(sessionDoneAlert([{ plannedMin: 60, doneSec: 90 * 60 }], null, today).body).toMatch(
-      /^Plus que prévu : récupère bien\./,
+      /^Plus long que prévu : récupère bien\./,
     );
   });
 
@@ -70,7 +70,7 @@ describe('session done alert', () => {
     ).toBe('Cible d’effort du jour atteinte. Demain : ton vélo endurance.');
     expect(
       sessionDoneAlert([{ plannedMin: 60, doneSec: 30 * 60 }], next, today, { week, target }).body,
-    ).toBe('Pas tout le plan, mais c’est fait. Demain : ton vélo endurance.');
+    ).toBe('Plus court que prévu, mais c’est fait. Demain : ton vélo endurance.');
     expect(targetStrainLine('above', 'en')).toBe('Today’s effort target passed.');
   });
 
@@ -86,7 +86,7 @@ describe('session done alert', () => {
   it('leaves the share out when the plan had no duration', () => {
     expect(planShare([{ plannedMin: null, doneSec: 1800 }])).toBeNull();
     expect(sessionDoneAlert([{ plannedMin: null, doneSec: 1800 }], null, today).title).toBe(
-      'Séance dans la boîte',
+      '✅ Séance dans la boîte',
     );
   });
 
@@ -147,7 +147,7 @@ describe('in English', () => {
         'en',
       ),
     ).toEqual({
-      title: 'Session in the bag · 92% of the plan',
+      title: '✅ Session in the bag · 92% of the plan',
       body: '3 of 5 this week. Tomorrow: your endurance ride.',
     });
   });

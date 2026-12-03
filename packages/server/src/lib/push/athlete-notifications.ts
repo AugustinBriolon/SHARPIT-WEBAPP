@@ -89,12 +89,12 @@ const WEEKLY_REVIEW_WORDS: Record<
   { title: string; body: string; sessions: (done: number, planned: number) => string }
 > = {
   fr: {
-    title: 'Ton bilan de la semaine est prêt',
+    title: '📊 Ton bilan de la semaine est prêt',
     body: 'Ce qui a marché, ce qui a coincé, et la suite.',
     sessions: (done, planned) => `${done} séance${done > 1 ? 's' : ''} sur ${planned} faites.`,
   },
   en: {
-    title: 'Your weekly review is ready',
+    title: '📊 Your weekly review is ready',
     body: 'What worked, what didn’t, and what’s next.',
     sessions: (done, planned) => `${done} of ${planned} sessions done.`,
   },
@@ -388,12 +388,12 @@ export function reconnectAlert(
   if (locale === 'en') {
     return {
       title: `${names} got disconnected`,
-      body: `Your data no longer reaches me. Tap to reconnect ${one ? 'it' : 'them'}.`,
+      body: `I’m no longer getting your data. Reconnect ${one ? 'it' : 'them'} so I can keep following you.`,
     };
   }
   return {
     title: `${names} ${one ? 's’est déconnecté' : 'se sont déconnectés'}`,
-    body: `Tes données ne m’arrivent plus. Touche pour ${one ? 'le' : 'les'} reconnecter.`,
+    body: `Je ne reçois plus tes données. Reconnecte-${one ? 'le' : 'les'} pour que je continue à te suivre.`,
   };
 }
 
@@ -427,13 +427,13 @@ const TARGET_STRAIN_WORDS: Record<
   { title: string; within: (range: string) => string; above: (range: string) => string }
 > = {
   fr: {
-    title: 'Cible du jour atteinte',
+    title: '🎯 Cible du jour atteinte',
     within: (range) =>
       `Ton effort est dans ta cible (${range}). Le reste de la journée peut rester calme.`,
     above: (range) => `Ton effort dépasse ta cible (${range}). Garde la soirée calme.`,
   },
   en: {
-    title: 'Today’s target reached',
+    title: '🎯 Today’s target reached',
     within: (range) =>
       `Your effort is within your target (${range}). The rest of the day can stay easy.`,
     above: (range) => `Your effort is past your target (${range}). Keep the evening easy.`,

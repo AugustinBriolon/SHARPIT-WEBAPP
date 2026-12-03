@@ -412,7 +412,7 @@ describe('morning-push', () => {
       const payload = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app', proposal);
       expect(payload.title).toBe('Verdict du jour · Intense');
       expect(payload.body).toBe(
-        'J’ai une proposition pour ta séance du jour. Touche pour la voir.',
+        'J’ai une proposition pour ta séance du jour. Dis-moi si elle te va.',
       );
       expect(payload.body).not.toMatch(DIGIT_OR_HEALTH);
       expect(payload.title).not.toMatch(DIGIT_OR_HEALTH);
@@ -427,7 +427,7 @@ describe('morning-push', () => {
       };
       const payload = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app', up);
       expect(payload.body).toBe(
-        'J’ai une proposition pour ta séance du jour. Touche pour la voir.',
+        'J’ai une proposition pour ta séance du jour. Dis-moi si elle te va.',
       );
       expect(payload.body).not.toMatch(DIGIT_OR_HEALTH);
       expect(payload.title).not.toMatch(/\d/);

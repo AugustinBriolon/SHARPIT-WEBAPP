@@ -124,26 +124,26 @@ function dayName(day: string, locale: AthleteLocale): string {
  */
 export const PLAN_HORIZON_COPY = {
   fr: {
-    readyTitle: 'Ta prochaine semaine est prête',
+    readyTitle: '📅 Ta prochaine semaine est prête',
     ready: (count: number, start: string) =>
       `${count} séance${count > 1 ? 's' : ''} à partir du ${start}. Garde celles qui te vont.`,
-    remindTitle: 'Ta prochaine semaine t’attend',
+    remindTitle: '📅 Ta prochaine semaine t’attend',
     remind: (start: string) =>
       `Elle commence ${start}. Sans réponse, je l’ajoute telle quelle demain.`,
-    appliedTitle: 'Ta semaine est dans ton plan',
+    appliedTitle: '📅 Ta semaine est dans ton plan',
     applied: (count: number) =>
       count > 1
         ? `J’ai ajouté les ${count} séances proposées. Tu peux encore les ajuster dans Plan.`
         : 'J’ai ajouté la séance proposée. Tu peux encore l’ajuster dans Plan.',
   },
   en: {
-    readyTitle: 'Your next week is ready',
+    readyTitle: '📅 Your next week is ready',
     ready: (count: number, start: string) =>
       `${count} session${count > 1 ? 's' : ''} from ${start}. Keep the ones that suit you.`,
-    remindTitle: 'Your next week is waiting',
+    remindTitle: '📅 Your next week is waiting',
     remind: (start: string) =>
       `It starts ${start}. If you don’t answer, I’ll add it as is tomorrow.`,
-    appliedTitle: 'Your week is in your plan',
+    appliedTitle: '📅 Your week is in your plan',
     applied: (count: number) =>
       count > 1
         ? `I added the ${count} sessions I suggested. You can still adjust them in Plan.`

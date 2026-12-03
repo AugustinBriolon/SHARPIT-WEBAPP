@@ -107,10 +107,11 @@ const WORDS: Record<AthleteLocale, AlertWords> = {
       `${SPORT_WITH_POSSESSIVE[sport]}${intensity ? ` ${intensity}` : ''}`,
     sessionLabel: (sport, intensity) =>
       capitalize(`${WORDS.fr.sport[sport]}${intensity ? ` ${intensity}` : ''}`),
-    inTheBag: (count) => (count > 1 ? `${count} séances dans la boîte` : 'Séance dans la boîte'),
+    inTheBag: (count) =>
+      count > 1 ? `✅ ${count} séances dans la boîte` : '✅ Séance dans la boîte',
     ofPlan: (share) => `${share} % du plan`,
-    shortOfPlan: 'Pas tout le plan, mais c’est fait.',
-    beyondPlan: 'Plus que prévu : récupère bien.',
+    shortOfPlan: 'Plus court que prévu, mais c’est fait.',
+    beyondPlan: 'Plus long que prévu : récupère bien.',
     weekDone: (planned) => `Semaine bouclée : ${planned} sur ${planned}.`,
     weekSoFar: (done, planned) => `${done} sur ${planned} cette semaine.`,
     nothingNext: 'Rien d’autre de prévu : profite de ta récup.',
@@ -141,10 +142,10 @@ const WORDS: Record<AthleteLocale, AlertWords> = {
       `your ${intensity ? `${intensity} ` : ''}${SESSION_NOUN_EN[sport]}`,
     sessionLabel: (sport, intensity) =>
       capitalize(`${intensity ? `${intensity} ` : ''}${SESSION_NOUN_EN[sport]}`),
-    inTheBag: (count) => (count > 1 ? `${count} sessions in the bag` : 'Session in the bag'),
+    inTheBag: (count) => (count > 1 ? `✅ ${count} sessions in the bag` : '✅ Session in the bag'),
     ofPlan: (share) => `${share}% of the plan`,
-    shortOfPlan: 'Not the whole plan, but it’s done.',
-    beyondPlan: 'More than planned: recover well.',
+    shortOfPlan: 'Shorter than planned, but it’s done.',
+    beyondPlan: 'Longer than planned: recover well.',
     weekDone: (planned) => `Week wrapped up: ${planned} of ${planned}.`,
     weekSoFar: (done, planned) => `${done} of ${planned} this week.`,
     nothingNext: 'Nothing else planned: enjoy the recovery.',

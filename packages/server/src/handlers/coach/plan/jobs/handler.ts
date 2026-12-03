@@ -38,7 +38,7 @@ const PLAN_READY_PUSH_TTL_SECONDS = 24 * 3600;
 /** « Ta semaine est prête » once the week the athlete asked for is written. */
 export function weekReadyAlert(count: number): { title: string; body: string } {
   return {
-    title: 'Ta semaine est prête',
+    title: '📅 Ta semaine est prête',
     body: `${count} séance${count > 1 ? 's' : ''} t’attend${count > 1 ? 'ent' : ''}. Garde celles qui te vont, puis ajoute-les.`,
   };
 }

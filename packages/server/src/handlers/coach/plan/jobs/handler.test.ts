@@ -100,7 +100,7 @@ describe('background plan generation', () => {
       url: '/plan/generator',
       aps: {
         alert: {
-          title: 'Ta semaine est prête',
+          title: '📅 Ta semaine est prête',
           body: '2 séances t’attendent. Garde celles qui te vont, puis ajoute-les.',
         },
       },

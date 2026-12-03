@@ -124,7 +124,7 @@ const MORNING_READING_WAITING = 'Ta lecture du jour est prête. Touche pour la v
  * Never includes changeSummary, durations, scores, HR/HRV, or direction wording.
  */
 export const MORNING_PROPOSAL_PUSH_BODY =
-  'J’ai une proposition pour ta séance du jour. Touche pour la voir.';
+  'J’ai une proposition pour ta séance du jour. Dis-moi si elle te va.';
 
 /** Before 5 a.m. a night still being written could pass for a whole one. */
 const EARLIEST_MORNING_MINUTE = 5 * 60;

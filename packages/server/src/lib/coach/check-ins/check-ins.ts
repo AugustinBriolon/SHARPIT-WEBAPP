@@ -133,7 +133,7 @@ export async function deleteCheckIn(athleteId: string, id: string): Promise<bool
 
 const CHECK_IN_SYSTEM = `Tu es le coach d'un athlète d'endurance. L'athlète t'a demandé de faire un point régulier avec une consigne précise. Réponds à cette consigne à partir de ses données du jour, en 2 à 4 phrases, en le tutoyant : un constat chiffré, ce que ça implique pour aujourd'hui ou les prochains jours, et une action concrète si elle s'impose. Pas de salutation, pas de titre, pas de liste. ${COACH_COPY_STYLE_RULE}`;
 
-const PUSH_TITLE = { fr: 'Ton point de suivi', en: 'Your check-in' } as const;
+const PUSH_TITLE = { fr: '💬 Ton point de suivi', en: '💬 Your check-in' } as const;
 const PUSH_BODY_MAX = 140;
 
 /** The coach's answer to one check-in, from today's data. */

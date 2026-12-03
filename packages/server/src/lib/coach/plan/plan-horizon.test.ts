@@ -46,9 +46,9 @@ const { weekReadyAlert } = await import('@sharpit/server/handlers/coach/plan/job
 
 describe('plan horizon pushes', () => {
   it('titles the week written on its own apart from the week the athlete asked for', () => {
-    expect(PLAN_HORIZON_COPY.fr.readyTitle).toBe('Ta prochaine semaine est prête');
+    expect(PLAN_HORIZON_COPY.fr.readyTitle).toBe('📅 Ta prochaine semaine est prête');
     expect(PLAN_HORIZON_COPY.fr.readyTitle).not.toBe(weekReadyAlert(5).title);
-    expect(PLAN_HORIZON_COPY.en.remindTitle).toBe('Your next week is waiting');
+    expect(PLAN_HORIZON_COPY.en.remindTitle).toBe('📅 Your next week is waiting');
   });
 
   it('says how many sessions, from when, and what to do, within two lines', () => {
