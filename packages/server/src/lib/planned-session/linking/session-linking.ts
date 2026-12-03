@@ -9,10 +9,7 @@ import {
 } from '@sharpit/server/lib/queries/planned-sessions';
 import { prisma } from '@sharpit/db/client';
 import { withAnalysisRun } from '@sharpit/server/lib/analysis/analysis-run-store';
-import {
-  aiReadableActivityWhere,
-  visibleActivityWhere,
-} from '@sharpit/app/lib/query/activity-include';
+import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
 import { Prisma } from '@prisma/client';
 import { checkRateLimit, rateLimiters } from '@sharpit/server/lib/rate-limit';
 
@@ -168,7 +165,7 @@ const RETRY_AFTER_MS = 6 * 60 * 60_000;
  * Linked sessions of the last week that still have no compliance reading. The reading is
  * asked once when a session is linked; when that run fails, is rate-limited or returns
  * nothing, nothing asked again and the athlete read « Calcul en cours » for good. Strava-only
- * records are left out (they may not reach a model, ADR-126), and so is a session whose run
+ * records are in: theirs is computed, no model reads them (ADR-173). Left out is a session whose run
  * is in flight or ended less than six hours ago, so a broken one costs four calls a day at most.
  */
 export async function plannedSessionsAwaitingAnalysis(
@@ -182,7 +179,6 @@ export async function plannedSessionsAwaitingAnalysis(
       activity: {
         is: {
           ...visibleActivityWhere,
-          ...aiReadableActivityWhere,
           date: { gte: addDays(now, -AWAITING_WINDOW_DAYS) },
         },
       },

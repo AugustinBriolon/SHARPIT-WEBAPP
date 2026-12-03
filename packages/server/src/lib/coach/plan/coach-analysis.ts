@@ -1,5 +1,5 @@
 import type { RoutineStatus } from '@prisma/client';
-import { inAnswerLanguage } from '@sharpit/server/lib/locale/locale-context';
+import { currentLocale, inAnswerLanguage } from '@sharpit/server/lib/locale/locale-context';
 import { generateText, Output } from 'ai';
 import { isSet } from '@sharpit/shared/value';
 import { isStravaOnly } from '@sharpit/server/lib/activity/list/activity-dedup';
@@ -25,6 +25,7 @@ import {
 } from '@sharpit/server/lib/queries';
 import { describeBrickEvaluation } from '@sharpit/server/lib/coach/plan/brick-evaluation-prompt';
 import { intensityLabels } from '@sharpit/app/lib/planned-session/sessions';
+import { computeSessionCompliance } from '@sharpit/server/lib/planned-session/computed-compliance';
 import { resolveZone2PaceSecPerKm } from '@sharpit/app/lib/training/reference-paces';
 import {
   applyStrengthScoringGuards,
@@ -464,8 +465,11 @@ export async function analyzePlannedSession(
   id: string,
 ): Promise<SessionAnalysis | null> {
   const planned = await getPlannedSessionById(athleteId, id);
-  if (!planned || !mayAnalyse(planned.activity)) {
+  if (!planned?.activity) {
     return null;
+  }
+  if (!mayAnalyse(planned.activity)) {
+    return computedCompliance(athleteId, planned);
   }
 
   const { athleteDescription, profile, physicalNotes, workSummary } =
@@ -504,6 +508,39 @@ export async function analyzePlannedSession(
     planned.type,
     strengthCompliance,
   );
+}
+
+/**
+ * The reading of a session no model may read (ADR-126): computed from its figures, no prompt,
+ * no call (ADR-173).
+ */
+async function computedCompliance(
+  athleteId: string,
+  planned: PlannedWithActivity,
+): Promise<SessionAnalysis | null> {
+  const activity = planned.activity!;
+  const [profile, watts] = await Promise.all([
+    getAthleteProfile(athleteId),
+    activity.type === 'BIKE' ? loadCachedWatts(activity.id) : Promise.resolve(null),
+  ]);
+  const ftpW = profile?.ftpW ?? null;
+  const power = activity.bikeMetrics?.normalizedPower ?? activity.bikeMetrics?.avgPower ?? null;
+  return computeSessionCompliance({
+    plannedDurationMin: planned.durationMin,
+    actualDurationSec: activity.duration,
+    intensity: planned.intensity,
+    intensityPct: power && ftpW ? (power / ftpW) * 100 : null,
+    work:
+      watts && ftpW
+        ? summarizeBikeWorkBlocks({
+            watts,
+            ftpW,
+            intensity: planned.intensity,
+            description: planned.description,
+          })
+        : null,
+    locale: currentLocale(),
+  });
 }
 
 /** Prescribed vs realized sets — null unless both sides exist. */

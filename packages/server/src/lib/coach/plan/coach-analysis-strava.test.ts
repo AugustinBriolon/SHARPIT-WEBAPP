@@ -24,13 +24,26 @@ vi.mock('@sharpit/db/client', () => ({ prisma: { activityStream: { findUnique: v
 beforeEach(() => vi.clearAllMocks());
 
 describe('session analysis and Strava-only activities (ADR-126)', () => {
-  it('does not analyse a session whose only record comes from Strava', async () => {
+  it('computes the reading of a Strava-only session without calling a model (ADR-173)', async () => {
     queries.getPlannedSessionById.mockResolvedValue({
       id: 'p1',
-      activity: { id: 'a1', source: 'strava', notes: null, type: 'RUN' },
+      durationMin: 60,
+      intensity: 'ENDURANCE',
+      description: null,
+      activity: {
+        id: 'a1',
+        source: 'strava',
+        notes: 'never sent anywhere',
+        type: 'BIKE',
+        duration: 3600,
+        bikeMetrics: { normalizedPower: 170, avgPower: 160 },
+      },
     });
+    queries.getAthleteProfile.mockResolvedValue({ ftpW: 250 });
 
-    expect(await analyzePlannedSession('athlete-1', 'p1')).toBeNull();
+    const analysis = await analyzePlannedSession('athlete-1', 'p1');
+
+    expect(analysis).toMatchObject({ complianceScore: 100, verdict: 'AS_PLANNED' });
     expect(generateText).not.toHaveBeenCalled();
   });
 

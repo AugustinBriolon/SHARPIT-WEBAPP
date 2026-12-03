@@ -97,7 +97,7 @@ describe('plannedSessionsAwaitingAnalysis', () => {
     vi.clearAllMocks();
   });
 
-  it('asks again for last week’s linked sessions with no reading, never a Strava-only one', async () => {
+  it('asks again for last week’s linked sessions with no reading, Strava-only ones included', async () => {
     prismaMock.plannedSession.findMany.mockResolvedValue([{ id: 'ride' }, { id: 'run' }]);
     prismaMock.analysisRun.findMany.mockResolvedValue([]);
 
@@ -105,7 +105,8 @@ describe('plannedSessionsAwaitingAnalysis', () => {
 
     const [[{ where }]] = prismaMock.plannedSession.findMany.mock.calls;
     expect(where.athleteId).toBe('athlete-1');
-    expect(where.activity.is.NOT).toEqual({ source: 'strava' });
+    // A Strava-only session gets a computed reading (ADR-173): it is asked for like the others.
+    expect(where.activity.is.NOT).toBeUndefined();
     expect(where.activity.is.date.gte).toEqual(new Date('2026-11-10T10:00:00Z'));
   });
 

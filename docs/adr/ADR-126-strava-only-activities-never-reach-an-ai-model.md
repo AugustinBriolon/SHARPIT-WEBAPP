@@ -42,6 +42,10 @@ copy written into the prompt drops the Strava-only sessions; when any were dropp
 that some sessions come from a source the model cannot read and that the volume is incomplete, with
 no figure from them (`summarizeWeekActivities`).
 
+**Amendment (2026-12-03, ADR-173).** A Strava-only session's compliance reading is computed with
+plain arithmetic and shown to the athlete; no model is called and nothing computed from the session
+enters a prompt. The session analysis is therefore no longer absent for these sessions.
+
 ---
 
 ## Rationale
