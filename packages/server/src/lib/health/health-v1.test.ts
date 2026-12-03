@@ -140,4 +140,14 @@ describe('hrvRange', () => {
     expect(hrvRange(own, now)).toEqual({ low: 50, high: 60 });
     expect(hrvRange(own.slice(0, 5), now)).toBeNull();
   });
+
+  it('drops a Garmin range older than a week for the athlete’s own (2026-12-03: one from 10-20 flagged a normal week)', () => {
+    const own = Array.from({ length: 30 }, (_, i) => day(8 + i, { hrv: i % 2 === 0 ? 50 : 60 }));
+    const stale = day(44, { hrvBaselineLow: 73, hrvBaselineHigh: 101 });
+    expect(hrvRange([...own, stale], now)).toEqual({ low: 50, high: 60 });
+    expect(hrvRange([day(7, { hrvBaselineLow: 73, hrvBaselineHigh: 101 })], now)).toEqual({
+      low: 73,
+      high: 101,
+    });
+  });
 });

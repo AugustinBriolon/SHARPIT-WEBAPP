@@ -2,6 +2,7 @@ import type { BiologicalAge } from '@sharpit/server/lib/body/biological-age';
 import { ageInYears, isReferenceSex } from '@sharpit/server/lib/body/biological-age';
 import {
   bodyFatNorm,
+  freshGarminHrvBand,
   hrvNorm,
   respirationNorm,
   restingHrNorm,
@@ -223,12 +224,11 @@ function marker(key: HealthMarkerKey, reading: MarkerReading, now: Date): V1Heal
   };
 }
 
-/** Garmin's own HRV range when it sends one, else the athlete's two months, ±1 SD. */
+/** Garmin's own HRV range while fresh (`freshGarminHrvBand`), else the athlete's two months, ±1 SD. */
 export function hrvRange(rows: HealthDailyRow[], now: Date): { low: number; high: number } | null {
-  const newest = [...rows].sort((a, b) => b.date.getTime() - a.date.getTime());
-  const garmin = newest.find((row) => row.hrvBaselineLow !== null && row.hrvBaselineHigh !== null);
+  const garmin = freshGarminHrvBand(rows, now.getTime());
   if (garmin) {
-    return { low: garmin.hrvBaselineLow!, high: garmin.hrvBaselineHigh! };
+    return garmin;
   }
   const split = now.getTime() - 7 * DAY_MS;
   const values = rows

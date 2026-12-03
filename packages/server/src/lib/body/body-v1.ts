@@ -4,6 +4,7 @@
  */
 
 import { estimateBiologicalAge, type BiologicalAge } from '@sharpit/server/lib/body/biological-age';
+import { freshGarminHrvBand } from '@sharpit/server/lib/health/health-norms';
 import type { BloodMarkerResult } from '@sharpit/app/lib/blood-markers/catalog';
 
 export const BODY_METRIC_KEYS = [
@@ -327,16 +328,12 @@ function hrvMetric(daily: DailyRow[], source: string): V1BodyMetric | null {
   if (value === null) {
     return null;
   }
-  const band = daily.find(
-    (row) =>
-      row.date.getTime() <= endMs && row.hrvBaselineLow !== null && row.hrvBaselineHigh !== null,
-  );
   return withPrevious(
     {
       key: 'hrv',
       value,
       unit: BODY_METRIC_UNITS.hrv,
-      baseline: band ? { low: band.hrvBaselineLow!, high: band.hrvBaselineHigh! } : null,
+      baseline: freshGarminHrvBand(daily, endMs),
       measuredAt: latest.date.toISOString(),
       source,
     },

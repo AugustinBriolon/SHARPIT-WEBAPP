@@ -128,6 +128,30 @@ export function respirationNorm(perMinute: number): HealthNorm {
 }
 
 /**
+ * Garmin's own HRV band counts only while it is fresh: Garmin stopped sending it for some
+ * athletes, and a band weeks old read a normal week as « below your usual range » (the owner's,
+ * from 2026-10-20, still in use on 2026-12-03). Past this age the athlete's own range takes over.
+ */
+export const GARMIN_HRV_BAND_MAX_AGE_DAYS = 7;
+
+/** The newest Garmin HRV band dated within the max age before `atMs`, if any. */
+export function freshGarminHrvBand<
+  Row extends { date: Date; hrvBaselineLow: number | null; hrvBaselineHigh: number | null },
+>(rows: readonly Row[], atMs: number): { low: number; high: number } | null {
+  const oldestMs = atMs - GARMIN_HRV_BAND_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+  const band = [...rows]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .find(
+      (row) =>
+        row.date.getTime() <= atMs &&
+        row.date.getTime() >= oldestMs &&
+        row.hrvBaselineLow !== null &&
+        row.hrvBaselineHigh !== null,
+    );
+  return band ? { low: band.hrvBaselineLow!, high: band.hrvBaselineHigh! } : null;
+}
+
+/**
  * No population norm: HRV depends on the device (Apple measures SDNN, Garmin RMSSD), age and
  * person too much for one. The norm is the athlete's own range.
  */
