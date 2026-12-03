@@ -11,19 +11,20 @@ export const COMPTE: HelpCategory = {
       slug: 'sharpit-pro',
       title: 'Ce que SharpIt Pro ajoute',
       summary:
-        'Pro ajoute les lectures approfondies et quelques outils de confort. Ton plan, ton journal, ton journal alimentaire et toutes tes données restent accessibles sans abonnement.',
+        'Pro ajoute le coach, le plan qui s’adapte et les lectures approfondies. Tes séances, ton journal, ton journal alimentaire et toutes tes données restent accessibles sans abonnement.',
       body: `
 ### Ce qui reste gratuit
 
-Tout ce qui t’appartient : ton plan et le coach, tes séances, ton journal, ton journal alimentaire, ton bilan Santé, tes sources, l’export de tes données.
+Tout ce qui t’appartient : tes séances, celles déjà dans ton plan comprises, ton journal, ton journal alimentaire, ton bilan Santé, tes sources, l’export de tes données. Les lectures calculées sans modèle restent ouvertes aussi : charge, récupération, sommeil et proposition du matin.
 
 ### Ce que Pro ajoute
 
+- **[Un plan qui s’adapte](/aide/plan/remplir-ta-semaine)** : le coach écrit ta semaine et la réajuste après une séance sautée ou une nuit courte.
 - **[Bilan de la semaine](/aide/coach/bilan-de-la-semaine)** rédigé par le coach, avec un plan pour la suivante.
-- **[Analyse de séance](/aide/activite/relire-une-seance)** illimitée et sur tes séances passées (gratuite pour une séance par jour).
+- **[Analyse de séance](/aide/activite/relire-une-seance)** par le coach, sur chaque séance, passées comprises.
 - **[Lecture coach de ta nutrition](/aide/nutrition/note-des-repas)**, chaque jour, face à ton entraînement.
 - **[Âge biologique](/aide/sante/age-biologique)**, à partir de ta VO₂max.
-- **Volume de coach étendu** : environ ${questionsFor(PRO_DAILY_BUDGET_USD)} questions au coach par 24 h glissantes. Quand tu as utilisé la moitié de ton quota, le coach t’affiche ce qu’il reste.
+- **[Le coach](/aide/coach/poser-une-question)** : environ ${questionsFor(PRO_DAILY_BUDGET_USD)} questions au coach par 24 h glissantes. Quand tu as utilisé la moitié de ton quota, le coach t’affiche ce qu’il reste.
 - **Envoi vers la montre** de tes séances planifiées.
 - **Écriture dans ton calendrier** (Google ou Calendrier Apple), quand tu choisis la source principale Agenda (voir [Calendrier Apple](/aide/sources/calendrier-apple) et [Google Agenda](/aide/sources/google-agenda)).
 - **[Widgets supplémentaires](/aide/compte/widgets)** : sommeil, poids, volume de la semaine, régularité et prochain objectif.

@@ -18,7 +18,7 @@ Quand une séance faite correspond à une séance prévue, SharpIt les relie et 
 
 ### L’analyse de séance
 
-Ce qui a marché, ce qui a coûté cher, ce que ça change pour la suite. Elle est gratuite pour une séance par jour ; illimitée et sur tes séances passées avec [SharpIt Pro](/aide/compte/sharpit-pro). Le **…** de la conformité propose **Réanalyser**.
+Ce qui a marché, ce qui a coûté cher, ce que ça change pour la suite. Elle fait partie de [SharpIt Pro](/aide/compte/sharpit-pro), sur chaque séance, passées comprises. Le **…** de la conformité propose **Réanalyser**.
 
 ### La carte
 

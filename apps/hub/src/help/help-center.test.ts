@@ -115,6 +115,21 @@ describe('help centre search', () => {
 
   // « Environ 60 » was printed while the budget bought about 21 (ADR-169): the page quotes what
   // the server's gate allows.
+  // Coaching is Pro-only since ADR-097; the page listed « ton plan et le coach » as free.
+  it('does not list the coach among what stays free', () => {
+    const body = findArticle('compte', 'sharpit-pro')?.article.body ?? '';
+    const free = body.slice(
+      body.indexOf('### Ce qui reste gratuit'),
+      body.indexOf('### Ce que Pro ajoute'),
+    );
+    expect(free).toContain('séances');
+    expect(free).not.toMatch(/coach/i);
+  });
+
+  it('offers no free taste of the session analysis, Pro-only like all coaching', () => {
+    expect(articleStrings().join('\n')).not.toContain('gratuite pour une séance par jour');
+  });
+
   it('quotes the Pro coach volume the server actually allows', () => {
     const pro = findArticle('compte', 'sharpit-pro');
     expect(pro?.article.body).toContain(
