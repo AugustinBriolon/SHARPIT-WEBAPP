@@ -129,13 +129,27 @@ function zoneColor(index: number): string {
   return `var(--zone-${Math.min(index + 1, 5)})`;
 }
 
+/** « < 137 bpm », « 137–150 bpm », « ≥ 169 bpm »; empty for a reading stored before the bounds. */
+function zoneRange(zone: ZoneBucket, isFirst: boolean, unit: string): string {
+  if (zone.min === undefined) {
+    return '';
+  }
+  if (zone.max === null || zone.max === undefined) {
+    return `≥ ${zone.min} ${unit}`;
+  }
+  return isFirst ? `< ${zone.max} ${unit}` : `${zone.min}–${zone.max} ${unit}`;
+}
+
 /** Time in each zone, one line a zone: its share as a bar on the scale, then the time. */
-function ZoneTimes({ zones }: { zones: readonly ZoneBucket[] }) {
+function ZoneTimes({ zones, unit }: { zones: readonly ZoneBucket[]; unit: string }) {
   return (
     <ul className="divide-border divide-y">
       {zones.map((zone, i) => (
         <li key={zone.id} className="flex items-center gap-3 py-2.5">
           <span className="w-8 text-sm font-semibold">{zone.shortLabel}</span>
+          <span className="text-data text-muted-foreground w-24 text-xs font-normal">
+            {zoneRange(zone, i === 0, unit)}
+          </span>
           <span className="bg-border flex h-2 flex-1 overflow-hidden rounded-full" aria-hidden>
             <span
               className="h-full rounded-full"
@@ -429,7 +443,8 @@ function SessionLoaded({
   const powerZones = streams?.analysis?.power?.zones ?? [];
   const hrZones = streams?.analysis?.hr.zones ?? [];
   // Power zones when the session has power, else the heart's: one reading of intensity a page.
-  const zones = powerZones.some((z) => z.seconds > 0) ? powerZones : hrZones;
+  const readsPower = powerZones.some((z) => z.seconds > 0);
+  const zones = readsPower ? powerZones : hrZones;
   const samples = streams?.available ? streams.samples : [];
   const bars = powerBars(samples, streams?.analysis?.thresholds.ftp ?? null);
   const heartLine = bars.length > 0 ? heartRateLine(samples, TRACE_WIDTH, HEART_HEIGHT) : '';
@@ -459,7 +474,7 @@ function SessionLoaded({
 
             {zones.some((z) => z.seconds > 0) ? (
               <CarnetSection label="Temps par zone">
-                <ZoneTimes zones={zones} />
+                <ZoneTimes unit={readsPower ? 'W' : 'bpm'} zones={zones} />
               </CarnetSection>
             ) : null}
 

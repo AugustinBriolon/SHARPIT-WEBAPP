@@ -21,6 +21,9 @@ export interface ZoneBucket {
   color: string;
   seconds: number;
   percent: number;
+  /** The zone's bounds in its own unit (bpm, W); the last zone has no upper one. */
+  min?: number;
+  max?: number | null;
 }
 
 export interface SplitRow {
@@ -349,6 +352,8 @@ function computeZoneTimes(
     color: z.color,
     seconds: Math.round(seconds[i]),
     percent: Math.round((seconds[i] / total) * 100),
+    min: Math.round(offset + (ref * z.minPct) / 100),
+    max: z.maxPct === null ? null : Math.round(offset + (ref * z.maxPct) / 100),
   }));
 }
 

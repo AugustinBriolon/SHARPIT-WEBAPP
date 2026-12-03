@@ -85,7 +85,43 @@ function zoneOf(hr: number, hrZoneMethod: HrZoneMethod) {
   };
 }
 
+/** Each zone's bounds in bpm for one method over THRESHOLDS, as `min-max`. */
+function boundsOf(hrZoneMethod: HrZoneMethod) {
+  const analysis = analyzeActivityStreams(
+    {
+      time: Array.from({ length: 20 }, (_, i) => i),
+      distance: [],
+      heartrate: new Array(20).fill(120),
+      watts: [],
+      velocity: [],
+      altitude: [],
+    },
+    { ...THRESHOLDS, hrZoneMethod },
+    { type: 'RUN', durationSec: 20, bikeNormalizedPower: null, bikeIntensityFactor: null },
+  );
+  return analysis?.hr.zones.map((zone) => `${zone.min}-${zone.max ?? ''}`);
+}
+
 describe('heart-rate zone bounds per method', () => {
+  it('gives each zone its bounds in bpm, the last one open', () => {
+    expect(boundsOf(HrZoneMethod.LTHR)).toEqual(['0-138', '138-151', '151-158', '158-170', '170-']);
+    expect(boundsOf(HrZoneMethod.MAX_HR)).toEqual([
+      '0-114',
+      '114-133',
+      '133-152',
+      '152-171',
+      '171-',
+    ]);
+    // The reserve starts at the resting pulse: 50 + 60 % of (190 − 50).
+    expect(boundsOf(HrZoneMethod.HR_RESERVE)).toEqual([
+      '50-134',
+      '134-148',
+      '148-162',
+      '162-176',
+      '176-',
+    ]);
+  });
+
   it('keeps the lactate-threshold bounds as they were', () => {
     expect(zoneOf(137, HrZoneMethod.LTHR).zone).toBe('z1'); // 80.6 %
     expect(zoneOf(150, HrZoneMethod.LTHR).zone).toBe('z2'); // 88.2 %
