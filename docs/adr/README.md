@@ -162,6 +162,7 @@
 | [ADR-167](./ADR-167-athletes-reach-their-data-from-their-own-assistant.md)                 | Athletes reach their data from their own assistant: read-only MCP connector on api./mcp, Clerk OAuth, no blood tests, free                                                                                      | Accepted                          |
 | [ADR-168](./ADR-168-the-background-briefing-is-kept-until-its-inputs-change.md)            | The background briefing is kept until its phase, readiness or sessions change: no model call for a sync or an inference that moves none of them (amends ADR-092)                                                | Accepted                          |
 | [ADR-169](./ADR-169-the-coach-budget-is-counted-in-dollars.md)                             | The coach budget is counted in dollars: priced calls, 0.25 $ Pro ceiling from the margin, about 25 questions (amends ADR-077)                                                                                   | Accepted                          |
+| [ADR-170](./ADR-170-a-notification-states-a-fact-under-one-topic-emoji.md)                 | A notification states a fact under one topic emoji: no quiz-question title, no emoji on a verdict or a setback, each one opens the page it speaks of (amends ADR-159's wording)                                 | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
