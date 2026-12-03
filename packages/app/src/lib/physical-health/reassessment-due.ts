@@ -39,9 +39,19 @@ const FOLLOWED_STATUSES = new Set(['ACTIVE', 'MONITORING']);
  * How long silence is acceptable. A painful condition earns a question sooner:
  * that is where the athlete's own reading changes fastest.
  */
-export const SILENCE_DAYS = { high: 3, moderate: 5, low: 8 } as const;
+export const SILENCE_DAYS = { high: 3, moderate: 5, low: 8, watched: 14 } as const;
+/** Up to this, a zone is quiet: asked about now and then, no longer after every session. */
+export const QUIET_SEVERITY = 2;
 
-export function silenceThresholdDays(severity: number | null): number {
+/**
+ * A zone under watch, or one the athlete keeps answering « légère », is asked about at a
+ * slower beat (ADR-171): the same question after every session, for a zone that no longer
+ * changes, taught the athlete to stop reading it.
+ */
+export function silenceThresholdDays(severity: number | null, status = 'ACTIVE'): number {
+  if (status === 'MONITORING') {
+    return SILENCE_DAYS.watched;
+  }
   if (severity === null) {
     return SILENCE_DAYS.moderate;
   }
@@ -87,6 +97,11 @@ function afterSessionDue(
   if (!lastRealisedSessionAt) {
     return false;
   }
+  // A quiet zone and one under watch wait for their slower beat instead.
+  const quiet = note.severity !== null && note.severity <= QUIET_SEVERITY;
+  if (quiet || note.status === 'MONITORING') {
+    return false;
+  }
   const sessionMs = toTime(lastRealisedSessionAt);
   return sessionMs <= now.getTime() && !answeredSince(note, sessionMs);
 }
@@ -118,7 +133,7 @@ export function reassessmentDue(input: {
 
   const silentEnough =
     daysSinceLastObservation !== null &&
-    daysSinceLastObservation >= silenceThresholdDays(note.severity);
+    daysSinceLastObservation >= silenceThresholdDays(note.severity, note.status);
 
   return silentEnough ? { ...base, trigger: 'silence' } : null;
 }

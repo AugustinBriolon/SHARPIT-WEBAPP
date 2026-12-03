@@ -101,6 +101,39 @@ describe('reassessmentDue', () => {
   });
 });
 
+describe('a zone that has gone quiet', () => {
+  const session = daysAgo(0.1);
+
+  it('is no longer asked about after every session', () => {
+    const quiet = note({ severity: 2, checkins: [{ createdAt: daysAgo(3) }] });
+    expect(reassessmentDue({ note: quiet, lastRealisedSessionAt: session, now: NOW })).toBeNull();
+    const watched = note({ status: 'MONITORING', checkins: [{ createdAt: daysAgo(3) }] });
+    expect(reassessmentDue({ note: watched, lastRealisedSessionAt: session, now: NOW })).toBeNull();
+  });
+
+  it('still gets its question at a slower beat', () => {
+    const quiet = note({ severity: 2, checkins: [{ createdAt: daysAgo(8) }] });
+    expect(
+      reassessmentDue({ note: quiet, lastRealisedSessionAt: session, now: NOW })?.trigger,
+    ).toBe('silence');
+    const watched = (days: number) =>
+      note({ status: 'MONITORING', checkins: [{ createdAt: daysAgo(days) }] });
+    expect(
+      reassessmentDue({ note: watched(10), lastRealisedSessionAt: session, now: NOW }),
+    ).toBeNull();
+    expect(
+      reassessmentDue({ note: watched(14), lastRealisedSessionAt: session, now: NOW })?.trigger,
+    ).toBe('silence');
+  });
+
+  it('is asked after the session again once it hurts', () => {
+    const flared = note({ severity: 5, checkins: [{ createdAt: daysAgo(3) }] });
+    expect(
+      reassessmentDue({ note: flared, lastRealisedSessionAt: session, now: NOW })?.trigger,
+    ).toBe('after_session');
+  });
+});
+
 describe('dueReassessments', () => {
   it('puts the most severe first', () => {
     const notes = [

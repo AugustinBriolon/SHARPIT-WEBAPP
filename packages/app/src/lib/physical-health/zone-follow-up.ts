@@ -34,6 +34,10 @@ export type FollowedZone = {
 export const RELAPSE_WATCH_DAYS = 42;
 /** Silent check-ins must cover this span before closing the zone is proposed. */
 export const RESOLUTION_QUIET_DAYS = 14;
+/** A reading up to this is "barely there": the light answer of the post-session question. */
+export const RESOLUTION_FAINT_SEVERITY = 2;
+/** Faint readings must hold longer than silent ones before the same question is asked. */
+export const RESOLUTION_FAINT_DAYS = 21;
 /** …and there must be at least this many of them: one zero is a good day, not a recovery. */
 export const RESOLUTION_MIN_CHECKINS = 2;
 /** From this severity, a zone is protected whatever its status says. */
@@ -42,6 +46,7 @@ export const PROTECT_SEVERITY = 5;
 const DAY_MS = 86_400_000;
 const CORRECTIVE_CATEGORIES = new Set(['POSTURE', 'MOBILITY']);
 const LIMITING_IMPACTS = new Set(['LIMITING', 'STOPPED']);
+const FAINT_IMPACTS = new Set(['NONE', 'MILD']);
 const EASED_STATUSES = new Set(['MONITORING', 'STABLE', 'IMPROVING']);
 const RELAPSE_CATEGORIES = new Set(['PAIN', 'INJURY']);
 
@@ -121,14 +126,14 @@ function newestFirst(checkins: readonly ZoneCheckin[]): ZoneCheckin[] {
   return [...checkins].sort((a, b) => toTime(b.date) - toTime(a.date));
 }
 
-/** The most recent run of 0/10 readings; points without a severity are skipped, not breaks. */
-function quietRun(checkins: readonly ZoneCheckin[]): ZoneCheckin[] {
+/** The most recent run of readings at most `ceiling`; points without a severity are skipped, not breaks. */
+function quietRun(checkins: readonly ZoneCheckin[], ceiling: number): ZoneCheckin[] {
   const run: ZoneCheckin[] = [];
   for (const checkin of newestFirst(checkins)) {
     if (checkin.severity === null) {
       continue;
     }
-    if (checkin.severity !== 0) {
+    if (checkin.severity > ceiling) {
       break;
     }
     run.push(checkin);
@@ -136,20 +141,47 @@ function quietRun(checkins: readonly ZoneCheckin[]): ZoneCheckin[] {
   return run;
 }
 
+function runCovers(run: readonly ZoneCheckin[], days: number, now: Date): boolean {
+  const oldest = run.at(-1);
+  if (run.length < RESOLUTION_MIN_CHECKINS || !oldest) {
+    return false;
+  }
+  return now.getTime() - toTime(oldest.date) >= days * DAY_MS;
+}
+
 /**
- * True when every reading of the last two weeks or more says 0/10: time to ask whether the
- * zone is behind the athlete. Never closes it on its own — resolving is a declaration.
+ * Time to ask whether the zone is behind the athlete: two weeks of readings at 0/10, or three
+ * weeks at 2/10 or under on a zone that no longer limits anything (ADR-171 — waiting for a
+ * strict zero kept a zone answered « légère » after every session open for good). Never closes
+ * it on its own — resolving is a declaration.
  */
 export function resolutionSuggested(zone: FollowedZone, now: Date): boolean {
   if (isResolved(zone)) {
     return false;
   }
-  const run = quietRun(zone.checkins ?? []);
-  const oldest = run.at(-1);
-  if (run.length < RESOLUTION_MIN_CHECKINS || !oldest) {
-    return false;
+  const checkins = zone.checkins ?? [];
+  if (runCovers(quietRun(checkins, 0), RESOLUTION_QUIET_DAYS, now)) {
+    return true;
   }
-  return now.getTime() - toTime(oldest.date) >= RESOLUTION_QUIET_DAYS * DAY_MS;
+  const limits = zone.functionalImpact && FAINT_IMPACTS.has(zone.functionalImpact) === false;
+  return (
+    !limits && runCovers(quietRun(checkins, RESOLUTION_FAINT_SEVERITY), RESOLUTION_FAINT_DAYS, now)
+  );
+}
+
+/**
+ * The impact a reading leaves when the athlete gave none: a faint pain no longer carries the
+ * « modérée » or « limitante » said weeks ago, which kept the zone protected whatever was
+ * answered since. Undefined when the stored impact stands.
+ */
+export function impactAfterReading(
+  current: string | null | undefined,
+  severity: number | null | undefined,
+): 'MILD' | undefined {
+  if (severity === null || severity === undefined || severity > RESOLUTION_FAINT_SEVERITY) {
+    return undefined;
+  }
+  return current && !FAINT_IMPACTS.has(current) ? 'MILD' : undefined;
 }
 
 /** How many times a resolved zone was reopened. */

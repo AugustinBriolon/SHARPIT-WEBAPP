@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  impactAfterReading,
   zoneSeverityTrend,
   recurrenceCount,
   resolutionSuggested,
@@ -75,6 +76,30 @@ describe('resolutionSuggested', () => {
         NOW,
       ),
     ).toBe(false);
+  });
+
+  it('asks after three weeks of faint readings on a zone that limits nothing', () => {
+    const faint = (...days: number[]) => days.map((day) => ({ date: daysAgo(day), severity: 2 }));
+    const eased = { ...PAIN, functionalImpact: 'MILD' };
+    expect(resolutionSuggested({ ...eased, checkins: faint(1, 4, 9, 15, 22) }, NOW)).toBe(true);
+    expect(resolutionSuggested({ ...eased, checkins: faint(1, 8, 15) }, NOW)).toBe(false);
+    expect(
+      resolutionSuggested(
+        { ...eased, checkins: [...faint(1, 8), { date: daysAgo(12), severity: 4 }, ...faint(25)] },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      resolutionSuggested({ ...eased, functionalImpact: 'MODERATE', checkins: faint(1, 22) }, NOW),
+    ).toBe(false);
+  });
+
+  it('lets a faint reading without an impact lift the one said weeks ago', () => {
+    expect(impactAfterReading('LIMITING', 2)).toBe('MILD');
+    expect(impactAfterReading('MODERATE', 0)).toBe('MILD');
+    expect(impactAfterReading('NONE', 1)).toBeUndefined();
+    expect(impactAfterReading('LIMITING', 5)).toBeUndefined();
+    expect(impactAfterReading(null, 2)).toBeUndefined();
   });
 
   it('skips status changes without a reading, and never asks for a resolved zone', () => {

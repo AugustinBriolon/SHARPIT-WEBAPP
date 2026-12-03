@@ -21,7 +21,10 @@ import {
   type PhysicalStatus,
   Prisma,
 } from '@prisma/client';
-import { RELAPSE_WATCH_DAYS } from '@sharpit/app/lib/physical-health/zone-follow-up';
+import {
+  impactAfterReading,
+  RELAPSE_WATCH_DAYS,
+} from '@sharpit/app/lib/physical-health/zone-follow-up';
 import { addDays, endOfDay, startOfDay } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { dedupeNutritionRowsByDay } from '@sharpit/app/lib/nutrition/food-log/nutrition-source';
@@ -581,7 +584,7 @@ export async function addPhysicalCheckin(
 ) {
   const note = await prisma.physicalNote.findFirst({
     where: { id: noteId, athleteId },
-    select: { id: true },
+    select: { id: true, functionalImpact: true },
   });
   if (!note) {
     return null;
@@ -599,11 +602,13 @@ export async function addPhysicalCheckin(
 
   // The latest reading is the zone's current state — what the training strategy reads.
   if (isSet(data.severity) || data.functionalImpact) {
+    const impact =
+      data.functionalImpact ?? impactAfterReading(note.functionalImpact, data.severity);
     await prisma.physicalNote.update({
       where: { id: noteId },
       data: {
         ...(isSet(data.severity) ? { severity: data.severity } : {}),
-        ...(data.functionalImpact ? { functionalImpact: data.functionalImpact } : {}),
+        ...(impact ? { functionalImpact: impact } : {}),
       },
     });
   }

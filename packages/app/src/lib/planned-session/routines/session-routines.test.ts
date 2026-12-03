@@ -58,6 +58,17 @@ describe('resolveSessionRoutines', () => {
     ]);
   });
 
+  it('reads a declared note, which names its region bodyPart', () => {
+    const run = resolveSessionRoutines({
+      type: 'RUN',
+      intensity: 'RECOVERY',
+      zones: [{ title: 'Gêne à gauche', bodyPart: 'Mollet', category: 'PAIN' }],
+    })!;
+    expect(names(run.cooldown.moves)).toEqual([
+      'Étirement du soléaire, genou fléchi contre un mur',
+    ]);
+  });
+
   it('asks every move aimed at an injured zone to stay pain-free', () => {
     const run = resolveSessionRoutines({
       type: 'RUN',

@@ -195,7 +195,13 @@ function routine(
 
 function zoneGroups(zones: readonly ZoneCondition[]): CatalogBodyPart[] {
   return [
-    ...new Set(zones.flatMap((zone) => catalogGroupsForRegion(zone.bodyRegion ?? zone.label))),
+    // A declared note names its region `bodyPart` and itself `title`; a gate condition says
+    // `bodyRegion` and `label`. Reading only the latter left every declared zone without its moves.
+    ...new Set(
+      zones.flatMap((zone) =>
+        catalogGroupsForRegion(zone.bodyRegion ?? zone.bodyPart ?? zone.label ?? zone.title),
+      ),
+    ),
   ];
 }
 
