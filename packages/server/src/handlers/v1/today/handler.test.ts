@@ -47,6 +47,10 @@ vi.mock('@sharpit/server/lib/planned-session/linking/session-linking', () => ({
   analyzeAwaitingPlannedSessions: vi.fn().mockResolvedValue(0),
 }));
 
+vi.mock('@sharpit/server/lib/push/athlete-notifications', () => ({
+  notifySessionsDone: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('@sharpit/server/lib/travel-context/travel-conflict', () => ({
   readTravelConflictView: vi.fn().mockResolvedValue(null),
 }));
@@ -180,6 +184,31 @@ describe('GET /api/v1/today', () => {
       expect(afterMock).toHaveBeenCalledTimes(1);
       await afterMock.mock.calls[0][0]();
       expect(linking.analyzeAwaitingPlannedSessions).toHaveBeenCalledWith('athlete-1');
+    });
+
+    it('announces the sessions it just paired, with the question owed after a session', async () => {
+      const linking = await import('@sharpit/server/lib/planned-session/linking/session-linking');
+      const push = await import('@sharpit/server/lib/push/athlete-notifications');
+      vi.mocked(linking.autoLinkActivitiesOfDay).mockResolvedValue(['session-1']);
+
+      const { GET } = await importRoute();
+      await GET(request());
+      await afterMock.mock.calls[0][0]();
+
+      expect(push.notifySessionsDone).toHaveBeenCalledWith('athlete-1', ['session-1']);
+      expect(linking.analyzeAwaitingPlannedSessions).toHaveBeenCalledWith('athlete-1');
+    });
+
+    it('announces nothing when it paired nothing', async () => {
+      const linking = await import('@sharpit/server/lib/planned-session/linking/session-linking');
+      const push = await import('@sharpit/server/lib/push/athlete-notifications');
+      vi.mocked(linking.autoLinkActivitiesOfDay).mockResolvedValue([]);
+
+      const { GET } = await importRoute();
+      await GET(request());
+      await afterMock.mock.calls[0][0]();
+
+      expect(push.notifySessionsDone).not.toHaveBeenCalled();
     });
 
     it('still answers when linking fails', async () => {

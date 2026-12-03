@@ -7,6 +7,7 @@ import {
   analyzeAwaitingPlannedSessions,
   autoLinkActivitiesOfDay,
 } from '@sharpit/server/lib/planned-session/linking/session-linking';
+import { notifySessionsDone } from '@sharpit/server/lib/push/athlete-notifications';
 import { addDays, format, startOfDay } from 'date-fns';
 import {
   ensureMorningRecalibration,
@@ -38,19 +39,29 @@ function referenceDateFor(trainingDayId: string): Date {
  * activity arrives. The native client never triggers that sync, so without this an athlete
  * who only opens the app would never see a session marked as done. Best effort: a failure
  * costs the pairing, not the screen.
+ *
+ * A session paired here is announced like one the scheduled sync pairs: « Séance dans la boîte »
+ * carries the one question owed after a session (ADR-153). Paired silently, a ride that arrived
+ * because the app was opened — every Strava one, which nothing pushes — was never asked about.
  */
 async function autoLinkTodayActivities(athleteId: string, trainingDayId: string): Promise<void> {
+  let linked: string[] = [];
   try {
-    await autoLinkActivitiesOfDay(athleteId, referenceDateFor(trainingDayId));
+    linked = await autoLinkActivitiesOfDay(athleteId, referenceDateFor(trainingDayId));
   } catch (error) {
     console.error('[api/v1/today/auto-link]', error);
   }
-  // The sessions just linked and any reading still owed from an earlier failure.
-  after(() =>
-    analyzeAwaitingPlannedSessions(athleteId).catch((error) =>
+  after(async () => {
+    if (linked.length > 0) {
+      await notifySessionsDone(athleteId, linked).catch((error) =>
+        console.error('[api/v1/today/session-done-push]', error),
+      );
+    }
+    // The sessions just linked and any reading still owed from an earlier failure.
+    await analyzeAwaitingPlannedSessions(athleteId).catch((error) =>
       console.error('[api/v1/today/analyze-awaiting]', error),
-    ),
-  );
+    );
+  });
 }
 
 /**
