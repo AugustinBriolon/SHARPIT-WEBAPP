@@ -1,7 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
 import { reverseGeocode } from '@sharpit/server/lib/geocoding/nominatim';
-import { resolveAthleteGeoLocation } from '@sharpit/server/lib/environment/athlete-location';
 import { midpointFromLatLng } from '@sharpit/server/lib/geo/midpoint';
 
 const COORD_EPS = 0.0005; // ~50 m — ignore tiny float noise when comparing map vs stored
@@ -69,36 +68,20 @@ async function resolveFromStoredCoords(
   return { label, ...coords };
 }
 
-async function resolveFromAthleteFallback(
-  prisma: PrismaClient,
-  activityId: string,
-  athleteId: string,
-  trainingDayId: string,
-) {
-  const fallback = await resolveAthleteGeoLocation(prisma, athleteId, trainingDayId);
-  const coords = { latitude: fallback.latitude, longitude: fallback.longitude };
-  const place = await reverseGeocode(coords.latitude, coords.longitude);
-  const label =
-    fallback.label?.trim() ||
-    place?.label ||
-    `${coords.latitude.toFixed(3)}, ${coords.longitude.toFixed(3)}`;
-  return persistObservedLocation(prisma, activityId, coords, label);
-}
-
 /**
  * Resolve and persist activity observed location.
  *
  * Priority:
  * 1. GPS stream midpoint (map track) — overrides a stale travel stamp
  * 2. Existing map / card coords (`observedLocationLat/Lng`)
- * 3. Athlete fallback (travel → home)
+ *
+ * An activity with neither has no place: where the athlete lives or went that day says nothing
+ * of where a pool swim or a home session happened, and a guessed place brought a guessed weather.
  */
 type ActivityLocationBackfillRow = {
-  athleteId: string;
   observedLocationLat: number | null;
   observedLocationLng: number | null;
   observedLocationLabel: string | null;
-  date: Date;
   stream: { data: Prisma.JsonValue } | null;
 };
 
@@ -124,13 +107,7 @@ async function resolveBackfillFromActivity(
     });
   }
 
-  const fromStored = resolveBackfillFromStoredCoords(prisma, activity, activityId);
-  if (fromStored) {
-    return fromStored;
-  }
-
-  const trainingDayId = activity.date.toISOString().slice(0, 10);
-  return resolveFromAthleteFallback(prisma, activityId, activity.athleteId, trainingDayId);
+  return resolveBackfillFromStoredCoords(prisma, activity, activityId);
 }
 
 function resolveBackfillFromStoredCoords(
@@ -164,11 +141,9 @@ export async function backfillActivityObservedLocation(
   const activity = await prisma.activity.findUnique({
     where: { id: activityId },
     select: {
-      athleteId: true,
       observedLocationLat: true,
       observedLocationLng: true,
       observedLocationLabel: true,
-      date: true,
       stream: { select: { data: true } },
     },
   });

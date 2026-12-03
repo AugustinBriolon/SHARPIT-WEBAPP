@@ -134,4 +134,31 @@ describe('backfillActivityObservedLocation', () => {
       data: { observedLocationLabel: expect.stringContaining('Colombes') },
     });
   });
+
+  it('leaves an activity without GPS or map coords with no place at all', async () => {
+    const { resolveAthleteGeoLocation } =
+      await import('@sharpit/server/lib/environment/athlete-location');
+    const { reverseGeocode } = await import('@sharpit/server/lib/geocoding/nominatim');
+    const { backfillActivityObservedLocation } =
+      await import('@sharpit/server/lib/activity/location/observed-location');
+
+    const prisma = {
+      activity: {
+        findUnique: vi.fn().mockResolvedValue({
+          observedLocationLat: null,
+          observedLocationLng: null,
+          observedLocationLabel: null,
+          stream: null,
+        }),
+        update: vi.fn(),
+      },
+    };
+
+    const result = await backfillActivityObservedLocation(prisma as never, 'pool-swim');
+
+    expect(result).toBeNull();
+    expect(resolveAthleteGeoLocation).not.toHaveBeenCalled();
+    expect(reverseGeocode).not.toHaveBeenCalled();
+    expect(prisma.activity.update).not.toHaveBeenCalled();
+  });
 });
