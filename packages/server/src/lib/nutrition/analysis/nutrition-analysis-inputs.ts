@@ -9,6 +9,7 @@ import { getLatestBodyWeightKg } from '@sharpit/server/lib/nutrition/body-weight
 import { formatMealLabel, normalizeStoredMeals } from '@sharpit/server/lib/nutrition/meal-display';
 import { skippedMealsOf } from '@sharpit/server/lib/nutrition/food-log/food-log-service';
 import { getAthleteProfile } from '@sharpit/server/lib/queries';
+import { resolveFeaturePrefs } from '@sharpit/server/lib/features/feature-prefs';
 import { prisma } from '@sharpit/db/client';
 import { athleteTimeZone, localDayAndMinute } from '@sharpit/server/lib/athlete-time-zone';
 import { formatEatenMinute } from '@sharpit/app/lib/nutrition/food-log/food-log-math';
@@ -107,6 +108,9 @@ export async function loadNutritionAnalysisInput(
       skippedMealsOf(athleteId, trainingDayId),
       loadMeasuredMaintenanceKcal(athleteId, trainingDayId),
     ]);
+  // Santé hidden (Pages et widgets): the reading neither cites the weight nor its goal, and
+  // reasons on totals instead of g/kg.
+  const bodyIsOn = resolveFeaturePrefs(profile?.featurePrefs).health;
   return {
     day: trainingDayId,
     complete: row.complete,
@@ -121,8 +125,8 @@ export async function loadNutritionAnalysisInput(
     },
     meals,
     energyBudgetKcal: energyBudget(row.goalCalories, row.exerciseCalories),
-    weightKg,
-    targetWeightKg: profile?.targetWeightKg ?? null,
+    weightKg: bodyIsOn ? weightKg : null,
+    targetWeightKg: bodyIsOn ? (profile?.targetWeightKg ?? null) : null,
     measuredMaintenanceKcal,
     diet: declaredDiet(profile?.journalPrefs),
     sessions,

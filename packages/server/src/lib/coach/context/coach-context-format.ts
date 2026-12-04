@@ -826,7 +826,7 @@ export function formatHiddenFeaturesLine(features: CoachContext['features'] | un
     return [];
   }
   return [
-    `Pages masquées par l’athlète : ${hidden.join(' ; ')}. N’en parle pas de toi-même, ne pose pas de question dessus et ne propose pas de les noter. S’il en parle lui-même, réponds sans insister.`,
+    `Pages masquées par l’athlète : ${hidden.join(' ; ')}. N’en parle pas de toi-même, même si ta mémoire ou une note en garde une trace, ne pose pas de question dessus et ne propose pas de les noter. S’il en parle lui-même, réponds sans insister.`,
   ];
 }
 
