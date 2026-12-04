@@ -46,6 +46,10 @@
     {
       "path": "/api/cron/plan-horizon",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/live-activities",
+      "schedule": "*/15 * * * *"
     }
   ],
   "functions": {

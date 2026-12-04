@@ -110,6 +110,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'apple-calendar/link', methods: ['POST'] },
   { path: 'calendar/busy', methods: ['POST'] },
   { path: 'push/device-token', methods: ['POST', 'DELETE'] },
+  { path: 'push/live-activity-token', methods: ['POST', 'DELETE'] },
   { path: 'push/test', methods: ['POST'] },
   { path: 'body/overview', methods: ['GET'] },
   { path: 'health/overview', methods: ['GET'] },

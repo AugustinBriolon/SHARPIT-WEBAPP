@@ -214,7 +214,12 @@ export function missedSessionLabel(
   if (isOneBrick(missed)) {
     return `Brick ${brickChain(missed, locale)}`;
   }
-  return WORDS[locale].sessionLabel(missed[0].type, intensityWord(missed[0], locale));
+  return sessionLabel(missed[0], locale);
+}
+
+/** « Course seuil » / « Threshold run »: a session named on its own, as a title. */
+export function sessionLabel(session: SessionKind, locale: AthleteLocale = 'fr'): string {
+  return WORDS[locale].sessionLabel(session.type, intensityWord(session, locale));
 }
 
 /** Recorded over planned time, in percent; null when no session had both. */

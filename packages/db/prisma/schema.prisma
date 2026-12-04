@@ -385,6 +385,8 @@ model AthleteProfile {
 
   /// APNs device tokens for native push notifications (SHARPIT-APP).
   deviceTokens DeviceToken[]
+  /// Push-to-start tokens of the app's Live Activities (ADR-182).
+  liveActivityTokens LiveActivityToken[]
   feedback     AthleteFeedback[]
 
   /// SharpIt Pro entitlements (Apple, Stripe, manual) — `tier` is derived from them.
@@ -527,6 +529,24 @@ model DeviceToken {
 
   @@index([athleteId])
   @@index([token])
+}
+
+/// A push-to-start token of one of the app's Live Activity types (iOS 17.2+, ADR-182): the
+/// server starts « Séance du jour » before a planned session and « Jour de course » on race
+/// morning, on a locked iPhone. iOS rotates them; each new one is registered.
+model LiveActivityToken {
+  id          String         @id @default(cuid())
+  athleteId   String
+  athlete     AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  /// `session-day` or `race-day`.
+  kind        String
+  token       String         @unique
+  /// `production` or `sandbox`, as for `DeviceToken`.
+  environment String         @default("production")
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([athleteId, kind])
 }
 
 model AthleteThresholdSnapshot {

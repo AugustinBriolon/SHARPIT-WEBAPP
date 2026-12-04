@@ -24,6 +24,15 @@ export type ApnsPayload = {
     badge?: number;
     'thread-id'?: string;
     category?: string;
+    /** A Live Activity push (ADR-182): `start` with a push-to-start token, then updates. */
+    event?: 'start' | 'update' | 'end';
+    /** Unix seconds; iOS ignores a Live Activity push older than the last one it applied. */
+    timestamp?: number;
+    'attributes-type'?: string;
+    attributes?: Record<string, unknown>;
+    'content-state'?: Record<string, unknown>;
+    'stale-date'?: number;
+    'dismissal-date'?: number;
   };
   url?: string;
   trainingDayId?: string;
@@ -36,6 +45,9 @@ export type ApnsPayload = {
  * sent as an alert at 10 it is refused, or throttled until the device drops it.
  */
 export function apnsDeliveryHeaders(payload: ApnsPayload): Record<string, string> {
+  if (payload.aps.event) {
+    return { 'apns-push-type': 'liveactivity', 'apns-priority': '10' };
+  }
   const silent = !payload.aps.alert && payload.aps['content-available'] === 1;
   return silent
     ? { 'apns-push-type': 'background', 'apns-priority': '5' }
@@ -158,6 +170,11 @@ export function isTokenExpiredOrInvalid(status: number, reason?: string): boolea
   return false;
 }
 
+/** A Live Activity push goes to the app's own Live Activity topic, every other to the app's. */
+export function apnsTopic(bundleId: string, payload: ApnsPayload): string {
+  return payload.aps.event ? `${bundleId}.push-type.liveactivity` : bundleId;
+}
+
 /**
  * Sends a single APNs push notification over HTTP/2.
  */
@@ -229,7 +246,7 @@ export async function sendApnsNotification(options: {
       [http2.constants.HTTP2_HEADER_METHOD]: http2.constants.HTTP2_METHOD_POST,
       [http2.constants.HTTP2_HEADER_PATH]: `/3/device/${options.deviceToken}`,
       authorization: `bearer ${jwt}`,
-      'apns-topic': config.bundleId,
+      'apns-topic': apnsTopic(config.bundleId, options.payload),
       ...apnsDeliveryHeaders(options.payload),
       'apns-expiration': '0',
       'content-type': 'application/json',

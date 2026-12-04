@@ -160,3 +160,18 @@ describe('apnsDeliveryHeaders', () => {
     });
   });
 });
+
+describe('a Live Activity push', () => {
+  it("is typed liveactivity, at high priority, on the app's Live Activity topic", async () => {
+    const { apnsDeliveryHeaders, apnsTopic } = await import('./apns');
+    const payload = { aps: { event: 'start' as const, timestamp: 1 } };
+    expect(apnsDeliveryHeaders(payload)).toEqual({
+      'apns-push-type': 'liveactivity',
+      'apns-priority': '10',
+    });
+    expect(apnsTopic('app.sharpit.ios', payload)).toBe('app.sharpit.ios.push-type.liveactivity');
+    expect(apnsTopic('app.sharpit.ios', { aps: { 'content-available': 1 } })).toBe(
+      'app.sharpit.ios',
+    );
+  });
+});
