@@ -242,7 +242,7 @@ async function persistPartialHealth(product: FoodProduct): Promise<FoodProduct> 
  * Open Food Facts products read what their last OFF fetch stored.
  */
 function currentHealth(product: FoodProduct): FoodHealthAssessment | null {
-  if (product.source === 'CUSTOM') {
+  if (product.source === 'CUSTOM' || product.source === 'MENU') {
     return labelHealth(product);
   }
   if (product.source === 'CIQUAL' && product.ciqualCode !== null) {
@@ -367,7 +367,10 @@ export async function listFoodLogDay(
 
 export async function productForEntry(athleteId: string, productId: string): Promise<FoodProduct> {
   const product = await prisma.foodProduct.findFirst({
-    where: { id: productId, OR: [{ source: { in: ['OFF', 'CIQUAL'] } }, { ownerId: athleteId }] },
+    where: {
+      id: productId,
+      OR: [{ source: { in: ['OFF', 'CIQUAL', 'MENU'] } }, { ownerId: athleteId }],
+    },
   });
   if (!product) {
     throw new FoodLogNotFoundError('Aliment introuvable');

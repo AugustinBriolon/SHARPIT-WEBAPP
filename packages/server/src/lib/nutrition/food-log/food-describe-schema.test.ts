@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   coherentPer100g,
+  countryCode,
   foodDescribeRequestSchema,
   foodDescribeResultSchema,
   portionFromPer100g,
@@ -99,5 +100,18 @@ describe('coherentPer100g', () => {
     const fixed = coherentPer100g(figures(500, 40, 60, 60));
     expect(fixed.proteinPer100g + fixed.carbsPer100g + fixed.fatPer100g).toBeCloseTo(100, 0);
     expect(fixed.fatPer100g).toBe(37.5);
+  });
+});
+
+describe('countryCode', () => {
+  it.each([
+    ['fr', 'FR'],
+    [' US ', 'US'],
+    ['France', null],
+    ['', null],
+    [null, null],
+    [undefined, null],
+  ])('reads %j as %j', (value, expected) => {
+    expect(countryCode(value)).toBe(expected);
   });
 });

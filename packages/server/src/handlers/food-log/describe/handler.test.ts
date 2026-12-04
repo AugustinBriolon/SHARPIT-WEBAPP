@@ -96,6 +96,26 @@ describe('POST /api/v1/food-log/describe', () => {
     });
   });
 
+  it.each([
+    ['the place the athlete names', 'US', 'fr', 'US'],
+    ["else the phone's region", null, 'gb', 'GB'],
+    ['else France', null, 'not a country', 'FR'],
+  ])('reads a menu in %s', async (_case, described, sent, expected) => {
+    describeMealFromText.mockResolvedValue({
+      country: described,
+      dishes: [{ name: 'A', items: [] }],
+    });
+    resolveDescribedFoods.mockResolvedValue([]);
+    const { POST } = await import('./handler');
+    await POST(
+      new NextRequest('http://localhost/api/v1/food-log/describe', {
+        method: 'POST',
+        body: JSON.stringify({ description: 'Un Big Mac', country: sent }),
+      }),
+    );
+    expect(resolveDescribedFoods).toHaveBeenCalledWith('ath-1', [], expected);
+  });
+
   it('answers each dish with its own foods, and the same foods flat', async () => {
     const food = (name: string) => ({
       name,

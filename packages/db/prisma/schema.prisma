@@ -724,6 +724,10 @@ model FoodProduct {
   verification        FoodVerification?
   /// An own food made of other foods (ADR-071): `{ ingredients: [{ productId, name, grams }], cookedGrams, servings }`.
   recipe              Json?
+  /// A menu item only (ADR-179): the ISO 3166-1 alpha-2 country whose menu the values describe.
+  country             String?
+  /// A menu item only: the chain's own page the values were read on.
+  sourceUrl           String?
   fetchedAt           DateTime          @default(now())
 
   createdAt DateTime       @default(now())
@@ -731,6 +735,7 @@ model FoodProduct {
   entries   FoodLogEntry[]
 
   @@index([ownerId])
+  @@index([source, country, brand])
 }
 
 enum NutritionTargetMode {
@@ -755,6 +760,8 @@ enum FoodProductSource {
   OFF
   CUSTOM
   CIQUAL
+  /// An item of a restaurant chain's menu, as the chain publishes it in one country (ADR-179).
+  MENU
 }
 
 /// One food eaten, as the athlete logged it in SHARPIT (ADR-061). Nutrients are a snapshot taken

@@ -168,6 +168,7 @@
 | [ADR-174](./ADR-174-a-strava-ride-with-power-is-scored-from-its-power.md)                  | A Strava ride with power is scored from its power: hours x IF² x 100 against the FTP, not Strava's suffer score, which read a sixth of it                                                                       | Accepted                          |
 | [ADR-175](./ADR-175-an-ftp-comes-down-only-on-a-near-maximal-effort.md)                    | An FTP comes down only on a near-maximal effort: an estimate read from a comfortable ride is a floor and can raise the FTP, never lower it                                                                      | Accepted                          |
 | [ADR-176](./ADR-176-a-new-threshold-proposal-is-said-after-the-sync-that-brought-it.md)    | A new threshold proposal is said by a push after the sync that brought it, once per reference and direction a month; a slower pace stays in the page                                                            | Accepted                          |
+| [ADR-179](./ADR-179-a-chains-food-is-read-on-the-chains-own-page-for-its-country.md)       | A chain's food in a described meal is read on the chain's own page for the country it was eaten in: web search per country, only the chain's domain believed, stored once as a `MENU` product                   |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

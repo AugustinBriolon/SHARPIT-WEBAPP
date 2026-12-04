@@ -79,7 +79,7 @@ async function logItems(
   const products = await prisma.foodProduct.findMany({
     where: {
       id: { in: items.flatMap(({ item }) => (item.productId ? [item.productId] : [])) },
-      OR: [{ source: { in: ['OFF', 'CIQUAL'] } }, { ownerId: athleteId }],
+      OR: [{ source: { in: ['OFF', 'CIQUAL', 'MENU'] } }, { ownerId: athleteId }],
     },
     select: { id: true },
   });

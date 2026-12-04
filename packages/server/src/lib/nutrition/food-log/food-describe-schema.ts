@@ -5,6 +5,8 @@ export const foodDescribeItemSchema = z.object({
   name: z.string().trim().min(1).max(120),
   /** The food as a French composition table writes it: what the catalogs are searched with. */
   searchName: z.string().trim().min(1).max(120),
+  /** The restaurant or food chain the athlete names for this food; null when they name none. */
+  brand: z.string().trim().max(60).nullish(),
   grams: z.number().finite().min(1).max(5_000),
   kcalPer100g: z.number().finite().min(0).max(900),
   proteinPer100g: z.number().finite().min(0).max(100),
@@ -21,6 +23,8 @@ export const foodDescribeDishSchema = z.object({
 
 export const foodDescribeResultSchema = z.object({
   dishes: z.array(foodDescribeDishSchema).min(1).max(8),
+  /** ISO 3166-1 alpha-2 country the athlete says they ate in; null when they name no place. */
+  country: z.string().trim().nullish(),
 });
 
 export type FoodDescribeItem = z.infer<typeof foodDescribeItemSchema>;
@@ -29,7 +33,15 @@ export type FoodDescribeResult = z.infer<typeof foodDescribeResultSchema>;
 
 export const foodDescribeRequestSchema = z.object({
   description: z.string().trim().min(3).max(2_000),
+  /** The device's region: the country a chain's menu is read in (ADR-179). */
+  country: z.string().trim().optional(),
 });
+
+/** A two-letter country code in upper case, or null for anything else. */
+export function countryCode(value: string | null | undefined): string | null {
+  const code = value?.trim().toUpperCase() ?? '';
+  return /^[A-Z]{2}$/.test(code) ? code : null;
+}
 
 export type FoodDescribeRequest = z.infer<typeof foodDescribeRequestSchema>;
 

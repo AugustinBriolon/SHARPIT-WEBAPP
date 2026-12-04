@@ -14,10 +14,11 @@ import {
   searchEatenFoods,
   searchOwnFoods,
 } from './food-log-service';
+import { findMenuItem, wholeServingsGrams } from './menu-item';
 import { searchOffProducts } from './open-food-facts-client';
 
 /** Where a described line was linked, when a product matched. */
-export type DescribeMatchSource = 'eaten' | 'own' | 'generic' | 'product';
+export type DescribeMatchSource = 'eaten' | 'own' | 'generic' | 'product' | 'menu';
 
 export type ResolvedDescribedFood = {
   item: FoodDescribeItem;
@@ -28,13 +29,28 @@ export type ResolvedDescribedFood = {
 /**
  * Link each LLM food line to a known product when its table name is a confident match:
  * already eaten → own foods → Ciqual → Open Food Facts. No inventing of custom foods.
+ * A food of a named chain is first read on that chain's menu in `country` (ADR-179).
  */
 export async function resolveDescribedFoods(
   athleteId: string,
   items: FoodDescribeItem[],
+  country: string,
 ): Promise<ResolvedDescribedFood[]> {
   return Promise.all(
     items.map(async (item) => {
+      const menuItem = item.brand
+        ? await findMenuItem({
+            athleteId,
+            brand: item.brand,
+            name: item.name,
+            country,
+            fallbackGrams: item.grams,
+          })
+        : null;
+      if (menuItem) {
+        const grams = wholeServingsGrams(item.grams, menuItem.servingGrams);
+        return { item: { ...item, grams }, product: menuItem, match: 'menu' as const };
+      }
       const linked = await resolveDescribedName(athleteId, item.searchName, (product) =>
         isPlausibleMatch(item.kcalPer100g, product.kcalPer100g),
       );

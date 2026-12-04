@@ -8,6 +8,7 @@ import {
 import { recordAiUsage } from '@sharpit/server/lib/ai/usage';
 import {
   coherentPer100g,
+  countryCode,
   foodDescribeResultSchema,
   type FoodDescribeItem,
   type FoodDescribeResult,
@@ -29,12 +30,14 @@ Plats:
 Aliments d'un plat:
 - Un plat cuisiné connu comme un tout (lasagnes, quiche, pizza, couscous, kebab, mousse au chocolat, tiramisu) reste UNE seule ligne: ne le découpe pas en ingrédients.
 - Sinon, une ligne par aliment pesable séparément (faux-filet + frites + brocolis), sans oublier ce que le nom du plat implique: la mayonnaise de l'œuf mayo, la vinaigrette d'une salade composée, le beurre d'une tartine.
-- name: nom court de l'aliment, sans marque inventée.
+- name: nom court de l'aliment, sans marque inventée. Pour un produit d'enseigne, son nom à la carte (« Big Mac », « Bagel crispy poulet »).
+- brand: l'enseigne de restauration (chaîne, fast-food, boulangerie ou café de chaîne) que l'athlète cite pour cet aliment, sous son nom officiel (« McDo » → « McDonald's »); null s'il n'en cite aucune. Un produit d'enseigne reste UNE seule ligne.
 - searchName: le même aliment en français, tel qu'une table de composition l'écrit, avec son état tel que mangé (« lasagnes bolognaise », « riz blanc cuit », « pâtes cuites », « steak haché cuit », « pain baguette », « œuf dur »), sans marque ni quantité. Toujours en français.
 - grams: ce qui a été mangé. Respecte les quantités données (« un œuf » = 55 g, « 2 œufs » = 110 g, « 300 g », « une demi-pizza »); sinon une portion usuelle, en restant conservateur.
 - Macros pour 100 g de l'aliment tel que mangé (cuit), valeurs réalistes Ciqual. L'énergie correspond aux macros: 4 kcal/g pour protéines et glucides, 9 pour les lipides, 7 pour l'alcool.
 - Ignore l'eau, le café et le thé sans sucre; compte les boissons caloriques.
 - Maximum 8 plats, 8 aliments par plat.
+- country: le code ISO 3166-1 à deux lettres du pays où l'athlète dit avoir mangé (« à New York » → « US »); null s'il ne cite aucun lieu.
 - Ne réponds qu'avec l'objet JSON demandé.`;
 
 export function formatFoodDescribePrompt(description: string): string {
@@ -78,6 +81,7 @@ export async function describeMealFromText(input: {
   }
 
   return {
+    country: countryCode(output.country),
     dishes: output.dishes.map((dish) => ({
       name: dish.name.trim().slice(0, 80),
       items: dish.items.map(normalizeItem),
@@ -89,6 +93,7 @@ function normalizeItem(item: FoodDescribeItem): FoodDescribeItem {
   return coherentPer100g({
     name: item.name.trim().slice(0, 120),
     searchName: item.searchName.trim().slice(0, 120),
+    brand: item.brand?.trim() || null,
     grams: Math.min(5_000, Math.max(1, Math.round(item.grams))),
     kcalPer100g: clamp(item.kcalPer100g, 0, 900),
     proteinPer100g: clamp(item.proteinPer100g, 0, 100),

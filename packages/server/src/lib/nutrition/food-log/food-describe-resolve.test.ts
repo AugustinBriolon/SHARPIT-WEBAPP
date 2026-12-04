@@ -7,7 +7,9 @@ const {
   cacheSearchResults,
   searchCiqualFoods,
   searchOffProducts,
+  findMenuItem,
 } = vi.hoisted(() => ({
+  findMenuItem: vi.fn(),
   searchEatenFoods: vi.fn(),
   searchOwnFoods: vi.fn(),
   cacheGenericFoods: vi.fn(),
@@ -24,6 +26,11 @@ vi.mock('./food-log-service', () => ({
 }));
 vi.mock('./ciqual-search', () => ({ searchCiqualFoods }));
 vi.mock('./open-food-facts-client', () => ({ searchOffProducts }));
+vi.mock('./menu-item', async (importOriginal) => ({
+  wholeServingsGrams: (await importOriginal<typeof import('./menu-item')>()).wholeServingsGrams,
+  findMenuItem,
+}));
+vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 
 import {
   isPlausibleMatch,
@@ -133,13 +140,13 @@ describe('resolveDescribedFoods', () => {
   };
 
   it('keeps the LLM item when nothing matches', async () => {
-    await expect(resolveDescribedFoods('ath-1', [item])).resolves.toEqual([
+    await expect(resolveDescribedFoods('ath-1', [item], 'FR')).resolves.toEqual([
       { item, product: null, match: null },
     ]);
   });
 
   it('searches the catalogs with the French table name, not the name shown', async () => {
-    await resolveDescribedFoods('ath-1', [item]);
+    await resolveDescribedFoods('ath-1', [item], 'FR');
     expect(searchCiqualFoods).toHaveBeenCalledWith('plat du jour', 5);
     expect(searchOwnFoods).toHaveBeenCalledWith('ath-1', 'plat du jour');
   });
@@ -150,9 +157,42 @@ describe('resolveDescribedFoods', () => {
     searchCiqualFoods.mockReturnValue([raw]);
     cacheGenericFoods.mockResolvedValue([raw]);
 
-    await expect(resolveDescribedFoods('ath-1', [rice])).resolves.toEqual([
+    await expect(resolveDescribedFoods('ath-1', [rice], 'FR')).resolves.toEqual([
       { item: rice, product: null, match: null },
     ]);
+  });
+
+  it("reads a named chain's food on its menu in the country, by whole servings", async () => {
+    const burgers = { ...item, name: 'Big Mac', brand: "McDonald's", grams: 430 };
+    const bigMac = { ...product('m1', 'Big Mac', "McDonald's"), source: 'MENU', servingGrams: 232 };
+    findMenuItem.mockResolvedValue(bigMac);
+
+    await expect(resolveDescribedFoods('ath-1', [burgers], 'US')).resolves.toEqual([
+      { item: { ...burgers, grams: 464 }, product: bigMac, match: 'menu' },
+    ]);
+    expect(findMenuItem).toHaveBeenCalledWith({
+      athleteId: 'ath-1',
+      brand: "McDonald's",
+      name: 'Big Mac',
+      country: 'US',
+      fallbackGrams: 430,
+    });
+    expect(searchCiqualFoods).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the catalogs when the chain publishes nothing', async () => {
+    findMenuItem.mockResolvedValue(null);
+    const bagel = { ...item, brand: 'Bagelstein' };
+
+    await expect(resolveDescribedFoods('ath-1', [bagel], 'FR')).resolves.toEqual([
+      { item: bagel, product: null, match: null },
+    ]);
+    expect(searchCiqualFoods).toHaveBeenCalled();
+  });
+
+  it('never searches a menu for a food with no chain', async () => {
+    await resolveDescribedFoods('ath-1', [item], 'FR');
+    expect(findMenuItem).not.toHaveBeenCalled();
   });
 
   it('links the food of the same energy past one that is not', async () => {
@@ -162,7 +202,7 @@ describe('resolveDescribedFoods', () => {
     searchCiqualFoods.mockReturnValue([raw, cooked]);
     cacheGenericFoods.mockResolvedValue([raw, cooked]);
 
-    const [resolved] = await resolveDescribedFoods('ath-1', [rice]);
+    const [resolved] = await resolveDescribedFoods('ath-1', [rice], 'FR');
     expect(resolved).toMatchObject({ product: { id: 'c2' }, match: 'generic' });
   });
 });

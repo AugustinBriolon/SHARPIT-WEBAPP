@@ -1,0 +1,23 @@
+[
+  {
+    "brand": "McDonald's",
+    "name": "Big Mac",
+    "country": "FR",
+    "kcal": [480, 560],
+    "host": "mcdonalds.fr"
+  },
+  {
+    "brand": "McDonald's",
+    "name": "Big Mac",
+    "country": "US",
+    "kcal": [560, 620],
+    "host": "mcdonalds.com"
+  },
+  {
+    "brand": "Bagelstein",
+    "name": "Bagel crispy poulet",
+    "country": "FR",
+    "kcal": null,
+    "host": null
+  }
+]

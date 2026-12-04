@@ -38,7 +38,7 @@ export type FoodLogEntryPayload = {
 
 export type FoodProductPayload = FoodPer100g & {
   id: string;
-  source: 'OFF' | 'CUSTOM' | 'CIQUAL';
+  source: 'OFF' | 'CUSTOM' | 'CIQUAL' | 'MENU';
   barcode?: string | null;
   name: string;
   brand?: string | null;

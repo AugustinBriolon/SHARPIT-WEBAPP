@@ -64,5 +64,23 @@
     "foods": ["banane", "(oe|œ)uf", "pain de mie", "beurre", "miel"],
     "grams": [220],
     "kcal": [650, 1000]
+  },
+  {
+    "description": "ce midi je suis allé manger au Bagelstein, j'ai pris leur cookie chocolat au lait et le bagel crispy poulet avec leur citronnade",
+    "dishes": [3, 3],
+    "names": ["cookie", "bagel", "citronnade"],
+    "whole": ["bagel", "cookie"],
+    "brands": ["bagelstein", "bagelstein", "bagelstein"],
+    "country": null,
+    "kcal": [750, 1500]
+  },
+  {
+    "description": "un Big Mac et une moyenne frite au McDo à New York",
+    "dishes": [1, 2],
+    "names": ["big mac"],
+    "whole": ["big mac"],
+    "brands": ["mcdonald"],
+    "country": "US",
+    "kcal": [750, 1100]
   }
 ]

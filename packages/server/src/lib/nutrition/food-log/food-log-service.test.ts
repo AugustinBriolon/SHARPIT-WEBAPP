@@ -340,7 +340,7 @@ describe('food log service', () => {
     expect(prisma.foodProduct.findFirst).toHaveBeenCalledWith({
       where: {
         id: 'someone-elses',
-        OR: [{ source: { in: ['OFF', 'CIQUAL'] } }, { ownerId: 'athlete-1' }],
+        OR: [{ source: { in: ['OFF', 'CIQUAL', 'MENU'] } }, { ownerId: 'athlete-1' }],
       },
     });
     expect(prisma.foodLogEntry.create).not.toHaveBeenCalled();

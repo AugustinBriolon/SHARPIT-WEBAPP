@@ -9,6 +9,7 @@ import {
 } from '@sharpit/server/lib/nutrition/food-log/food-describe';
 import { resolveDescribedFoods } from '@sharpit/server/lib/nutrition/food-log/food-describe-resolve';
 import {
+  countryCode,
   foodDescribeRequestSchema,
   portionFromPer100g,
   type FoodDescribeItem,
@@ -67,11 +68,13 @@ export async function POST(request: NextRequest) {
       athleteId,
       description: parsed.data.description,
     });
+    // Where the athlete says they ate, else where their phone is set, else France.
+    const country = result.country ?? countryCode(parsed.data.country) ?? 'FR';
     const [dishes, diets] = await Promise.all([
       Promise.all(
         result.dishes.map(async (dish) => ({
           name: dish.name,
-          resolved: await resolveDescribedFoods(athleteId, dish.items),
+          resolved: await resolveDescribedFoods(athleteId, dish.items, country),
         })),
       ),
       loadDeclaredDiet(athleteId),
