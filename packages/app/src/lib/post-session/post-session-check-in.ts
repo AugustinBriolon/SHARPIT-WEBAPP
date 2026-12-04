@@ -130,8 +130,9 @@ export type MorningCheckNote = {
 };
 
 const MORNING_QUESTIONS: Record<AthleteLocale, (zone: string, session: string) => string> = {
-  fr: (zone, session) => `Et « ${zone} » ce matin, après ${session} d’hier ?`,
-  en: (zone, session) => `How is “${zone}” this morning, after ${session} yesterday?`,
+  // The zone and « ce matin » are the push's title: the body only asks (ADR-181).
+  fr: (_zone, session) => `Après ${session} d’hier, où en est la gêne ?`,
+  en: (_zone, session) => `After ${session} yesterday, how does it feel?`,
 };
 
 function toTime(value: Date | string): number {

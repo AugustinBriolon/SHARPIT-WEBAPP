@@ -202,7 +202,7 @@ describe('chooseNextMorningCheck (ADR-181)', () => {
       activityId: 'act-1',
       noteId: 'n1',
       noteTitle: 'Genou droit',
-      question: 'Et « Genou droit » ce matin, après ta course seuil d’hier ?',
+      question: 'Après ta course seuil d’hier, où en est la gêne ?',
     });
   });
 

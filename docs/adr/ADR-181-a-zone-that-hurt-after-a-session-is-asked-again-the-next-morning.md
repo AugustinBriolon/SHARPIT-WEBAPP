@@ -18,8 +18,9 @@ app never asked the next morning.
 ## Decision
 
 1. **The morning question.** After the morning verdict push, a zone (pain or injury, open) read at
-   3/10 or more yesterday, on a day the athlete trained, is asked again: « « Genou droit » ce matin »
-   / « Et « Genou droit » ce matin, après ta course seuil d'hier ? ». It carries the post-session
+   3/10 or more yesterday, on a day the athlete trained, is asked again: the title names the zone
+   and the moment (« « Genou droit » ce matin »), the body only asks (« Après ta course seuil d'hier,
+   où en est la gêne ? »), so nothing is said twice on the lock screen. It carries the post-session
    question's category and payload, filed under yesterday's last session, so the four buttons (0, 2,
    5, 8) and the answer route (`/api/v1/post-session-check-in`) are the ones already shipped — no
    iOS change. Once a day per zone, only for an athlete who takes the post-session pushes, never
