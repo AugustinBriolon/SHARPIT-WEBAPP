@@ -20,6 +20,8 @@ import {
   targetStrainLine,
   type NextPlannedSession,
 } from '@sharpit/server/lib/push/session-alerts';
+import { getThresholdApplyPreview } from '@sharpit/server/lib/threshold/threshold-service';
+import type { ThresholdChange } from '@sharpit/app/lib/threshold/threshold-estimates';
 import { resolveAthleteLocale, type AthleteLocale } from '@sharpit/shared/locale';
 
 /** The notification categories whose buttons answer the post-session question (iOS registers them). */
@@ -33,6 +35,8 @@ export const WEEKLY_REVIEW_PATH = '/plan/review';
 export const SOURCES_PATH = '/settings/sources';
 /** Opens « Ajuster le planning » with the miss said, as « Rattraper ma semaine » does. */
 export const CATCH_UP_PATH = '/plan/catch-up';
+/** Opens Seuils & repères, where the proposal is accepted or left. */
+export const THRESHOLDS_PATH = '/settings/thresholds';
 export const activityPath = (activityId: string) => `/activity/${activityId}`;
 
 /** A source to reconnect is said at most this often: a warning repeated daily is noise. */
@@ -43,7 +47,12 @@ const SESSION_DONE_ALERT_TTL_SECONDS = 3 * 24 * 3600;
 const MISSED_SESSION_ALERT_TTL_SECONDS = 3 * 24 * 3600;
 
 type NotificationKind =
-  'weeklyReview' | 'syncAlerts' | 'sessionDone' | 'missedSession' | 'targetStrain';
+  | 'weeklyReview'
+  | 'syncAlerts'
+  | 'sessionDone'
+  | 'missedSession'
+  | 'targetStrain'
+  | 'thresholdProposal';
 
 /** Once per training day when strain first enters/exceeds the target band. */
 const TARGET_STRAIN_ALERT_TTL_SECONDS = 24 * 3600;
@@ -474,6 +483,90 @@ export async function notifyTargetStrainReached(athleteId: string, day?: string)
   });
   console.info('[push] target strain', delivery);
   await releaseWhenUndelivered(delivery, [target.key]);
+}
+
+/** A proposal left unanswered is not said again for this long. */
+const THRESHOLD_PROPOSAL_ALERT_TTL_SECONDS = 30 * 24 * 3600;
+
+const THRESHOLD_PROPOSAL_WORDS: Record<
+  AthleteLocale,
+  { labels: Record<ThresholdChange['field'], string>; several: string; body: string }
+> = {
+  fr: {
+    labels: {
+      ftpW: 'FTP vélo',
+      runThresholdPaceSecPerKm: 'Allure seuil',
+      swimCssSecPer100m: 'Vitesse critique natation',
+    },
+    several: '📈 Seuils à mettre à jour',
+    body: 'Tes dernières séances donnent un nouveau repère. À toi de l’accepter dans tes seuils.',
+  },
+  en: {
+    labels: {
+      ftpW: 'Bike FTP',
+      runThresholdPaceSecPerKm: 'Threshold pace',
+      swimCssSecPer100m: 'Critical swim speed',
+    },
+    several: '📈 Thresholds to update',
+    body: 'Your latest sessions give a new reference. Yours to accept in your thresholds.',
+  },
+};
+
+/**
+ * The proposals worth a push: a faster or first value, and a lower FTP, which is only ever
+ * proposed on a near-maximal effort (ADR-175). A slower pace read from comfortable runs waits
+ * in the page: nothing shows the athlete lost it.
+ */
+export function announceableThresholdChanges(changes: readonly ThresholdChange[]) {
+  return changes.filter((change) => change.direction !== 'down' || change.field === 'ftpW');
+}
+
+/** « FTP vélo : 170 W → 185 W » alone, « Seuils à mettre à jour » with each named when several. */
+export function thresholdProposalAlert(
+  changes: readonly ThresholdChange[],
+  locale: AthleteLocale = 'fr',
+): { title: string; body: string } {
+  const words = THRESHOLD_PROPOSAL_WORDS[locale];
+  const lines = changes.map((c) => `${words.labels[c.field]} : ${c.from} → ${c.to}`);
+  return lines.length === 1
+    ? { title: `📈 ${lines[0]}`, body: words.body }
+    : { title: words.several, body: lines.join(' · ') };
+}
+
+/**
+ * « FTP vélo : 170 W → 185 W » once a sync brought activities that change what the records
+ * propose (ADR-176). Each reference once per direction a month: an unanswered proposal is not
+ * repeated at every sync. Pref: notificationPrefs.thresholdProposal.
+ */
+export async function notifyThresholdProposal(athleteId: string) {
+  const locale = await wantedIn(athleteId, 'thresholdProposal');
+  if (!locale) {
+    return;
+  }
+  const preview = await getThresholdApplyPreview(athleteId);
+  const fresh: ThresholdChange[] = [];
+  const keys: string[] = [];
+  for (const change of announceableThresholdChanges(preview.changes)) {
+    const key = `push:threshold:${athleteId}:${change.field}:${change.direction}`;
+    if (await firstTime(key, THRESHOLD_PROPOSAL_ALERT_TTL_SECONDS)) {
+      fresh.push(change);
+      keys.push(key);
+    }
+  }
+  if (fresh.length === 0) {
+    return;
+  }
+  const delivery = await sendWhenAwake(athleteId, {
+    aps: {
+      alert: thresholdProposalAlert(fresh, locale),
+      sound: 'default',
+      'thread-id': 'threshold-proposal',
+      category: 'THRESHOLD_PROPOSAL',
+    },
+    url: THRESHOLDS_PATH,
+  });
+  console.info('[push] threshold proposal', delivery);
+  await releaseWhenUndelivered(delivery, keys);
 }
 
 /**

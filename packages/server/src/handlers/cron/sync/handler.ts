@@ -4,6 +4,7 @@ import {
   notifyMissedSessions,
   notifySessionsDone,
   notifySourcesToReconnect,
+  notifyThresholdProposal,
   wakeAppForWidgets,
 } from '@sharpit/server/lib/push/athlete-notifications';
 import { after, NextResponse } from 'next/server';
@@ -133,6 +134,12 @@ async function syncOneAthlete(
     );
   }
   await backfillStreamsIfNeeded(athleteId, accounts, result);
+  // The records moved with what this run brought: a new threshold proposal is said (ADR-176).
+  if (result.importedTypes.length > 0 || result.backfilledActivityIds.length > 0) {
+    await notifyThresholdProposal(athleteId).catch((error) =>
+      console.error('[cron/sync] threshold proposal push', athleteId, error),
+    );
+  }
   // Art. 9: without health consent, skip Twin/briefing refresh — skipSync still
   // re-reads stored dailyHealth/HRV and would recreate purged evidence.
   if (canRunHealthDerivedAthleteRefresh(hasHealthConsent)) {

@@ -23,6 +23,8 @@ export type NotificationPrefs = {
   syncAlerts: boolean;
   /** « Cible du jour atteinte » when today’s strain enters the target band (ADR-079). */
   targetStrain: boolean;
+  /** « Seuil à mettre à jour » when a sync brings a new threshold proposal (ADR-176). */
+  thresholdProposal: boolean;
   /**
    * The one switch the journal reminders had before 2026-12-03. Kept so an iPhone build that
    * still reads or writes it is not refused; `hydrationReminder` takes its value until set.
@@ -52,6 +54,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   missedSession: true,
   syncAlerts: true,
   targetStrain: true,
+  thresholdProposal: true,
   dayCheckIns: true,
   hydrationReminder: true,
   caffeineReminder: false,
@@ -75,6 +78,7 @@ export const notificationPrefsPatchSchema = z
     missedSession: z.boolean(),
     syncAlerts: z.boolean(),
     targetStrain: z.boolean(),
+    thresholdProposal: z.boolean(),
     dayCheckIns: z.boolean(),
     hydrationReminder: z.boolean(),
     caffeineReminder: z.boolean(),

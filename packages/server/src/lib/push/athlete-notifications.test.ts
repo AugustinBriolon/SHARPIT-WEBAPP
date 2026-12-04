@@ -36,6 +36,9 @@ vi.mock('@sharpit/server/lib/post-session/post-session-check-in-service', () => 
   postSessionCheckInFor,
 }));
 
+const getThresholdApplyPreview = vi.fn();
+vi.mock('@sharpit/server/lib/threshold/threshold-service', () => ({ getThresholdApplyPreview }));
+
 vi.mock('@sharpit/server/lib/presentation/v1/day-scores', () => ({
   loadV1DayScores: vi.fn().mockResolvedValue(null),
 }));
@@ -54,11 +57,14 @@ const {
   notifySessionsDone,
   notifySourcesToReconnect,
   notifyTargetStrainReached,
+  notifyThresholdProposal,
   notifyWeeklyReviewReady,
   reconnectAlert,
   reconnectableSources,
   SOURCES_PATH,
   targetStrainAlert,
+  THRESHOLDS_PATH,
+  thresholdProposalAlert,
   WEEKLY_REVIEW_PATH,
   weeklyReviewAlert,
 } = await import('./athlete-notifications');
@@ -442,6 +448,89 @@ describe('notifyTargetStrainReached', () => {
     await notifyTargetStrainReached('a1', '2026-10-12');
     expect(loadV1DayScores).not.toHaveBeenCalled();
     expect(sendPushToAthlete).not.toHaveBeenCalled();
+  });
+});
+
+describe('notifyThresholdProposal', () => {
+  const ftpUp = {
+    field: 'ftpW',
+    label: 'FTP vélo',
+    from: '170 W',
+    to: '185 W',
+    direction: 'up',
+  } as const;
+  const paceDown = {
+    field: 'runThresholdPaceSecPerKm',
+    label: 'Allure seuil',
+    from: '4:56/km',
+    to: '5:05/km',
+    direction: 'down',
+  } as const;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    findUnique.mockResolvedValue(profile());
+    set.mockResolvedValue('OK');
+    sendPushToAthlete.mockResolvedValue({ sent: 1, failed: 0, deactivated: 0 });
+  });
+
+  it('names the proposal and opens the thresholds page', async () => {
+    getThresholdApplyPreview.mockResolvedValue({ changes: [ftpUp] });
+
+    await notifyThresholdProposal('a1');
+
+    expect(sendPushToAthlete).toHaveBeenCalledWith(
+      'a1',
+      expect.objectContaining({
+        url: THRESHOLDS_PATH,
+        aps: expect.objectContaining({
+          alert: expect.objectContaining({ title: '📈 FTP vélo : 170 W → 185 W' }),
+        }),
+      }),
+    );
+  });
+
+  it('says the same proposal once: an unanswered one is not repeated at every sync', async () => {
+    getThresholdApplyPreview.mockResolvedValue({ changes: [ftpUp] });
+    set.mockResolvedValue(null);
+
+    await notifyThresholdProposal('a1');
+
+    expect(set).toHaveBeenCalledWith('push:threshold:a1:ftpW:up', 1, expect.anything());
+    expect(sendPushToAthlete).not.toHaveBeenCalled();
+  });
+
+  it('stays silent with nothing to propose', async () => {
+    getThresholdApplyPreview.mockResolvedValue({ changes: [] });
+
+    await notifyThresholdProposal('a1');
+
+    expect(sendPushToAthlete).not.toHaveBeenCalled();
+  });
+
+  it('leaves a slower pace to the page: comfortable runs do not show a loss', async () => {
+    getThresholdApplyPreview.mockResolvedValue({ changes: [paceDown] });
+
+    await notifyThresholdProposal('a1');
+
+    expect(sendPushToAthlete).not.toHaveBeenCalled();
+  });
+
+  it('does not compute anything for an athlete who switched it off', async () => {
+    findUnique.mockResolvedValue(profile({ version: 1, thresholdProposal: false }));
+
+    await notifyThresholdProposal('a1');
+
+    expect(getThresholdApplyPreview).not.toHaveBeenCalled();
+  });
+
+  it('names each reference when several moved, in the athlete’s language', () => {
+    const paceUp = { ...paceDown, from: '5:05/km', to: '4:56/km', direction: 'up' } as const;
+    expect(thresholdProposalAlert([ftpUp, paceUp], 'en')).toEqual({
+      title: '📈 Thresholds to update',
+      body: 'Bike FTP : 170 W → 185 W · Threshold pace : 5:05/km → 4:56/km',
+    });
   });
 });
 

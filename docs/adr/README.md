@@ -167,6 +167,7 @@
 | [ADR-173](./ADR-173-a-strava-only-session-gets-a-computed-compliance-reading.md)           | A Strava-only session gets a computed compliance reading: score, verdict and remarks from plain arithmetic, no model call, nothing derived entering a prompt (amends ADR-126)                                   | Accepted                          |
 | [ADR-174](./ADR-174-a-strava-ride-with-power-is-scored-from-its-power.md)                  | A Strava ride with power is scored from its power: hours x IF² x 100 against the FTP, not Strava's suffer score, which read a sixth of it                                                                       | Accepted                          |
 | [ADR-175](./ADR-175-an-ftp-comes-down-only-on-a-near-maximal-effort.md)                    | An FTP comes down only on a near-maximal effort: an estimate read from a comfortable ride is a floor and can raise the FTP, never lower it                                                                      | Accepted                          |
+| [ADR-176](./ADR-176-a-new-threshold-proposal-is-said-after-the-sync-that-brought-it.md)    | A new threshold proposal is said by a push after the sync that brought it, once per reference and direction a month; a slower pace stays in the page                                                            | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

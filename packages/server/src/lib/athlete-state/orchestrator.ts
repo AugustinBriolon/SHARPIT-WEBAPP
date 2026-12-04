@@ -115,9 +115,9 @@ async function announceAfterSync(
   athleteId: string,
   sessionIds: string[],
   trainingDayId: string,
-  options: { targetStrain: boolean },
+  options: { targetStrain: boolean; newActivities: boolean },
 ): Promise<void> {
-  const { notifySessionsDone, notifyTargetStrainReached } =
+  const { notifySessionsDone, notifyTargetStrainReached, notifyThresholdProposal } =
     await import('@sharpit/server/lib/push/athlete-notifications');
   if (sessionIds.length > 0) {
     await notifySessionsDone(athleteId, sessionIds).catch((error) =>
@@ -127,6 +127,12 @@ async function announceAfterSync(
   if (options.targetStrain) {
     await notifyTargetStrainReached(athleteId, trainingDayId).catch((error) =>
       console.error('[athlete-state/target-strain-push]', athleteId, error),
+    );
+  }
+  // New activities may change what the records propose (ADR-176).
+  if (options.newActivities) {
+    await notifyThresholdProposal(athleteId).catch((error) =>
+      console.error('[athlete-state/threshold-proposal-push]', athleteId, error),
     );
   }
 }
@@ -199,6 +205,7 @@ async function refreshAthleteStateInPlace(
   const plannedSessionIdsToAnalyze = await autoLinkAndCollectSessionIds(athleteId, activityIds);
   await announceAfterSync(athleteId, plannedSessionIdsToAnalyze, trainingDayId, {
     targetStrain: activityIds.length > 0,
+    newActivities: activityIds.length > 0,
   });
   scheduleBackgroundTasks({
     athleteId,
@@ -249,6 +256,7 @@ async function onProviderSyncCompletedInPlace(
   );
   await announceAfterSync(athleteId, plannedSessionIdsToAnalyze, dayId, {
     targetStrain: activityIds.length > 0,
+    newActivities: activityIds.length > 0,
   });
   scheduleBackgroundTasks({
     athleteId,
@@ -317,6 +325,7 @@ export async function handleAthleteStateEvent(event: AthleteStateEvent): Promise
         await regenerateAthleteSnapshotAfterInference(athleteId, event.trainingDayId, todayState);
         await announceAfterSync(athleteId, plannedSessionIdsToAnalyze, event.trainingDayId, {
           targetStrain: false,
+          newActivities: event.activityIds.length > 0,
         });
         scheduleBackgroundTasks({
           athleteId,
