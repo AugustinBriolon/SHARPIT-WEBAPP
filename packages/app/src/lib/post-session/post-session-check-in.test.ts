@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReassessmentNote } from '@sharpit/app/lib/physical-health/reassessment-due';
 import {
+  chooseNextMorningCheck,
   choosePostSessionCheckIn,
   feelingAnswerValue,
   inAthleteVoice,
@@ -172,5 +173,55 @@ describe('postSessionAdaptFocus', () => {
 
   it('does nothing for a good session', () => {
     expect(postSessionAdaptFocus({ ...base, answers: { pain: null, feeling: 'Bien' } })).toBeNull();
+  });
+});
+
+describe('chooseNextMorningCheck (ADR-181)', () => {
+  // The athlete's day starts at 23:00 UTC (Paris); the morning push goes out at 07:00.
+  const TODAY = new Date('2026-12-04T23:00:00.000Z');
+  const reading = (createdAt: string, severity: number | null) => ({ createdAt, severity });
+  const zone = (id: string, title: string, checkins: ReturnType<typeof reading>[]) => ({
+    id,
+    title,
+    category: 'PAIN',
+    resolvedAt: null,
+    checkins,
+  });
+  const ask = (notes: ReturnType<typeof zone>[]) =>
+    chooseNextMorningCheck({
+      session: { activityId: 'act-1', name: 'ta course seuil' },
+      notes,
+      todayStartsAt: TODAY,
+      locale: 'fr',
+    });
+
+  it('asks this morning about a zone read at 3/10 or more yesterday, filed under the session', () => {
+    const knee = zone('n1', 'Genou droit', [reading('2026-12-04T18:00:00.000Z', 4)]);
+    expect(ask([knee])).toEqual({
+      kind: 'pain',
+      activityId: 'act-1',
+      noteId: 'n1',
+      noteTitle: 'Genou droit',
+      question: 'Et « Genou droit » ce matin, après ta course seuil d’hier ?',
+    });
+  });
+
+  it('asks nothing about a faint zone, one already read this morning, or one not read yesterday', () => {
+    expect(ask([zone('n1', 'Genou', [reading('2026-12-04T18:00:00.000Z', 2)])])).toBeNull();
+    expect(
+      ask([
+        zone('n1', 'Genou', [
+          reading('2026-12-04T18:00:00.000Z', 4),
+          reading('2026-12-05T06:30:00.000Z', 2),
+        ]),
+      ]),
+    ).toBeNull();
+    expect(ask([zone('n1', 'Genou', [reading('2026-12-02T18:00:00.000Z', 6)])])).toBeNull();
+  });
+
+  it('asks about the worst zone first', () => {
+    const knee = zone('n1', 'Genou', [reading('2026-12-04T18:00:00.000Z', 3)]);
+    const calf = zone('n2', 'Mollet', [reading('2026-12-04T18:05:00.000Z', 5)]);
+    expect(ask([knee, calf])).toMatchObject({ noteId: 'n2' });
   });
 });

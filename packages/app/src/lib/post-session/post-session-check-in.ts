@@ -117,6 +117,70 @@ export function choosePostSessionCheckIn(input: {
   };
 }
 
+/** A zone read this high after a session is asked again the next morning (ADR-181). */
+export const MORNING_CHECK_SEVERITY = 3;
+
+/** An open pain or injury, with its readings (oldest first), as the morning rule reads it. */
+export type MorningCheckNote = {
+  id: string;
+  title: string;
+  category: string;
+  resolvedAt: Date | string | null;
+  checkins: readonly { createdAt: Date | string; severity: number | null }[];
+};
+
+const MORNING_QUESTIONS: Record<AthleteLocale, (zone: string, session: string) => string> = {
+  fr: (zone, session) => `Et « ${zone} » ce matin, après ${session} d’hier ?`,
+  en: (zone, session) => `How is “${zone}” this morning, after ${session} yesterday?`,
+};
+
+function toTime(value: Date | string): number {
+  return value instanceof Date ? value.getTime() : new Date(value).getTime();
+}
+
+/**
+ * The next-morning check of the pain-monitoring model (Thomeé 1997; Silbernagel 2007): a zone
+ * read at 3/10 or more on a day the athlete trained is asked again the next morning, because a
+ * pain that settles overnight allows the load and one that rises does not. Asked once: not when
+ * the zone was already read today. The worst zone first; null when none is owed.
+ */
+export function chooseNextMorningCheck(input: {
+  /** Yesterday's last realised session: the answer is filed under it. */
+  session: { activityId: string; name: string };
+  notes: readonly MorningCheckNote[];
+  /** Where today starts on the athlete's clock: a reading from then on is this morning's. */
+  todayStartsAt: Date;
+  locale: AthleteLocale;
+}): PostSessionCheckIn | null {
+  const todayMs = input.todayStartsAt.getTime();
+  // Yesterday's readings, not « since the session started »: an activity's date is its wall
+  // clock written as UTC, a reading's is real time, and the two drift by the time zone.
+  const yesterdayMs = todayMs - 24 * 3600 * 1000;
+  const owed = input.notes
+    .filter((note) => note.resolvedAt === null && ['PAIN', 'INJURY'].includes(note.category))
+    .flatMap((note) => {
+      const rated = note.checkins.filter((checkin) => checkin.severity !== null);
+      if (rated.some((checkin) => toTime(checkin.createdAt) >= todayMs)) {
+        return [];
+      }
+      const yesterday = rated.filter((checkin) => toTime(checkin.createdAt) >= yesterdayMs).at(-1);
+      const severity = yesterday?.severity ?? null;
+      return severity !== null && severity >= MORNING_CHECK_SEVERITY ? [{ note, severity }] : [];
+    })
+    .sort((a, b) => b.severity - a.severity);
+  const [worst] = owed;
+  if (!worst) {
+    return null;
+  }
+  return {
+    kind: 'pain',
+    activityId: input.session.activityId,
+    noteId: worst.note.id,
+    noteTitle: worst.note.title,
+    question: MORNING_QUESTIONS[input.locale](worst.note.title, input.session.name),
+  };
+}
+
 export function painAnswerSeverity(id: string): number | null {
   return PAIN_ANSWERS.find((answer) => answer.id === id)?.severity ?? null;
 }

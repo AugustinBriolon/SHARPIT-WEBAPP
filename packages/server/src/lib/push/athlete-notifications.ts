@@ -11,7 +11,10 @@ import {
 } from '@sharpit/server/lib/push/quiet-hours';
 import { redis } from '@sharpit/server/lib/redis';
 import { loadWeekProgress } from '@sharpit/server/lib/planned-session/adherence/plan-adherence-service';
-import { postSessionCheckInFor } from '@sharpit/server/lib/post-session/post-session-check-in-service';
+import {
+  nextMorningCheckFor,
+  postSessionCheckInFor,
+} from '@sharpit/server/lib/post-session/post-session-check-in-service';
 import { postToCoachInbox } from '@sharpit/server/lib/coach/coach-inbox';
 import {
   missedSessionAlert,
@@ -45,6 +48,7 @@ const WEEKLY_REVIEW_ALERT_TTL_SECONDS = 8 * 24 * 3600;
 /** Outlives the window a session is announced in (today and yesterday). */
 const SESSION_DONE_ALERT_TTL_SECONDS = 3 * 24 * 3600;
 const MISSED_SESSION_ALERT_TTL_SECONDS = 3 * 24 * 3600;
+const MORNING_CHECK_ALERT_TTL_SECONDS = 2 * 24 * 3600;
 
 type NotificationKind =
   | 'weeklyReview'
@@ -237,6 +241,45 @@ export async function notifySessionsDone(
   });
   console.info('[push] session done', delivery);
   await releaseWhenUndelivered(delivery, keys);
+}
+
+const MORNING_CHECK_TITLE: Record<AthleteLocale, (zone: string) => string> = {
+  fr: (zone) => `« ${zone} » ce matin`,
+  en: (zone) => `“${zone}” this morning`,
+};
+
+/**
+ * The next-morning check (ADR-181): after the morning verdict, the zone that hurt at 3/10 or more
+ * yesterday is asked again, with the post-session buttons — a pain that settled overnight lets the
+ * plan load it, one that rose protects it. Once a day per zone, only to an athlete who takes the
+ * post-session questions. No emoji: it is about a pain.
+ */
+export async function notifyNextMorningCheck(athleteId: string) {
+  const locale = await wantedIn(athleteId, 'sessionDone');
+  if (!locale) {
+    return;
+  }
+  const checkIn = await nextMorningCheckFor(athleteId, locale);
+  if (!checkIn || checkIn.kind !== 'pain') {
+    return;
+  }
+  const { dayId } = await athleteClock(athleteId);
+  const key = `push:morning-check:${checkIn.noteId}:${dayId}`;
+  if (!(await firstTime(key, MORNING_CHECK_ALERT_TTL_SECONDS))) {
+    return;
+  }
+  const delivery = await sendWhenAwake(athleteId, {
+    aps: {
+      alert: { title: MORNING_CHECK_TITLE[locale](checkIn.noteTitle), body: checkIn.question },
+      sound: 'default',
+      'thread-id': 'session-done',
+      category: SESSION_CHECK_IN_CATEGORY.pain,
+    },
+    url: activityPath(checkIn.activityId),
+    checkIn,
+  });
+  console.info('[push] morning check', delivery);
+  await releaseWhenUndelivered(delivery, [key]);
 }
 
 /**

@@ -71,7 +71,7 @@ for one athlete. The literature review (references in the research note) found:
 
 - Closing is offered later than before for every zone (three readings, longer windows).
 - The tissue words are French and partial; an unplaced zone takes the joint windows.
-- Protection stays at 5/10, not the model's 6, because the app does not ask the next morning.
+- Protection stays at 5/10, not the model's 6, because the app does not ask the next morning (since amended by ADR-181, which asks it).
 - Every value is anchored on the literature but not validated for this use; a physiotherapist's
   review is owed. The load guardrail (closing only once the zone's load is back to ~80 % of before)
   is not built: the app does not yet know which load a zone takes.

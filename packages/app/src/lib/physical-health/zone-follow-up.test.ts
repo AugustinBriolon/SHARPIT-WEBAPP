@@ -6,6 +6,7 @@ import {
   resolutionSuggested,
   statusChangeLabel,
   isMaintainedZone,
+  overnightCheck,
   zoneStrategy,
   zoneStrategyWords,
   type FollowedZone,
@@ -257,5 +258,35 @@ describe('a posture or mobility zone that eased (ADR-178)', () => {
 
   it('never applies to a pain', () => {
     expect(isMaintainedZone(mobility({ category: 'PAIN', status: 'MONITORING' }), now)).toBe(false);
+  });
+});
+
+describe('the next-morning check (ADR-181)', () => {
+  const pair = (evening: number, morning: number, hours = 14) => [
+    { date: new Date(NOW.getTime() - hours * 3600 * 1000), severity: evening },
+    { date: NOW, severity: morning },
+  ];
+
+  it('reads a pain that settled overnight, or one that rose', () => {
+    expect(overnightCheck(pair(5, 3))).toBe('settled');
+    expect(overnightCheck(pair(4, 4))).toBe('settled');
+    expect(overnightCheck(pair(3, 5))).toBe('rose');
+    expect(overnightCheck(pair(3, 4))).toBeNull();
+    // Two readings a week apart are not an evening and its morning.
+    expect(overnightCheck(pair(5, 3, 7 * 24))).toBeNull();
+  });
+
+  it('loads progressively a zone at 3 to 5/10 that settled overnight', () => {
+    const settled = { ...PAIN, severity: 5, functionalImpact: 'MILD', checkins: pair(5, 5) };
+    expect(zoneStrategy(settled, NOW)).toBe('progressive');
+    // Without the morning answer, 5 still protects.
+    expect(zoneStrategy({ ...settled, checkins: [] }, NOW)).toBe('protect');
+  });
+
+  it('protects a zone whose pain rose overnight, and anything at 6 or more', () => {
+    expect(
+      zoneStrategy({ ...PAIN, severity: 4, functionalImpact: 'NONE', checkins: pair(2, 4) }, NOW),
+    ).toBe('protect');
+    expect(zoneStrategy({ ...PAIN, severity: 6, checkins: pair(7, 6) }, NOW)).toBe('protect');
   });
 });

@@ -104,6 +104,43 @@ export function resolvedRecently(zone: FollowedZone, now: Date): boolean {
   return now.getTime() - toTime(zone.resolvedAt) <= days * DAY_MS;
 }
 
+/** The pain-monitoring model's « acceptable » band: up to this, when it settles overnight. */
+export const OVERNIGHT_ACCEPTABLE_SEVERITY = 5;
+/** A rise this large from the evening to the next morning is a failed check. */
+export const OVERNIGHT_RISE = 2;
+const OVERNIGHT_MIN_MS = 8 * 3600 * 1000;
+const OVERNIGHT_MAX_MS = 36 * 3600 * 1000;
+
+export type OvernightCheck = 'settled' | 'rose';
+
+/**
+ * The next-morning check read from the last two readings (ADR-181): when the latest came 8 to 36
+ * hours after the one before — a reading after a session, then the morning question — it says
+ * whether the pain settled overnight (not above the evening's, and 5/10 at most) or rose (by 2 or
+ * more). Null when the last two readings are not such a pair.
+ */
+export function overnightCheck(
+  checkins: readonly ZoneCheckin[] | undefined,
+): OvernightCheck | null {
+  const rated = [...(checkins ?? [])]
+    .filter((checkin) => checkin.severity !== null && checkin.severity !== undefined)
+    .sort((a, b) => toTime(a.date) - toTime(b.date));
+  const [evening, morning] = rated.slice(-2);
+  if (!evening || !morning) {
+    return null;
+  }
+  const gap = toTime(morning.date) - toTime(evening.date);
+  if (gap < OVERNIGHT_MIN_MS || gap > OVERNIGHT_MAX_MS) {
+    return null;
+  }
+  const before = evening.severity ?? 0;
+  const after = morning.severity ?? 0;
+  if (after >= before + OVERNIGHT_RISE) {
+    return 'rose';
+  }
+  return after <= before && after <= OVERNIGHT_ACCEPTABLE_SEVERITY ? 'settled' : null;
+}
+
 function isLimiting(zone: FollowedZone): boolean {
   if (zone.functionalImpact && LIMITING_IMPACTS.has(zone.functionalImpact)) {
     return true;
@@ -112,13 +149,27 @@ function isLimiting(zone: FollowedZone): boolean {
   if (zoneTissue(zone) === 'bone' && (zone.severity ?? 0) > 0) {
     return true;
   }
-  return (zone.severity ?? 0) >= PROTECT_SEVERITY;
+  const severity = zone.severity ?? 0;
+  // Up to 5 is acceptable when it settled overnight (Thomeé 1997; Silbernagel 2007); without
+  // that morning answer the app cannot tell, and 5 protects (ADR-181).
+  if (severity === PROTECT_SEVERITY && overnightCheck(zone.checkins) === 'settled') {
+    return false;
+  }
+  return severity >= PROTECT_SEVERITY;
 }
 
-/** An open symptomatic zone: protected, unless the athlete says it has eased. */
+/**
+ * An open symptomatic zone: protected, unless the athlete says it has eased — or its pain, 3 to
+ * 5/10, settled overnight (the model's amber band, loaded progressively). A pain that rose
+ * overnight is protected whatever else is said.
+ */
 function symptomaticStrategy(zone: FollowedZone): ZoneStrategy {
-  if (isLimiting(zone)) {
+  const overnight = overnightCheck(zone.checkins);
+  if (isLimiting(zone) || overnight === 'rose') {
     return 'protect';
+  }
+  if (overnight === 'settled') {
+    return 'progressive';
   }
   if (EASED_STATUSES.has(zone.status.toUpperCase())) {
     return 'progressive';

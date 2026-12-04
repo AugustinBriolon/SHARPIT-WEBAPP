@@ -17,9 +17,18 @@ vi.mock('@sharpit/server/lib/observation/manual-observation-sync', () => ({
   syncManualActivityObservations,
 }));
 vi.mock('@sharpit/server/lib/athlete-state/orchestrator', () => ({ onWellnessSubmitted }));
+vi.mock('@sharpit/server/lib/push/quiet-hours', () => ({
+  // 07:00 in Paris on 5 December: the day started at 23:00 UTC.
+  athleteClock: vi.fn().mockResolvedValue({ dayId: '2026-12-05', minute: 7 * 60 }),
+}));
 
-const { PostSessionAnswerError, painSinceSession, postSessionStatus, recordPostSessionAnswer } =
-  await import('./post-session-check-in-service');
+const {
+  PostSessionAnswerError,
+  nextMorningCheckFor,
+  painSinceSession,
+  postSessionStatus,
+  recordPostSessionAnswer,
+} = await import('./post-session-check-in-service');
 
 const START = new Date('2026-11-30T16:00:00.000Z');
 const NOW = new Date('2026-11-30T18:00:00.000Z');
@@ -180,5 +189,38 @@ describe('recordPostSessionAnswer', () => {
         'fr',
       ),
     ).rejects.toEqual(new PostSessionAnswerError(404));
+  });
+});
+
+describe('nextMorningCheckFor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('files the morning question under yesterday’s last session', async () => {
+    db.activity.findFirst.mockResolvedValueOnce({ id: 'act-9' }).mockResolvedValueOnce({
+      id: 'act-9',
+      date: new Date('2026-12-04T17:00:00.000Z'),
+      feeling: null,
+      type: 'RUN',
+    });
+    db.plannedSession.findFirst.mockResolvedValue(null);
+    db.physicalNote.findMany.mockResolvedValue([
+      followedNote([{ createdAt: '2026-12-04T19:00:00.000Z', severity: 4 }]),
+    ]);
+
+    const checkIn = await nextMorningCheckFor('a1', 'fr', new Date('2026-12-05T06:00:00.000Z'));
+
+    expect(checkIn).toMatchObject({ kind: 'pain', activityId: 'act-9', noteId: 'n1' });
+    expect(db.activity.findFirst.mock.calls[0][0].where.date).toEqual({
+      gte: new Date('2026-12-04T00:00:00.000Z'),
+      lt: new Date('2026-12-05T00:00:00.000Z'),
+    });
+  });
+
+  it('asks nothing after a day without a session', async () => {
+    db.activity.findFirst.mockResolvedValueOnce(null);
+    expect(await nextMorningCheckFor('a1', 'fr', new Date('2026-12-05T06:00:00.000Z'))).toBeNull();
+    expect(db.physicalNote.findMany).not.toHaveBeenCalled();
   });
 });

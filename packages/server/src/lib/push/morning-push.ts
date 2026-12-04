@@ -14,6 +14,7 @@ import {
 } from '@sharpit/server/lib/notifications/notification-prefs';
 import { minuteOfClock } from '@sharpit/server/lib/athlete-time-zone';
 import { athleteClock, flushDeferredPushes } from '@sharpit/server/lib/push/quiet-hours';
+import { notifyNextMorningCheck } from '@sharpit/server/lib/push/athlete-notifications';
 import type { ApnsPayload } from '@sharpit/server/lib/push/apns';
 import type { OverallVerdict } from '@sharpit/app/lib/today/dashboard/today-mapping';
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
@@ -360,6 +361,10 @@ export async function sendMorningPushForAthlete(
   } else if (sent > 0 && !force) {
     // The morning is the next slot for what quiet hours held overnight.
     await flushDeferredPushes(athleteId);
+    // Then the zone that hurt yesterday, asked again now that the night has passed (ADR-181).
+    await notifyNextMorningCheck(athleteId).catch((error) =>
+      console.error('[morning-push] morning check', athleteId, error),
+    );
   } else if (sent > 0 && force) {
     // Test pushes still stamp the day so the real morning slot stays quiet after a manual send.
     try {

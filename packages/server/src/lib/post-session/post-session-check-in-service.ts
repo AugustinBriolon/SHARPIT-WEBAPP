@@ -1,6 +1,7 @@
 import type { SessionIntensity } from '@prisma/client';
 import { addTrainingDays, computeTrainingDayId } from '@sharpit/core/training/training-day';
 import {
+  chooseNextMorningCheck,
   choosePostSessionCheckIn,
   feelingAnswerValue,
   painAnswerSeverity,
@@ -12,6 +13,7 @@ import { prisma } from '@sharpit/db/client';
 import { syncManualActivityObservations } from '@sharpit/server/lib/observation/manual-observation-sync';
 import { onWellnessSubmitted } from '@sharpit/server/lib/athlete-state/orchestrator';
 import { recordPhysicalCheckin } from '@sharpit/server/lib/physical-health/record-checkin';
+import { athleteClock } from '@sharpit/server/lib/push/quiet-hours';
 import { sessionName } from '@sharpit/server/lib/push/session-alerts';
 import { updateActivity } from '@sharpit/server/lib/queries';
 import type { AthleteLocale } from '@sharpit/shared/locale';
@@ -147,6 +149,39 @@ export async function postSessionCheckInFor(
     },
     notes: await loadFollowedNotes(athleteId),
     now,
+    locale,
+  });
+}
+
+/**
+ * The next-morning check (ADR-181): the zone read at 3/10 or more yesterday, a day the athlete
+ * trained, asked again this morning; filed under yesterday's last session, so the answer goes
+ * through the same route as the post-session one. Null when none is owed.
+ */
+export async function nextMorningCheckFor(
+  athleteId: string,
+  locale: AthleteLocale,
+  now: Date = new Date(),
+): Promise<PostSessionCheckIn | null> {
+  const { dayId, minute } = await athleteClock(athleteId, now);
+  const yesterday = addTrainingDays(dayId, -1);
+  const last = await prisma.activity.findFirst({
+    where: {
+      athleteId,
+      mergedIntoId: null,
+      date: { gte: new Date(`${yesterday}T00:00:00.000Z`), lt: new Date(`${dayId}T00:00:00.000Z`) },
+    },
+    orderBy: { date: 'desc' },
+    select: { id: true },
+  });
+  const session = last ? await loadSession(athleteId, last.id, locale) : null;
+  if (!session) {
+    return null;
+  }
+  return chooseNextMorningCheck({
+    session: { activityId: session.activity.id, name: session.name },
+    notes: await loadFollowedNotes(athleteId),
+    todayStartsAt: new Date(now.getTime() - minute * 60_000),
     locale,
   });
 }
