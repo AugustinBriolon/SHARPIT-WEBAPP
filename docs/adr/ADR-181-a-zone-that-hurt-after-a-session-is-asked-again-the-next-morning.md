@@ -33,6 +33,13 @@ app never asked the next morning.
    status or impact. Without a morning answer, 5 still protects, as before. 6 and more, a limiting
    impact and any pain in a bone stress injury still protect.
 
+4. **The tap opens a sheet** (2026-12-04, after the mock-up): the push carries `morningCheck` (the
+   zone, yesterday's session, last evening's reading) and the URL `/zones/morning-check`. The app opens
+   a sheet over the current tab: the zone and the moment, last evening's reading, the 0–10 scale; then
+   « Redescendue » or « Remontée » with what it changes, and « Alléger la suite » when the answer calls
+   for adapting. The answer is sent as `severity` (0–10) to `/api/v1/post-session-check-in`, which now
+   answers `overnight` (`settled`, `rose` or null) beside `adaptFocus`.
+
 ## Options considered
 
 ### Option A — Ride on the morning push and the post-session route (chosen)

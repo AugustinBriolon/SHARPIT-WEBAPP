@@ -14,12 +14,18 @@ import {
  * focus « Ajuster le planning » opens with when the answers call for adapting now.
  */
 
-const answerSchema = z.object({
-  activityId: z.string().min(1),
-  kind: z.enum(['pain', 'feeling']),
-  noteId: z.string().min(1).optional(),
-  answer: z.string().min(1),
-});
+const answerSchema = z
+  .object({
+    activityId: z.string().min(1),
+    kind: z.enum(['pain', 'feeling']),
+    noteId: z.string().min(1).optional(),
+    answer: z.string().min(1).optional(),
+    /** The morning sheet's reading, 0–10, for a pain (ADR-181). */
+    severity: z.number().int().min(0).max(10).optional(),
+  })
+  .refine(
+    (body) => body.answer !== undefined || (body.kind === 'pain' && body.severity !== undefined),
+  );
 
 function log(error: unknown) {
   console.error('[api/v1/post-session-check-in]', { ok: false, hasError: Boolean(error) });

@@ -211,7 +211,11 @@ describe('nextMorningCheckFor', () => {
 
     const checkIn = await nextMorningCheckFor('a1', 'fr', new Date('2026-12-05T06:00:00.000Z'));
 
-    expect(checkIn).toMatchObject({ kind: 'pain', activityId: 'act-9', noteId: 'n1' });
+    expect(checkIn).toMatchObject({
+      checkIn: { kind: 'pain', activityId: 'act-9', noteId: 'n1' },
+      zoneTitle: 'Genou droit',
+      eveningSeverity: 4,
+    });
     expect(db.activity.findFirst.mock.calls[0][0].where.date).toEqual({
       gte: new Date('2026-12-04T00:00:00.000Z'),
       lt: new Date('2026-12-05T00:00:00.000Z'),
@@ -222,5 +226,39 @@ describe('nextMorningCheckFor', () => {
     db.activity.findFirst.mockResolvedValueOnce(null);
     expect(await nextMorningCheckFor('a1', 'fr', new Date('2026-12-05T06:00:00.000Z'))).toBeNull();
     expect(db.physicalNote.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordPostSessionAnswer from the morning sheet', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('takes a 0–10 reading and says whether the pain settled overnight', async () => {
+    recordPhysicalCheckin.mockResolvedValue({
+      checkins: [
+        { date: new Date('2026-11-30T07:00:00.000Z'), severity: 3 },
+        { date: new Date('2026-11-29T18:00:00.000Z'), severity: 4 },
+      ],
+    });
+    db.activity.findFirst.mockResolvedValue({
+      id: 'act-1',
+      date: START,
+      feeling: 'Bien',
+      type: 'RUN',
+    });
+    db.plannedSession.findFirst.mockResolvedValue(null);
+    db.plannedSession.findMany.mockResolvedValue([]);
+    db.physicalNote.findMany.mockResolvedValue([]);
+
+    const status = await recordPostSessionAnswer(
+      'a1',
+      { activityId: 'act-1', kind: 'pain', noteId: 'n1', severity: 3 },
+      'fr',
+      NOW,
+    );
+
+    expect(recordPhysicalCheckin).toHaveBeenCalledWith('a1', 'n1', { severity: 3, date: NOW });
+    expect(status.overnight).toBe('settled');
   });
 });

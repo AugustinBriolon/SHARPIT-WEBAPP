@@ -198,11 +198,16 @@ describe('chooseNextMorningCheck (ADR-181)', () => {
   it('asks this morning about a zone read at 3/10 or more yesterday, filed under the session', () => {
     const knee = zone('n1', 'Genou droit', [reading('2026-12-04T18:00:00.000Z', 4)]);
     expect(ask([knee])).toEqual({
-      kind: 'pain',
-      activityId: 'act-1',
-      noteId: 'n1',
-      noteTitle: 'Genou droit',
-      question: 'Après ta course seuil d’hier, où en est la gêne ?',
+      checkIn: {
+        kind: 'pain',
+        activityId: 'act-1',
+        noteId: 'n1',
+        noteTitle: 'Genou droit',
+        question: 'Après ta course seuil d’hier, où en est la gêne ?',
+      },
+      zoneTitle: 'Genou droit',
+      sessionName: 'ta course seuil',
+      eveningSeverity: 4,
     });
   });
 
@@ -222,6 +227,6 @@ describe('chooseNextMorningCheck (ADR-181)', () => {
   it('asks about the worst zone first', () => {
     const knee = zone('n1', 'Genou', [reading('2026-12-04T18:00:00.000Z', 3)]);
     const calf = zone('n2', 'Mollet', [reading('2026-12-04T18:05:00.000Z', 5)]);
-    expect(ask([knee, calf])).toMatchObject({ noteId: 'n2' });
+    expect(ask([knee, calf])?.checkIn).toMatchObject({ noteId: 'n2' });
   });
 });

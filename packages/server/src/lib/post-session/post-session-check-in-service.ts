@@ -6,6 +6,7 @@ import {
   feelingAnswerValue,
   painAnswerSeverity,
   postSessionAdaptFocus,
+  type MorningCheck,
   type PostSessionAnswers,
   type PostSessionCheckIn,
 } from '@sharpit/app/lib/post-session/post-session-check-in';
@@ -13,6 +14,10 @@ import { prisma } from '@sharpit/db/client';
 import { syncManualActivityObservations } from '@sharpit/server/lib/observation/manual-observation-sync';
 import { onWellnessSubmitted } from '@sharpit/server/lib/athlete-state/orchestrator';
 import { recordPhysicalCheckin } from '@sharpit/server/lib/physical-health/record-checkin';
+import {
+  overnightCheck,
+  type OvernightCheck,
+} from '@sharpit/app/lib/physical-health/zone-follow-up';
 import { athleteClock } from '@sharpit/server/lib/push/quiet-hours';
 import { sessionName } from '@sharpit/server/lib/push/session-alerts';
 import { updateActivity } from '@sharpit/server/lib/queries';
@@ -39,8 +44,13 @@ export type PostSessionAnswer = {
   activityId: string;
   kind: 'pain' | 'feeling';
   noteId?: string;
-  answer: string;
+  /** A button's id; a pain may give its reading instead (the morning sheet's 0–10 scale). */
+  answer?: string;
+  severity?: number;
 };
+
+/** After a pain answer: whether it settled since last evening or rose (ADR-181). */
+export type PostSessionAnswerStatus = PostSessionStatus & { overnight: OvernightCheck | null };
 
 type SessionContext = {
   activity: { id: string; date: Date; feeling: string | null };
@@ -162,7 +172,7 @@ export async function nextMorningCheckFor(
   athleteId: string,
   locale: AthleteLocale,
   now: Date = new Date(),
-): Promise<PostSessionCheckIn | null> {
+): Promise<MorningCheck | null> {
   const { dayId, minute } = await athleteClock(athleteId, now);
   const yesterday = addTrainingDays(dayId, -1);
   const last = await prisma.activity.findFirst({
@@ -240,17 +250,20 @@ export async function recordPostSessionAnswer(
   input: PostSessionAnswer,
   locale: AthleteLocale,
   now: Date = new Date(),
-): Promise<PostSessionStatus> {
+): Promise<PostSessionAnswerStatus> {
+  let overnight: OvernightCheck | null = null;
   if (input.kind === 'pain') {
-    const severity = painAnswerSeverity(input.answer);
+    const severity = input.severity ?? painAnswerSeverity(input.answer ?? '');
     if (severity === null || !input.noteId) {
       throw new PostSessionAnswerError(400);
     }
-    if (!(await recordPhysicalCheckin(athleteId, input.noteId, { severity, date: now }))) {
+    const note = await recordPhysicalCheckin(athleteId, input.noteId, { severity, date: now });
+    if (!note) {
       throw new PostSessionAnswerError(404);
     }
+    overnight = overnightCheck(note.checkins);
   } else {
-    const feeling = feelingAnswerValue(input.answer);
+    const feeling = feelingAnswerValue(input.answer ?? '');
     if (feeling === null) {
       throw new PostSessionAnswerError(400);
     }
@@ -265,5 +278,5 @@ export async function recordPostSessionAnswer(
   if (!status) {
     throw new PostSessionAnswerError(404);
   }
-  return status;
+  return { ...status, overnight };
 }

@@ -41,6 +41,8 @@ export const CATCH_UP_PATH = '/plan/catch-up';
 /** Opens Seuils & repères, where the proposal is accepted or left. */
 export const THRESHOLDS_PATH = '/settings/thresholds';
 export const activityPath = (activityId: string) => `/activity/${activityId}`;
+/** Opens the morning sheet over the app (ADR-181). */
+export const MORNING_CHECK_PATH = '/zones/morning-check';
 
 /** A source to reconnect is said at most this often: a warning repeated daily is noise. */
 const RECONNECT_ALERT_TTL_SECONDS = 3 * 24 * 3600;
@@ -259,8 +261,9 @@ export async function notifyNextMorningCheck(athleteId: string) {
   if (!locale) {
     return;
   }
-  const checkIn = await nextMorningCheckFor(athleteId, locale);
-  if (!checkIn || checkIn.kind !== 'pain') {
+  const morning = await nextMorningCheckFor(athleteId, locale);
+  const checkIn = morning?.checkIn;
+  if (!morning || !checkIn || checkIn.kind !== 'pain') {
     return;
   }
   const { dayId } = await athleteClock(athleteId);
@@ -275,8 +278,16 @@ export async function notifyNextMorningCheck(athleteId: string) {
       'thread-id': 'session-done',
       category: SESSION_CHECK_IN_CATEGORY.pain,
     },
-    url: activityPath(checkIn.activityId),
+    // A tap opens the morning sheet with what it needs; the buttons answer as after a session.
+    url: MORNING_CHECK_PATH,
     checkIn,
+    morningCheck: {
+      noteId: checkIn.noteId,
+      activityId: checkIn.activityId,
+      zoneTitle: morning.zoneTitle,
+      sessionName: morning.sessionName,
+      eveningSeverity: morning.eveningSeverity,
+    },
   });
   console.info('[push] morning check', delivery);
   await releaseWhenUndelivered(delivery, [key]);

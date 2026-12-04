@@ -129,6 +129,16 @@ export type MorningCheckNote = {
   checkins: readonly { createdAt: Date | string; severity: number | null }[];
 };
 
+/** The morning question with what its sheet shows: the zone, yesterday's session, last evening's reading. */
+export type MorningCheck = {
+  checkIn: PostSessionCheckIn;
+  zoneTitle: string;
+  /** « ta course seuil », as the pushes name it. */
+  sessionName: string;
+  /** Yesterday's last reading: the evening the morning is read against. */
+  eveningSeverity: number;
+};
+
 const MORNING_QUESTIONS: Record<AthleteLocale, (zone: string, session: string) => string> = {
   // The zone and « ce matin » are the push's title: the body only asks (ADR-181).
   fr: (_zone, session) => `Après ${session} d’hier, où en est la gêne ?`,
@@ -152,7 +162,7 @@ export function chooseNextMorningCheck(input: {
   /** Where today starts on the athlete's clock: a reading from then on is this morning's. */
   todayStartsAt: Date;
   locale: AthleteLocale;
-}): PostSessionCheckIn | null {
+}): MorningCheck | null {
   const todayMs = input.todayStartsAt.getTime();
   // Yesterday's readings, not « since the session started »: an activity's date is its wall
   // clock written as UTC, a reading's is real time, and the two drift by the time zone.
@@ -174,11 +184,16 @@ export function chooseNextMorningCheck(input: {
     return null;
   }
   return {
-    kind: 'pain',
-    activityId: input.session.activityId,
-    noteId: worst.note.id,
-    noteTitle: worst.note.title,
-    question: MORNING_QUESTIONS[input.locale](worst.note.title, input.session.name),
+    checkIn: {
+      kind: 'pain',
+      activityId: input.session.activityId,
+      noteId: worst.note.id,
+      noteTitle: worst.note.title,
+      question: MORNING_QUESTIONS[input.locale](worst.note.title, input.session.name),
+    },
+    zoneTitle: worst.note.title,
+    sessionName: input.session.name,
+    eveningSeverity: worst.severity,
   };
 }
 
