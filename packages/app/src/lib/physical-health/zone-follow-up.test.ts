@@ -5,7 +5,9 @@ import {
   recurrenceCount,
   resolutionSuggested,
   statusChangeLabel,
+  isMaintainedZone,
   zoneStrategy,
+  zoneStrategyWords,
   type FollowedZone,
 } from './zone-follow-up';
 
@@ -153,5 +155,47 @@ describe('zoneSeverityTrend', () => {
   it('skips status changes and needs two readings', () => {
     expect(zoneSeverityTrend(readings(3, null, 5))).toBe('improving');
     expect(zoneSeverityTrend(readings(3))).toBeNull();
+  });
+});
+
+describe('a posture or mobility zone that eased (ADR-178)', () => {
+  const now = new Date('2026-12-04T08:00:00.000Z');
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  const mobility = (over: Partial<FollowedZone> = {}): FollowedZone => ({
+    category: 'MOBILITY',
+    status: 'ACTIVE',
+    severity: 4,
+    affectsTraining: true,
+    resolvedAt: null,
+    checkins: [],
+    ...over,
+  });
+
+  it('stays a target while it is still felt', () => {
+    const zone = mobility({ checkins: [{ date: daysAgo(30), severity: 4 }] });
+    expect(isMaintainedZone(zone, now)).toBe(false);
+    expect(zoneStrategyWords(zone, now).label).toBe('À corriger');
+  });
+
+  it('moves to upkeep after four quiet weeks, and back at the first reading above', () => {
+    const quiet = [
+      { date: daysAgo(29), severity: 2 },
+      { date: daysAgo(1), severity: 1 },
+    ];
+    const eased = mobility({ severity: 1, checkins: quiet });
+    expect(isMaintainedZone(eased, now)).toBe(true);
+    expect(zoneStrategy(eased, now)).toBe('correct');
+    expect(zoneStrategyWords(eased, now).label).toBe('En entretien');
+
+    const stiffAgain = mobility({ checkins: [...quiet, { date: daysAgo(0), severity: 5 }] });
+    expect(isMaintainedZone(stiffAgain, now)).toBe(false);
+  });
+
+  it('is kept up as soon as the athlete puts it under watch', () => {
+    expect(isMaintainedZone(mobility({ status: 'MONITORING' }), now)).toBe(true);
+  });
+
+  it('never applies to a pain', () => {
+    expect(isMaintainedZone(mobility({ category: 'PAIN', status: 'MONITORING' }), now)).toBe(false);
   });
 });

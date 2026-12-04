@@ -29,9 +29,8 @@ import {
   recurrenceCount,
   resolutionSuggested,
   statusChangeLabel,
-  ZONE_STRATEGY_DETAILS,
-  ZONE_STRATEGY_LABELS,
   zoneStrategy,
+  zoneStrategyWords,
   type ZoneStrategy,
 } from '@sharpit/app/lib/physical-health/zone-follow-up';
 
@@ -176,6 +175,7 @@ export function projectSensitiveZone(
   now: Date,
 ): V1SensitiveZone {
   const strategy = zoneStrategy(note, now);
+  const words = zoneStrategyWords(note, now);
   return {
     id: note.id,
     title: note.title,
@@ -197,8 +197,8 @@ export function projectSensitiveZone(
     startDate: note.startDate.toISOString(),
     resolvedAt: note.resolvedAt?.toISOString() ?? null,
     strategy,
-    strategyLabel: ZONE_STRATEGY_LABELS[strategy],
-    strategyDetail: ZONE_STRATEGY_DETAILS[strategy],
+    strategyLabel: words.label,
+    strategyDetail: words.detail,
     resolutionSuggested: resolutionSuggested(note, now),
     recurrenceCount: recurrenceCount(note.checkins),
     followUpQuestion: followUpQuestion(note, now),

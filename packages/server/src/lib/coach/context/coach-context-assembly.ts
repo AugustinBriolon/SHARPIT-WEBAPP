@@ -36,10 +36,9 @@ import {
 } from '@sharpit/app/lib/physical-health/physical';
 import {
   FUNCTIONAL_IMPACT_LABELS,
-  ZONE_STRATEGY_LABELS,
   ZONE_TREND_LABELS,
   zoneSeverityTrend,
-  zoneStrategy,
+  zoneStrategyWords,
 } from '@sharpit/app/lib/physical-health/zone-follow-up';
 import {
   formatZoneTrainingRules,
@@ -370,7 +369,7 @@ function declaredPhysicalEntry(note: PhysicalNotes[number], now: Date, dailyStre
       ? (FUNCTIONAL_IMPACT_LABELS[note.functionalImpact] ?? null)
       : null,
     confidence: null as number | null,
-    strategy: ZONE_STRATEGY_LABELS[zoneStrategy(note, now)] as string | null,
+    strategy: zoneStrategyWords(note, now).label as string | null,
     flareLoad: flareLoadNote(note.checkins, dailyStress),
     source: 'declared' as const,
   };

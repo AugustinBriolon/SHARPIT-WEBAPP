@@ -13,6 +13,7 @@ import {
   type SensitiveZone,
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import {
+  isMaintainedZone,
   zoneStrategy,
   type FollowedZone,
   type ZoneStrategy,
@@ -91,8 +92,13 @@ export function formatZoneTrainingRules(zones: readonly TrainingZone[], now: Dat
     ),
     ...section(
       'Zones à corriger (posture, mobilité)',
-      grouped.correct.map(correctiveLine),
+      grouped.correct.filter((zone) => !isMaintainedZone(zone, now)).map(correctiveLine),
       'Ces zones sont une CIBLE, pas un interdit : chaque séance STRENGTH ou MOBILITY inclut au moins un exercice correctif pour l’une d’elles (renforcement des muscles qui la tiennent, mobilité de la zone), nommé dans la description de la séance.',
+    ),
+    ...section(
+      'Zones en entretien (posture, mobilité)',
+      grouped.correct.filter((zone) => isMaintainedZone(zone, now)).map(correctiveLine),
+      'Ces zones vont mieux : un rappel suffit. UNE séance STRENGTH ou MOBILITY de la semaine garde un exercice pour elles, pas chacune.',
     ),
     ...section(
       'Zones résolues récemment (vigilance rechute)',

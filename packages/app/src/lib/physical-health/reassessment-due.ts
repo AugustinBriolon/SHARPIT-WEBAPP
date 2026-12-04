@@ -19,6 +19,8 @@ export type ReassessmentNote = {
   status: string;
   severity: number | null;
   resolvedAt: Date | string | null;
+  /** When it was declared: the start of the silence for a zone never followed up. */
+  startDate?: Date | string | null;
   checkins: readonly { createdAt: Date | string }[];
 };
 
@@ -29,11 +31,44 @@ export type ReassessmentDue = {
   /** Null when the condition has never been followed up since it was declared. */
   daysSinceLastObservation: number | null;
   suggestedSeverity: number | null;
+  /** A posture or mobility zone: asked how free it moves, not how much it hurts. */
+  corrective?: boolean;
 };
 
 /** Only what actually constrains training is worth interrupting the athlete for. */
 const FOLLOWED_CATEGORIES = new Set(['PAIN', 'INJURY']);
 const FOLLOWED_STATUSES = new Set(['ACTIVE', 'MONITORING']);
+/** Posture and mobility change slowly: asked about once a month, never after a session (ADR-178). */
+const CORRECTIVE_CATEGORIES = new Set(['POSTURE', 'MOBILITY']);
+export const CORRECTIVE_SILENCE_DAYS = { working: 30, maintained: 60 } as const;
+
+export function isCorrectiveCondition(note: Pick<ReassessmentNote, 'category'>): boolean {
+  return CORRECTIVE_CATEGORIES.has(note.category);
+}
+
+function correctiveDue(note: ReassessmentNote, now: Date): ReassessmentDue | null {
+  if (note.resolvedAt !== null || !FOLLOWED_STATUSES.has(note.status)) {
+    return null;
+  }
+  const last = lastObservationTime(note) ?? (note.startDate ? toTime(note.startDate) : null);
+  if (last === null) {
+    return null;
+  }
+  const quiet =
+    note.status === 'MONITORING' || (note.severity !== null && note.severity <= QUIET_SEVERITY);
+  const days = daysBetween(last, now.getTime());
+  const threshold = quiet ? CORRECTIVE_SILENCE_DAYS.maintained : CORRECTIVE_SILENCE_DAYS.working;
+  return days >= threshold
+    ? {
+        noteId: note.id,
+        noteTitle: note.title,
+        trigger: 'silence',
+        daysSinceLastObservation: days,
+        suggestedSeverity: note.severity,
+        corrective: true,
+      }
+    : null;
+}
 
 /**
  * How long silence is acceptable. A painful condition earns a question sooner:
@@ -113,6 +148,9 @@ export function reassessmentDue(input: {
   now: Date;
 }): ReassessmentDue | null {
   const { note, now } = input;
+  if (isCorrectiveCondition(note)) {
+    return correctiveDue(note, now);
+  }
   if (!isFollowedCondition(note)) {
     return null;
   }
@@ -158,6 +196,9 @@ export function dueReassessments(input: {
 
 /** The question the athlete reads — says why it is being asked now. */
 export function reassessmentQuestion(due: ReassessmentDue): string {
+  if (due.corrective) {
+    return `Où en est « ${due.noteTitle} » ? Plus libre, pareil ou plus raide qu’il y a un mois ?`;
+  }
   if (due.trigger === 'after_session') {
     return `Comment va « ${due.noteTitle} » après cette séance ?`;
   }

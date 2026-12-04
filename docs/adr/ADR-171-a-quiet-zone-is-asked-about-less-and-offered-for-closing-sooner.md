@@ -88,7 +88,7 @@ After each session, then weekly, then every two weeks, as the run lengthens.
 ### Neutral
 
 - Posture and mobility zones are still never asked about and keep the `correct` strategy whatever
-  is answered; their lifecycle is left open.
+  is answered; their lifecycle is left open (settled since by ADR-178).
 - An improving trend still triggers nothing on its own (only a worsening one does, ADR-100).
 - No schema change. No existing zone is modified or closed by the deployment.
 

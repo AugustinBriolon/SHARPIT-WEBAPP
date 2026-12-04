@@ -122,6 +122,48 @@ export const ZONE_STRATEGY_DETAILS: Record<ZoneStrategy, string> = {
   none: 'Elle n’entre pas dans la génération des séances.',
 };
 
+/** A posture or mobility zone felt at most this, for this long, is kept up rather than corrected. */
+export const MAINTENANCE_SEVERITY = 2;
+export const MAINTENANCE_QUIET_DAYS = 28;
+
+export function isCorrectiveZone(zone: Pick<FollowedZone, 'category'>): boolean {
+  return CORRECTIVE_CATEGORIES.has(zone.category.toUpperCase());
+}
+
+/**
+ * A posture or mobility zone that has eased (ADR-178): the athlete put it under watch, or its
+ * readings stayed at 2/10 or under for four weeks. It is never « healed » on its own — it moves
+ * from a target of every session to a weekly reminder, and back at the first reading above.
+ */
+export function isMaintainedZone(zone: FollowedZone, now: Date): boolean {
+  if (!isCorrectiveZone(zone) || isResolved(zone)) {
+    return false;
+  }
+  if (zone.status.toUpperCase() === 'MONITORING') {
+    return true;
+  }
+  return runCovers(
+    quietRun(zone.checkins ?? [], MAINTENANCE_SEVERITY),
+    MAINTENANCE_QUIET_DAYS,
+    now,
+  );
+}
+
+/** The strategy's words for one zone: a maintained zone keeps `correct` and says « entretien ». */
+export function zoneStrategyWords(
+  zone: FollowedZone,
+  now: Date,
+): { label: string; detail: string } {
+  const strategy = zoneStrategy(zone, now);
+  if (strategy === 'correct' && isMaintainedZone(zone, now)) {
+    return {
+      label: 'En entretien',
+      detail: 'Elle va mieux : un rappel de mobilité par semaine l’entretient.',
+    };
+  }
+  return { label: ZONE_STRATEGY_LABELS[strategy], detail: ZONE_STRATEGY_DETAILS[strategy] };
+}
+
 function newestFirst(checkins: readonly ZoneCheckin[]): ZoneCheckin[] {
   return [...checkins].sort((a, b) => toTime(b.date) - toTime(a.date));
 }

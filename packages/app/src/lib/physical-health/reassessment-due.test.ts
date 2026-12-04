@@ -170,3 +170,44 @@ describe('reassessmentQuestion', () => {
     ).toBe('Pas de nouvelles de « Genou droit » depuis 6 jours. Où en est-ce ?');
   });
 });
+
+describe('posture and mobility zones (ADR-178)', () => {
+  const now = new Date('2026-12-04T08:00:00.000Z');
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  const posture = (over: Partial<ReassessmentNote> = {}): ReassessmentNote => ({
+    id: 'p1',
+    title: 'Épaules enroulées',
+    category: 'POSTURE',
+    status: 'ACTIVE',
+    severity: 4,
+    resolvedAt: null,
+    startDate: daysAgo(31),
+    checkins: [],
+    ...over,
+  });
+
+  it('asks about a zone never followed up a month after it was declared', () => {
+    const due = reassessmentDue({ note: posture(), lastRealisedSessionAt: daysAgo(0), now });
+    expect(due?.trigger).toBe('silence');
+    expect(due && reassessmentQuestion(due)).toContain('Plus libre, pareil ou plus raide');
+  });
+
+  it('never asks after a session, and waits for the month', () => {
+    const note = posture({ startDate: daysAgo(90), checkins: [{ createdAt: daysAgo(10) }] });
+    expect(reassessmentDue({ note, lastRealisedSessionAt: daysAgo(0), now })).toBeNull();
+  });
+
+  it('asks a quiet or watched zone every two months only', () => {
+    const quiet = posture({ severity: 1, checkins: [{ createdAt: daysAgo(45) }] });
+    expect(reassessmentDue({ note: quiet, lastRealisedSessionAt: null, now })).toBeNull();
+    const later = posture({ status: 'MONITORING', checkins: [{ createdAt: daysAgo(61) }] });
+    expect(reassessmentDue({ note: later, lastRealisedSessionAt: null, now })?.trigger).toBe(
+      'silence',
+    );
+  });
+
+  it('asks nothing once the zone is resolved', () => {
+    const note = posture({ status: 'RESOLVED', resolvedAt: daysAgo(2) });
+    expect(reassessmentDue({ note, lastRealisedSessionAt: null, now })).toBeNull();
+  });
+});
