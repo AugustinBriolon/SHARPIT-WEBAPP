@@ -264,7 +264,7 @@ describe('previewThresholdApply', () => {
     ]);
   });
 
-  it('suggests a material FTP drop after a cut', () => {
+  it('suggests a material FTP drop after a cut shown by a near-maximal effort', () => {
     const records: RecordsPayload = {
       ...emptyRecords,
       powerCurve: [
@@ -283,7 +283,7 @@ describe('previewThresholdApply', () => {
     const preview = previewThresholdApply(
       records,
       { ftpW: 210, runThresholdPaceSecPerKm: null, swimCssSecPer100m: null },
-      { now: NOW },
+      { now: NOW, ftpVerified: true },
     );
 
     const ftpChange = preview.changes.find((c) => c.field === 'ftpW');
@@ -386,9 +386,40 @@ describe('a downward revision moves by a bounded step', () => {
     const preview = previewThresholdApply(
       records,
       { ftpW: 207, runThresholdPaceSecPerKm: null, swimCssSecPer100m: null },
-      { now: NOW },
+      { now: NOW, ftpVerified: true },
     );
     expect(preview.estimates.ftpW).toBe(196);
+  });
+
+  it('never lowers an FTP on a comfortable ride: a floor under the value says nothing', () => {
+    const records = {
+      powerCurve: [],
+      runBests: [],
+      runEfforts: [],
+      bikeEfforts: [{ seconds: 3600, watts: 175, date: daysAgoIso(20) }],
+    } as unknown as RecordsPayload;
+    const preview = previewThresholdApply(
+      records,
+      { ftpW: 207, runThresholdPaceSecPerKm: null, swimCssSecPer100m: null },
+      { now: NOW },
+    );
+    expect(preview.estimates.ftpW).toBe(207);
+    expect(preview.changes.find((c) => c.field === 'ftpW')).toBeUndefined();
+  });
+
+  it('still raises an FTP on a comfortable ride: a floor above the value is news', () => {
+    const records = {
+      powerCurve: [],
+      runBests: [],
+      runEfforts: [],
+      bikeEfforts: [{ seconds: 3600, watts: 220, date: daysAgoIso(20) }],
+    } as unknown as RecordsPayload;
+    const preview = previewThresholdApply(
+      records,
+      { ftpW: 170, runThresholdPaceSecPerKm: null, swimCssSecPer100m: null },
+      { now: NOW },
+    );
+    expect(preview.estimates.ftpW).toBe(213);
   });
 
   it('slows a threshold pace by 3 % at most', () => {

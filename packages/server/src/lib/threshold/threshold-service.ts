@@ -5,6 +5,7 @@ import {
   getAthleteProfile,
   upsertAthleteProfile,
 } from '@sharpit/server/lib/queries';
+import { assessRecordsFtpConfidence } from '@sharpit/server/lib/threshold/ftp-confidence';
 import { getStoredRecords } from '@sharpit/server/lib/training/records/records';
 import { SWIM_CSS_MIN_DISTANCE_M, type SwimCssSample } from '@sharpit/app/lib/threshold/swim-css';
 import {
@@ -54,12 +55,14 @@ async function loadPreviewInputs(athleteId: string) {
     getAthleteProfile(athleteId),
     loadSwimCssSamples(athleteId),
   ]);
-  return { records, profile, swimSamples };
+  // An FTP comes down only on a near-maximal effort (ADR-175).
+  const confidence = await assessRecordsFtpConfidence(records, profile?.maxHr ?? null, new Date());
+  return { records, profile, swimSamples, ftpVerified: confidence.level === 'verified' };
 }
 
 export async function getThresholdApplyPreview(athleteId: string) {
-  const { records, profile, swimSamples } = await loadPreviewInputs(athleteId);
-  return previewThresholdApply(records, profile, { swimSamples });
+  const { records, profile, ...options } = await loadPreviewInputs(athleteId);
+  return previewThresholdApply(records, profile, options);
 }
 
 /**
@@ -104,8 +107,8 @@ export async function applyEstimatedThresholds(
   athleteId: string,
   options?: { fields?: ThresholdField[] },
 ) {
-  const { records, profile, swimSamples } = await loadPreviewInputs(athleteId);
-  const preview = previewThresholdApply(records, profile, { swimSamples });
+  const { records, profile, ...previewOptions } = await loadPreviewInputs(athleteId);
+  const preview = previewThresholdApply(records, profile, previewOptions);
   const { estimates } = preview;
 
   if (!hasAnyThresholdEstimate(estimates)) {

@@ -9,6 +9,7 @@ import {
 } from '@sharpit/app/lib/threshold/threshold-confidence';
 import { filterRecordsForThresholdWindow } from '@sharpit/app/lib/threshold/threshold-estimates';
 import { estimateFtp } from '@sharpit/app/lib/training/periodization/performance-predictor';
+import type { RecordsPayload } from '@sharpit/app/lib/training/records/record-types';
 import { getAthleteProfile } from '@sharpit/server/lib/queries';
 import { getStoredRecords, resample1Hz } from '@sharpit/server/lib/training/records/records';
 
@@ -30,11 +31,12 @@ async function loadEffortHeartRate(activityId: string, seconds: number): Promise
   return meanOverBestWindow(watts, resample1Hz(raw.time, raw.heartrate), window);
 }
 
-export async function getFtpConfidence(athleteId: string, now: Date): Promise<FtpConfidence> {
-  const [records, profile] = await Promise.all([
-    getStoredRecords(athleteId),
-    getAthleteProfile(athleteId),
-  ]);
+/** Reads the effort behind the FTP estimate of `records` and says whether it was near maximal. */
+export async function assessRecordsFtpConfidence(
+  records: RecordsPayload,
+  maxHr: number | null,
+  now: Date,
+): Promise<FtpConfidence> {
   const { powerCurve, bikeEfforts } = filterRecordsForThresholdWindow(records, undefined, now);
   const effort = estimateFtp(powerCurve, bikeEfforts)?.effort;
   if (!effort?.date) {
@@ -46,7 +48,15 @@ export async function getFtpConfidence(athleteId: string, now: Date): Promise<Ft
     date: effort.date,
     avgHr: effort.activityId ? await loadEffortHeartRate(effort.activityId, effort.seconds) : null,
   };
-  return assessFtpConfidence(evidence, profile?.maxHr ?? null);
+  return assessFtpConfidence(evidence, maxHr);
+}
+
+export async function getFtpConfidence(athleteId: string, now: Date): Promise<FtpConfidence> {
+  const [records, profile] = await Promise.all([
+    getStoredRecords(athleteId),
+    getAthleteProfile(athleteId),
+  ]);
+  return assessRecordsFtpConfidence(records, profile?.maxHr ?? null, now);
 }
 
 function describeEffort(evidence: FtpEvidence): string {

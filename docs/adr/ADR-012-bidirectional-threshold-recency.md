@@ -7,6 +7,9 @@
 
 ---
 
+> **Amended by ADR-175 (2026-12-04):** an FTP is revised downward only when the effort behind the
+> estimate was near maximal. Run pace is unchanged.
+
 ## Context
 
 Athlete thresholds (FTP, run threshold pace) drive Intensity Factor, TSS, and every downstream load signal. Two defects in the estimation → suggestion path compounded after illness, injury, or a training cut:

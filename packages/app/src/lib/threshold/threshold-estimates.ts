@@ -275,12 +275,16 @@ export const MAX_PACE_SLOWDOWN_RATIO = 1.03;
  * An estimate drawn from the best efforts of a window is a floor, not a measure: weeks
  * without an all-out effort lower it while the athlete loses nothing. Followed as it came,
  * an FTP went from 207 to 170 W in three months and every session was rescored on it. A
- * revision upward is taken whole; one downward moves by a bounded step.
+ * revision upward is taken whole; one downward moves by a bounded step, and an FTP comes
+ * down only on an effort shown to be near maximal (ADR-175): a floor under the current
+ * value says nothing about it.
  */
 function boundDownwardRevisions(
   estimates: ThresholdEstimates,
   current: ThresholdApplyPreview['current'],
+  ftpVerified: boolean,
 ): ThresholdEstimates {
+  const lowestFtp = (now: number) => (ftpVerified ? Math.floor(now * MAX_FTP_DROP_RATIO) : now);
   const slowest = (now: number | null, estimated: number | null) =>
     isSet(now) && isSet(estimated)
       ? Math.min(estimated, Math.round(now * MAX_PACE_SLOWDOWN_RATIO))
@@ -289,7 +293,7 @@ function boundDownwardRevisions(
     ...estimates,
     ftpW:
       isSet(current.ftpW) && isSet(estimates.ftpW)
-        ? Math.max(estimates.ftpW, Math.floor(current.ftpW * MAX_FTP_DROP_RATIO))
+        ? Math.max(estimates.ftpW, lowestFtp(current.ftpW))
         : estimates.ftpW,
     runThresholdPaceSecPerKm: slowest(
       current.runThresholdPaceSecPerKm,
@@ -302,14 +306,24 @@ function boundDownwardRevisions(
 export function previewThresholdApply(
   records: RecordsPayload,
   profile: Pick<AthleteProfile, 'ftpW' | 'runThresholdPaceSecPerKm' | 'swimCssSecPer100m'> | null,
-  options?: { windowDays?: number; now?: Date; swimSamples?: SwimCssSample[] },
+  options?: {
+    windowDays?: number;
+    now?: Date;
+    swimSamples?: SwimCssSample[];
+    /** The effort behind the FTP estimate was near maximal; without it the FTP never comes down. */
+    ftpVerified?: boolean;
+  },
 ): ThresholdApplyPreview {
   const current = {
     ftpW: profile?.ftpW ?? null,
     runThresholdPaceSecPerKm: profile?.runThresholdPaceSecPerKm ?? null,
     swimCssSecPer100m: profile?.swimCssSecPer100m ?? null,
   };
-  const estimates = boundDownwardRevisions(computeThresholdEstimates(records, options), current);
+  const estimates = boundDownwardRevisions(
+    computeThresholdEstimates(records, options),
+    current,
+    options?.ftpVerified ?? false,
+  );
   const changes = buildThresholdChanges(current, estimates);
   return { estimates, current, changes, hasChanges: changes.length > 0 };
 }
