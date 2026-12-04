@@ -52,6 +52,7 @@ vi.mock('@sharpit/db/client', () => ({
     calendarBusySnapshot: { findMany: (...args: unknown[]) => findManyMock(...args) },
     subscription: { findMany: (...args: unknown[]) => findManyMock(...args) },
     deviceToken: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    liveActivityToken: { findMany: (...args: unknown[]) => findManyMock(...args) },
     connectedAssistant: { findMany: (...args: unknown[]) => findManyMock(...args) },
     garminAccount: { findUnique: (...args: unknown[]) => findUniqueMock(...args) },
     stravaAccount: { findUnique: (...args: unknown[]) => findUniqueMock(...args) },

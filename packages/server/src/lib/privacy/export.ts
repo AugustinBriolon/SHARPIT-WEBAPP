@@ -108,6 +108,7 @@ export const EXPORT_COVERED_MODELS: readonly string[] = [
   'CalendarBusySnapshot',
   'Subscription',
   'DeviceToken',
+  'LiveActivityToken',
 ];
 
 const OBSERVATION_EXPORT_LIMIT = 20000;
@@ -198,30 +199,33 @@ async function loadPlanAndCoachingState(athleteId: string) {
 /** Account-side rows. Push tokens and store transaction ids are credentials, left out. */
 async function loadAccountRecords(athleteId: string) {
   const where = { athleteId };
-  const [calendarBusy, subscriptions, devices, connectedAssistants] = await Promise.all([
-    prisma.calendarBusySnapshot.findMany({ where }),
-    prisma.subscription.findMany({
-      where,
-      select: { source: true, productId: true, status: true, expiresAt: true, willRenew: true },
-    }),
-    prisma.deviceToken.findMany({
-      where,
-      select: { platform: true, enabled: true, lastUsedAt: true, createdAt: true },
-    }),
-    // Never the sealed access token: it exists only to revoke the grant.
-    prisma.connectedAssistant.findMany({
-      where,
-      select: {
-        name: true,
-        clientId: true,
-        firstUsedAt: true,
-        lastUsedAt: true,
-        revokedAt: true,
-        consentedAt: true,
-      },
-    }),
-  ]);
-  return { calendarBusy, subscriptions, devices, connectedAssistants };
+  const [calendarBusy, subscriptions, devices, connectedAssistants, liveActivities] =
+    await Promise.all([
+      prisma.calendarBusySnapshot.findMany({ where }),
+      prisma.subscription.findMany({
+        where,
+        select: { source: true, productId: true, status: true, expiresAt: true, willRenew: true },
+      }),
+      prisma.deviceToken.findMany({
+        where,
+        select: { platform: true, enabled: true, lastUsedAt: true, createdAt: true },
+      }),
+      // Never the sealed access token: it exists only to revoke the grant.
+      prisma.connectedAssistant.findMany({
+        where,
+        select: {
+          name: true,
+          clientId: true,
+          firstUsedAt: true,
+          lastUsedAt: true,
+          revokedAt: true,
+          consentedAt: true,
+        },
+      }),
+      // Which Live Activities the server may start on this account's iPhones; never the token itself.
+      prisma.liveActivityToken.findMany({ where, select: { kind: true, createdAt: true } }),
+    ]);
+  return { calendarBusy, subscriptions, devices, connectedAssistants, liveActivities };
 }
 
 /**
