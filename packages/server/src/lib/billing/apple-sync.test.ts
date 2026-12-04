@@ -77,6 +77,29 @@ describe('applyAppleTransaction', () => {
     expect(store.upsertAppleSubscription).not.toHaveBeenCalled();
   });
 
+  it('accepts a tokenless renewal of a subscription this athlete already holds', async () => {
+    store.findAppleSubscription.mockResolvedValue({
+      athleteId: 'athlete-1',
+      appAccountToken: 'token-a',
+      willRenew: true,
+    });
+    const { applyAppleTransaction } = await import('./apple-sync');
+    const { appAccountToken: _omit, ...withoutToken } = transaction;
+    await expect(
+      applyAppleTransaction({
+        athleteId: 'athlete-1',
+        athleteAppAccountToken: 'token-a',
+        transaction: withoutToken,
+        renewal: null,
+        now,
+        requireAppAccountToken: true,
+      }),
+    ).resolves.toBe('PRO');
+    expect(store.upsertAppleSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ athleteId: 'athlete-1', appAccountToken: 'token-a' }),
+    );
+  });
+
   it('keeps an original transaction on the account that holds it', async () => {
     store.findAppleSubscription.mockResolvedValue({ athleteId: 'athlete-2' });
     const { applyAppleTransaction, AppleOwnershipError } = await import('./apple-sync');

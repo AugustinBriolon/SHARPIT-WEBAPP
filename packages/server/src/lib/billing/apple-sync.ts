@@ -36,15 +36,17 @@ type AppleTransactionInput = {
 /** Refuses a purchase that is not this athlete's; returns the row already stored, if any. */
 async function assertOwnership(input: AppleTransactionInput, originalTransactionId: string) {
   const token = input.transaction.appAccountToken;
-  if (input.requireAppAccountToken && !token) {
-    throw new AppleOwnershipError('Transaction Apple sans appAccountToken');
-  }
   if (token && input.athleteAppAccountToken && token !== input.athleteAppAccountToken) {
     throw new AppleOwnershipError('Cet achat appartient à un autre compte');
   }
   const existing = await findAppleSubscription(originalTransactionId);
   if (existing && existing.athleteId !== input.athleteId) {
     throw new AppleOwnershipError('Cet abonnement est déjà lié à un autre compte');
+  }
+  // A renewal or a resubscription made from the App Store's own screens carries no token: it is
+  // this athlete's when the subscription it continues already is. Only a first purchase needs one.
+  if (input.requireAppAccountToken && !token && !existing) {
+    throw new AppleOwnershipError('Transaction Apple sans appAccountToken');
   }
   return existing;
 }
@@ -83,7 +85,7 @@ export async function applyAppleTransaction(input: AppleTransactionInput) {
     expiresAt: appleAccessEndsAt(status, transaction, renewal),
     willRenew: willRenewFrom(renewal, existing, status),
     environment: transaction.environment ?? null,
-    appAccountToken: transaction.appAccountToken ?? null,
+    appAccountToken: transaction.appAccountToken ?? existing?.appAccountToken ?? null,
   });
 }
 
