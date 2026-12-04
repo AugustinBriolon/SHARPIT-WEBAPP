@@ -21,7 +21,8 @@ export type ReassessmentNote = {
   resolvedAt: Date | string | null;
   /** When it was declared: the start of the silence for a zone never followed up. */
   startDate?: Date | string | null;
-  checkins: readonly { createdAt: Date | string }[];
+  /** A reading's severity, when the caller has it: it tells how long the zone has been quiet. */
+  checkins: readonly { createdAt: Date | string; severity?: number | null }[];
 };
 
 export type ReassessmentDue = {
@@ -74,16 +75,24 @@ function correctiveDue(note: ReassessmentNote, now: Date): ReassessmentDue | nul
  * How long silence is acceptable. A painful condition earns a question sooner:
  * that is where the athlete's own reading changes fastest.
  */
-export const SILENCE_DAYS = { high: 3, moderate: 5, low: 8, watched: 14 } as const;
+export const SILENCE_DAYS = { high: 3, moderate: 5, low: 7, settled: 14, watched: 14 } as const;
+/** Quiet this long, with no reading above it, a zone is settled: asked every two weeks (ADR-180). */
+export const SETTLED_DAYS = 28;
 /** Up to this, a zone is quiet: asked about now and then, no longer after every session. */
 export const QUIET_SEVERITY = 2;
 
 /**
  * A zone under watch, or one the athlete keeps answering « légère », is asked about at a
  * slower beat (ADR-171): the same question after every session, for a zone that no longer
- * changes, taught the athlete to stop reading it.
+ * changes, taught the athlete to stop reading it. No study sets how often to ask; the beat
+ * follows the pain-monitoring practice of a weekly look, then every two weeks once the zone has
+ * been quiet four weeks (ADR-180). `quietDays`: how long since a reading above 2/10.
  */
-export function silenceThresholdDays(severity: number | null, status = 'ACTIVE'): number {
+export function silenceThresholdDays(
+  severity: number | null,
+  status = 'ACTIVE',
+  quietDays: number | null = null,
+): number {
   if (status === 'MONITORING') {
     return SILENCE_DAYS.watched;
   }
@@ -93,7 +102,20 @@ export function silenceThresholdDays(severity: number | null, status = 'ACTIVE')
   if (severity >= 6) {
     return SILENCE_DAYS.high;
   }
-  return severity >= 3 ? SILENCE_DAYS.moderate : SILENCE_DAYS.low;
+  if (severity >= 3) {
+    return SILENCE_DAYS.moderate;
+  }
+  return quietDays !== null && quietDays >= SETTLED_DAYS ? SILENCE_DAYS.settled : SILENCE_DAYS.low;
+}
+
+/** Days since the last reading above quiet, or since the declaration when there was none. */
+function quietDays(note: ReassessmentNote, nowMs: number): number | null {
+  const loud = note.checkins
+    .filter((checkin) => (checkin.severity ?? 0) > QUIET_SEVERITY)
+    .map((checkin) => toTime(checkin.createdAt));
+  const since =
+    loud.length > 0 ? Math.max(...loud) : note.startDate ? toTime(note.startDate) : null;
+  return since === null ? null : daysBetween(since, nowMs);
 }
 
 function toTime(value: Date | string): number {
@@ -171,7 +193,8 @@ export function reassessmentDue(input: {
 
   const silentEnough =
     daysSinceLastObservation !== null &&
-    daysSinceLastObservation >= silenceThresholdDays(note.severity, note.status);
+    daysSinceLastObservation >=
+      silenceThresholdDays(note.severity, note.status, quietDays(note, now.getTime()));
 
   return silentEnough ? { ...base, trigger: 'silence' } : null;
 }

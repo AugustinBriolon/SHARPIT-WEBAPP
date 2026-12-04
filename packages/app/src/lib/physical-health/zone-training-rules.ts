@@ -98,7 +98,7 @@ export function formatZoneTrainingRules(zones: readonly TrainingZone[], now: Dat
     ...section(
       'Zones en entretien (posture, mobilité)',
       grouped.correct.filter((zone) => isMaintainedZone(zone, now)).map(correctiveLine),
-      'Ces zones vont mieux : un rappel suffit. UNE séance STRENGTH ou MOBILITY de la semaine garde un exercice pour elles, pas chacune.',
+      'Ces zones vont mieux : il suffit de les entretenir. DEUX à TROIS séances STRENGTH ou MOBILITY de la semaine gardent un exercice pour elles, pas chacune.',
     ),
     ...section(
       'Zones résolues récemment (vigilance rechute)',

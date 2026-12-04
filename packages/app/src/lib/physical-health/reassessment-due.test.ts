@@ -44,7 +44,10 @@ describe('silenceThresholdDays', () => {
   it('asks sooner when it hurts more', () => {
     expect(silenceThresholdDays(8)).toBe(3);
     expect(silenceThresholdDays(4)).toBe(5);
-    expect(silenceThresholdDays(1)).toBe(8);
+    expect(silenceThresholdDays(1)).toBe(7);
+    // Quiet four weeks and more: every two weeks (ADR-180).
+    expect(silenceThresholdDays(1, 'ACTIVE', 30)).toBe(14);
+    expect(silenceThresholdDays(1, 'ACTIVE', 10)).toBe(7);
     expect(silenceThresholdDays(null)).toBe(5);
   });
 });

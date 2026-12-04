@@ -23,8 +23,9 @@ import {
 } from '@prisma/client';
 import {
   impactAfterReading,
-  RELAPSE_WATCH_DAYS,
+  resolvedRecently,
 } from '@sharpit/app/lib/physical-health/zone-follow-up';
+import { MAX_RELAPSE_WATCH_DAYS } from '@sharpit/app/lib/physical-health/zone-thresholds';
 import { addDays, endOfDay, startOfDay } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { dedupeNutritionRowsByDay } from '@sharpit/app/lib/nutrition/food-log/nutrition-source';
@@ -490,8 +491,10 @@ export async function getActivePhysicalNotes(athleteId: string) {
  * enough to still warrant care against a relapse.
  */
 export async function getTrainingZoneNotes(athleteId: string, now = new Date()) {
-  const relapseSince = new Date(now.getTime() - RELAPSE_WATCH_DAYS * 86_400_000);
-  return prisma.physicalNote.findMany({
+  // The longest watch is read from the database, then each resolved zone keeps its own tissue's
+  // (ADR-180): a back pain closed 50 days ago is out, a sprain closed 50 days ago is in.
+  const relapseSince = new Date(now.getTime() - MAX_RELAPSE_WATCH_DAYS * 86_400_000);
+  const notes = await prisma.physicalNote.findMany({
     where: {
       athleteId,
       affectsTraining: true,
@@ -500,6 +503,7 @@ export async function getTrainingZoneNotes(athleteId: string, now = new Date()) 
     include: physicalNoteInclude,
     orderBy: { severity: 'desc' },
   });
+  return notes.filter((note) => note.status !== 'RESOLVED' || resolvedRecently(note, now));
 }
 
 /** A status change is a point on the zone's timeline: resolved, under watch, reopened. */

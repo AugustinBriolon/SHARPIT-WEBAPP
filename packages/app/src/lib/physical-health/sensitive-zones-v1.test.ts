@@ -40,7 +40,12 @@ const RUN = { id: 's1', date: daysAgo(-2), type: 'RUN', title: 'Footing', comple
 describe('projectSensitiveZones', () => {
   it('proposes closing a silent pain and stops flagging the runs it no longer constrains', () => {
     const silent = note({
-      checkins: [checkin('c1', 2, { severity: 0 }), checkin('c2', 20, { severity: 0 })],
+      // A tendon: three quiet readings over six weeks (ADR-180).
+      checkins: [
+        checkin('c1', 2, { severity: 0 }),
+        checkin('c2', 20, { severity: 0 }),
+        checkin('c3', 44, { severity: 0 }),
+      ],
     });
     const [zone] = projectSensitiveZones({ notes: [silent], sessions: [RUN], now: NOW }).zones;
     expect(zone).toMatchObject({

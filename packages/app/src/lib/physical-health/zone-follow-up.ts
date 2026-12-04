@@ -10,6 +10,15 @@
  * Pure: no I/O, no React.
  */
 
+import {
+  closingWindowDays,
+  relapseWatchDays,
+  trendThresholds,
+  zoneTissue,
+  TISSUE_WINDOWS,
+  type EpisodePeak,
+} from '@sharpit/app/lib/physical-health/zone-thresholds';
+
 /** What the plan does with a zone. */
 export type ZoneStrategy = 'protect' | 'progressive' | 'correct' | 'relapse_watch' | 'none';
 
@@ -18,6 +27,7 @@ export type ZoneCheckin = {
   severity: number | null;
   /** Set when the point records a status change; null or absent for a plain follow-up. */
   status?: string | null;
+  functionalImpact?: string | null;
 };
 
 export type FollowedZone = {
@@ -28,19 +38,24 @@ export type FollowedZone = {
   affectsTraining: boolean;
   resolvedAt: Date | string | null;
   checkins?: readonly ZoneCheckin[];
+  /** Its words: they name the tissue, which sets its windows (ADR-180). */
+  bodyPart?: string | null;
+  title?: string | null;
+  description?: string | null;
 };
 
-/** A resolved pain stays worth a sentence in the prompt this long: relapses come early. */
-export const RELAPSE_WATCH_DAYS = 42;
-/** Silent check-ins must cover this span before closing the zone is proposed. */
-export const RESOLUTION_QUIET_DAYS = 14;
 /** A reading up to this is "barely there": the light answer of the post-session question. */
 export const RESOLUTION_FAINT_SEVERITY = 2;
-/** Faint readings must hold longer than silent ones before the same question is asked. */
-export const RESOLUTION_FAINT_DAYS = 21;
-/** …and there must be at least this many of them: one zero is a good day, not a recovery. */
-export const RESOLUTION_MIN_CHECKINS = 2;
-/** From this severity, a zone is protected whatever its status says. */
+/**
+ * At least this many quiet readings before closing is offered: one NRS reading moves by about
+ * 2 points on its own (Childs 2005), so two in a row prove little (ADR-180).
+ */
+export const RESOLUTION_MIN_CHECKINS = 3;
+/**
+ * From this severity, a zone is protected whatever its status says. The pain-monitoring model
+ * allows up to 5 when the pain is back to baseline the next morning (Thomeé 1997; Silbernagel
+ * 2007); the app does not ask the next morning, so it keeps 5 as the line (ADR-180).
+ */
 export const PROTECT_SEVERITY = 5;
 
 const DAY_MS = 86_400_000;
@@ -49,6 +64,7 @@ const LIMITING_IMPACTS = new Set(['LIMITING', 'STOPPED']);
 const FAINT_IMPACTS = new Set(['NONE', 'MILD']);
 const EASED_STATUSES = new Set(['MONITORING', 'STABLE', 'IMPROVING']);
 const RELAPSE_CATEGORIES = new Set(['PAIN', 'INJURY']);
+const IMPACT_ORDER = ['NONE', 'MILD', 'MODERATE', 'LIMITING', 'STOPPED'];
 
 function toTime(value: Date | string): number {
   return value instanceof Date ? value.getTime() : new Date(value).getTime();
@@ -58,15 +74,42 @@ function isResolved(zone: Pick<FollowedZone, 'status'>): boolean {
   return zone.status.toUpperCase() === 'RESOLVED';
 }
 
-function resolvedRecently(zone: FollowedZone, now: Date): boolean {
+/** The episode at its worst, from the zone and every reading it carries. */
+export function episodePeak(zone: FollowedZone): EpisodePeak {
+  const severities = [
+    zone.severity,
+    ...(zone.checkins ?? []).map((checkin) => checkin.severity),
+  ].filter((value): value is number => value !== null && value !== undefined);
+  const impacts = [
+    zone.functionalImpact,
+    ...(zone.checkins ?? []).map((c) => c.functionalImpact),
+  ].filter((value): value is string => Boolean(value) && IMPACT_ORDER.includes(value as string));
+  const peakImpact = impacts.reduce<string | null>(
+    (worst, impact) =>
+      worst === null || IMPACT_ORDER.indexOf(impact) > IMPACT_ORDER.indexOf(worst) ? impact : worst,
+    null,
+  );
+  return { peakSeverity: severities.length > 0 ? Math.max(...severities) : null, peakImpact };
+}
+
+/**
+ * A pain or an injury closed recently enough to still be guarded against a relapse: a window by
+ * tissue (ADR-180), from 42 days for a back to a year for a sprain.
+ */
+export function resolvedRecently(zone: FollowedZone, now: Date): boolean {
   if (!zone.resolvedAt || !RELAPSE_CATEGORIES.has(zone.category.toUpperCase())) {
     return false;
   }
-  return now.getTime() - toTime(zone.resolvedAt) <= RELAPSE_WATCH_DAYS * DAY_MS;
+  const days = relapseWatchDays(zone, episodePeak(zone));
+  return now.getTime() - toTime(zone.resolvedAt) <= days * DAY_MS;
 }
 
-function isLimiting(zone: Pick<FollowedZone, 'severity' | 'functionalImpact'>): boolean {
+function isLimiting(zone: FollowedZone): boolean {
   if (zone.functionalImpact && LIMITING_IMPACTS.has(zone.functionalImpact)) {
+    return true;
+  }
+  // A bone stress injury is rehabilitated pain-free (Warden 2014): any pain protects it.
+  if (zoneTissue(zone) === 'bone' && (zone.severity ?? 0) > 0) {
     return true;
   }
   return (zone.severity ?? 0) >= PROTECT_SEVERITY;
@@ -158,7 +201,9 @@ export function zoneStrategyWords(
   if (strategy === 'correct' && isMaintainedZone(zone, now)) {
     return {
       label: 'En entretien',
-      detail: 'Elle va mieux : un rappel de mobilité par semaine l’entretient.',
+      // Gains are lost within four weeks of stopping (Willy 2001); two or three sessions a week
+      // keep them (Rancour 2009) — ADR-180.
+      detail: 'Elle va mieux : deux ou trois rappels de mobilité par semaine l’entretiennent.',
     };
   }
   return { label: ZONE_STRATEGY_LABELS[strategy], detail: ZONE_STRATEGY_DETAILS[strategy] };
@@ -192,23 +237,21 @@ function runCovers(run: readonly ZoneCheckin[], days: number, now: Date): boolea
 }
 
 /**
- * Time to ask whether the zone is behind the athlete: two weeks of readings at 0/10, or three
- * weeks at 2/10 or under on a zone that no longer limits anything (ADR-171 — waiting for a
- * strict zero kept a zone answered « légère » after every session open for good). Never closes
- * it on its own — resolving is a declaration.
+ * Time to ask whether the zone is behind the athlete (ADR-180): at least three quiet readings —
+ * 2/10 or under, 0 for a bone — covering its tissue's window (three weeks for a muscle, six for a
+ * tendon or a sprain, longer after a severe episode), on a zone that no longer limits anything.
+ * Never closes it on its own — resolving is a declaration.
  */
 export function resolutionSuggested(zone: FollowedZone, now: Date): boolean {
   if (isResolved(zone)) {
     return false;
   }
-  const checkins = zone.checkins ?? [];
-  if (runCovers(quietRun(checkins, 0), RESOLUTION_QUIET_DAYS, now)) {
-    return true;
+  if (zone.functionalImpact && !FAINT_IMPACTS.has(zone.functionalImpact)) {
+    return false;
   }
-  const limits = zone.functionalImpact && FAINT_IMPACTS.has(zone.functionalImpact) === false;
-  return (
-    !limits && runCovers(quietRun(checkins, RESOLUTION_FAINT_SEVERITY), RESOLUTION_FAINT_DAYS, now)
-  );
+  const ceiling = TISSUE_WINDOWS[zoneTissue(zone)].quietCeiling;
+  const days = closingWindowDays(zone, episodePeak(zone));
+  return runCovers(quietRun(zone.checkins ?? [], ceiling), days, now);
 }
 
 /**
@@ -263,8 +306,6 @@ export function statusChangeLabel(status: string, previous: string | null): stri
 
 /** Readings the trend fits, newest first: older ones describe a different phase of the zone. */
 export const TREND_READINGS = 5;
-/** Below this many points of change across the readings fitted, the zone is stable. */
-const TREND_MIN_CHANGE = 1;
 
 export type ZoneTrend = 'improving' | 'worsening' | 'stable';
 
@@ -275,18 +316,19 @@ export const ZONE_TREND_LABELS: Record<ZoneTrend, string> = {
 };
 
 /**
- * The direction of the last readings, from a least-squares slope over up to five of them (by
- * reading order, the dates being irregular). The last two alone flipped on one bad morning: 3,
- * 4, 3, 4 read « en aggravation » every other day. Null below two readings.
+ * The direction of the last readings, newest first, from a least-squares slope over up to five
+ * of them (by reading order, the dates being irregular). The last two alone flipped on one bad
+ * morning: 3, 4, 3, 4 read « en aggravation » every other day. What counts as a change is the
+ * athlete's own (ADR-180, `trendThresholds`): their noise and 30 % of where they started, never
+ * under 1.5 points to worsen nor 2 to improve. Null below two readings.
  */
 export function zoneSeverityTrend(
   checkins: readonly Pick<ZoneCheckin, 'severity'>[],
 ): ZoneTrend | null {
-  const readings = checkins
+  const all = checkins
     .map((checkin) => checkin.severity)
-    .filter((severity): severity is number => severity !== null && severity !== undefined)
-    .slice(0, TREND_READINGS)
-    .reverse();
+    .filter((severity): severity is number => severity !== null && severity !== undefined);
+  const readings = all.slice(0, TREND_READINGS).reverse();
   if (readings.length < 2) {
     return null;
   }
@@ -300,8 +342,9 @@ export function zoneSeverityTrend(
     variance += (x - meanX) ** 2;
   });
   const change = (covariance / variance) * (n - 1);
-  if (change >= TREND_MIN_CHANGE) {
+  const thresholds = trendThresholds([...all].reverse());
+  if (change >= thresholds.worsen) {
     return 'worsening';
   }
-  return change <= -TREND_MIN_CHANGE ? 'improving' : 'stable';
+  return change <= -thresholds.improve ? 'improving' : 'stable';
 }

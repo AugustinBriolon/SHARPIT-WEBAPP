@@ -65,8 +65,33 @@ describe('zoneStrategy', () => {
 describe('resolutionSuggested', () => {
   const zeros = (...days: number[]) => days.map((day) => ({ date: daysAgo(day), severity: 0 }));
 
-  it('asks once two weeks of readings all say 0/10', () => {
-    expect(resolutionSuggested({ ...PAIN, checkins: zeros(1, 8, 15) }, NOW)).toBe(true);
+  it('asks once three quiet readings cover the tissue window (ADR-180)', () => {
+    // A pain the words do not place: the three weeks of a joint.
+    expect(resolutionSuggested({ ...PAIN, checkins: zeros(1, 8, 22) }, NOW)).toBe(true);
+    expect(resolutionSuggested({ ...PAIN, checkins: zeros(1, 8, 15) }, NOW)).toBe(false);
+    // Two readings prove little: one NRS reading moves by about 2 points on its own.
+    expect(resolutionSuggested({ ...PAIN, checkins: zeros(1, 30) }, NOW)).toBe(false);
+  });
+
+  it('waits six weeks for a tendon or a sprain, longer after a severe episode', () => {
+    const achilles = { ...PAIN, title: 'Tendon d’Achille gauche', bodyPart: 'Cheville' };
+    expect(resolutionSuggested({ ...achilles, checkins: zeros(1, 15, 30) }, NOW)).toBe(false);
+    expect(resolutionSuggested({ ...achilles, checkins: zeros(1, 20, 43) }, NOW)).toBe(true);
+    const hamstring = { ...PAIN, title: 'Ischio droit', checkins: zeros(1, 12, 25) };
+    expect(resolutionSuggested(hamstring, NOW)).toBe(true);
+    // Once at 7/10: half as long again.
+    const severe = {
+      ...hamstring,
+      checkins: [...zeros(1, 12, 25), { date: daysAgo(40), severity: 7 }],
+    };
+    expect(resolutionSuggested(severe, NOW)).toBe(false);
+  });
+
+  it('closes a bone stress injury only on pain-free readings', () => {
+    const bone = { ...PAIN, category: 'INJURY', title: 'Fracture de fatigue du tibia' };
+    const faint = [1, 10, 30].map((day) => ({ date: daysAgo(day), severity: 1 }));
+    expect(resolutionSuggested({ ...bone, checkins: faint }, NOW)).toBe(false);
+    expect(resolutionSuggested({ ...bone, checkins: zeros(1, 10, 30) }, NOW)).toBe(true);
   });
 
   it('waits while the quiet run is short, recent or broken', () => {
@@ -105,7 +130,10 @@ describe('resolutionSuggested', () => {
   });
 
   it('skips status changes without a reading, and never asks for a resolved zone', () => {
-    const checkins = [...zeros(1, 16), { date: daysAgo(3), severity: null, status: 'MONITORING' }];
+    const checkins = [
+      ...zeros(1, 10, 22),
+      { date: daysAgo(3), severity: null, status: 'MONITORING' },
+    ];
     expect(resolutionSuggested({ ...PAIN, checkins }, NOW)).toBe(true);
     expect(resolutionSuggested({ ...PAIN, status: 'RESOLVED', checkins }, NOW)).toBe(false);
   });
@@ -138,6 +166,30 @@ describe('recurrence', () => {
   });
 });
 
+describe('relapse watch and bone stress (ADR-180)', () => {
+  const resolved = (title: string, days: number, extra: Partial<FollowedZone> = {}) => ({
+    ...PAIN,
+    category: 'INJURY',
+    title,
+    status: 'RESOLVED',
+    resolvedAt: daysAgo(days),
+    ...extra,
+  });
+
+  it('watches each tissue for its own time after closing', () => {
+    expect(zoneStrategy(resolved('Entorse de la cheville', 200), NOW)).toBe('relapse_watch');
+    expect(zoneStrategy(resolved('Tendinopathie d’Achille', 150), NOW)).toBe('relapse_watch');
+    expect(zoneStrategy(resolved('Élongation du mollet', 70), NOW)).toBe('none');
+    expect(zoneStrategy(resolved('Douleur au dos', 50), NOW)).toBe('none');
+  });
+
+  it('protects a bone stress injury at any pain', () => {
+    const bone = { ...PAIN, category: 'INJURY', title: 'Fracture de fatigue du métatarse' };
+    expect(zoneStrategy({ ...bone, severity: 1, functionalImpact: 'NONE' }, NOW)).toBe('protect');
+    expect(zoneStrategy({ ...bone, severity: 0 }, NOW)).toBe('progressive');
+  });
+});
+
 describe('zoneSeverityTrend', () => {
   const readings = (...values: Array<number | null>) => values.map((severity) => ({ severity }));
 
@@ -150,6 +202,13 @@ describe('zoneSeverityTrend', () => {
     expect(zoneSeverityTrend(readings(4, 3, 4, 3, 4))).toBe('stable');
     // The last two alone would read « en aggravation ».
     expect(zoneSeverityTrend(readings(3, 2, 2, 4, 5))).toBe('improving');
+  });
+
+  it('needs a real change for this athlete, not one point', () => {
+    // 4 → 5 is inside the noise of one reading.
+    expect(zoneSeverityTrend(readings(5, 5, 4, 4))).toBe('stable');
+    // Started at 8: 30 % is 2.4, so a drop of 2 is not yet « mieux ».
+    expect(zoneSeverityTrend(readings(6, 7, 8, 8, 8))).toBe('stable');
   });
 
   it('skips status changes and needs two readings', () => {
@@ -180,6 +239,7 @@ describe('a posture or mobility zone that eased (ADR-178)', () => {
   it('moves to upkeep after four quiet weeks, and back at the first reading above', () => {
     const quiet = [
       { date: daysAgo(29), severity: 2 },
+      { date: daysAgo(15), severity: 2 },
       { date: daysAgo(1), severity: 1 },
     ];
     const eased = mobility({ severity: 1, checkins: quiet });
