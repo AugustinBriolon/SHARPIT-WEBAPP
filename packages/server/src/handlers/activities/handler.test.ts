@@ -6,6 +6,8 @@ vi.mock('@sharpit/server/lib/queries', async (importOriginal) => {
   return {
     ...actual,
     getActivitiesList: vi.fn().mockResolvedValue([]),
+    createActivity: vi.fn(),
+    findJustCreatedActivity: vi.fn(),
   };
 });
 
@@ -16,6 +18,10 @@ vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
 const isDemoSessionMock = vi.fn();
 vi.mock('@sharpit/app/lib/demo/demo-session', () => ({
   isDemoSession: isDemoSessionMock,
+}));
+
+vi.mock('@sharpit/server/lib/observation/manual-observation-sync', () => ({
+  syncManualActivityObservations: vi.fn().mockResolvedValue(undefined),
 }));
 
 async function importRoute() {
@@ -120,5 +126,35 @@ describe('GET /api/activities — demo sinceDays clamp', () => {
       'athlete-1',
       expect.objectContaining({ sinceDays: 3 }),
     );
+  });
+});
+
+describe('POST /api/activities — a retried creation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function postRequest() {
+    return new NextRequest('http://localhost/api/activities', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'STRENGTH', date: '2026-12-04T07:00:00.000Z', duration: 52 }),
+    });
+  }
+
+  it('answers the activity the first try made, and creates no second one', async () => {
+    const queries = await import('@sharpit/server/lib/queries');
+    vi.mocked(queries.findJustCreatedActivity).mockResolvedValue({ id: 'made-once' } as never);
+    const { POST } = await importRoute();
+
+    const response = await POST(postRequest());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 'made-once' });
+    expect(queries.createActivity).not.toHaveBeenCalled();
+    expect(queries.findJustCreatedActivity).toHaveBeenCalledWith('athlete-1', {
+      type: 'STRENGTH',
+      date: new Date('2026-12-04T07:00:00.000Z'),
+      duration: 52,
+    });
   });
 });

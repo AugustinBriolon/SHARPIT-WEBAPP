@@ -221,6 +221,33 @@ export async function createActivity(athleteId: string, data: Prisma.ActivityUnc
   });
 }
 
+/** How long after a creation the same request is read as its retry (ADR-177). */
+export const ACTIVITY_RETRY_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * The activity a retried creation already made: same athlete, sport, start and duration, logged
+ * by hand within the retry window. A client whose answer was lost sends the request again; it
+ * must get the row it created, not a second one.
+ */
+export async function findJustCreatedActivity(
+  athleteId: string,
+  twin: { type: Prisma.ActivityUncheckedCreateInput['type']; date: Date; duration: number | null },
+  now = new Date(),
+) {
+  return prisma.activity.findFirst({
+    where: {
+      athleteId,
+      type: twin.type,
+      date: twin.date,
+      duration: twin.duration,
+      source: 'manual',
+      createdAt: { gte: new Date(now.getTime() - ACTIVITY_RETRY_WINDOW_MS) },
+    },
+    orderBy: { createdAt: 'asc' },
+    include: activityDetailInclude,
+  });
+}
+
 export async function updateActivity(
   athleteId: string,
   id: string,

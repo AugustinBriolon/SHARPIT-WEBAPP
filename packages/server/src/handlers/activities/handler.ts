@@ -7,7 +7,11 @@ import { runActivityNarrativeAnalysis } from '@sharpit/server/lib/activity/narra
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { isDemoSession } from '@sharpit/app/lib/demo/demo-session';
 import { syncManualActivityObservations } from '@sharpit/server/lib/observation/manual-observation-sync';
-import { createActivity, getActivitiesList } from '@sharpit/server/lib/queries';
+import {
+  createActivity,
+  findJustCreatedActivity,
+  getActivitiesList,
+} from '@sharpit/server/lib/queries';
 import { prisma } from '@sharpit/db/client';
 import { updateRecordsForTypesSafe } from '@sharpit/server/lib/training/records/records';
 import { createActivitySchema } from '@sharpit/app/lib/validators/activity';
@@ -72,10 +76,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const activity = await createActivity(
-      athleteId,
-      buildActivityCreateData(parsed.data) as Parameters<typeof createActivity>[1],
-    );
+    const data = buildActivityCreateData(parsed.data) as Parameters<typeof createActivity>[1];
+    // A retry of a creation whose answer was lost gets the row it made (ADR-177).
+    const already = await findJustCreatedActivity(athleteId, {
+      type: data.type,
+      date: new Date(data.date),
+      duration: data.duration ?? null,
+    });
+    if (already) {
+      await syncManualActivityObservations(already);
+      return NextResponse.json(already, { status: 200 });
+    }
+
+    const activity = await createActivity(athleteId, data);
     // Observations do not mutate the returned activity JSON; kept awaited so ingest
     // finishes before Instant UX continues (downstream twin consistency).
     await syncManualActivityObservations(activity);
