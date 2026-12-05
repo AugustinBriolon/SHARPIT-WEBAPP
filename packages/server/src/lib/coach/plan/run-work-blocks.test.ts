@@ -87,6 +87,41 @@ describe('runWorkTarget', () => {
     expect(target!.band.slowSecPerKm).toBeGreaterThan(296);
   });
 
+  it('reads warm-up strides as a continuous session, guided repeats as intervals', () => {
+    const strides = {
+      kind: 'repeat',
+      iterations: 2,
+      steps: [
+        { kind: 'warmup', target: { metric: 'none' }, duration: { type: 'time', seconds: 20 } },
+        { kind: 'recovery', target: { metric: 'none' }, duration: { type: 'time', seconds: 40 } },
+      ],
+    };
+    const withStrides = { ...TEMPO_RUN, blocks: [strides, ...TEMPO_RUN.blocks] };
+    expect(runWorkTarget(withStrides as EndurancePrescription, THRESHOLDS)?.intervals).toBe(false);
+
+    const repeats = {
+      ...TEMPO_RUN,
+      blocks: [
+        {
+          kind: 'repeat',
+          iterations: 3,
+          steps: [
+            {
+              ...(TEMPO_RUN.blocks[1]!.kind === 'step' && TEMPO_RUN.blocks[1]!.step),
+              duration: { type: 'time', seconds: 600 },
+            },
+            {
+              kind: 'recovery',
+              target: { metric: 'none' },
+              duration: { type: 'time', seconds: 120 },
+            },
+          ],
+        },
+      ],
+    };
+    expect(runWorkTarget(repeats as EndurancePrescription, THRESHOLDS)?.intervals).toBe(true);
+  });
+
   it('has no target without a run threshold', () => {
     expect(runWorkTarget(TEMPO_RUN, { ...THRESHOLDS, runThresholdPaceSecPerKm: null })).toBeNull();
   });

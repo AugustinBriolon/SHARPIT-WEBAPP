@@ -90,10 +90,20 @@ export function runWorkTarget(
           0,
         )
       : null,
-    intervals: steps.some(
-      ({ step, repeat }) => repeat > 1 && (step.kind === 'recovery' || step.kind === 'rest'),
-    ),
+    intervals: prescription.blocks.some(isGuidedRepeat),
   };
+}
+
+/**
+ * Repeats of guided work: what makes a session intervals. Strides added to a warm-up are a
+ * repeat too, but of unguided steps — counting them split a continuous tempo at its first dip.
+ */
+function isGuidedRepeat(block: EndurancePrescription['blocks'][number]): boolean {
+  return (
+    block.kind === 'repeat' &&
+    block.iterations > 1 &&
+    block.steps.some((step) => step.kind === 'interval' && step.target.metric !== 'none')
+  );
 }
 
 /** Seconds per km over the minute ending at each sample; null until a minute has run. */
