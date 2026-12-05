@@ -5,6 +5,7 @@ import type { AccessTier, Subscription, SubscriptionStatus } from '@prisma/clien
 import type { V1ProSubscription } from '@sharpit/server/lib/access/pro-v1';
 import { subscriptionGrantsPro } from '@sharpit/server/lib/billing/subscription-status';
 import { prisma } from '@sharpit/db/client';
+import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
 
 /**
  * `AthleteProfile.tier` is derived, never set by hand: Pro while any entitlement grants
@@ -86,11 +87,21 @@ export type AppleSubscriptionWrite = {
 /** One row per `originalTransactionId` — the same across every renewal. */
 export async function upsertAppleSubscription(write: AppleSubscriptionWrite) {
   const { athleteId, originalTransactionId, ...fields } = write;
+  const existing = await prisma.subscription.findUnique({
+    where: { originalTransactionId },
+    select: { id: true },
+  });
   await prisma.subscription.upsert({
     where: { originalTransactionId },
     create: { athleteId, originalTransactionId, source: 'apple', ...fields },
     update: fields,
   });
+  if (!existing) {
+    await recordProductEvent(athleteId, 'subscription_started', {
+      productId: fields.productId,
+      environment: fields.environment ?? 'unknown',
+    });
+  }
   return recomputeAthleteTier(athleteId);
 }
 

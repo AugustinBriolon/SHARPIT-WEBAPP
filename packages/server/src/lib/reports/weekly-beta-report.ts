@@ -5,6 +5,11 @@ import {
   loadOutcomeReport,
   type OutcomeReport,
 } from '@sharpit/server/lib/planned-session/adherence/plan-adherence-service';
+import {
+  formatFunnelSection,
+  loadProductFunnel,
+  type ProductFunnel,
+} from '@sharpit/server/lib/product-events/product-funnel';
 
 export type FeedbackNote = {
   createdAt: Date;
@@ -34,7 +39,7 @@ export async function sendWeeklyBetaReport(
 
 /** The report as mailed, also printed on demand by `scripts/reports/beta-report.ts`. */
 export async function loadWeeklyBetaReport(today: string) {
-  const [outcome, notes] = await Promise.all([
+  const [outcome, notes, funnel] = await Promise.all([
     loadOutcomeReport(today),
     prisma.athleteFeedback.findMany({
       where: {
@@ -43,9 +48,10 @@ export async function loadWeeklyBetaReport(today: string) {
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true, athleteId: true, context: true, appVersion: true, message: true },
     }),
+    loadProductFunnel(),
   ]);
   return {
-    ...formatWeeklyBetaReport(outcome, notes, today),
+    ...formatWeeklyBetaReport(outcome, notes, today, funnel),
     athletes: outcome.rows.length,
     notes: notes.length,
   };
@@ -55,6 +61,7 @@ export function formatWeeklyBetaReport(
   outcome: OutcomeReport,
   notes: readonly FeedbackNote[],
   today: string,
+  funnel?: ProductFunnel,
 ): { subject: string; text: string } {
   const headline =
     outcome.share === null
@@ -62,7 +69,14 @@ export function formatWeeklyBetaReport(
       : `${outcome.meetingTarget}/${outcome.finished} à ${percent(outcome.target)}`;
   return {
     subject: `SharpIt bêta · semaine du ${today} — ${headline}`,
-    text: [outcomeSection(outcome), athletesSection(outcome), notesSection(notes)].join('\n\n'),
+    text: [
+      outcomeSection(outcome),
+      funnel ? formatFunnelSection(funnel) : null,
+      athletesSection(outcome),
+      notesSection(notes),
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
   };
 }
 

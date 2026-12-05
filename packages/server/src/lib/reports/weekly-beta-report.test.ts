@@ -9,6 +9,10 @@ vi.mock('@sharpit/server/lib/planned-session/adherence/plan-adherence-service', 
   loadOutcomeReport,
 }));
 vi.mock('@sharpit/server/lib/email/transactional-email', () => ({ sendTransactionalEmail }));
+vi.mock('@sharpit/server/lib/product-events/product-funnel', () => ({
+  loadProductFunnel: vi.fn().mockResolvedValue(undefined),
+  formatFunnelSection: vi.fn(),
+}));
 
 const { formatWeeklyBetaReport, sendWeeklyBetaReport } = await import('./weekly-beta-report');
 

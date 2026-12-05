@@ -8,6 +8,7 @@ import { chooseKeySessions } from '@sharpit/app/lib/planned-session/key-sessions
 import { requirePro } from '@sharpit/server/lib/access/require-pro';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { createPlannedSessionFromBody } from '@sharpit/server/handlers/planned-sessions/handler';
+import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
 import {
   activityTypeSchema,
   createPlannedSessionSchema,
@@ -92,6 +93,7 @@ export async function insertGeneratedWeek(
     }
     ids.push(created.session.id);
   }
+  await recordProductEvent(athleteId, 'plan_week_added', { sessions: ids.length });
   return { ids };
 }
 

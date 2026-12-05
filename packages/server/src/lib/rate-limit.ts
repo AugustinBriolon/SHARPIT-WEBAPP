@@ -74,6 +74,7 @@ export const rateLimiters = {
   strengthLiveHr: limiter(30, '10 m', 'strength-live-hr'),
   /** « Donner un avis »: a few notes an hour is a talkative tester, more is a stuck button. */
   feedback: limiter(10, '1 h', 'feedback'),
+  productEvents: limiter(60, '1 h', 'product-events'),
 };
 
 export type RateLimitCause = 'limited' | 'unavailable';

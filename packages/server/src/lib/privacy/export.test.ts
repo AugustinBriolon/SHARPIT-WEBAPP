@@ -30,6 +30,7 @@ vi.mock('@sharpit/db/client', () => ({
     athleteFeedback: { findMany: (...args: unknown[]) => findManyMock(...args) },
     coachAnswerFeedback: { findMany: (...args: unknown[]) => findManyMock(...args) },
     coachCheckIn: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    productEvent: { findMany: (...args: unknown[]) => findManyMock(...args) },
     observation: { findMany: (...args: unknown[]) => findManyMock(...args) },
     athleteDayJournal: { findMany: (...args: unknown[]) => findManyMock(...args) },
     journalHabitExperiment: { findMany: (...args: unknown[]) => findManyMock(...args) },

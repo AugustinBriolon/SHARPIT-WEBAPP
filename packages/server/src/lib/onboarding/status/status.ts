@@ -1,4 +1,5 @@
 import { prisma } from '@sharpit/db/client';
+import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
 import { DEMO_CLERK_USER_ID, isDemoSession } from '@sharpit/app/lib/demo/demo-session';
 import { isDevClerkBypass } from '@sharpit/app/lib/dev/dev-auth';
 import { needsOnboardingFromProfile } from '@sharpit/server/lib/onboarding/status/needs-onboarding';
@@ -36,4 +37,5 @@ export async function markOnboardingComplete(athleteId: string): Promise<void> {
     where: { id: athleteId },
     data: { onboardingCompletedAt: new Date() },
   });
+  await recordProductEvent(athleteId, 'onboarding_completed');
 }

@@ -449,6 +449,7 @@ model AthleteProfile {
   coachingDecisions           CoachingDecision[]
   snapshotRecords             AthleteSnapshotRecord[]
   aiUsageEvents               AiUsageEvent[]
+  productEvents               ProductEvent[]
   exerciseNotes               AthleteExerciseNote[]
 
   createdAt DateTime @default(now())
@@ -2265,6 +2266,24 @@ model AiUsageEvent {
   createdAt       DateTime       @default(now())
 
   @@index([athleteId, createdAt])
+}
+
+/// One step of the athlete's journey the data tables do not keep by themselves — sign-up,
+/// onboarding done, a plan week added, the paywall seen, a subscription started, a day the app
+/// was opened (ADR-186). Read by the weekly beta report's funnel and cohorts; never shown to
+/// the athlete, deleted with them.
+model ProductEvent {
+  id        String         @id @default(cuid())
+  athleteId String
+  athlete   AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  /// One of `PRODUCT_EVENT_NAMES` (`@sharpit/server/lib/product-events`).
+  name      String
+  /// A few flat details (`placement`, `productId`, `sessions`), never health data.
+  props     Json?
+  createdAt DateTime       @default(now())
+
+  @@index([athleteId, createdAt])
+  @@index([name, createdAt])
 }
 
 /// An AI assistant (Claude…) that read the athlete's data through the MCP connector (ADR-167,

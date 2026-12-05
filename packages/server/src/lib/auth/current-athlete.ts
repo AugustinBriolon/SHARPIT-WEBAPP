@@ -4,6 +4,7 @@ import { auth, clerkClient } from '@clerk/nextjs/server';
 import { DEMO_CLERK_USER_ID, isDemoSession } from '@sharpit/app/lib/demo/demo-session';
 import { ensureDemoSeedFresh } from '@sharpit/server/lib/demo/seed-demo-data';
 import { prisma } from '@sharpit/db/client';
+import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
 import { isDevClerkBypass } from '@sharpit/app/lib/dev/dev-auth';
 import {
   eraseAthleteData,
@@ -116,6 +117,7 @@ async function createAthleteProfile(userId: string): Promise<string> {
   await assertClerkIdentityExists(userId);
   try {
     const created = await prisma.athleteProfile.create({ data: { clerkUserId: userId } });
+    await recordProductEvent(created.id, 'signed_up');
     return created.id;
   } catch (error) {
     // Two concurrent first-requests from the same brand-new user raced the
