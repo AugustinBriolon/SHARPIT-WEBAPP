@@ -1,6 +1,6 @@
 ## SharpIt Privacy Policy
 
-**Last updated:** 10 November 2026
+**Last updated:** 5 December 2026
 
 This is the English version of the [French privacy policy](/privacy). The French version is the reference text.
 
@@ -20,19 +20,20 @@ SharpIt is a training-support tool (wellness / coaching), available on the web a
 
 Depending on your use and the connectors you enable, SharpIt may process:
 
-| Category                | Examples                                                                                                                                                                                |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account                 | Identifiers and account data managed through **Clerk** (e-mail, first and last name, technical id)                                                                                      |
-| Athletic profile        | Height, date of birth, sex, thresholds (FTP, max heart rate, paces), sports, equipment, goals                                                                                           |
-| Apple Health (iPhone)   | Only if you enable it: workouts and GPS tracks, sleep, heart rate, HRV, resting heart rate, steps, weight. Read on the iPhone and sent to SharpIt; never used for advertising or resold |
-| Connected services      | Depending on what you connect (**Garmin**, **Strava**, **Withings**, **Google Calendar**): activity, recovery, body composition, calendar slots                                         |
-| Athlete input           | Perceived effort and feeling for sessions, the daily journal (including health answers), physical notes, messages to the coach                                                          |
-| Food log                | Meals, foods, portions and goals you enter                                                                                                                                              |
-| Camera, location, voice | Only when you use the barcode scanner, allow weather by location (about 1 km, sent to Apple Weather, not to SharpIt), or dictate a question to the coach                                |
-| Subscription            | In-app purchases handled by **Apple**: SharpIt receives the subscription status and a transaction id, never your payment details                                                        |
-| Notifications           | Apple device token (APNs) and your notification preferences                                                                                                                             |
-| Inferences              | Training estimates derived from your data (recovery, fatigue, risks) — **estimates**, not a diagnosis                                                                                   |
-| Technical data          | Limited technical logs and crash reports — no plain-text passwords or tokens, and no body metrics in application logs                                                                   |
+| Category              | Examples                                                                                                                                                                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account               | Identifiers and account data managed through **Clerk** (e-mail, first and last name, technical id)                                                                                                                                                                      |
+| Athletic profile      | Height, date of birth, sex, thresholds (FTP, max heart rate, paces), sports, equipment, goals                                                                                                                                                                           |
+| Apple Health (iPhone) | Only if you enable it: workouts and GPS tracks, sleep, heart rate, HRV, resting heart rate, steps, weight. Read on the iPhone and sent to SharpIt; never used for advertising or resold                                                                                 |
+| Connected services    | Depending on what you connect (**Garmin**, **Strava**, **Withings**, **Google Calendar**): activity, recovery, body composition, calendar slots                                                                                                                         |
+| Athlete input         | Perceived effort and feeling for sessions, the daily journal (including health answers), physical notes, messages to the coach                                                                                                                                          |
+| Food log              | Meals, foods, portions and goals you enter                                                                                                                                                                                                                              |
+| Camera, voice         | Only when you use the barcode scanner or dictate a question to the coach: the image never leaves the iPhone (only the barcode number does), and only the transcribed text is sent                                                                                       |
+| iPhone calendar       | Only if you link the calendar: the times of your coming events (start and end, without their titles) to place your sessions, and the trips you accept among those SharpIt spots on the iPhone (place and dates). Other events' titles and places never leave the iPhone |
+| Subscription          | In-app purchases handled by **Apple**: SharpIt receives the subscription status and a transaction id, never your payment details                                                                                                                                        |
+| Notifications         | Apple device token (APNs) and your notification preferences                                                                                                                                                                                                             |
+| Inferences            | Training estimates derived from your data (recovery, fatigue, risks) — **estimates**, not a diagnosis                                                                                                                                                                   |
+| Technical data        | Limited technical logs and crash reports — no plain-text passwords or tokens, and no body metrics in application logs                                                                                                                                                   |
 
 Some of this data (physiological data and the inferences drawn from it) is treated as **health data** under **Article 9 of the GDPR**.
 

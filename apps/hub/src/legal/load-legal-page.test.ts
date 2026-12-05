@@ -60,7 +60,9 @@ describe('Privacy policy matches what the iPhone app collects', () => {
   it('names every data source the App Store privacy manifest declares', () => {
     for (const source of [
       'Apple Santé',
-      'Position',
+      // Precise location: the routes of Apple Health workouts.
+      'tracés GPS',
+      'Calendrier de l’iPhone',
       'Micro',
       'Appareil photo',
       'Journal alimentaire',
