@@ -171,6 +171,7 @@
 | [ADR-179](./ADR-179-a-chains-food-is-read-on-the-chains-own-page-for-its-country.md)       | A chain's food in a described meal is read on the chain's own page for the country it was eaten in: web search per country, only the chain's domain believed, stored once as a `MENU` product                   |
 | [ADR-183](./ADR-183-a-quality-runs-intensity-is-read-on-its-work-not-its-average.md)       | A quality run's intensity is read on the work found in its distance stream against the plan's step band, never on the whole-session average                                                                     |
 | [ADR-184](./ADR-184-a-sessions-words-follow-the-band-its-steps-hold.md)                    | A session's title, intensity and step notes are aligned on the band its work steps hold when it is stored                                                                                                       |
+| [ADR-185](./ADR-185-a-watch-workout-is-named-from-its-steps.md)                            | A watch workout is named from its steps (« Tempo 50 min »), never from the free title, without the sport                                                                                                        |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

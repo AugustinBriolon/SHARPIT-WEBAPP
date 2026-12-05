@@ -5,6 +5,7 @@ import {
   type EnduranceSport,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { effectiveEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-session';
+import { workoutNameFromStructure } from '@sharpit/app/lib/planned-session/endurance/workout-name';
 import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
 import { prisma } from '@sharpit/db/client';
 import {
@@ -55,6 +56,7 @@ async function loadSession(athleteId: string, plannedSessionId: string) {
       durationMin: true,
       intensity: true,
       endurancePrescription: true,
+      thresholdTest: true,
       garminWorkoutId: true,
     },
   });
@@ -175,7 +177,10 @@ export async function pushPlannedSessionToGarmin(
   });
   const built = buildGarminWorkoutPayload({
     workoutName:
-      session.title?.trim() || `${SPORT_LABEL_FR[sport]} ${shortDayFromDate(session.date)}`,
+      (session.thresholdTest ? session.title?.trim() : null) ||
+      workoutNameFromStructure(effective.prescription, session.intensity) ||
+      session.title?.trim() ||
+      `${SPORT_LABEL_FR[sport]} ${shortDayFromDate(session.date)}`,
     description: session.description,
     prescription: effective.prescription,
     thresholds,
