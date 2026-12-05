@@ -34,6 +34,7 @@ export type AdaptExistingSession = {
   type: ActivityType;
   description: string | null;
   intensity: SessionIntensity | null;
+  title?: string | null;
 };
 
 function applyScalarModifyFields(change: AdaptChange, data: Partial<AdaptSessionWrite>): void {
@@ -99,6 +100,7 @@ function resolveEnduranceModifyInput(
     type: resolveEnduranceType(change, existing),
     description: data.description ?? change.description ?? existing?.description,
     intensity: change.intensity ?? existing?.intensity,
+    title: change.title ?? existing?.title,
     endurancePrescription: change.endurancePrescription,
   };
 }
@@ -116,6 +118,12 @@ function applyEnduranceModifyFields(
   );
   data.description = endurance.description;
   data.endurancePrescription = endurance.endurancePrescription;
+  if (endurance.intensity && endurance.intensity !== (change.intensity ?? existing?.intensity)) {
+    data.intensity = endurance.intensity;
+  }
+  if (endurance.title && endurance.title !== (change.title ?? existing?.title)) {
+    data.title = endurance.title;
+  }
 }
 
 function buildModifyPayload(
@@ -151,6 +159,7 @@ function buildAddPayload(change: AdaptChange, defaultGoalId: string | null): Ada
     type: change.type,
     description: strength.description,
     intensity: change.intensity,
+    title: change.title,
     endurancePrescription: change.endurancePrescription,
   });
 
@@ -159,13 +168,13 @@ function buildAddPayload(change: AdaptChange, defaultGoalId: string | null): Ada
     payload: {
       type: change.type,
       date: new Date(`${change.date}T12:00:00`),
-      title: change.title,
+      title: endurance.title ?? change.title,
       description: endurance.description,
       strengthPrescription: strength.strengthPrescription,
       endurancePrescription: endurance.endurancePrescription,
       durationMin: change.durationMin,
       load: change.load,
-      intensity: change.intensity,
+      intensity: endurance.intensity ?? change.intensity,
       goalId: defaultGoalId,
       decisionId: change.decisionId,
     },

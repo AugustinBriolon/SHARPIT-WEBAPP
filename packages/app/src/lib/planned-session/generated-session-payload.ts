@@ -37,13 +37,14 @@ export function generatedSessionPayload(session: GeneratedSessionInput, goalId: 
     type: session.type,
     description: strength.description,
     intensity: session.intensity,
+    title: session.title,
     endurancePrescription: session.endurancePrescription,
   });
   return {
     type: session.type,
     date: new Date(`${session.date}T12:00:00`),
     startTime: session.startTime,
-    title: session.title,
+    title: endurance.title ?? session.title,
     // The coach writes no prose any more; a session without steps still needs a line to store.
     description: endurance.description ?? session.title,
     strengthPrescription: strength.strengthPrescription,
@@ -51,7 +52,7 @@ export function generatedSessionPayload(session: GeneratedSessionInput, goalId: 
     routines: session.routines ?? undefined,
     durationMin: session.durationMin,
     load: session.load,
-    intensity: session.intensity,
+    intensity: endurance.intensity ?? session.intensity,
     goalId,
     isKey: session.key ?? false,
     decisionId: session.decisionId,

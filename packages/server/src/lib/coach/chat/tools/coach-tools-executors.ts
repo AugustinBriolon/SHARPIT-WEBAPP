@@ -65,13 +65,13 @@ function buildCoachPlannedSessionPayload(
     type: input.type,
     date: toDate(input.date),
     startTime: input.startTime ?? null,
-    title: input.title,
+    title: resolved.endurance.title ?? input.title,
     description: resolved.endurance.description,
     strengthPrescription: resolved.strength.strengthPrescription ?? undefined,
     endurancePrescription: resolved.endurance.endurancePrescription ?? undefined,
     durationMin: roundOptionalMetric(input.durationMin),
     load: roundOptionalMetric(input.load),
-    intensity: input.intensity ?? null,
+    intensity: resolved.endurance.intensity,
     goalId: resolved.goalId,
     ...buildCoachPlannedSessionLocationFields(input),
   };
@@ -98,6 +98,7 @@ async function resolveCoachPlannedSessionFields(
     type: input.type,
     description: strength.description,
     intensity: input.intensity ?? null,
+    title: input.title,
     endurancePrescription: input.endurancePrescription,
   });
   const goalId = await resolveCoachDefaultGoalId(athleteId);
@@ -266,13 +267,22 @@ function applyEndurancePrescriptionUpdate(
 ): void {
   const nextType = input.type ?? existing.type;
   if (input.endurancePrescription !== undefined) {
+    const intensity = input.intensity ?? existing.intensity;
+    const title = typeof data.title === 'string' ? data.title : existing.title;
     const endurance = resolveEnduranceFieldsForPersist({
       type: nextType,
       description: typeof data.description === 'string' ? data.description : null,
-      intensity: input.intensity ?? existing.intensity,
+      intensity,
+      title,
       endurancePrescription: input.endurancePrescription,
     });
     data.description = endurance.description;
+    if (endurance.intensity !== intensity) {
+      data.intensity = endurance.intensity;
+    }
+    if (endurance.title !== title) {
+      data.title = endurance.title;
+    }
     data.endurancePrescription =
       endurance.endurancePrescription === undefined || endurance.endurancePrescription === null
         ? Prisma.DbNull

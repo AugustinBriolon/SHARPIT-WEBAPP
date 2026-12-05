@@ -6,7 +6,7 @@
  * Percentages are never authored: the intensity table in `endurance-targets.ts`
  * stays the app's physiological commitment, not the model's.
  */
-import type { SessionIntensity } from '@prisma/client';
+import type { ActivityType, SessionIntensity } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
 import { z } from 'zod';
 import {
@@ -28,6 +28,11 @@ import {
   defaultTargetForIntensity,
   intensityFromTarget,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import {
+  coherentSessionIntensity,
+  coherentTitle,
+  contradictsIntensity,
+} from '@sharpit/app/lib/planned-session/endurance/session-coherence';
 
 const effortEnum = z.enum(['RECOVERY', 'ENDURANCE', 'TEMPO', 'THRESHOLD', 'VO2MAX', 'RACE']);
 
@@ -69,7 +74,9 @@ const coachEnduranceStepSchema = z
       .string()
       .max(240)
       .optional()
-      .describe('Consigne technique ou sensation pour cette étape (facultatif).'),
+      .describe(
+        "Consigne technique ou sensation pour cette étape (facultatif). Ne nomme jamais une zone ni une intensité : l'effort de l'étape les porte déjà, et une note qui les contredit est supprimée.",
+      ),
   })
   .describe('Une étape de la séance.');
 
@@ -156,7 +163,9 @@ const coachEnduranceStepGenerationSchema = z
       .string()
       .max(240)
       .optional()
-      .describe('Consigne technique ou sensation pour cette étape (facultatif).'),
+      .describe(
+        "Consigne technique ou sensation pour cette étape (facultatif). Ne nomme jamais une zone ni une intensité : l'effort de l'étape les porte déjà, et une note qui les contredit est supprimée.",
+      ),
   })
   .describe('Une étape de la séance.');
 
@@ -282,6 +291,19 @@ function stepTarget(
   return defaultTargetForIntensity(sport, effort).target;
 }
 
+/** A guided step's note that names the opposite intensity would tell the athlete to ignore the band. */
+function coherentNotes(
+  step: CoachEnduranceStep,
+  sessionIntensity: SessionIntensity | null,
+): string | null {
+  const notes = step.notes?.trim() || null;
+  const effort = step.effort ?? sessionIntensity;
+  if (!notes || UNGUIDED_KINDS.has(step.kind) || !isSet(effort)) {
+    return notes;
+  }
+  return contradictsIntensity(notes, effort) ? null : notes;
+}
+
 function normalizeStep(
   step: CoachEnduranceStep,
   sport: EnduranceSport,
@@ -289,6 +311,7 @@ function normalizeStep(
 ): EnduranceStep {
   const { kind } = step;
   const target = stepTarget(step, sport, sessionIntensity);
+  const notes = coherentNotes(step, sessionIntensity);
 
   return {
     kind,
@@ -296,7 +319,7 @@ function normalizeStep(
     target,
     // A stroke on a run or ride would be meaningless to Connect and to the athlete.
     ...(sport === 'SWIM' && step.stroke ? { stroke: step.stroke } : {}),
-    ...(step.notes?.trim() ? { notes: step.notes.trim() } : {}),
+    ...(notes ? { notes } : {}),
   };
 }
 
@@ -474,8 +497,16 @@ export function resolveEnduranceFieldsForPersist(input: {
   type: string;
   description?: string | null;
   intensity?: SessionIntensity | null;
+  /** Given, it comes back in line with the intensity (ADR-184). */
+  title?: string | null;
   endurancePrescription?: CoachEndurancePrescription | EndurancePrescription | null;
-}): { endurancePrescription: EndurancePrescription | null; description: string | null } {
+}): {
+  endurancePrescription: EndurancePrescription | null;
+  description: string | null;
+  /** The session's intensity, in line with its work steps' band. */
+  intensity: SessionIntensity | null;
+  title: string | null;
+} {
   const description = input.description?.trim() || null;
 
   const prescription =
@@ -486,12 +517,23 @@ export function resolveEnduranceFieldsForPersist(input: {
       intensity: input.intensity ?? null,
     });
 
+  const intensity = prescription
+    ? coherentSessionIntensity(prescription, input.intensity ?? null)
+    : (input.intensity ?? null);
+  const sport = enduranceSportFromActivityType(input.type);
+  const title =
+    input.title && sport
+      ? coherentTitle(input.title, input.type as ActivityType, intensity)
+      : (input.title ?? null);
+
   if (!prescription) {
-    return { endurancePrescription: null, description };
+    return { endurancePrescription: null, description, intensity, title };
   }
 
   return {
     endurancePrescription: prescription,
     description: formatEndurancePrescriptionSummary(prescription),
+    intensity,
+    title,
   };
 }
