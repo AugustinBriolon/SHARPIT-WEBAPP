@@ -24,7 +24,7 @@ export type ComputedComplianceInput = {
 };
 
 /** Off the plan by this share of the duration, the session reads shorter or longer. */
-const DURATION_VERDICT_RATIO = 0.15;
+export const DURATION_VERDICT_RATIO = 0.15;
 /** Points of FTP off the target before the session reads harder or easier. */
 const INTENSITY_VERDICT_PTS = 5;
 /** Score lost per percent of duration, and per point of FTP, off the plan. */
@@ -39,16 +39,16 @@ const INTENSITY_BAND: Partial<Record<SessionIntensity, [number, number]>> = {
   THRESHOLD: [85, 105],
 };
 
-type Reading = {
+export type Reading = {
   score: number;
   /** Signed gap: percent of duration, or points of FTP. */ gap: number;
 };
 
-function clampScore(value: number): number {
+export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-function ratioReading(actual: number, planned: number): Reading {
+export function ratioReading(actual: number, planned: number): Reading {
   const gap = (actual / planned - 1) * 100;
   return { score: clampScore(100 - Math.abs(gap) * DURATION_PENALTY), gap };
 }

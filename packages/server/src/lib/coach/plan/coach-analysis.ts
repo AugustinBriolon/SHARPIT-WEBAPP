@@ -26,6 +26,15 @@ import {
 import { describeBrickEvaluation } from '@sharpit/server/lib/coach/plan/brick-evaluation-prompt';
 import { intensityLabels } from '@sharpit/app/lib/planned-session/sessions';
 import { computeSessionCompliance } from '@sharpit/server/lib/planned-session/computed-compliance';
+import {
+  describeRunWork,
+  runWorkTarget,
+  summarizeRunWork,
+  type RunWorkSummary,
+} from '@sharpit/server/lib/coach/plan/run-work-blocks';
+import { applyRunPaceGuard } from '@sharpit/server/lib/coach/plan/run-pace-guard';
+import { athleteThresholds } from '@sharpit/server/lib/planned-session/session-steps';
+import { effectiveEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-session';
 import { resolveZone2PaceSecPerKm } from '@sharpit/app/lib/training/reference-paces';
 import {
   applyStrengthScoringGuards,
@@ -164,7 +173,7 @@ function appendRunMetricLines(bits: string[], r: NonNullable<LinkedActivity['run
   }
   const pace = fmtPace(r.paceSecPerKm);
   if (pace) {
-    bits.push(`Allure moyenne : ${pace}`);
+    bits.push(`Allure moyenne (séance entière, échauffement et retour au calme compris) : ${pace}`);
   }
   if (r.avgHr) {
     bits.push(`FC moyenne : ${r.avgHr} bpm`);
@@ -268,7 +277,11 @@ function appendActualSportMetrics(
 function describeActual(
   a: LinkedActivity,
   description?: string | null,
-  opts?: { ftpW?: number | null; workSummary?: BikeWorkSummary | null },
+  opts?: {
+    ftpW?: number | null;
+    workSummary?: BikeWorkSummary | null;
+    runWork?: RunWorkSummary | null;
+  },
 ): string {
   const bits = actualHeaderBits(a);
 
@@ -288,6 +301,11 @@ function describeActual(
     bits.push('');
     bits.push('## Blocs de travail (stream puissance)');
     bits.push(describeBikeWorkBlocks(opts.workSummary));
+  }
+  if (opts?.runWork) {
+    bits.push('');
+    bits.push('## Bloc de travail (stream allure)');
+    bits.push(describeRunWork(opts.runWork));
   }
 
   return bits.join('\n');
@@ -339,6 +357,8 @@ RÈGLES D'ÉVALUATION IMPORTANTES :
 - Quand une section « Conformité muscu (calcul déterministe) » est fournie, elle fait autorité sur la couverture du contenu : ton complianceScore ne peut pas être inférieur à son score structurel.
 - Pour TEMPO / SEUIL / VO2 / RACE / fractionné VÉLO : la puissance moyenne, le NP et l'IF de la séance ENTIÈRE sont dilués par échauffement et récupérations. NE LES utilise PAS comme preuve que l'intensité cible n'a pas été atteinte.
 - Si une section "Blocs de travail (stream puissance)" est fournie, juge l'INTENSITÉ sur ces blocs (watts / %FTP des blocs, temps au-dessus du seuil), pas sur avg/NP globaux. La durée totale de séance peut toujours être jugée séparément (séance plus courte/longue).
+- COURSE : l'allure moyenne de la séance entière compte l'échauffement et le retour au calme ; elle n'est PAS l'allure du travail. Si une section "Bloc de travail (stream allure)" est fournie, juge l'INTENSITÉ uniquement sur l'allure du travail détecté face à la cible des étapes, et cite cette allure-là. Un travail tenu dans la cible mais plus court que prévu est une séance PLUS COURTE (SHORTER), jamais PLUS FACILE (EASIER).
+- La cible chiffrée des étapes fait foi sur une note d'étape qui la contredirait (ex. « reste en zone 2 » sur une étape tempo).
 - N'affirme PAS que les intervalles « n'ont pas été effectués » si les blocs de travail montrent une puissance proche de la cible — parle plutôt d'écart de volume, de structure, ou de durée si c'est le cas.
 - Les blocs stream sont une heuristique : ne prétends pas avoir vérifié une structure NxM exacte si les données ne le démontrent pas clairement.
 - Si le FTP n'est pas fourni, ne compare PAS à un %FTP inventé et ne cite pas de watts cibles fictifs.
@@ -367,20 +387,52 @@ function mayAnalyse(activity: LinkedActivity | null | undefined): activity is Li
   return Boolean(activity) && !isStravaOnly(activity!.source);
 }
 
-/** Cached watts stream only — never triggers a remote fetch during analysis. */
-async function loadCachedWatts(activityId: string): Promise<number[] | null> {
+type CachedStream = { watts?: unknown; time?: unknown; distance?: unknown };
+
+/** Cached stream only — never triggers a remote fetch during analysis. */
+async function loadCachedStream(activityId: string): Promise<CachedStream | null> {
   const row = await prisma.activityStream.findUnique({
     where: { activityId },
     select: { available: true, data: true },
   });
-  if (!row?.available || row.data === undefined || row.data === null) {
+  return row?.available && row.data ? (row.data as CachedStream) : null;
+}
+
+function numberSeries(raw: unknown): number[] | null {
+  if (!Array.isArray(raw) || raw.length < 60) {
     return null;
   }
-  const data = row.data as { watts?: unknown };
-  if (!Array.isArray(data.watts) || data.watts.length < 60) {
+  return raw.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0));
+}
+
+async function loadCachedWatts(activityId: string): Promise<number[] | null> {
+  return numberSeries((await loadCachedStream(activityId))?.watts);
+}
+
+/** A quality run's work, read from its cached distance stream against the plan's step band. */
+async function loadRunWork(
+  planned: PlannedWithActivity,
+  profile: Awaited<ReturnType<typeof getAthleteProfile>>,
+): Promise<RunWorkSummary | null> {
+  if (planned.activity?.type !== 'RUN' || planned.type !== 'RUN') {
     return null;
   }
-  return data.watts.map((w) => (typeof w === 'number' && Number.isFinite(w) ? w : 0));
+  const thresholds = athleteThresholds(profile);
+  const { prescription } = effectiveEndurancePrescription({
+    sport: 'RUN',
+    durationMin: planned.durationMin,
+    intensity: planned.intensity,
+    stored: planned.endurancePrescription,
+    thresholds,
+  });
+  const target = runWorkTarget(prescription, thresholds);
+  if (!target) {
+    return null;
+  }
+  const stream = await loadCachedStream(planned.activity.id);
+  const time = numberSeries(stream?.time);
+  const distance = numberSeries(stream?.distance);
+  return time && distance ? summarizeRunWork({ time, distance, target }) : null;
 }
 
 function formatAthleteThresholdsLine(
@@ -412,6 +464,7 @@ function buildSessionAnalysisPrompt(input: {
   athleteDescription: string | null;
   ftpW: number | null;
   workSummary: BikeWorkSummary | null;
+  runWork: RunWorkSummary | null;
   strengthCompliance: StrengthCompliance | null;
   physicalNotes: ActivePhysicalNote[];
 }): string {
@@ -425,6 +478,7 @@ ${describePlanned(input.planned, { ftpW: input.ftpW })}
 ${describeActual(input.planned.activity!, input.athleteDescription, {
   ftpW: input.ftpW,
   workSummary: input.workSummary,
+  runWork: input.runWork,
 })}${strengthBlock}
 # Suivi physique actif de l'athlète
 ${describePhysicalNotes(input.physicalNotes)}`;
@@ -438,6 +492,7 @@ async function loadPlannedSessionAnalysisContext(
   profile: Awaited<ReturnType<typeof getAthleteProfile>>;
   physicalNotes: ActivePhysicalNote[];
   workSummary: BikeWorkSummary | null;
+  runWork: RunWorkSummary | null;
 }> {
   const [athleteDescription, profile, physicalNotes, watts] = await Promise.all([
     Promise.resolve(athleteNotes(planned.activity!)),
@@ -457,7 +512,8 @@ async function loadPlannedSessionAnalysisContext(
           description: planned.description,
         })
       : null;
-  return { athleteDescription, profile, physicalNotes, workSummary };
+  const runWork = await loadRunWork(planned, profile);
+  return { athleteDescription, profile, physicalNotes, workSummary, runWork };
 }
 
 export async function analyzePlannedSession(
@@ -472,7 +528,7 @@ export async function analyzePlannedSession(
     return computedCompliance(athleteId, planned);
   }
 
-  const { athleteDescription, profile, physicalNotes, workSummary } =
+  const { athleteDescription, profile, physicalNotes, workSummary, runWork } =
     await loadPlannedSessionAnalysisContext(athleteId, planned);
   const ftpW = profile?.ftpW ?? null;
   const strengthCompliance = resolveStrengthCompliance(planned);
@@ -481,6 +537,7 @@ export async function analyzePlannedSession(
     athleteDescription,
     ftpW,
     workSummary,
+    runWork,
     strengthCompliance,
     physicalNotes,
   })}`;
@@ -503,10 +560,14 @@ export async function analyzePlannedSession(
     painIds.has(r.noteId),
   );
 
-  return applyStrengthScoringGuards(
-    sanitizeSessionAnalysisCopy({ ...output, physicalReassessments }),
-    planned.type,
-    strengthCompliance,
+  return applyRunPaceGuard(
+    applyStrengthScoringGuards(
+      sanitizeSessionAnalysisCopy({ ...output, physicalReassessments }),
+      planned.type,
+      strengthCompliance,
+    ),
+    runWork,
+    { plannedDurationMin: planned.durationMin, actualDurationSec: planned.activity.duration },
   );
 }
 
