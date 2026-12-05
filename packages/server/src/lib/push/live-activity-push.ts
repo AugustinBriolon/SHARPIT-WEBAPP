@@ -176,6 +176,58 @@ async function firstTime(key: string): Promise<boolean> {
 
 type Token = { token: string; environment: string };
 
+/**
+ * The update tokens of the « Séance du jour » activities iOS started, scored by the session's start
+ * (Unix seconds). A start push cannot take the activity away: iOS reads `dismissal-date` on an end
+ * event only, so without an end the card stayed for hours after its countdown reached zero.
+ */
+const SESSION_ENDS_KEY = 'live-activity:session-ends';
+
+/** Ends « Séance du jour » now and takes it off the lock screen at once. */
+export function sessionDayEnd(now: Date): ApnsPayload {
+  const nowSec = Math.floor(now.getTime() / 1000);
+  return {
+    aps: { event: 'end', timestamp: nowSec, 'content-state': {}, 'dismissal-date': nowSec },
+  };
+}
+
+/** A member of the ends set: plain text, so Upstash hands it back as it was written. */
+export function sessionEndMember(token: string, environment: string): string {
+  return `${environment}|${token}`;
+}
+
+export function parseSessionEndMember(member: unknown): Token | null {
+  const [environment, token] = String(member).split('|');
+  return environment && token ? { environment, token } : null;
+}
+
+/** Remembers an activity's update token until its session starts. Without Redis, nothing. */
+export async function rememberSessionDayEnd(token: string, environment: string, startsAt: number) {
+  if (!redis) {
+    return;
+  }
+  await redis.zadd(SESSION_ENDS_KEY, {
+    score: startsAt,
+    member: sessionEndMember(token, environment),
+  });
+}
+
+/** One cron run: ends every « Séance du jour » whose session has started. */
+export async function sendLiveActivityEnds(now: Date = new Date()): Promise<number> {
+  if (!redis) {
+    return 0;
+  }
+  const due = await redis.zrange<string[]>(SESSION_ENDS_KEY, 0, Math.floor(now.getTime() / 1000), {
+    byScore: true,
+  });
+  if (due.length === 0) {
+    return 0;
+  }
+  await redis.zrem(SESSION_ENDS_KEY, ...due);
+  const tokens = due.flatMap((member) => parseSessionEndMember(member) ?? []);
+  return sendToTokens(tokens, sessionDayEnd(now));
+}
+
 /** Sends to each token; a token APNs says is gone is deleted. Never throws. */
 async function sendToTokens(tokens: readonly Token[], payload: ApnsPayload): Promise<number> {
   let sent = 0;

@@ -44,6 +44,17 @@ describe('/api/v1/push/live-activity-token', () => {
     );
   });
 
+  it('keeps a session activity’s update token apart from the push-to-start ones', async () => {
+    vi.mocked(authModule.getCurrentAthleteId).mockResolvedValueOnce('ath-1');
+    const res = await post({ token, kind: 'session-day-update', startsAt: 1_796_000_000 });
+    expect(res.status).toBe(200);
+    expect(prisma.liveActivityToken.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a session activity’s token without its start', async () => {
+    expect((await post({ token, kind: 'session-day-update' })).status).toBe(400);
+  });
+
   it('never moves another athlete’s token', async () => {
     vi.mocked(authModule.getCurrentAthleteId).mockResolvedValueOnce('ath-1');
     vi.mocked(prisma.liveActivityToken.findUnique).mockResolvedValueOnce({

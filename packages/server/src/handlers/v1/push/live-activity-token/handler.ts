@@ -7,21 +7,35 @@ import {
   rateLimitJsonResponse,
   rateLimiters,
 } from '@sharpit/server/lib/rate-limit';
-import { LIVE_ACTIVITY_KINDS } from '@sharpit/server/lib/push/live-activity-push';
+import {
+  LIVE_ACTIVITY_KINDS,
+  rememberSessionDayEnd,
+} from '@sharpit/server/lib/push/live-activity-push';
 
-const registerSchema = z.object({
-  token: z.preprocess(
-    (val) => (typeof val === 'string' ? val.replace(/[\s<>]/g, '').toLowerCase() : val),
-    z
-      .string()
-      .min(32)
-      .max(256)
-      .regex(/^[a-f0-9]+$/),
-  ),
-  kind: z.enum(LIVE_ACTIVITY_KINDS),
-  /** A build run from Xcode: its token belongs to the APNs sandbox. */
-  debug: z.boolean().optional(),
-});
+const tokenField = z.preprocess(
+  (val) => (typeof val === 'string' ? val.replace(/[\s<>]/g, '').toLowerCase() : val),
+  z
+    .string()
+    .min(32)
+    .max(256)
+    .regex(/^[a-f0-9]+$/),
+);
+
+const registerSchema = z.union([
+  z.object({
+    token: tokenField,
+    kind: z.enum(LIVE_ACTIVITY_KINDS),
+    /** A build run from Xcode: its token belongs to the APNs sandbox. */
+    debug: z.boolean().optional(),
+  }),
+  z.object({
+    token: tokenField,
+    /** The update token of one « Séance du jour » iOS started: the server ends it at `startsAt`. */
+    kind: z.literal('session-day-update'),
+    startsAt: z.number().int().positive(),
+    debug: z.boolean().optional(),
+  }),
+]);
 
 /**
  * Registers a push-to-start token of one of the app's Live Activities (ADR-182). iOS rotates
@@ -44,6 +58,11 @@ export async function POST(request: NextRequest) {
     }
     const { token, kind, debug } = parsed.data;
     const environment = debug ? 'sandbox' : 'production';
+    if (parsed.data.kind === 'session-day-update') {
+      // Kept apart from the push-to-start tokens: the starts cron must never send to it.
+      await rememberSessionDayEnd(token, environment, parsed.data.startsAt);
+      return NextResponse.json({ apiVersion: 1, ok: true });
+    }
     const existing = await prisma.liveActivityToken.findUnique({
       where: { token },
       select: { athleteId: true },
