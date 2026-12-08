@@ -155,8 +155,8 @@ export const LANDING_SOURCES = {
   upcoming: ['Polar'],
 } as const;
 
-const PRO_MONTHLY_EUR = 12.99;
-const PRO_YEARLY_EUR = 99.99;
+export const PRO_MONTHLY_EUR = 12.99;
+export const PRO_YEARLY_EUR = 99.99;
 
 function formatEuros(amount: number): string {
   // A no-break space keeps the amount with its currency.

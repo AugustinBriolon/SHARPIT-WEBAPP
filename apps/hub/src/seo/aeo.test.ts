@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { LANDING_FAQ } from '@sharpit/app/lib/landing/landing-copy';
+import { homeJsonLd } from './home-json-ld';
+import { llmsTxt } from './llms';
+import { publicPaths } from './site';
+
+describe('llms.txt', () => {
+  it('opens with the name and summary, and links only public pages', () => {
+    const text = llmsTxt();
+    expect(text.startsWith('# SharpIt\n\n> ')).toBe(true);
+    const paths = [...text.matchAll(/\]\(https:\/\/sharpit\.app([^)]*)\)/g)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(50);
+    expect(paths.every((path) => publicPaths().includes(path))).toBe(true);
+  });
+});
+
+describe('the home JSON-LD', () => {
+  it('names the app with its three prices and every landing question', () => {
+    const graph = homeJsonLd()['@graph'];
+    const app = graph.find((node) => node['@type'] === 'MobileApplication');
+    const faq = graph.find((node) => node['@type'] === 'FAQPage');
+    expect(JSON.stringify(app)).toMatch(/"0\.00".*"12\.99".*"99\.99"/);
+    expect(JSON.stringify(faq)).toContain(LANDING_FAQ.items[0].question);
+  });
+});

@@ -1,0 +1,55 @@
+import {
+  LANDING_FAQ,
+  LANDING_LINKS,
+  PRO_MONTHLY_EUR,
+  PRO_YEARLY_EUR,
+} from '@sharpit/app/lib/landing/landing-copy';
+import { SITE_ORIGIN } from './site';
+
+const offer = (name: string, price: number) => ({
+  '@type': 'Offer',
+  name,
+  price: price.toFixed(2),
+  priceCurrency: 'EUR',
+});
+
+/** The home page as schema.org entities: who publishes, what the app is and costs, and its FAQ. */
+export function homeJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${SITE_ORIGIN}/#organization`,
+        name: 'SharpIt',
+        url: SITE_ORIGIN,
+        logo: `${SITE_ORIGIN}/icon.svg`,
+        sameAs: [LANDING_LINKS.instagram, LANDING_LINKS.x],
+      },
+      {
+        '@type': 'MobileApplication',
+        name: 'SharpIt',
+        url: SITE_ORIGIN,
+        operatingSystem: 'iOS',
+        applicationCategory: 'HealthApplication',
+        inLanguage: 'fr',
+        description:
+          'Coach d’endurance par IA pour le triathlon, la course, le vélo et la natation : un plan construit vers ta course, relu chaque matin et recalé quand une séance saute.',
+        publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+        offers: [
+          offer('Gratuit', 0),
+          offer('SharpIt Pro, par mois', PRO_MONTHLY_EUR),
+          offer('SharpIt Pro, par an', PRO_YEARLY_EUR),
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: LANDING_FAQ.items.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer },
+        })),
+      },
+    ],
+  };
+}
