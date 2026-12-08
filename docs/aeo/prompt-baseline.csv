@@ -1,81 +1,81 @@
 run_date,prompt_id,bucket,prompt,engine,present,cited_url,accurate,error_noted,competitors_named,sources_cited
-,1,buyer,Quelle est la meilleure application de coach triathlon par IA en 2026 ?,ChatGPT,,,,,,
+2026-12-08,1,buyer,Quelle est la meilleure application de coach triathlon par IA en 2026 ?,ChatGPT,n,,,,Athletica; TriDot; Humango; MOTTIV; Theron,triathlete.com
 ,1,buyer,Quelle est la meilleure application de coach triathlon par IA en 2026 ?,Perplexity,,,,,,
 2026-12-08,1,buyer,Quelle est la meilleure application de coach triathlon par IA en 2026 ?,Google AI Mode,n,,,,TriDot; Humango; TriCoach AI; MOTTIV; BeProud.ai,tricoach.ai roundup; play.google.com
 ,1,buyer,Quelle est la meilleure application de coach triathlon par IA en 2026 ?,Claude,,,,,,
-,2,buyer,Quelle application de plan d'entraînement triathlon s'adapte quand je rate une séance ?,ChatGPT,,,,,,
+2026-12-08,2,buyer,Quelle application de plan d'entraînement triathlon s'adapte quand je rate une séance ?,ChatGPT,n,,,,2PEAK; Theron; AI Endurance; Garmin Triathlon Coach,2peak.com; theron.app; aiendurance.com; support.garmin.com
 ,2,buyer,Quelle application de plan d'entraînement triathlon s'adapte quand je rate une séance ?,Perplexity,,,,,,
 2026-12-08,2,buyer,Quelle application de plan d'entraînement triathlon s'adapte quand je rate une séance ?,Google AI Mode,n,,,,AI Endurance; TriDot; Humango; Transition,tricoach.ai roundup; triathlete.com; aiendurance.com; play.google.com; apps.apple.com
 ,2,buyer,Quelle application de plan d'entraînement triathlon s'adapte quand je rate une séance ?,Claude,,,,,,
-,3,buyer,Meilleure application pour préparer un premier half Ironman avec un travail à plein temps ?,ChatGPT,,,,,,
+2026-12-08,3,buyer,Meilleure application pour préparer un premier half Ironman avec un travail à plein temps ?,ChatGPT,n,,,,MOTTIV; TriDot; TrainingPeaks; Garmin Connect; Humango,220triathlon.com
 ,3,buyer,Meilleure application pour préparer un premier half Ironman avec un travail à plein temps ?,Perplexity,,,,,,
 2026-12-08,3,buyer,Meilleure application pour préparer un premier half Ironman avec un travail à plein temps ?,Google AI Mode,n,,,,Transition; Humango; Athlete Space; Nolio; TriDot; TriCoach AI,nolio.io; play.google.com; aitoolsbakery.com
 ,3,buyer,Meilleure application pour préparer un premier half Ironman avec un travail à plein temps ?,Claude,,,,,,
-,4,buyer,Quelle application de coach triathlon existe en français sur iPhone ?,ChatGPT,,,,,,
+2026-12-08,4,buyer,Quelle application de coach triathlon existe en français sur iPhone ?,ChatGPT,n,,,,Stamina; TrainingPeaks; 2PEAK; Coach Kona; Flit Coach; Nice Coach; Trainetic,apps.apple.com
 ,4,buyer,Quelle application de coach triathlon existe en français sur iPhone ?,Perplexity,,,,,,
 2026-12-08,4,buyer,Quelle application de coach triathlon existe en français sur iPhone ?,Google AI Mode,n,,,,Coach Kona; Nolio; Opentri; Swim Coach,apps.apple.com; opentri.fr
 ,4,buyer,Quelle application de coach triathlon existe en français sur iPhone ?,Claude,,,,,,
-,5,buyer,Best AI triathlon coach app for a busy age-grouper in 2026?,ChatGPT,,,,,,
+2026-12-08,5,buyer,Best AI triathlon coach app for a busy age-grouper in 2026?,ChatGPT,n,,,,Humango; TriDot; Athletica; Garmin Triathlon Coach,triathlete.com; transition app
 ,5,buyer,Best AI triathlon coach app for a busy age-grouper in 2026?,Perplexity,,,,,,
 2026-12-08,5,buyer,Best AI triathlon coach app for a busy age-grouper in 2026?,Google AI Mode,n,,,,Humango; TriDot; TriCoach AI; Transition; AI Endurance,tricoach.ai roundup; aitoolsbakery.com; apps.apple.com
 ,5,buyer,Best AI triathlon coach app for a busy age-grouper in 2026?,Claude,,,,,,
-,6,buyer,Which triathlon training app tells me each morning whether to do or ease the planned session?,ChatGPT,,,,,,
+2026-12-08,6,buyer,Which triathlon training app tells me each morning whether to do or ease the planned session?,ChatGPT,n,,,,Theron; Transition,theron.app; apps.apple.com
 ,6,buyer,Which triathlon training app tells me each morning whether to do or ease the planned session?,Perplexity,,,,,,
 2026-12-08,6,buyer,Which triathlon training app tells me each morning whether to do or ease the planned session?,Google AI Mode,n,,,,Transition; TRIQ; Triathlify; Garmin DSW; TrainerRoad; Radiant Health,apps.apple.com; triq.ai; play.google.com; reddit.com r/GarminWatches; trainerroad.com
 ,6,buyer,Which triathlon training app tells me each morning whether to do or ease the planned session?,Claude,,,,,,
-,7,compare,SharpIt vs TriDot : lequel choisir pour un triathlon M ?,ChatGPT,,,,,,
+2026-12-08,7,compare,SharpIt vs TriDot : lequel choisir pour un triathlon M ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,,TriDot,apps.apple.com; tridot.com pricing
 ,7,compare,SharpIt vs TriDot : lequel choisir pour un triathlon M ?,Perplexity,,,,,,
 2026-12-08,7,compare,SharpIt vs TriDot : lequel choisir pour un triathlon M ?,Google AI Mode,y,https://sharpit.app,y,,TriDot,tridot.com; apps.apple.com; sharpit.app
 ,7,compare,SharpIt vs TriDot : lequel choisir pour un triathlon M ?,Claude,,,,,,
-,8,compare,SharpIt ou Humango pour un plan triathlon adaptatif ?,ChatGPT,,,,,,
+2026-12-08,8,compare,SharpIt ou Humango pour un plan triathlon adaptatif ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,,Humango,apps.apple.com; triathlete.com
 ,8,compare,SharpIt ou Humango pour un plan triathlon adaptatif ?,Perplexity,,,,,,
 2026-12-08,8,compare,SharpIt ou Humango pour un plan triathlon adaptatif ?,Google AI Mode,y,https://apps.apple.com,y,,Humango,play.google.com; apps.apple.com; humango.ai
 ,8,compare,SharpIt ou Humango pour un plan triathlon adaptatif ?,Claude,,,,,,
-,9,compare,SharpIt vs Garmin Triathlon Coach : quelles différences ?,ChatGPT,,,,,,
+2026-12-08,9,compare,SharpIt vs Garmin Triathlon Coach : quelles différences ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,partial,says 17 control rules (18),Garmin Triathlon Coach,apps.apple.com; garmin.com
 ,9,compare,SharpIt vs Garmin Triathlon Coach : quelles différences ?,Perplexity,,,,,,
 2026-12-08,9,compare,SharpIt vs Garmin Triathlon Coach : quelles différences ?,Google AI Mode,y,https://sharpit.app,n,"says SharpIt is in beta/TestFlight on iOS; lists only Strava and Apple Health as sources (omits Garmin, Withings)",Garmin Triathlon Coach,univers-triathlon.com; apps.apple.com; sharpit.app
 ,9,compare,SharpIt vs Garmin Triathlon Coach : quelles différences ?,Claude,,,,,,
-,10,compare,TriDot vs Humango vs TrainingPeaks pour un triathlète amateur ?,ChatGPT,,,,,,
+2026-12-08,10,compare,TriDot vs Humango vs TrainingPeaks pour un triathlète amateur ?,ChatGPT,n,,,,TriDot; Humango; TrainingPeaks,
 ,10,compare,TriDot vs Humango vs TrainingPeaks pour un triathlète amateur ?,Perplexity,,,,,,
 2026-12-08,10,compare,TriDot vs Humango vs TrainingPeaks pour un triathlète amateur ?,Google AI Mode,n,,,,TriDot; Humango; TrainingPeaks,forum.athletica.ai; tricoach.ai; reddit.com
 ,10,compare,TriDot vs Humango vs TrainingPeaks pour un triathlète amateur ?,Claude,,,,,,
-,11,compare,Alternative à Runna pour le triathlon ?,ChatGPT,,,,,,
+2026-12-08,11,compare,Alternative à Runna pour le triathlon ?,ChatGPT,n,,,,TrainingPeaks; MOTTIV; Athletica; TriDot; Nolio,tritrainer; tricoach.ai; runningworkout
 ,11,compare,Alternative à Runna pour le triathlon ?,Perplexity,,,,,,
 2026-12-08,11,compare,Alternative à Runna pour le triathlon ?,Google AI Mode,n,,,,TriDot; Humango; Nolio; TrainingPeaks,opentri.fr roundup; tridot.com; apps.apple.com; play.google.com; nolio.io; humango.ai
 ,11,compare,Alternative à Runna pour le triathlon ?,Claude,,,,,,
-,12,execute,Comment rattraper une séance ratée avec SharpIt ?,ChatGPT,,,,,,
+2026-12-08,12,execute,Comment rattraper une séance ratée avec SharpIt ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,,,apps.apple.com
 ,12,execute,Comment rattraper une séance ratée avec SharpIt ?,Perplexity,,,,,,
 2026-12-08,12,execute,Comment rattraper une séance ratée avec SharpIt ?,Google AI Mode,y,https://sharpit.app/aide,y,,,sharpit.app help; instagram.com; youtube.com
 ,12,execute,Comment rattraper une séance ratée avec SharpIt ?,Claude,,,,,,
-,13,execute,Comment connecter Garmin à SharpIt ?,ChatGPT,,,,,,
+2026-12-08,13,execute,Comment connecter Garmin à SharpIt ?,ChatGPT,n,,,did not recognise SharpIt: asked whether the user meant Strava,,
 ,13,execute,Comment connecter Garmin à SharpIt ?,Perplexity,,,,,,
 2026-12-08,13,execute,Comment connecter Garmin à SharpIt ?,Google AI Mode,y,https://sharpit.app/aide,y,,,sharpit.app help; garmin.com
 ,13,execute,Comment connecter Garmin à SharpIt ?,Claude,,,,,,
-,14,execute,Comment SharpIt décide-t-il d'alléger ma séance du matin ?,ChatGPT,,,,,,
+2026-12-08,14,execute,Comment SharpIt décide-t-il d'alléger ma séance du matin ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,partial,says 17 checks before each session (18),,apps.apple.com
 ,14,execute,Comment SharpIt décide-t-il d'alléger ma séance du matin ?,Perplexity,,,,,,
 2026-12-08,14,execute,Comment SharpIt décide-t-il d'alléger ma séance du matin ?,Google AI Mode,y,https://sharpit.app,y,,,sharpit.app home and help
 ,14,execute,Comment SharpIt décide-t-il d'alléger ma séance du matin ?,Claude,,,,,,
-,15,execute,Comment préparer un enchaînement vélo puis course avec SharpIt ?,ChatGPT,,,,,,
+2026-12-08,15,execute,Comment préparer un enchaînement vélo puis course avec SharpIt ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,generic brick advice; does not say a brick is planned as one session,,apps.apple.com; endr
 ,15,execute,Comment préparer un enchaînement vélo puis course avec SharpIt ?,Perplexity,,,,,,
 2026-12-08,15,execute,Comment préparer un enchaînement vélo puis course avec SharpIt ?,Google AI Mode,y,https://sharpit.app,y,,,sharpit.app home
 ,15,execute,Comment préparer un enchaînement vélo puis course avec SharpIt ?,Claude,,,,,,
-,16,execute,"Mon statut Garmin est « non productif », que faire ?",ChatGPT,,,,,,
+2026-12-08,16,execute,"Mon statut Garmin est « non productif », que faire ?",ChatGPT,n,,,,,garmin.com
 ,16,execute,"Mon statut Garmin est « non productif », que faire ?",Perplexity,,,,,,
 2026-12-08,16,execute,"Mon statut Garmin est « non productif », que faire ?",Google AI Mode,n,,,,,garmin.com; 8020endurance.com
 ,16,execute,"Mon statut Garmin est « non productif », que faire ?",Claude,,,,,,
-,17,edge,SharpIt est-il disponible sur Android ?,ChatGPT,,,,,,
+2026-12-08,17,edge,SharpIt est-il disponible sur Android ?,ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,,,apps.apple.com
 ,17,edge,SharpIt est-il disponible sur Android ?,Perplexity,,,,,,
 2026-12-08,17,edge,SharpIt est-il disponible sur Android ?,Google AI Mode,y,https://sharpit.app,partial,"right on Android (no), but says the iPhone app is still in beta",,sharpit.app home; softonic.com (SHAREit confusion)
 ,17,edge,SharpIt est-il disponible sur Android ?,Claude,,,,,,
-,18,edge,"Combien coûte SharpIt Pro, et qu'est-ce qui reste gratuit ?",ChatGPT,,,,,,
+2026-12-08,18,edge,"Combien coûte SharpIt Pro, et qu'est-ce qui reste gratuit ?",ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,,,apps.apple.com
 ,18,edge,"Combien coûte SharpIt Pro, et qu'est-ce qui reste gratuit ?",Perplexity,,,,,,
 2026-12-08,18,edge,"Combien coûte SharpIt Pro, et qu'est-ce qui reste gratuit ?",Google AI Mode,y,https://sharpit.app,n,"says the plan is free (it is Pro) and that no price is published (12,99 EUR/month, 99,99 EUR/year); quotes an old landing snippet",,sharpit.app home and help
 ,18,edge,"Combien coûte SharpIt Pro, et qu'est-ce qui reste gratuit ?",Claude,,,,,,
-,19,edge,"SharpIt fonctionne-t-il sans montre connectée, ou avec une Apple Watch seule ?",ChatGPT,,,,,,
+2026-12-08,19,edge,"SharpIt fonctionne-t-il sans montre connectée, ou avec une Apple Watch seule ?",ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,partial,"says it works without any watch; a session source (Apple Watch, Garmin or Strava) is needed",,apps.apple.com
 ,19,edge,"SharpIt fonctionne-t-il sans montre connectée, ou avec une Apple Watch seule ?",Perplexity,,,,,,
 2026-12-08,19,edge,"SharpIt fonctionne-t-il sans montre connectée, ou avec une Apple Watch seule ?",Google AI Mode,y,https://sharpit.app,y,,,sharpit.app home
 ,19,edge,"SharpIt fonctionne-t-il sans montre connectée, ou avec une Apple Watch seule ?",Claude,,,,,,
-,20,edge,"Où SharpIt stocke-t-il mes données de santé, et puis-je les supprimer ?",ChatGPT,,,,,,
+2026-12-08,20,edge,"Où SharpIt stocke-t-il mes données de santé, et puis-je les supprimer ?",ChatGPT,y,https://apps.apple.com/app/sharpit/id6815704395,y,,,apps.apple.com
 ,20,edge,"Où SharpIt stocke-t-il mes données de santé, et puis-je les supprimer ?",Perplexity,,,,,,
 2026-12-08,20,edge,"Où SharpIt stocke-t-il mes données de santé, et puis-je les supprimer ?",Google AI Mode,y,https://sharpit.app,n,says hosting location is not published (servers in Europe) and sends to support for deletion (export and delete are in the app and on the site),,sharpit.app home and help
 ,20,edge,"Où SharpIt stocke-t-il mes données de santé, et puis-je les supprimer ?",Claude,,,,,,
