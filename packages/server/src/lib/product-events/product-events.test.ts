@@ -15,6 +15,12 @@ beforeEach(() => {
 describe('clientProductEventSchema', () => {
   it('lets the app report only what the phone alone sees', () => {
     expect(clientProductEventSchema.safeParse({ name: 'paywall_viewed' }).success).toBe(true);
+    expect(clientProductEventSchema.safeParse({ name: 'note_suggestion_shown' }).success).toBe(
+      true,
+    );
+    expect(clientProductEventSchema.safeParse({ name: 'note_suggestion_accepted' }).success).toBe(
+      true,
+    );
     expect(clientProductEventSchema.safeParse({ name: 'subscription_started' }).success).toBe(
       false,
     );

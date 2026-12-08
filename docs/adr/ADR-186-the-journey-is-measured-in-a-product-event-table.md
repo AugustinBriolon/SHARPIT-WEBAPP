@@ -48,3 +48,15 @@ athlete used the app), so those steps cannot be counted.
 - Funnel steps before this ADR read as empty for older athletes (`app_opened`, `paywall_viewed`);
   sign-up and onboarding fall back on `AthleteProfile` dates.
 - The client list is closed: a new client event is a code change on both sides.
+
+## Addendum — 2026-12-08: the on-device note suggestion
+
+The client list gains `note_suggestion_shown` and `note_suggestion_accepted` (iOS ADR 0054): the
+iPhone's on-device model offers to file a free coach note as an injury, a trip or a constraint. The
+events are counts only — neither the note nor the kind read in it leaves the phone. Accepted over
+shown under 80 % retires the feature:
+
+```sql
+SELECT name, count(*) FROM "ProductEvent"
+WHERE name LIKE 'note_suggestion_%' GROUP BY name;
+```

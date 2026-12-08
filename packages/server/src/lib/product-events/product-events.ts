@@ -14,7 +14,14 @@ export const SERVER_PRODUCT_EVENTS = [
 ] as const;
 
 /** What the app may report: only what happens on the phone and nowhere else. */
-export const CLIENT_PRODUCT_EVENTS = ['app_opened', 'paywall_viewed'] as const;
+export const CLIENT_PRODUCT_EVENTS = [
+  'app_opened',
+  'paywall_viewed',
+  // The on-device note suggestion (iOS ADR 0054): shown, then taken. Counts only — neither the
+  // note nor the kind read in it leaves the phone. Kept / shown under 80 % retires the feature.
+  'note_suggestion_shown',
+  'note_suggestion_accepted',
+] as const;
 
 export const PRODUCT_EVENT_NAMES = [...SERVER_PRODUCT_EVENTS, ...CLIENT_PRODUCT_EVENTS] as const;
 
