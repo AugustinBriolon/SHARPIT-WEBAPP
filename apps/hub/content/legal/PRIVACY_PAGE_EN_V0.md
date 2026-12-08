@@ -1,6 +1,6 @@
 ## SharpIt Privacy Policy
 
-**Last updated:** 5 December 2026
+**Last updated:** 8 December 2026
 
 This is the English version of the [French privacy policy](/privacy). The French version is the reference text.
 
@@ -31,6 +31,8 @@ Depending on your use and the connectors you enable, SharpIt may process:
 | Camera, voice         | Only when you use the barcode scanner or dictate a question to the coach: the image never leaves the iPhone (only the barcode number does), and only the transcribed text is sent                                                                                       |
 | iPhone calendar       | Only if you link the calendar: the times of your coming events (start and end, without their titles) to place your sessions, and the trips you accept among those SharpIt spots on the iPhone (place and dates). Other events' titles and places never leave the iPhone |
 | Subscription          | In-app purchases handled by **Apple**: SharpIt receives the subscription status and a transaction id, never your payment details                                                                                                                                        |
+| App usage             | A few events linked to your account (sign-up, end of onboarding, opening the app once a day, viewing the Pro offer, subscribing), to measure how the service is used; never used for advertising nor sold                                                               |
+| On-iPhone suggestions | Only if you turn them on: a note to the coach is read on the iPhone by Apple Intelligence to offer to file it, and nothing leaves the device. With Apple's visual intelligence, SharpIt only receives the words describing what was seen, never the image               |
 | Notifications         | Apple device token (APNs) and your notification preferences                                                                                                                                                                                                             |
 | Inferences            | Training estimates derived from your data (recovery, fatigue, risks) — **estimates**, not a diagnosis                                                                                                                                                                   |
 | Technical data        | Limited technical logs and crash reports — no plain-text passwords or tokens, and no body metrics in application logs                                                                                                                                                   |
@@ -97,7 +99,8 @@ Depending on the service configuration, technical providers may process data on 
 - **Resend** — service e-mails (for example the account deletion confirmation): e-mail address and first name;
 - **Upstash** — rate limiting / operational cache;
 - **Sentry** (EU hosting) — crash and error reports, without body metrics;
-- **Apple** — notifications (APNs), in-app purchases, weather (WeatherKit), Apple Health on your iPhone;
+- **Apple** — notifications (APNs), in-app purchases, Apple Health on your iPhone;
+- **Open-Meteo** — weather forecasts: SharpIt requests them from its servers for the place you entered, without sending who you are;
 - **Open Food Facts** — open food database: SharpIt looks a product up by name or barcode from its servers, without sending who you are;
 - **Google, Anthropic, OpenAI** (AI models, through Vercel's gateway) and **Langfuse** — only if you consented to AI processing;
 - **Garmin** — source of the data you choose to connect, through the official Garmin Connect API.

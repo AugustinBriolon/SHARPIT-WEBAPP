@@ -1,6 +1,6 @@
 ## Politique de confidentialité de Sharpit
 
-**Dernière mise à jour :** 5 décembre 2026
+**Dernière mise à jour :** 8 décembre 2026
 
 ### 1. Qui est responsable du traitement ?
 
@@ -32,6 +32,8 @@ Selon votre usage et les connecteurs que vous activez, Sharpit peut traiter :
 | Calendrier de l’iPhone         | Uniquement si vous liez le calendrier : les horaires de vos événements à venir (début et fin, sans leur titre) pour placer vos séances, et les voyages que vous acceptez parmi ceux que Sharpit repère sur l’iPhone (lieu et dates). Le titre et le lieu des autres événements ne quittent pas l’iPhone |
 | Micro et dictée (iPhone)       | Uniquement quand vous dictez une question au coach. La transcription se fait sur l’iPhone lorsque c’est possible, sinon par la reconnaissance vocale d’Apple ; seul le texte est envoyé à Sharpit                                                                                                       |
 | Abonnement                     | Achats intégrés gérés par **Apple** : Sharpit reçoit l’état de l’abonnement et un identifiant de transaction, jamais vos coordonnées bancaires                                                                                                                                                          |
+| Usage de l’app                 | Quelques événements liés à votre compte (inscription, fin du parcours d’accueil, ouverture de l’app une fois par jour, affichage de l’offre Pro, abonnement), pour mesurer l’usage du service ; **jamais** utilisés à des fins publicitaires ni revendus                                                |
+| Suggestions sur l’iPhone       | Uniquement si vous les activez : une note au coach est lue sur l’iPhone par Apple Intelligence pour vous proposer de la classer, et rien ne quitte l’appareil. Avec l’intelligence visuelle d’Apple, Sharpit ne reçoit que les mots décrivant ce qui a été vu, jamais l’image                           |
 | Notifications                  | Jeton d’appareil Apple (APNs) et vos préférences de notification                                                                                                                                                                                                                                        |
 | Inférences                     | Estimations d’entraînement dérivées de vos données (ex. récupération, fatigue, risques) — **estimations**, pas un diagnostic                                                                                                                                                                            |
 | Données techniques             | Journaux techniques limités et rapports de plantage (fonctionnement, sécurité, diagnostic) — sans mots de passe ni jetons en clair, et sans métriques corporelles dans les journaux applicatifs                                                                                                         |
@@ -101,7 +103,8 @@ Selon la configuration du service, des prestataires techniques peuvent traiter d
 - **Resend** — envoi des e-mails de service (par exemple la confirmation de suppression de compte) : adresse e-mail et prénom ;
 - **Upstash** — limitation de débit / cache opérationnel ;
 - **Sentry** (hébergement UE) — rapports de plantage et d’erreurs, sans métriques corporelles ;
-- **Apple** — notifications (APNs), achats intégrés, météo (WeatherKit), Apple Santé sur votre iPhone ;
+- **Apple** — notifications (APNs), achats intégrés, Apple Santé sur votre iPhone ;
+- **Open-Meteo** — prévisions météo : Sharpit les demande depuis ses serveurs pour le lieu que vous avez renseigné, sans transmettre qui vous êtes ;
 - **Open Food Facts** — base d’aliments ouverte : Sharpit y cherche un produit par nom ou code-barres depuis ses serveurs, sans transmettre qui vous êtes ;
 - **Google, Anthropic, OpenAI** (modèles d’IA, via la passerelle de Vercel) et **Langfuse** — uniquement si vous avez consenti au traitement IA ;
 - **Garmin** — source des données que vous choisissez de relier, via l’API officielle Garmin Connect.
