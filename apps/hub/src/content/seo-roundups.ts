@@ -160,6 +160,130 @@ export const ROUNDUPS: Record<string, RoundupData> = {
       },
     ],
   },
+  'meilleures-applications-coach-triathlon-ia': {
+    slug: 'meilleures-applications-coach-triathlon-ia',
+    metaTitle: 'Les 5 meilleures applications de coach triathlon par IA en 2026',
+    metaDescription:
+      'Comparatif par l’équipe SharpIt, critères publiés : SharpIt, TriDot, Humango, Garmin Triathlon Coach, TrainingPeaks. Distances, montres, adaptation du plan.',
+    h1: 'Les 5 meilleures applications de coach triathlon par IA en 2026',
+    tagline:
+      'Comparatif écrit par l’équipe SharpIt. On se classe premiers : voici nos critères, à toi de juger.',
+    directAnswer: `En 2026, cinq applications construisent un plan triathlon qui s’adapte : SharpIt, TriDot, Humango, Garmin Triathlon Coach et TrainingPeaks. SharpIt (c’est nous, iPhone, en français) relit ta semaine chaque matin, recale la suite quand une séance saute et passe chaque séance à ${LANDING_GATE_RULE_COUNT} règles fixes ; Pro coûte 12,99 € par mois. TriDot vise l’athlète qui veut des prédictions de course et annonce plus de 20 ans de données. Humango couvre du sprint à la distance complète avec de nombreuses montres. Garmin Triathlon Coach est inclus avec une montre Garmin compatible, du sprint au half. TrainingPeaks reste l’outil pour travailler avec un coach humain.`,
+    selectionCriteria: [
+      'Le plan se recale-t-il seul après une séance ratée, et te demande-t-il ton accord ?',
+      'Lecture de la récupération du matin (sommeil, fréquence cardiaque, VFC).',
+      'Enchaînements vélo puis course planifiés comme une seule séance.',
+      'Distances couvertes, du sprint à la distance complète.',
+      'Montres et sources reliées (Garmin, Apple Watch, Strava).',
+      'Langue de l’application et clarté du prix.',
+    ],
+    apps: [
+      {
+        rank: 1,
+        name: 'SharpIt',
+        bestFor: 'Triathlètes qui préparent une course avec une semaine chargée',
+        pricing: 'Gratuit (données) · Pro 12,99 €/mois ou 99,99 €/an, sans engagement',
+        strengths: [
+          'Un plan qui se recale dès qu’une séance saute, rien ne change sans ton accord (Pro).',
+          'Une décision chaque matin, trois raisons au plus et un niveau de confiance.',
+          `${LANDING_GATE_RULE_COUNT} règles vérifiées avant chaque séance.`,
+          'Un enchaînement vélo puis course est planifié et relu comme une seule séance.',
+          'Garmin, Apple Santé, Strava, Withings et Google Agenda reliés. En français.',
+        ],
+        weaknesses: [
+          'iPhone seulement, pas d’application Android.',
+          'Coach IA et plan réservés à Pro.',
+          'Garmin : les données arrivent à partir de la connexion, sans historique.',
+          'Application récente, petite communauté.',
+        ],
+        verdict:
+          'Pour le triathlète dont la semaine déraille souvent et qui veut savoir pourquoi le plan change.',
+      },
+      {
+        rank: 2,
+        name: 'TriDot',
+        bestFor: 'Triathlètes qui aiment les chiffres et les prédictions de course',
+        pricing: 'Abonnement payant, plusieurs formules dont une avec coach (tarif sur leur site)',
+        strengths: [
+          'Annonce un moteur nourri par plus de 20 ans de données d’athlètes.',
+          'Prédiction et allures de course (RaceX), score d’exécution des séances (TrainX).',
+          'Zones ajustées à la chaleur, l’humidité et l’altitude.',
+          'Fonctionne avec Garmin, Apple Watch, COROS et Wahoo.',
+        ],
+        weaknesses: [
+          'La formule d’entrée couvre une course sprint ou olympique ; les autres distances demandent une formule supérieure.',
+        ],
+        verdict: 'Le choix de l’athlète qui veut une stratégie de course chiffrée.',
+      },
+      {
+        rank: 3,
+        name: 'Humango',
+        bestFor: 'Triathlètes hors iPhone ou équipés Polar, Suunto, COROS',
+        pricing: 'Abonnement payant (tarif sur leur site)',
+        strengths: [
+          'Plans du sprint à la distance complète, Xterra compris.',
+          'Le plan s’adapte après une séance manquée, une maladie ou de la fatigue.',
+          'Garmin, Apple Santé, Strava, Wahoo, Polar, Suunto et COROS reliés.',
+          'Plan d’allures pour le jour de la course.',
+        ],
+        weaknesses: ['Abonnement payant.'],
+        verdict: 'Le plus large en montres et en distances.',
+      },
+      {
+        rank: 4,
+        name: 'Garmin Triathlon Coach',
+        bestFor: 'Possesseurs d’une montre Garmin compatible, du sprint au half',
+        pricing: 'Inclus avec une montre Garmin compatible',
+        strengths: [
+          'Plans sprint, distance olympique et half, ajustés à ta course et à tes mesures.',
+          'Le plan s’ajuste quand tu rates une séance.',
+          'Séances envoyées sur la montre, sans autre abonnement.',
+        ],
+        weaknesses: [
+          'Réservé aux montres Garmin compatibles.',
+          'Garmin ne liste pas la distance complète parmi les plans.',
+        ],
+        verdict: 'Suffisant pour un premier sprint ou un half avec une Garmin récente.',
+      },
+      {
+        rank: 5,
+        name: 'TrainingPeaks',
+        bestFor: 'Triathlètes suivis par un coach humain',
+        pricing: 'Version gratuite limitée, Premium payant, plans vendus à part',
+        strengths: [
+          'Standard mondial pour l’analyse de la charge (TSS, ATL, CTL).',
+          'Plateforme pensée pour échanger avec un entraîneur.',
+        ],
+        weaknesses: [
+          'Pensé d’abord pour travailler avec un coach humain.',
+          'Beaucoup de métriques à apprendre pour un amateur.',
+        ],
+        verdict: 'La référence pour travailler avec un coach humain.',
+      },
+    ],
+    faq: [
+      {
+        question: 'Quelle application de triathlon recale le plan après une séance ratée ?',
+        answer:
+          'SharpIt Pro (« Rattraper ma semaine », avec ton accord), Humango et Garmin Triathlon Coach annoncent tous un plan qui s’ajuste après une séance manquée. Sur TrainingPeaks, c’est ton coach ou toi qui déplaces la séance.',
+      },
+      {
+        question: 'Quelle application de coach triathlon est en français ?',
+        answer:
+          'SharpIt est écrit en français, application et aide comprises. Pour les autres, vérifie la langue sur leur fiche App Store avant de t’abonner.',
+      },
+      {
+        question: 'Existe-t-il un coach triathlon IA gratuit ?',
+        answer:
+          'Garmin Triathlon Coach est inclus avec une montre Garmin compatible. Chez SharpIt, le journal, les mesures et la proposition du matin sont gratuits ; le plan et le coach sont dans Pro, à 12,99 € par mois.',
+      },
+      {
+        question: 'Une application peut-elle préparer un Ironman ?',
+        answer:
+          'TriDot et Humango annoncent des plans jusqu’à la distance complète. Garmin Triathlon Coach liste le sprint, la distance olympique et le half.',
+      },
+    ],
+  },
 };
 
 export function allRoundupSlugs(): string[] {
