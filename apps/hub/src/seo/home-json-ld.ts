@@ -30,6 +30,8 @@ export function homeJsonLd() {
         '@type': 'MobileApplication',
         name: 'SharpIt',
         url: SITE_ORIGIN,
+        installUrl: LANDING_LINKS.download,
+        sameAs: [LANDING_LINKS.download],
         operatingSystem: 'iOS',
         applicationCategory: 'HealthApplication',
         inLanguage: 'fr',

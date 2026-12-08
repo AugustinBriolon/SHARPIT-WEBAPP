@@ -13,8 +13,7 @@ const WEB_ORIGIN = 'https://web.sharpit.app';
 export const LANDING_LINKS = {
   signIn: `${WEB_ORIGIN}/sign-in`,
   demo: `${WEB_ORIGIN}/demo`,
-  // Still the TestFlight invite until v1's App Store page exists: swap the URL, the copy already says App Store.
-  download: 'https://testflight.apple.com/join/wgkSyMNr',
+  download: 'https://apps.apple.com/app/sharpit/id6815704395',
   privacy: '/privacy',
   terms: '/terms',
   help: '/aide',

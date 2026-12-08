@@ -93,8 +93,8 @@ describe('landing copy', () => {
 });
 
 describe('landing download button', () => {
-  it('sends the button to Apple, the TestFlight invite until the App Store page exists', () => {
-    expect(LANDING_HERO.download.href).toMatch(/^https:\/\/(testflight|apps)\.apple\.com\//);
+  it('sends the button to the App Store page', () => {
+    expect(LANDING_HERO.download.href).toMatch(/^https:\/\/apps\.apple\.com\/app\/sharpit\/id\d+$/);
   });
 
   it('no longer talks about a beta, since v1 ships on the App Store', () => {
