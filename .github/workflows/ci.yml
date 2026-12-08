@@ -2,20 +2,18 @@ name: CI
 
 # Typecheck and every package's tests, on each push and pull request. The presentation
 # architecture guard is one of those tests.
+# Markdown is skipped, except the legal pages the hub ships: without CI on them, the Deploy
+# workflow (gated on CI) never publishes a policy change. Order matters: a later pattern wins.
 on:
   push:
     branches: [main]
-    paths-ignore: &docs-only
-      - 'docs/**'
-      - 'README.md'
-      - 'ARCHITECTURE.md'
-      - 'AGENTS.md'
-      - 'CLAUDE.md'
-      - 'CODE_MAP.md'
-      - 'FEATURE_EXTRACTION.md'
-      - '**/*.md'
+    paths: &code-and-shipped-markdown
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - 'apps/hub/content/**'
   pull_request:
-    paths-ignore: *docs-only
+    paths: *code-and-shipped-markdown
   workflow_dispatch:
 
 concurrency:
