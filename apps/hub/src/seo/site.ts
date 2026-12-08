@@ -1,3 +1,4 @@
+import { ABOUT_PATH } from '@/content/about';
 import { allCompetitorSlugs } from '@/content/seo-competitors';
 import { allGuideSlugs } from '@/content/seo-guides';
 import { allRoundupSlugs } from '@/content/seo-roundups';
@@ -15,6 +16,7 @@ export const SITE_ORIGIN = 'https://sharpit.app';
 export function publicPaths(): string[] {
   return [
     '/',
+    ABOUT_PATH,
     HELP_ROOT,
     ...HELP_CATEGORIES.map(categoryHref),
     ...allArticles().map(({ category, article }) => articleHref(category, article)),

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_GATE_RULE_COUNT } from '@sharpit/app/lib/landing/landing-copy';
+import { ABOUT } from './about';
 import { COMPETITORS } from './seo-competitors';
 import { GUIDES } from './seo-guides';
 import { ROUNDUPS } from './seo-roundups';
 
-const copy = JSON.stringify([COMPETITORS, GUIDES, ROUNDUPS]);
+const copy = JSON.stringify([ABOUT, COMPETITORS, GUIDES, ROUNDUPS]);
 
 describe('the SEO pages copy', () => {
   it('speaks tu, like the landing, the app and the help', () => {

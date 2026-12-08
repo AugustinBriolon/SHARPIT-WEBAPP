@@ -1,4 +1,5 @@
 import { LANDING_FAQ, LANDING_PRICING } from '@sharpit/app/lib/landing/landing-copy';
+import { ABOUT, ABOUT_PATH } from '@/content/about';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { ROUNDUPS } from '@/content/seo-roundups';
@@ -18,6 +19,10 @@ export function llmsTxt(): string {
     '',
     `- Prix : ${free.name} ${free.price} (${free.body}) ${pro.name} : ${pro.price}. ${pro.body}`,
     ...LANDING_FAQ.items.map((item) => `- ${item.question} ${item.answer}`),
+    '',
+    '## À propos',
+    '',
+    link(ABOUT.h1, ABOUT_PATH, ABOUT.metaDescription),
     '',
     ...HELP_CATEGORIES.flatMap((category) => [
       `## Aide : ${category.title}`,

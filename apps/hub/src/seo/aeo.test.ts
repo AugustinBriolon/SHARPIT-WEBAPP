@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_FAQ } from '@sharpit/app/lib/landing/landing-copy';
-import { homeJsonLd } from './home-json-ld';
+import { aboutJsonLd, homeJsonLd } from './home-json-ld';
 import { llmsTxt } from './llms';
 import { publicPaths } from './site';
 
@@ -22,5 +22,14 @@ describe('the home JSON-LD', () => {
     expect(JSON.stringify(app)).toMatch(/"0\.00".*"12\.99".*"99\.99"/);
     expect(JSON.stringify(app)).toContain('"installUrl":"https://apps.apple.com/');
     expect(JSON.stringify(faq)).toContain(LANDING_FAQ.items[0].question);
+  });
+});
+
+describe('the about JSON-LD', () => {
+  it('makes the SharpIt organisation, tied to its store listing, the subject of the page', () => {
+    const about = JSON.stringify(aboutJsonLd());
+    expect(about).toContain('"sameAs":["https://apps.apple.com/');
+    expect(about).toContain('"mainEntity":{"@id":"https://sharpit.app/#organization"}');
+    expect(aboutJsonLd()['@graph'][0]).toEqual(homeJsonLd()['@graph'][0]);
   });
 });

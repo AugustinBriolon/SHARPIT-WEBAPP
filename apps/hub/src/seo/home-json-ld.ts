@@ -4,6 +4,7 @@ import {
   PRO_MONTHLY_EUR,
   PRO_YEARLY_EUR,
 } from '@sharpit/app/lib/landing/landing-copy';
+import { ABOUT, ABOUT_PATH, ABOUT_PUBLISHER } from '@/content/about';
 import { SITE_ORIGIN } from './site';
 
 const offer = (name: string, price: number) => ({
@@ -13,19 +14,26 @@ const offer = (name: string, price: number) => ({
   priceCurrency: 'EUR',
 });
 
+/** One SharpIt entity for every page: the store listing and accounts tell it apart from namesakes. */
+function organization() {
+  return {
+    '@type': 'Organization',
+    '@id': `${SITE_ORIGIN}/#organization`,
+    name: 'SharpIt',
+    description: ABOUT.lead,
+    url: SITE_ORIGIN,
+    logo: `${SITE_ORIGIN}/icon.svg`,
+    founder: { '@type': 'Person', name: ABOUT_PUBLISHER },
+    sameAs: [LANDING_LINKS.download, LANDING_LINKS.instagram, LANDING_LINKS.x],
+  };
+}
+
 /** The home page as schema.org entities: who publishes, what the app is and costs, and its FAQ. */
 export function homeJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': `${SITE_ORIGIN}/#organization`,
-        name: 'SharpIt',
-        url: SITE_ORIGIN,
-        logo: `${SITE_ORIGIN}/icon.svg`,
-        sameAs: [LANDING_LINKS.instagram, LANDING_LINKS.x],
-      },
+      organization(),
       {
         '@type': 'MobileApplication',
         name: 'SharpIt',
@@ -51,6 +59,23 @@ export function homeJsonLd() {
           name: item.question,
           acceptedAnswer: { '@type': 'Answer', text: item.answer },
         })),
+      },
+    ],
+  };
+}
+
+/** The about page: the same entity, said to be the page's subject. */
+export function aboutJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      organization(),
+      {
+        '@type': 'AboutPage',
+        url: `${SITE_ORIGIN}${ABOUT_PATH}`,
+        name: ABOUT.metaTitle,
+        inLanguage: 'fr',
+        mainEntity: { '@id': `${SITE_ORIGIN}/#organization` },
       },
     ],
   };

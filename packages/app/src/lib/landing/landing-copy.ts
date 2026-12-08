@@ -231,6 +231,7 @@ export const LANDING_CLOSING = {
 
 export const LANDING_FOOTER_LINKS = [
   { label: 'Aide', href: LANDING_LINKS.help },
+  { label: 'À propos', href: '/a-propos' },
   { label: 'Confidentialité', href: LANDING_LINKS.privacy },
   { label: 'Conditions', href: LANDING_LINKS.terms },
   { label: 'Connexion', href: LANDING_LINKS.signIn },
