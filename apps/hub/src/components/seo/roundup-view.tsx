@@ -1,7 +1,7 @@
-import { Check, X, SlidersHorizontal, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { buttonVariants } from '@sharpit/ui/components/ui/button';
 import { cn } from '@sharpit/app/lib/utils';
-import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
+import { CONTAINER, DATA, HEADING, LEAD } from '@/components/landing/landing-parts';
 import { DirectAnswerBox } from '@/components/seo/direct-answer-box';
 import {
   SeoBreadcrumbs,
@@ -53,8 +53,7 @@ export function RoundupView({ roundup, locale, path, trail }: Props) {
         <SeoBreadcrumbs locale={locale} trail={trail} />
 
         <header className="max-w-3xl">
-          <p className="text-muted-foreground text-xs font-medium">{t.roundupKicker}</p>
-          <h1 className={cn(HEADING, 'mt-3 text-3xl leading-tight sm:text-5xl')}>{roundup.h1}</h1>
+          <h1 className={cn(HEADING, 'text-3xl leading-tight sm:text-5xl')}>{roundup.h1}</h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{roundup.tagline}</p>
           <SeoUpdated date={roundup.updatedAt} locale={locale} />
         </header>
@@ -63,20 +62,13 @@ export function RoundupView({ roundup, locale, path, trail }: Props) {
         <DirectAnswerBox directAnswer={roundup.directAnswer} locale={locale} />
 
         {/* Selection criteria */}
-        <section
-          aria-labelledby="criteria-heading"
-          className="border-border/60 bg-muted/10 my-12 max-w-3xl rounded-2xl border p-6"
-        >
-          <div className="text-foreground flex items-center gap-2 text-sm font-medium">
-            <SlidersHorizontal className="text-highlight size-4" aria-hidden />
-            <h2 id="criteria-heading">{t.criteria}</h2>
-          </div>
-          <ul className="text-muted-foreground mt-4 grid gap-2.5 text-sm sm:grid-cols-2">
+        <section aria-labelledby="criteria-heading" className="my-12 max-w-3xl">
+          <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="criteria-heading">
+            {t.criteria}
+          </h2>
+          <ul className="text-muted-foreground marker:text-foreground/40 mt-4 list-disc space-y-2 ps-5 text-base">
             {roundup.selectionCriteria.map((criterion) => (
-              <li key={criterion} className="flex items-start gap-2">
-                <span className="bg-highlight mt-1.5 size-1 shrink-0 rounded-full" />
-                <span>{criterion}</span>
-              </li>
+              <li key={criterion}>{criterion}</li>
             ))}
           </ul>
         </section>
@@ -90,86 +82,54 @@ export function RoundupView({ roundup, locale, path, trail }: Props) {
           {roundup.apps.map((app) => (
             <article
               key={app.name}
-              className={cn(
-                'relative rounded-3xl border p-6 transition-all sm:p-10',
-                app.rank === 1
-                  ? 'border-highlight/50 bg-highlight/[0.03] ring-highlight/20 shadow-lg ring-1'
-                  : 'border-border/60 bg-muted/5',
-              )}
+              className="bg-card border-border rounded-3xl border p-6 sm:p-10"
             >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={cn(
-                      'flex size-9 shrink-0 items-center justify-center rounded-2xl text-sm font-medium',
-                      app.rank === 1
-                        ? 'bg-highlight text-highlight-foreground shadow-sm'
-                        : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    #{app.rank}
-                  </span>
-                  <div>
-                    <h3 className={cn(HEADING, 'text-foreground text-xl sm:text-2xl')}>
-                      {app.name}
-                    </h3>
-                    <p className="text-muted-foreground text-xs sm:text-sm">{app.bestFor}</p>
-                  </div>
-                </div>
-
-                <div className="border-border/60 bg-background text-foreground rounded-full border px-3 py-1 text-xs font-medium">
-                  {app.pricing}
+              <div className="flex items-baseline gap-4">
+                <span className={cn(DATA, 'text-muted-foreground text-xl sm:text-2xl')}>
+                  {app.rank}
+                </span>
+                <div>
+                  <h3 className={cn(HEADING, 'text-foreground text-xl sm:text-2xl')}>{app.name}</h3>
+                  <p className="text-muted-foreground mt-1 text-sm">{app.bestFor}</p>
+                  <p className="text-foreground mt-1 text-sm">{app.pricing}</p>
                 </div>
               </div>
 
               <div className="mt-8 grid gap-6 sm:grid-cols-2">
-                <div className="space-y-2.5">
-                  <span className="text-foreground text-xs font-medium tracking-wider">
-                    {t.strengths}
-                  </span>
-                  <ul className="text-muted-foreground space-y-2 text-sm">
-                    {app.strengths.map((s) => (
-                      <li key={s} className="flex items-start gap-2">
-                        <Check className="text-foreground mt-0.5 size-4 shrink-0" />
-                        <span>{s}</span>
-                      </li>
+                <div>
+                  <h4 className="text-foreground text-sm font-medium">{t.strengths}</h4>
+                  <ul className="text-muted-foreground marker:text-foreground/40 mt-2 list-disc space-y-2 ps-5 text-sm">
+                    {app.strengths.map((line) => (
+                      <li key={line}>{line}</li>
                     ))}
                   </ul>
                 </div>
-
-                <div className="space-y-2.5">
-                  <span className="text-muted-foreground text-xs font-medium">{t.limits}</span>
-                  <ul className="text-muted-foreground space-y-2 text-sm">
-                    {app.weaknesses.map((w) => (
-                      <li key={w} className="flex items-start gap-2">
-                        <X className="text-muted-foreground/60 mt-0.5 size-4 shrink-0" />
-                        <span>{w}</span>
-                      </li>
+                <div>
+                  <h4 className="text-foreground text-sm font-medium">{t.limits}</h4>
+                  <ul className="text-muted-foreground marker:text-foreground/40 mt-2 list-disc space-y-2 ps-5 text-sm">
+                    {app.weaknesses.map((line) => (
+                      <li key={line}>{line}</li>
                     ))}
                   </ul>
                 </div>
               </div>
 
-              <div className="border-border/60 bg-background/50 mt-8 rounded-2xl border p-4 sm:p-5">
-                <p className="text-foreground text-sm font-medium">
-                  <strong className="text-highlight font-medium">{t.verdict}</strong>
-                  {app.verdict}
-                </p>
-              </div>
+              <p className="border-border text-foreground mt-8 border-t pt-5 text-sm">
+                <span className="font-medium">{t.verdict}</span>
+                {app.verdict}
+              </p>
 
               {app.rank === 1 ? (
-                <div className="mt-6 flex justify-end">
-                  <a
-                    href="https://web.sharpit.app/demo"
-                    className={buttonVariants({
-                      size: 'default',
-                      className: 'px-5 font-medium',
-                    })}
-                  >
-                    <span>{t.roundupDemo}</span>
-                    <ArrowUpRight className="ml-1.5 size-4" />
-                  </a>
-                </div>
+                <a
+                  href="https://web.sharpit.app/demo"
+                  className={buttonVariants({
+                    size: 'default',
+                    className: 'mt-6 px-5 font-medium',
+                  })}
+                >
+                  <span>{t.roundupDemo}</span>
+                  <ArrowUpRight className="ml-1.5 size-4" aria-hidden />
+                </a>
               ) : null}
             </article>
           ))}

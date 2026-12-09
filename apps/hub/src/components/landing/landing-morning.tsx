@@ -8,6 +8,25 @@ import { DATA, HEADING } from './landing-parts';
 
 type Choice = 'pending' | 'eased' | 'kept';
 
+/** The example morning's words: the landing's French by default, English on /en pages. */
+export type MorningCopy = {
+  caption: string;
+  verdict: string;
+  evidence: readonly string[];
+  sessionLabel: string;
+  planned: string;
+  proposed: string;
+  confidenceLabel: string;
+  confidence: string;
+  /** Where the confidence sits on the 0–1 scale, for the bar. */
+  confidenceValue: number;
+  accept: string;
+  keep: string;
+  accepted: string;
+  kept: string;
+  undo: string;
+};
+
 /** A value on the 0–1 confidence scale, with the marks where the advice changes. */
 export function ConfidenceBar({ value, className }: { value: number; className?: string }) {
   return (
@@ -28,8 +47,7 @@ export function ConfidenceBar({ value, className }: { value: number; className?:
   );
 }
 
-function Session({ choice }: { choice: Choice }) {
-  const { example } = LANDING_MORNING;
+function Session({ choice, example }: { choice: Choice; example: MorningCopy }) {
   const eased = choice !== 'kept';
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -52,8 +70,8 @@ function Session({ choice }: { choice: Choice }) {
  * The morning reading, as the app shows it, and the one decision it asks for: the visitor eases
  * the session or keeps the plan, as an athlete would.
  */
-export function MorningWidget() {
-  const { example } = LANDING_MORNING;
+export function MorningWidget({ copy = LANDING_MORNING.example }: { copy?: MorningCopy }) {
+  const example = copy;
   const [choice, setChoice] = useState<Choice>('pending');
   return (
     <div data-morning>
@@ -72,7 +90,7 @@ export function MorningWidget() {
         ))}
       </ul>
       <div className="mt-6 space-y-5" data-morning-session>
-        <Session choice={choice} />
+        <Session choice={choice} example={example} />
         <div>
           <div className="flex items-baseline justify-between gap-6">
             <span className="text-muted-foreground text-sm">{example.confidenceLabel}</span>

@@ -19,23 +19,34 @@ export function DownloadPill({
   onNight = false,
   className,
   label = LANDING_HERO.download.label,
+  shortLabel,
 }: {
   onNight?: boolean;
   className?: string;
   label?: string;
+  /** Said under 640 px, where the full label would wrap inside the capsule. */
+  shortLabel?: string;
 }) {
   return (
     <a
       href={LANDING_HERO.download.href}
       className={cn(
         PILL,
+        'whitespace-nowrap',
         onNight
           ? 'bg-(--landing-night-foreground) text-(--landing-night)'
           : 'bg-primary text-primary-foreground focus-visible:ring-offset-2',
         className,
       )}
     >
-      {label}
+      {shortLabel ? (
+        <>
+          <span className="sm:hidden">{shortLabel}</span>
+          <span className="hidden sm:inline">{label}</span>
+        </>
+      ) : (
+        label
+      )}
     </a>
   );
 }
@@ -68,7 +79,7 @@ export function SiteNav({ spacer = false, locale = 'fr' }: { spacer?: boolean; l
           <a className={NAV_LINK} href={LANDING_HERO.signIn.href}>
             {t.signIn}
           </a>
-          <DownloadPill className="h-10 px-4" label={t.download} />
+          <DownloadPill className="h-10 px-4" label={t.download} shortLabel={t.downloadShort} />
         </div>
       </header>
       {spacer ? <div className="h-24 print:hidden" aria-hidden /> : null}

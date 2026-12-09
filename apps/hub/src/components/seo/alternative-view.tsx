@@ -49,10 +49,7 @@ export function AlternativeView({ competitor, locale, path, trail }: Props) {
         <SeoBreadcrumbs locale={locale} trail={trail} />
 
         <header className="max-w-3xl">
-          <p className="text-muted-foreground text-xs font-medium">{t.altKicker}</p>
-          <h1 className={cn(HEADING, 'mt-3 text-3xl leading-tight sm:text-5xl')}>
-            {competitor.h1}
-          </h1>
+          <h1 className={cn(HEADING, 'text-3xl leading-tight sm:text-5xl')}>{competitor.h1}</h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{competitor.tagline}</p>
           <SeoUpdated date={competitor.updatedAt} locale={locale} />
         </header>
@@ -65,20 +62,13 @@ export function AlternativeView({ competitor, locale, path, trail }: Props) {
         />
 
         {/* Where the competitor shines; its limits stay out until a source backs them. */}
-        <section
-          aria-labelledby="competitor-pros"
-          className="border-border/60 bg-muted/10 my-12 max-w-3xl rounded-2xl border p-6"
-        >
-          <div className="text-foreground flex items-center gap-2 text-sm font-medium">
-            <Check className="text-foreground size-4" aria-hidden />
-            <h2 id="competitor-pros">{t.altPros(competitor.name)}</h2>
-          </div>
-          <ul className="text-muted-foreground mt-4 space-y-3 text-sm">
+        <section aria-labelledby="competitor-pros" className="my-12 max-w-3xl">
+          <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="competitor-pros">
+            {t.altPros(competitor.name)}
+          </h2>
+          <ul className="text-muted-foreground marker:text-foreground/40 mt-4 list-disc space-y-2 ps-5 text-base">
             {competitor.honestCompetitorStrengths.map((pro) => (
-              <li key={pro} className="flex items-start gap-2.5">
-                <span className="mt-1 size-1.5 shrink-0 rounded-full bg-emerald-500/60" />
-                <span>{pro}</span>
-              </li>
+              <li key={pro}>{pro}</li>
             ))}
           </ul>
         </section>
@@ -91,34 +81,38 @@ export function AlternativeView({ competitor, locale, path, trail }: Props) {
           <p className="text-muted-foreground mt-2 text-sm">{t.altMatrixLead(competitor.name)}</p>
 
           <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+            <table className="w-full border-collapse text-left text-[13px] sm:text-sm">
               <thead>
                 <tr className={cn(RULE, 'text-muted-foreground border-b')}>
-                  <th className="py-3 pr-4 font-medium">{t.feature}</th>
-                  <th className="text-foreground px-4 py-3 font-medium">SharpIt</th>
-                  <th className="px-4 py-3 font-medium">{competitor.name}</th>
+                  <th className="py-3 pr-3 font-medium">{t.feature}</th>
+                  <th className="text-foreground px-2 py-3 font-medium sm:px-4">SharpIt</th>
+                  <th className="px-2 py-3 font-medium sm:px-4">{competitor.name}</th>
                 </tr>
               </thead>
               <tbody className="divide-border/60 divide-y">
                 {competitor.comparisonRows.map((row) => (
-                  <tr key={row.feature} className="hover:bg-muted/10 transition-colors">
-                    <td className="text-foreground py-4 pr-4 font-medium">{row.feature}</td>
-                    <td className="text-foreground px-4 py-4">
-                      <div className="flex items-center gap-2">
+                  <tr key={row.feature} className="align-top">
+                    <td className="text-foreground py-4 pr-3 font-medium">{row.feature}</td>
+                    <td className="text-foreground px-2 py-4 sm:px-4">
+                      <div className="flex items-start gap-1.5">
                         {row.winner === 'sharpit' ? (
-                          <span className="text-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
-                            <Check className="size-3" />
-                          </span>
+                          <Check
+                            aria-label={t.advantage}
+                            className="mt-0.5 size-4 shrink-0"
+                            role="img"
+                          />
                         ) : null}
                         <span>{row.sharpit}</span>
                       </div>
                     </td>
-                    <td className="text-muted-foreground px-4 py-4">
-                      <div className="flex items-center gap-2">
+                    <td className="text-muted-foreground px-2 py-4 sm:px-4">
+                      <div className="flex items-start gap-1.5">
                         {row.winner === 'competitor' ? (
-                          <span className="text-foreground inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
-                            <Check className="size-3" />
-                          </span>
+                          <Check
+                            aria-label={t.advantage}
+                            className="mt-0.5 size-4 shrink-0"
+                            role="img"
+                          />
                         ) : null}
                         <span>{row.competitor}</span>
                       </div>

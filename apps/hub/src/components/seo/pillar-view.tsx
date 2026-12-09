@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { LANDING_MORNING } from '@sharpit/app/lib/landing/landing-copy';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
+import { MorningWidget } from '@/components/landing/landing-morning';
 import { DirectAnswerBox } from '@/components/seo/direct-answer-box';
 import { JsonLdScript } from '@/components/seo/json-ld-script';
 import {
@@ -11,6 +13,7 @@ import {
   SeoHeader,
   SeoUpdated,
 } from '@/components/seo/seo-shell';
+import { EN_MORNING } from '@/content/en/pages';
 import type { PillarData } from '@/content/seo-pillars';
 import {
   articleNode,
@@ -32,6 +35,7 @@ export function PillarView({
   path: string;
 }) {
   const t = SEO_UI[locale];
+  const morning = locale === 'en' ? EN_MORNING : LANDING_MORNING;
   const trail = [{ label: t.home, href: t.homeHref }, { label: pillar.sport }];
   const jsonLd = jsonLdGraph(
     articleNode({
@@ -62,6 +66,22 @@ export function PillarView({
           locale={locale}
           sharpitPunchline={pillar.calloutText}
         />
+
+        {/* The product, not a description of it: the morning decision the page talks about. */}
+        <section
+          aria-labelledby="morning-heading"
+          className="my-16 grid max-w-5xl items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
+        >
+          <div>
+            <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="morning-heading">
+              {morning.title}
+            </h2>
+            <p className="text-muted-foreground mt-3 text-base">{morning.lead}</p>
+          </div>
+          <div className="bg-card border-border rounded-3xl border p-6 sm:p-8">
+            <MorningWidget copy={morning.example} />
+          </div>
+        </section>
 
         <section aria-labelledby="how-heading" className="my-16 max-w-3xl">
           <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="how-heading">

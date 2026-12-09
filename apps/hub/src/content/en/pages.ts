@@ -16,6 +16,32 @@ const PRICE_ANSWER = `Free for your data and workouts. SharpIt Pro for the coach
 
 export type EnPage<T> = T & { frPath: string };
 
+/** The landing's example morning, in the app's English (« Lighten », « Keep the plan »). */
+export const EN_MORNING = {
+  title: 'One decision every morning',
+  lead: 'A verdict, three reasons at most, and its confidence level.',
+  example: {
+    caption: 'Example · Tuesday, 07:02',
+    verdict: 'Easy session today, save your legs for Thursday',
+    evidence: [
+      'Load over the last 7 days 18 % above your usual',
+      'Key session on Thursday: bike threshold, 3 × 12 min',
+      'Left calf returning: no hills today',
+    ],
+    sessionLabel: 'Today’s session',
+    planned: '8 × 400 m',
+    proposed: '45 min easy run',
+    confidenceLabel: 'Confidence',
+    confidence: 'Medium · 0.68',
+    confidenceValue: 0.68,
+    accept: 'Lighten',
+    keep: 'Keep the plan',
+    accepted: 'Session lightened. Thursday stays your key session.',
+    kept: 'Plan kept. SharpIt will remember.',
+    undo: 'Undo',
+  },
+};
+
 export const EN_ABOUT = {
   path: '/en',
   frPath: '/a-propos',

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, HelpCircle } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { buttonVariants } from '@sharpit/ui/components/ui/button';
 import { cn } from '@sharpit/app/lib/utils';
 import { HEADING, LEAD } from '@/components/landing/landing-parts';
@@ -71,11 +71,7 @@ export function SeoFaqSection({
 
   return (
     <section aria-labelledby="faq-heading" className="border-border/60 my-16 border-t pt-12">
-      <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
-        <HelpCircle className="text-highlight size-4" aria-hidden />
-        <span>{t.faqKicker}</span>
-      </div>
-      <h2 className={cn(HEADING, 'text-foreground mt-2 text-2xl sm:text-3xl')} id="faq-heading">
+      <h2 className={cn(HEADING, 'text-foreground text-2xl sm:text-3xl')} id="faq-heading">
         {t.faqTitle}
       </h2>
 
@@ -111,7 +107,7 @@ export function SeoCtaBanner({
       <p className={cn(LEAD, 'mx-auto mt-4 max-w-xl text-sm sm:text-base')}>{subtitle}</p>
       <div className="mt-8 flex flex-wrap justify-center gap-4">
         <a
-          className={buttonVariants({ size: 'lg', className: 'px-6 font-medium shadow-md' })}
+          className={buttonVariants({ size: 'lg', className: 'px-6 font-medium' })}
           href="https://web.sharpit.app/demo"
         >
           <span>{SEO_UI[locale].ctaButton}</span>
