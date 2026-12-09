@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PILLARS } from '@/content/seo-pillars';
 import {
   LANDING_FOOTER_LINKS,
   LANDING_HERO,
@@ -81,6 +82,15 @@ export function SiteFooter() {
             <li key={link.href}>
               <Link className={FOOTER_LINK} href={link.href}>
                 {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <ul className="space-y-4">
+          {Object.values(PILLARS).map((pillar) => (
+            <li key={pillar.slug}>
+              <Link className={FOOTER_LINK} href={`/${pillar.slug}`}>
+                Coach {pillar.sport.toLowerCase()}
               </Link>
             </li>
           ))}

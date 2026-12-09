@@ -1,6 +1,7 @@
 import { ABOUT, ABOUT_PATH } from '@/content/about';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
+import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
 import {
   allArticles,
@@ -27,6 +28,7 @@ export function publicPages(): PublicPage[] {
   const competitors = Object.values(COMPETITORS);
   return [
     { path: '/', updatedAt: HOME_UPDATED_AT },
+    ...Object.values(PILLARS).map((p) => ({ path: `/${p.slug}`, updatedAt: p.updatedAt })),
     { path: ABOUT_PATH, updatedAt: ABOUT.updatedAt },
     { path: HELP_ROOT, updatedAt: latest(HELP_CATEGORIES.map((c) => c.updatedAt)) },
     ...HELP_CATEGORIES.map((c) => ({ path: categoryHref(c), updatedAt: c.updatedAt })),

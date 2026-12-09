@@ -2,6 +2,7 @@ import { LANDING_FAQ, LANDING_PRICING } from '@sharpit/app/lib/landing/landing-c
 import { ABOUT, ABOUT_PATH } from '@/content/about';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
+import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
 import { articleHref, HELP_CATEGORIES } from '@/help/help-center';
 import { SITE_ORIGIN } from './site';
@@ -19,6 +20,10 @@ export function llmsTxt(): string {
     '',
     `- Prix : ${free.name} ${free.price} (${free.body}) ${pro.name} : ${pro.price}. ${pro.body}`,
     ...LANDING_FAQ.items.map((item) => `- ${item.question} ${item.answer}`),
+    '',
+    '## Coachs par sport',
+    '',
+    ...Object.values(PILLARS).map((p) => link(p.h1, `/${p.slug}`, p.metaDescription)),
     '',
     '## À propos',
     '',
