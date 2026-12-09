@@ -1,0 +1,34 @@
+{
+  "slug": "sortie-longue-course-a-pied",
+  "title": "Sortie longue : quelle durée et quelle allure en course à pied ?",
+  "metaTitle": "Sortie longue : quelle durée, quelle allure ?",
+  "metaDescription": "Combien de temps doit durer ta sortie longue pour un 10 km, un semi ou un marathon, à quelle allure la courir et comment la faire progresser sans te blesser.",
+  "directAnswer": "La sortie longue se court en endurance fondamentale, à allure de conversation, et représente en général 20 à 30 % de ton volume hebdomadaire. Compte environ 1 h à 1 h 15 pour un 10 km, 1 h 30 à 1 h 50 pour un semi-marathon et jusqu’à 2 h 30 à 3 h pour un marathon. Augmente-la de 10 à 15 minutes à la fois, avec une semaine plus courte toutes les 3 ou 4 semaines.",
+  "body": "### À quoi sert la sortie longue\n\nElle développe ton endurance : ton corps apprend à mieux utiliser les graisses, à économiser le glycogène et à encaisser la durée. Les muscles, tendons et articulations s’habituent aussi à des efforts prolongés. C’est la séance qui fait la différence dans la deuxième moitié d’une course.\n\n### Quelle durée selon ton objectif\n\n| Objectif | Sortie longue la plus longue |\n|---|---|\n| 10 km | 1 h à 1 h 15 |\n| Semi-marathon | 1 h 30 à 1 h 50 |\n| Marathon | 2 h 30 à 3 h, soit environ 28 à 32 km |\n| Trail long | Selon le dénivelé, compte en heures plutôt qu’en kilomètres |\n\nAu-delà de 3 heures de course, la fatigue augmente beaucoup plus vite que les bénéfices, même pour un marathon.\n\n### À quelle allure\n\nEn [endurance fondamentale](/guides/endurance-fondamentale-quelle-allure), soit 60 à 70 % de ta VMA, en pouvant parler. Calcule ta fourchette avec le [calculateur VMA et allures](/outils/calcul-vma-allures). En préparation de semi ou de marathon, tu peux ajouter des portions à allure de course en fin de sortie, par exemple les 20 dernières minutes, une fois toutes les deux semaines.\n\n### La faire progresser\n\n- **Ajoute 10 à 15 minutes** par semaine au maximum.\n- **Allège toutes les 3 ou 4 semaines** : une sortie longue plus courte laisse le corps assimiler.\n- **Ne cours pas la distance de course** avant le jour J pour un semi ou un marathon.\n\n### Bien la préparer\n\n- **Teste ton ravitaillement** : au-delà de 1 h 15, prends de l’eau et des glucides comme le jour de la course. Notre guide [que manger avant un marathon](/guides/que-manger-avant-un-marathon) détaille les quantités.\n- **Choisis un parcours** proche de celui de ta course : plat, vallonné ou en trail.\n- **Prévois la récupération** : la séance du lendemain reste facile ou devient un jour de repos.\n\nLe [plan semi-marathon en 2 h](/plans/semi-marathon-2h-12-semaines) montre comment la sortie longue progresse semaine après semaine.",
+  "faq": [
+    {
+      "question": "Peut-on faire sa sortie longue à jeun ?",
+      "answer": "C’est déconseillé au-delà d’une heure. Les sorties à jeun prolongées dégradent la qualité de la séance ; lis notre guide sur la course à jeun."
+    },
+    {
+      "question": "Faut-il marcher pendant la sortie longue ?",
+      "answer": "Marcher quelques instants en côte ou au ravitaillement est sans problème et aide à rester dans la bonne intensité."
+    },
+    {
+      "question": "Sortie longue le samedi ou le dimanche ?",
+      "answer": "Peu importe. Place-la le jour où tu as le plus de temps et laisse une journée facile ou de repos après."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Midgley et al. (2007), Training to enhance the physiological determinants of long-distance running performance",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/17887811/"
+    },
+    {
+      "label": "Seiler (2010), What is best practice for training intensity and duration distribution in endurance athletes?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/20861519/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
