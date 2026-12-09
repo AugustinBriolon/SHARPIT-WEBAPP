@@ -1,0 +1,34 @@
+{
+  "slug": "que-manger-avant-un-marathon",
+  "title": "Que manger avant un marathon : la veille, le matin et pendant la course",
+  "metaTitle": "Que manger avant un marathon ? Veille, matin, course",
+  "metaDescription": "Recharge glucidique, repas de la veille, petit-déjeuner du jour J et gels pendant la course : quoi manger avant un marathon, et quand.",
+  "directAnswer": "Avant un marathon, augmente tes glucides les 1 à 2 jours précédents (environ 8 à 10 g par kilo de poids par jour), mange un dîner simple et habituel la veille, et prends un petit-déjeuner riche en glucides 3 heures avant le départ. Pendant la course, apporte 30 à 60 g de glucides par heure, voire plus si ton intestin y est entraîné.",
+  "body": "### Pourquoi les glucides\n\nSur un marathon, tes réserves de glycogène sont le carburant principal. Quand elles s’épuisent, l’allure s’effondre : c’est le fameux mur. Bien manger avant et pendant la course retarde ce moment.\n\n### Les 2 jours avant : la recharge glucidique\n\n- Augmente la part de glucides : pâtes, riz, pain, pommes de terre, semoule, fruits.\n- Réduis un peu les fibres et les graisses pour alléger la digestion.\n- Bois normalement, sans excès.\n\nTu prendras 1 à 2 kilos, surtout de l’eau stockée avec le glycogène. C’est normal et utile.\n\n### La veille au soir\n\nUn repas simple, que tu connais : un plat de féculents, une protéine légère, peu de sauce. Évite les plats épicés, les crudités en grande quantité et l’alcool. Rien de nouveau, même en déplacement.\n\n### Le matin du marathon\n\n| Moment | Quoi |\n|---|---|\n| 3 h avant | Petit-déjeuner riche en glucides, pauvre en fibres : pain blanc, confiture, banane, boisson |\n| 1 h avant | Quelques gorgées d’eau ou de boisson sucrée |\n| 15 min avant | Un gel ou quelques fruits secs si tu y es habitué |\n\n### Pendant la course\n\n- **30 à 60 g de glucides par heure** pour la plupart des coureurs, jusqu’à 90 g si tu as entraîné ton intestin.\n- **Commence tôt**, vers 30 à 45 minutes de course.\n- **Bois à la soif** et aux ravitaillements, sans te forcer.\n\n### Tester à l’entraînement\n\nTout se répète pendant les sorties longues : petit-déjeuner, gels, boisson. Le jour J n’est pas le jour des nouveautés. Le [coach running](/coach-running) SharpIt te rappelle de tester ta stratégie sur les sorties longues de la préparation.\n\n### Quand consulter\n\nEn cas de diabète, de trouble digestif chronique ou de régime particulier, construis ta stratégie avec un médecin ou un diététicien du sport.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Faut-il manger des pâtes la veille d’un marathon ?",
+      "answer": "C’est une bonne option si tu les digères bien. Le riz, la semoule ou les pommes de terre font aussi bien l’affaire."
+    },
+    {
+      "question": "Combien de gels pendant un marathon ?",
+      "answer": "Un gel contient souvent 20 à 30 g de glucides : compte 1 à 3 gels par heure selon ta tolérance et ta boisson."
+    },
+    {
+      "question": "Peut-on courir un marathon à jeun ?",
+      "answer": "Ce n’est pas recommandé. Le petit-déjeuner remplit les réserves de glycogène du foie vidées pendant la nuit."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Burke et al. (2011), Carbohydrates for training and competition",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/21660838/"
+    },
+    {
+      "label": "Thomas, Erdman & Burke (2016), ACSM joint position statement: Nutrition and Athletic Performance",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/26891166/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
