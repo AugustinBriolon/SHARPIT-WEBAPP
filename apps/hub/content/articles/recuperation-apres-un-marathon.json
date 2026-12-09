@@ -1,0 +1,34 @@
+{
+  "slug": "recuperation-apres-un-marathon",
+  "title": "Récupération après un marathon : combien de temps et comment reprendre",
+  "metaTitle": "Récupération après un marathon : combien de temps ?",
+  "metaDescription": "Combien de jours de repos après un marathon, quand reprendre la course, quoi manger et quels signes surveiller : le plan de récupération semaine par semaine.",
+  "directAnswer": "Après un marathon, compte 2 à 3 semaines avant de reprendre l’entraînement normal. La première semaine est faite de repos, de marche et d’activités douces ; la deuxième, de footings courts et faciles ; l’intensité revient à partir de la troisième semaine si les jambes répondent. Les courbatures passent en quelques jours, mais la fatigue profonde dure plus longtemps.",
+  "body": "### Ce que le marathon laisse derrière lui\n\nDes fibres musculaires abîmées, des réserves de glycogène vidées, un système immunitaire un peu moins vigilant et une fatigue nerveuse. Les courbatures disparaissent en 3 à 5 jours ; la capacité à encaisser des séances dures revient plus lentement.\n\n### Le plan de récupération\n\n| Période | Ce que tu fais |\n|---|---|\n| Jour même | Marcher, boire, manger des glucides et des protéines |\n| Jours 1 à 3 | Repos ou marche, vélo très facile si tu en as envie |\n| Jours 4 à 7 | Marche, natation ou vélo faciles, premier footing de 20 à 30 minutes si les jambes le permettent |\n| Semaine 2 | 3 à 4 footings faciles de 30 à 45 minutes |\n| Semaine 3 | Retour progressif de la sortie longue et de lignes droites |\n| Semaine 4 | Première séance de qualité si tout va bien |\n\nPour l’allure des footings, reste en [endurance fondamentale](/guides/endurance-fondamentale-quelle-allure).\n\n### Bien manger après la course\n\n- **Dans l’heure qui suit** : glucides et protéines, par exemple une boisson de récupération, un sandwich, un yaourt et un fruit.\n- **Les jours suivants** : des repas complets ; ton corps reconstruit.\n- **Bois régulièrement** jusqu’à retrouver des urines claires.\n\n### Les signes à surveiller\n\n- Une douleur localisée qui persiste après une semaine : voir notre guide [courbature ou blessure](/guides/courir-avec-des-courbatures).\n- Une fatigue qui ne passe pas, un sommeil perturbé, une fréquence cardiaque au repos élevée : signes d’une récupération incomplète. Lis notre guide sur la [fréquence cardiaque au repos](/guides/frequence-cardiaque-au-repos-elevee).\n\n### Quand courir le prochain marathon\n\nLa plupart des coureurs en courent un ou deux par an. Entre deux, laisse au moins 8 à 12 semaines pour récupérer puis préparer à nouveau. SharpIt intègre la récupération dans ton plan et suit tes [scores de récupération](/aide/scores/recuperation) jusqu’au retour des séances dures.\n\n### Quand consulter\n\nUne urine très foncée, une douleur musculaire extrême, un gonflement important ou une douleur osseuse précise après un marathon demandent un avis médical.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Peut-on courir le lendemain d’un marathon ?",
+      "answer": "Mieux vaut marcher ou pédaler très doucement. Le premier footing vient en général entre le 4e et le 7e jour."
+    },
+    {
+      "question": "Le massage aide-t-il à récupérer après un marathon ?",
+      "answer": "Il soulage surtout les sensations. Attends 24 à 48 heures pour un massage appuyé et privilégie un massage léger avant."
+    },
+    {
+      "question": "Pourquoi suis-je fatigué une semaine après le marathon ?",
+      "answer": "C’est normal. La fatigue générale dure souvent plus longtemps que les courbatures : garde des séances faciles."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Cheung et al. (2003), Delayed onset muscle soreness: treatment strategies and performance factors",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/12617692/"
+    },
+    {
+      "label": "Burke et al. (2011), Carbohydrates for training and competition",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/21660838/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
