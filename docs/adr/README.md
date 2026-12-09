@@ -173,6 +173,7 @@
 | [ADR-184](./ADR-184-a-sessions-words-follow-the-band-its-steps-hold.md)                    | A session's title, intensity and step notes are aligned on the band its work steps hold when it is stored                                                                                                       |
 | [ADR-185](./ADR-185-a-watch-workout-is-named-from-its-steps.md)                            | A watch workout is named from its steps (« Tempo 50 min »), never from the free title, without the sport                                                                                                        |
 | [ADR-186](./ADR-186-the-journey-is-measured-in-a-product-event-table.md)                   | The journey is measured in a first-party `ProductEvent` table: server steps, two app-only events, a funnel in the beta report                                                                                   |
+| [ADR-187](./ADR-187-the-apex-hub-carries-dated-structured-seo-pages.md)                    | The apex hub carries dated, structured SEO pages: real `updatedAt`, one JSON-LD graph, sport pillars, share cards, daily IndexNow                                                                               |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
