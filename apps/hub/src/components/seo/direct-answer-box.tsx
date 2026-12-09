@@ -1,17 +1,21 @@
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { buttonVariants } from '@sharpit/ui/components/ui/button';
-import { LANDING_HERO, LANDING_LINKS } from '@sharpit/app/lib/landing/landing-copy';
+import { LANDING_LINKS } from '@sharpit/app/lib/landing/landing-copy';
 import { cn } from '@sharpit/app/lib/utils';
+import { SEO_UI, type Locale } from '@/seo/locale';
 
 export function DirectAnswerBox({
   directAnswer,
   sharpitPunchline,
   className,
+  locale = 'fr',
 }: {
   directAnswer: string;
   sharpitPunchline?: string;
   className?: string;
+  locale?: Locale;
 }) {
+  const t = SEO_UI[locale];
   return (
     <section
       aria-label="En résumé"
@@ -22,7 +26,7 @@ export function DirectAnswerBox({
     >
       <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
         <Sparkles className="text-highlight size-4" aria-hidden />
-        <span>En résumé</span>
+        <span>{t.summary}</span>
       </div>
 
       <p className="text-foreground mt-4 text-base leading-relaxed font-normal sm:text-lg">
@@ -32,7 +36,7 @@ export function DirectAnswerBox({
       {sharpitPunchline ? (
         <div className="border-border/60 bg-background/60 mt-6 rounded-xl border p-4">
           <p className="text-foreground text-sm font-medium">
-            <span className="text-highlight font-medium">La réponse SharpIt : </span>
+            <span className="text-highlight font-medium">{t.punchline}</span>
             {sharpitPunchline}
           </p>
         </div>
@@ -46,7 +50,7 @@ export function DirectAnswerBox({
             className: 'px-5 font-medium shadow-sm',
           })}
         >
-          <span>Tester la démo</span>
+          <span>{t.demo}</span>
           <ArrowUpRight className="ml-1.5 size-4" aria-hidden />
         </a>
         <a
@@ -59,7 +63,7 @@ export function DirectAnswerBox({
             className: 'px-5',
           })}
         >
-          <span>{LANDING_HERO.download.label}</span>
+          <span>{t.download}</span>
           <ArrowUpRight className="ml-1.5 size-4" aria-hidden />
         </a>
       </div>

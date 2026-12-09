@@ -35,7 +35,7 @@ export function clip(text: string, max = 150): string {
 }
 
 /** The share card every public page uses: the ink hero, the page's own title, the product line. */
-export function ogImage(title: string, subtitle: string) {
+export function ogImage(title: string, subtitle: string, locale: 'fr' | 'en' = 'fr') {
   return new ImageResponse(
     <div
       style={{
@@ -62,7 +62,9 @@ export function ogImage(title: string, subtitle: string) {
         <div style={{ fontSize: 30, color: MUTED, lineHeight: 1.3 }}>{clip(subtitle)}</div>
       </div>
       <div style={{ fontSize: 26, color: MUTED }}>
-        sharpit.app · Coach d’endurance par IA sur iPhone
+        {locale === 'en'
+          ? 'sharpit.app · AI endurance coach for iPhone'
+          : 'sharpit.app · Coach d’endurance par IA sur iPhone'}
       </div>
     </div>,
     OG_SIZE,

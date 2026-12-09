@@ -4,32 +4,39 @@ import { buttonVariants } from '@sharpit/ui/components/ui/button';
 import { cn } from '@sharpit/app/lib/utils';
 import { HEADING, LEAD } from '@/components/landing/landing-parts';
 import { SiteNav } from '@/components/site/site-chrome';
+import { SEO_UI, type Locale } from '@/seo/locale';
 
 export type SeoCrumb = { label: string; href?: string };
 
-const UPDATED = new Intl.DateTimeFormat('fr-FR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** « Mis à jour le 26 novembre 2026 »: the copy's real date, shown under the title. */
-export function SeoUpdated({ date }: { date: string }) {
+export function SeoUpdated({ date, locale = 'fr' }: { date: string; locale?: Locale }) {
+  const t = SEO_UI[locale];
+  const day = new Intl.DateTimeFormat(t.dateLocale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(date));
   return (
     <p className="text-muted-foreground mt-4 text-sm">
-      Mis à jour le <time dateTime={date}>{UPDATED.format(new Date(date))}</time>
+      {t.updated} <time dateTime={date}>{day}</time>
     </p>
   );
 }
 
-export function SeoHeader() {
-  return <SiteNav spacer />;
+export function SeoHeader({ locale = 'fr' }: { locale?: Locale }) {
+  return <SiteNav locale={locale} spacer />;
 }
 
-export function SeoBreadcrumbs({ trail }: { trail: readonly SeoCrumb[] }) {
+export function SeoBreadcrumbs({
+  trail,
+  locale = 'fr',
+}: {
+  trail: readonly SeoCrumb[];
+  locale?: Locale;
+}) {
   return (
-    <nav aria-label="Fil d’Ariane" className="my-6">
+    <nav aria-label={SEO_UI[locale].breadcrumb} className="my-6">
       <ol className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs sm:text-sm">
         {trail.map((crumb, i) => (
           <li key={crumb.label} className="flex items-center gap-1.5">
@@ -52,9 +59,12 @@ export function SeoBreadcrumbs({ trail }: { trail: readonly SeoCrumb[] }) {
 
 export function SeoFaqSection({
   items,
+  locale = 'fr',
 }: {
   items: readonly { question: string; answer: string }[];
+  locale?: Locale;
 }) {
+  const t = SEO_UI[locale];
   if (!items.length) {
     return null;
   }
@@ -63,10 +73,10 @@ export function SeoFaqSection({
     <section aria-labelledby="faq-heading" className="border-border/60 my-16 border-t pt-12">
       <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
         <HelpCircle className="text-highlight size-4" aria-hidden />
-        <span>Foire aux questions</span>
+        <span>{t.faqKicker}</span>
       </div>
       <h2 className={cn(HEADING, 'text-foreground mt-2 text-2xl sm:text-3xl')} id="faq-heading">
-        Questions fréquentes
+        {t.faqTitle}
       </h2>
 
       <div className="divide-border/60 mt-8 divide-y">
@@ -82,9 +92,11 @@ export function SeoFaqSection({
 }
 
 export function SeoCtaBanner({
-  title = 'Prêt pour un plan qui se recale tout seul ?',
-  subtitle = 'Teste la démo sans inscription. Dans l’app : tes données gratuites, le coach avec SharpIt Pro.',
+  locale = 'fr',
+  title = SEO_UI[locale].ctaTitle,
+  subtitle = SEO_UI[locale].ctaSubtitle,
 }: {
+  locale?: Locale;
   title?: string;
   subtitle?: string;
 }) {
@@ -102,7 +114,7 @@ export function SeoCtaBanner({
           className={buttonVariants({ size: 'lg', className: 'px-6 font-medium shadow-md' })}
           href="https://web.sharpit.app/demo"
         >
-          <span>Essayer la démo sans inscription</span>
+          <span>{SEO_UI[locale].ctaButton}</span>
           <ArrowUpRight className="ml-1.5 size-4" aria-hidden />
         </a>
       </div>

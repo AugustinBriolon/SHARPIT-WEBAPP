@@ -1,4 +1,5 @@
 import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { EN_PAGES } from '@/content/en/pages';
 import { PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
@@ -50,6 +51,7 @@ export function publicPages(): PublicPage[] {
     ...PUBLISHED_ARTICLES.map((a) => ({ path: `/guides/${a.slug}`, updatedAt: a.updatedAt })),
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),
     ...competitors.map((c) => ({ path: `/alternatives/${c.slug}`, updatedAt: c.updatedAt })),
+    ...EN_PAGES.map((page) => ({ path: page.path, updatedAt: page.updatedAt })),
     // Legal pages date themselves inside their markdown, in prose; no machine date to give.
     { path: '/privacy' },
     { path: '/privacy/en' },

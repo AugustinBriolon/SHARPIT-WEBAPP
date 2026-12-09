@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import robots, { NAMED_CRAWLERS } from '@/app/robots';
 import sitemap from '@/app/sitemap';
+import { EN_PAGES } from '@/content/en/pages';
 import { publicPaths } from './site';
 
 describe('the apex sitemap', () => {
@@ -42,5 +43,23 @@ describe('the apex sitemap', () => {
     }
     expect(named?.allow).toBe('/');
     expect(named?.disallow).toEqual(rules.find((rule) => rule.userAgent === '*')?.disallow);
+  });
+});
+
+describe('the English pages', () => {
+  it('pair each English page with a French page that exists, both ways in the sitemap', () => {
+    const paths = publicPaths();
+    for (const page of EN_PAGES) {
+      expect(paths, page.frPath).toContain(page.frPath);
+      expect(paths, page.path).toContain(page.path);
+    }
+    const english = sitemap().find(
+      (entry) => entry.url === 'https://sharpit.app/en/triathlon-coach',
+    );
+    expect(english?.alternates?.languages).toEqual({
+      fr: 'https://sharpit.app/coach-triathlon',
+      en: 'https://sharpit.app/en/triathlon-coach',
+      'x-default': 'https://sharpit.app/coach-triathlon',
+    });
   });
 });

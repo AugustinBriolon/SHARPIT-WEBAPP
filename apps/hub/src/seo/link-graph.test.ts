@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_FOOTER_LINKS } from '@sharpit/app/lib/landing/landing-copy';
+import { EN_PAGES, EN_PILLARS } from '@/content/en/pages';
 import { PILLARS } from '@/content/seo-pillars';
 import { SITE_SECTIONS } from '@/content/site-sections';
 import { articleHref, categoryHref, HELP_CATEGORIES, HELP_ROOT } from '@/help/help-center';
@@ -8,7 +9,17 @@ import { publicPaths } from './site';
 
 /** The links each page renders, as the components draw them: the footer is on every page. */
 function linksFrom(path: string): string[] {
+  if (path === '/en' || path.startsWith('/en/')) {
+    const pillar = Object.values(EN_PILLARS).find((p) => `/en/${p.slug}` === path);
+    return [
+      ...EN_PAGES.map((page) => page.path),
+      '/privacy/en',
+      '/',
+      ...(pillar?.related ?? []).map((l) => l.href),
+    ];
+  }
   const footer = [
+    '/en',
     ...LANDING_FOOTER_LINKS.map((link) => link.href),
     ...Object.values(PILLARS).map((pillar) => `/${pillar.slug}`),
     ...SITE_SECTIONS.map((section) => section.path),

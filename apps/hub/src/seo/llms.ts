@@ -1,5 +1,6 @@
 import { LANDING_FAQ, LANDING_PRICING } from '@sharpit/app/lib/landing/landing-copy';
 import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { EN_PAGES } from '@/content/en/pages';
 import { PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
@@ -35,6 +36,12 @@ export function llmsTxt(): string {
       'Tout le site en un fichier',
       '/llms-full.txt',
       'Faits, coachs par sport, guides, comparatifs et aide, en texte brut.',
+    ),
+    '',
+    '## In English',
+    '',
+    ...EN_PAGES.map((page) =>
+      link(page.title, page.path, `English version of ${SITE_ORIGIN}${page.frPath}`),
     ),
     '',
     '## À propos',

@@ -8,6 +8,7 @@ import { PILLARS } from './seo-pillars';
 import { TOOLS } from './seo-tools';
 import { GLOSSARY } from './seo-glossary';
 import { PLANS } from './seo-plans';
+import { EN_ABOUT, EN_COMPETITORS, EN_PILLARS, EN_ROUNDUP } from './en/pages';
 import { ROUNDUPS } from './seo-roundups';
 
 const copy = JSON.stringify([
@@ -53,5 +54,13 @@ describe('the SEO pages copy', () => {
         expect(hard.length, `${plan.slug} ${week.focus}`).toBeLessThanOrEqual(4);
       }
     }
+  });
+
+  it('says the English pages in the app’s own words and keeps their facts', () => {
+    const english = JSON.stringify([EN_ABOUT, EN_PILLARS, EN_COMPETITORS, EN_ROUNDUP]);
+    expect(english).not.toMatch(/—/);
+    expect(english).toContain(`${LANDING_GATE_RULE_COUNT} fixed rules`);
+    expect(english).toContain('Catch up on my week');
+    expect(english).not.toMatch(/\b(Rattraper|séance|Accueil)\b/);
   });
 });

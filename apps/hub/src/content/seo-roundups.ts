@@ -165,14 +165,14 @@ export const ROUNDUPS: Record<string, RoundupData> = {
   },
   'meilleures-applications-coach-triathlon-ia': {
     slug: 'meilleures-applications-coach-triathlon-ia',
-    updatedAt: '2026-12-08',
+    updatedAt: '2026-12-09',
     metaTitle: 'Les 5 meilleures applications de coach triathlon par IA en 2026',
     metaDescription:
       'Comparatif par l’équipe SharpIt, critères publiés : SharpIt, TriDot, Humango, Garmin Triathlon Coach, TrainingPeaks. Distances, montres, adaptation du plan.',
     h1: 'Les 5 meilleures applications de coach triathlon par IA en 2026',
     tagline:
       'Comparatif écrit par l’équipe SharpIt. On se classe premiers : voici nos critères, à toi de juger.',
-    directAnswer: `En 2026, cinq applications construisent un plan triathlon qui s’adapte : SharpIt, TriDot, Humango, Garmin Triathlon Coach et TrainingPeaks. SharpIt (c’est nous, iPhone, en français) relit ta semaine chaque matin, recale la suite quand une séance saute et passe chaque séance à ${LANDING_GATE_RULE_COUNT} règles fixes ; Pro coûte 12,99 € par mois. TriDot vise l’athlète qui veut des prédictions de course et annonce plus de 20 ans de données. Humango couvre du sprint à la distance complète avec de nombreuses montres. Garmin Triathlon Coach est inclus avec une montre Garmin compatible, du sprint au half. TrainingPeaks reste l’outil pour travailler avec un coach humain.`,
+    directAnswer: `En 2026, cinq applications construisent un plan triathlon qui s’adapte : SharpIt, TriDot, Humango, Garmin Triathlon Coach et TrainingPeaks. SharpIt (c’est nous, iPhone, en français et en anglais) relit ta semaine chaque matin, recale la suite quand une séance saute et passe chaque séance à ${LANDING_GATE_RULE_COUNT} règles fixes ; Pro coûte 12,99 € par mois. TriDot vise l’athlète qui veut des prédictions de course et annonce plus de 20 ans de données. Humango couvre du sprint à la distance complète avec de nombreuses montres. Garmin Triathlon Coach est inclus avec une montre Garmin compatible, du sprint au half. TrainingPeaks reste l’outil pour travailler avec un coach humain.`,
     selectionCriteria: [
       'Le plan se recale-t-il seul après une séance ratée, et te demande-t-il ton accord ?',
       'Lecture de la récupération du matin (sommeil, fréquence cardiaque, VFC).',
@@ -192,7 +192,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
           'Une décision chaque matin, trois raisons au plus et un niveau de confiance.',
           `${LANDING_GATE_RULE_COUNT} règles vérifiées avant chaque séance.`,
           'Un enchaînement vélo puis course est planifié et relu comme une seule séance.',
-          'Garmin, Apple Santé, Strava, Withings et Google Agenda reliés. En français.',
+          'Garmin, Apple Santé, Strava, Withings et Google Agenda reliés. En français et en anglais.',
         ],
         weaknesses: [
           'iPhone seulement, pas d’application Android.',
@@ -274,7 +274,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
       {
         question: 'Quelle application de coach triathlon est en français ?',
         answer:
-          'SharpIt est écrit en français, application et aide comprises. Pour les autres, vérifie la langue sur leur fiche App Store avant de t’abonner.',
+          'SharpIt est écrit en français, application et aide comprises, et l’application existe aussi en anglais. Pour les autres, vérifie la langue sur leur fiche App Store avant de t’abonner.',
       },
       {
         question: 'Existe-t-il un coach triathlon IA gratuit ?',

@@ -87,10 +87,22 @@ export function breadcrumbList(trail: readonly JsonLdCrumb[], path: string): Jso
   };
 }
 
-type ArticleInput = { path: string; headline: string; description: string; updatedAt: string };
+type ArticleInput = {
+  path: string;
+  headline: string;
+  description: string;
+  updatedAt: string;
+  inLanguage?: string;
+};
 
 /** An editorial page: its author, its publisher and the day its copy last changed. */
-export function articleNode({ path, headline, description, updatedAt }: ArticleInput): JsonLdNode {
+export function articleNode({
+  path,
+  headline,
+  description,
+  updatedAt,
+  inLanguage = 'fr',
+}: ArticleInput): JsonLdNode {
   return {
     '@type': 'Article',
     '@id': `${url(path)}#article`,
@@ -98,7 +110,7 @@ export function articleNode({ path, headline, description, updatedAt }: ArticleI
     mainEntityOfPage: url(path),
     headline,
     description,
-    inLanguage: 'fr',
+    inLanguage,
     dateModified: updatedAt,
     author: { '@type': 'Person', name: ABOUT_PUBLISHER, url: `${SITE_ORIGIN}/a-propos` },
     publisher: { '@id': ORGANIZATION_ID },
