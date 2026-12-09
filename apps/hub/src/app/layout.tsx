@@ -4,11 +4,14 @@ import {
   THEME_INIT_SCRIPT,
   THEME_LIGHT_COLOR,
 } from '@sharpit/app/lib/theme/theme';
+import { LANDING_LINKS } from '@sharpit/app/lib/landing/landing-copy';
 import { cn } from '@sharpit/app/lib/utils';
 import { FONT_VARIABLES } from '@sharpit/ui/fonts';
 import { AppClerkProvider } from '@sharpit/ui/providers/clerk-provider';
 import { ThemeProvider } from '@sharpit/ui/providers/theme-provider';
 import './globals.css';
+
+const APP_STORE_ID = LANDING_LINKS.download.split('/id').pop() ?? '';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://sharpit.app'),
@@ -16,6 +19,8 @@ export const metadata: Metadata = {
   description:
     'SharpIt construit ta semaine vers ta course, la relit chaque matin avec ce que ta montre a mesuré et la répare quand la vie s’en mêle. Triathlon, course, vélo, natation.',
   openGraph: { siteName: 'SharpIt', locale: 'fr_FR', type: 'website' },
+  // Safari on iPhone shows the Smart App Banner, opening or installing the app.
+  itunes: { appId: APP_STORE_ID },
 };
 
 export const viewport: Viewport = {

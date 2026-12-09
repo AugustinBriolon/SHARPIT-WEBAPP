@@ -4,7 +4,7 @@ import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
-import { articleHref, HELP_CATEGORIES } from '@/help/help-center';
+import { allArticles, articleHref, HELP_CATEGORIES } from '@/help/help-center';
 import { SITE_ORIGIN } from './site';
 
 const link = (title: string, path: string, note: string) =>
@@ -16,7 +16,7 @@ export function llmsTxt(): string {
   return [
     '# SharpIt',
     '',
-    '> SharpIt est une application iPhone de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Elle construit la semaine vers la course de l’athlète, la relit chaque matin avec les mesures de sa montre et recale le plan quand une séance saute. Site et application en français.',
+    '> SharpIt est une application iPhone de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Elle construit la semaine vers la course de l’athlète, la relit chaque matin avec les mesures de sa montre et recale le plan quand une séance saute. Application en français et en anglais, site en français.',
     '',
     `- Prix : ${free.name} ${free.price} (${free.body}) ${pro.name} : ${pro.price}. ${pro.body}`,
     ...LANDING_FAQ.items.map((item) => `- ${item.question} ${item.answer}`),
@@ -24,6 +24,14 @@ export function llmsTxt(): string {
     '## Coachs par sport',
     '',
     ...Object.values(PILLARS).map((p) => link(p.h1, `/${p.slug}`, p.metaDescription)),
+    '',
+    '## Version complète',
+    '',
+    link(
+      'Tout le site en un fichier',
+      '/llms-full.txt',
+      'Faits, coachs par sport, guides, comparatifs et aide, en texte brut.',
+    ),
     '',
     '## À propos',
     '',
@@ -45,5 +53,69 @@ export function llmsTxt(): string {
     ),
     ...Object.values(GUIDES).map((g) => link(g.h1, `/guides/${g.slug}`, g.metaDescription)),
     '',
+  ].join('\n');
+}
+
+const section = (title: string, path: string, ...parts: string[]) =>
+  [`## ${title}`, '', `Source : ${SITE_ORIGIN}${path}`, '', ...parts.filter(Boolean), ''].join(
+    '\n',
+  );
+
+const faqText = (faq: readonly { question: string; answer: string }[]) =>
+  faq.map((item) => `**${item.question}** ${item.answer}`).join('\n\n');
+
+/** sharpit.app/llms-full.txt: every public page's copy in one markdown file, for engines that read it whole. */
+export function llmsFullTxt(): string {
+  return [
+    llmsTxt().split('\n## ')[0].trim(),
+    '',
+    section(
+      ABOUT.h1,
+      ABOUT_PATH,
+      ABOUT.lead,
+      ABOUT.facts.map((fact) => `- ${fact.label} : ${fact.value}`).join('\n'),
+      ...ABOUT.sections.map((s) => `### ${s.title}\n\n${s.body}`),
+    ),
+    ...Object.values(PILLARS).map((p) =>
+      section(
+        p.h1,
+        `/${p.slug}`,
+        p.directAnswer,
+        ...p.blocks.map((b) => `### ${b.title}\n\n${b.body}`),
+        faqText(p.faq),
+      ),
+    ),
+    ...Object.values(GUIDES).map((g) =>
+      section(
+        g.h1,
+        `/guides/${g.slug}`,
+        g.directAnswer,
+        ...g.steps.map((step) => `### ${step.title}\n\n${step.body}`),
+        faqText(g.faq),
+      ),
+    ),
+    ...Object.values(COMPETITORS).map((c) =>
+      section(
+        c.h1,
+        `/alternatives/${c.slug}`,
+        c.directAnswer,
+        c.comparisonRows
+          .map((r) => `- ${r.feature} : SharpIt, ${r.sharpit} ; ${c.name}, ${r.competitor}`)
+          .join('\n'),
+        faqText(c.faq),
+      ),
+    ),
+    ...Object.values(ROUNDUPS).map((r) =>
+      section(
+        r.h1,
+        `/comparatifs/${r.slug}`,
+        r.directAnswer,
+        r.apps.map((app) => `${app.rank}. ${app.name} : ${app.verdict}`).join('\n'),
+        faqText(r.faq),
+      ),
+    ),
+    ...allArticles().map(({ category, article }) =>
+      section(article.title, articleHref(category, article), article.summary, article.body.trim()),
+    ),
   ].join('\n');
 }

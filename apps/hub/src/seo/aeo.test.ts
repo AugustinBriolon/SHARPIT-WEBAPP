@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_FAQ } from '@sharpit/app/lib/landing/landing-copy';
 import { aboutJsonLd, homeJsonLd } from './home-json-ld';
-import { llmsTxt } from './llms';
+import { llmsFullTxt, llmsTxt } from './llms';
+import { PILLARS } from '@/content/seo-pillars';
+import { allArticles } from '@/help/help-center';
 import { publicPaths } from './site';
 
 describe('llms.txt', () => {
@@ -10,7 +12,23 @@ describe('llms.txt', () => {
     expect(text.startsWith('# SharpIt\n\n> ')).toBe(true);
     const paths = [...text.matchAll(/\]\(https:\/\/sharpit\.app([^)]*)\)/g)].map((m) => m[1]);
     expect(paths.length).toBeGreaterThan(50);
-    expect(paths.every((path) => publicPaths().includes(path))).toBe(true);
+    expect(
+      paths.filter((path) => path !== '/llms-full.txt' && !publicPaths().includes(path)),
+    ).toEqual([]);
+  });
+});
+
+describe('llms-full.txt', () => {
+  it('carries every pillar and every help article, with its source URL', () => {
+    const text = llmsFullTxt();
+    for (const pillar of Object.values(PILLARS)) {
+      expect(text).toContain(`## ${pillar.h1}`);
+      expect(text).toContain(`https://sharpit.app/${pillar.slug}`);
+    }
+    for (const { article } of allArticles()) {
+      expect(text).toContain(`## ${article.title}`);
+    }
+    expect(text).not.toMatch(/undefined|\[object Object\]/);
   });
 });
 
