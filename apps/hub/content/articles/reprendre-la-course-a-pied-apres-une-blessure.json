@@ -1,0 +1,34 @@
+{
+  "slug": "reprendre-la-course-a-pied-apres-une-blessure",
+  "title": "Reprendre la course à pied après une blessure : le plan progressif",
+  "metaTitle": "Reprise de la course à pied après une blessure",
+  "metaDescription": "Comment reprendre la course à pied après une blessure sans rechuter : test de reprise, alternance marche-course, progression du volume et signaux d’alerte.",
+  "directAnswer": "Reprends la course quand tu marches vite sans douleur et que ton médecin ou kiné a validé la reprise. Commence par une alternance marche-course, par exemple 1 minute de course pour 1 minute de marche pendant 20 minutes, un jour sur deux. Augmente ensuite progressivement le temps de course, une seule variable à la fois, et recule d’une étape si la douleur revient.",
+  "body": "### Avant de reprendre\n\nUne reprise réussie commence par un feu vert : pas de douleur à la marche rapide, pas de douleur au saut sur place, et l’avis du professionnel qui suit ta blessure. Reprendre trop tôt est la première cause de rechute.\n\n### Le plan de reprise en marche-course\n\n| Étape | Séance (3 fois par semaine) |\n|---|---|\n| 1 | 10 x (1 min course + 1 min marche) |\n| 2 | 7 x (2 min course + 1 min marche) |\n| 3 | 5 x (4 min course + 1 min marche) |\n| 4 | 3 x (8 min course + 1 min marche) |\n| 5 | 25 min de course continue |\n| 6 | 35 min de course continue |\n\nPasse à l’étape suivante seulement si la séance précédente s’est faite sans douleur, ni pendant ni le lendemain matin. Toutes les séances se courent en [endurance fondamentale](/lexique/endurance-fondamentale).\n\n### La règle de la douleur\n\n- **0 à 2 sur 10**, qui ne s’aggrave pas : tu peux continuer.\n- **3 à 4 sur 10**, ou une douleur qui augmente : arrête la séance et reste à l’étape précédente.\n- **5 sur 10 ou plus**, ou une boiterie : arrête et consulte.\n\n### Remettre l’intensité\n\nLe volume revient d’abord, l’intensité ensuite. Attends 2 à 3 semaines de course continue sans douleur avant de réintroduire des lignes droites, puis une séance de qualité par semaine. Les erreurs d’entraînement les plus liées aux blessures sont les hausses brutales de charge : progresse par petites marches.\n\n### Garder la forme pendant la reprise\n\nLe vélo, la natation ou l’aquajogging entretiennent ton cardio sans contrainte d’impact. SharpIt intègre ces séances croisées dans ta charge et ajuste le plan pour [rattraper une séance sans se blesser](/guides/rattraper-seance-course-a-pied-sans-se-blesser).\n\n### Quand consulter\n\nUne douleur qui persiste au repos, la nuit, ou qui revient à chaque reprise demande un bilan médical. Une douleur osseuse précise, notamment au tibia ou au pied, peut signaler une fracture de fatigue.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Combien de temps pour retrouver son niveau après une blessure ?",
+      "answer": "Compte en général autant de semaines de reprise que de semaines d’arrêt, parfois plus après une longue coupure."
+    },
+    {
+      "question": "Peut-on courir avec une légère douleur pendant la reprise ?",
+      "answer": "Une gêne légère et stable est souvent acceptable. Une douleur qui augmente pendant la séance ou le lendemain impose de ralentir la progression."
+    },
+    {
+      "question": "Faut-il changer de chaussures après une blessure ?",
+      "answer": "Pas forcément. Change-les si elles sont usées, mais évite de changer de modèle pendant la reprise."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Nielsen et al. (2012), Training errors and running related injuries: a systematic review",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/22389869/"
+    },
+    {
+      "label": "Gabbett (2016), The training-injury prevention paradox",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/26758673/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
