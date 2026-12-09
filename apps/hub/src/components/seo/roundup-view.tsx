@@ -122,6 +122,7 @@ export function RoundupView({ roundup, locale, path, trail }: Props) {
               {app.rank === 1 ? (
                 <a
                   href="https://web.sharpit.app/demo"
+                  rel="nofollow"
                   className={buttonVariants({
                     size: 'default',
                     className: 'mt-6 px-5 font-medium',

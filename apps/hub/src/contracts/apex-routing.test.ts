@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import nextConfig from '../../next.config';
+import { LEGACY_APP_SEGMENTS } from '@/seo/legacy-app-paths';
 
 describe('apex routing', () => {
   it('does not redirect non-existing paths to web (returns 404 instead)', async () => {
     const redirects = (await nextConfig.redirects?.()) ?? [];
-    // No catch-all wildcard redirecting to web.sharpit.app
-    const catchAllToWeb = redirects.find(
-      (redirect) =>
-        redirect.destination.includes('web.sharpit.app') && redirect.source.includes(':path'),
-    );
-    expect(catchAllToWeb).toBeUndefined();
+    // No catch-all wildcard redirecting to web.sharpit.app: only the old app's known sections
+    // (LEGACY_APP_SEGMENTS) move there, each under its own first segment.
+    const toWeb = redirects.filter((redirect) => redirect.destination.includes('web.sharpit.app'));
+    const catchAll = toWeb.filter((redirect) => /^\/:/.test(redirect.source));
+    expect(catchAll).toEqual([]);
+    const segments = new Set<string>(LEGACY_APP_SEGMENTS);
+    expect(toWeb.every((redirect) => segments.has(redirect.source.split('/')[1]))).toBe(true);
   });
 
   it('serves the landing at the apex root instead of redirecting it', async () => {

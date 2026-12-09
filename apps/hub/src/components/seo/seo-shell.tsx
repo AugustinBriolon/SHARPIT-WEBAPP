@@ -109,6 +109,7 @@ export function SeoCtaBanner({
         <a
           className={buttonVariants({ size: 'lg', className: 'px-6 font-medium' })}
           href="https://web.sharpit.app/demo"
+          rel="nofollow"
         >
           <span>{SEO_UI[locale].ctaButton}</span>
           <ArrowUpRight className="ml-1.5 size-4" aria-hidden />

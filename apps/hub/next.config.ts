@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 import { buildContentSecurityPolicy } from '@sharpit/app/lib/security/content-security-policy';
+import { legacyRedirects } from './src/seo/legacy-app-paths';
 
 /** Enforced, built from the hosts this deployment talks to (ADR-088). */
 const contentSecurityPolicy = buildContentSecurityPolicy({
@@ -52,6 +53,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // The web app's old apex URLs, still known to search engines (ADR-051).
+      ...legacyRedirects(),
       // Clients still calling the apex API (pre-`api.` builds): 308 keeps the method and body.
       {
         source: '/api/:path((?!billing/apple/notifications$).*)',
