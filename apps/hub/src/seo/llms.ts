@@ -1,5 +1,6 @@
 import { LANDING_FAQ, LANDING_PRICING } from '@sharpit/app/lib/landing/landing-copy';
 import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { AUTHOR, AUTHOR_PATH } from '@/content/author';
 import { EN_PAGES } from '@/content/en/pages';
 import { PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { COMPETITORS } from '@/content/seo-competitors';
@@ -48,6 +49,7 @@ export function llmsTxt(): string {
     '## À propos',
     '',
     link(ABOUT.h1, ABOUT_PATH, ABOUT.metaDescription),
+    link(AUTHOR.metaTitle, AUTHOR_PATH, AUTHOR.metaDescription),
     '',
     ...HELP_CATEGORIES.flatMap((category) => [
       `## Aide : ${category.title}`,

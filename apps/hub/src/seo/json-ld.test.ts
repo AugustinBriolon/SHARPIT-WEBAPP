@@ -38,7 +38,11 @@ describe('the shared JSON-LD', () => {
     expect(node).toMatchObject({
       dateModified: '2026-11-26',
       url: 'https://sharpit.app/guides/x',
-      author: { '@type': 'Person' },
+      author: {
+        '@type': 'Person',
+        '@id': 'https://sharpit.app/a-propos/auteur#person',
+        url: 'https://sharpit.app/a-propos/auteur',
+      },
     });
   });
 });

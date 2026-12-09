@@ -17,13 +17,20 @@ export type AboutContent = {
   lead: string;
   facts: readonly { label: string; value: string }[];
   sections: readonly { title: string; body: string }[];
+  linksTitle?: string;
   links: readonly { label: string; href: string }[];
 };
 
-type Props = { about: AboutContent; locale: Locale; trail: JsonLdCrumb[]; jsonLd: object };
+type Props = {
+  about: AboutContent;
+  locale: Locale;
+  trail: JsonLdCrumb[];
+  jsonLd: object;
+  byline?: boolean;
+};
 
 /** The fact sheet engines read: /a-propos in French, /en in English. */
-export function AboutView({ about, locale, trail, jsonLd }: Props) {
+export function AboutView({ about, locale, trail, jsonLd, byline }: Props) {
   const t = SEO_UI[locale];
   return (
     <div className="bg-background text-foreground min-h-screen" lang={locale}>
@@ -36,7 +43,7 @@ export function AboutView({ about, locale, trail, jsonLd }: Props) {
         <header className="max-w-3xl">
           <h1 className={cn(HEADING, 'mt-3 text-3xl leading-tight sm:text-5xl')}>{about.h1}</h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{about.lead}</p>
-          <SeoUpdated date={about.updatedAt} locale={locale} />
+          <SeoUpdated byline={byline} date={about.updatedAt} locale={locale} />
         </header>
 
         <dl className="border-border/60 my-12 max-w-3xl divide-y rounded-2xl border">
@@ -57,7 +64,7 @@ export function AboutView({ about, locale, trail, jsonLd }: Props) {
 
         <section aria-labelledby="links-heading" className="my-12 max-w-3xl">
           <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="links-heading">
-            {t.officialAccounts}
+            {about.linksTitle ?? t.officialAccounts}
           </h2>
           <ul className="mt-4 space-y-2">
             {about.links.map((link) => (

@@ -4,12 +4,22 @@ import { buttonVariants } from '@sharpit/ui/components/ui/button';
 import { cn } from '@sharpit/app/lib/utils';
 import { HEADING } from '@/components/landing/landing-parts';
 import { SiteNav } from '@/components/site/site-chrome';
+import { ABOUT_PUBLISHER } from '@/content/about';
+import { AUTHOR_PATH } from '@/content/author';
 import { SEO_UI, type Locale } from '@/seo/locale';
 
 export type SeoCrumb = { label: string; href?: string };
 
 /** « Mis à jour le 26 novembre 2026 »: the copy's real date, shown under the title. */
-export function SeoUpdated({ date, locale = 'fr' }: { date: string; locale?: Locale }) {
+export function SeoUpdated({
+  date,
+  locale = 'fr',
+  byline = true,
+}: {
+  date: string;
+  locale?: Locale;
+  byline?: boolean;
+}) {
   const t = SEO_UI[locale];
   const day = new Intl.DateTimeFormat(t.dateLocale, {
     day: 'numeric',
@@ -19,6 +29,19 @@ export function SeoUpdated({ date, locale = 'fr' }: { date: string; locale?: Loc
   }).format(new Date(date));
   return (
     <p className="text-muted-foreground mt-4 text-sm">
+      {byline ? (
+        <>
+          {t.by}{' '}
+          <Link
+            className="text-foreground underline-offset-4 hover:underline"
+            href={AUTHOR_PATH}
+            rel="author"
+          >
+            {ABOUT_PUBLISHER}
+          </Link>
+          {' · '}
+        </>
+      ) : null}
       {t.updated} <time dateTime={date}>{day}</time>
     </p>
   );

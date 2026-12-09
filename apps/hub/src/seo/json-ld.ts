@@ -4,11 +4,13 @@ import {
   PRO_YEARLY_EUR,
 } from '@sharpit/app/lib/landing/landing-copy';
 import { ABOUT, ABOUT_PUBLISHER } from '@/content/about';
+import { AUTHOR_PATH } from '@/content/author';
 import { SITE_ORIGIN } from './site';
 
 const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
 const APP_ID = `${SITE_ORIGIN}/#app`;
+const AUTHOR_ID = `${SITE_ORIGIN}${AUTHOR_PATH}#person`;
 
 export type JsonLdNode = Record<string, unknown>;
 export type JsonLdCrumb = { label: string; href?: string };
@@ -23,6 +25,11 @@ const offer = (name: string, price: number) => ({
   priceCurrency: 'EUR',
 });
 
+/** The person who writes the guides; their page says who they are. */
+export function author(): JsonLdNode {
+  return { '@type': 'Person', '@id': AUTHOR_ID, name: ABOUT_PUBLISHER, url: url(AUTHOR_PATH) };
+}
+
 /** One SharpIt entity for every page: the store listing and accounts tell it apart from namesakes. */
 export function organization(): JsonLdNode {
   return {
@@ -32,7 +39,7 @@ export function organization(): JsonLdNode {
     description: ABOUT.lead,
     url: SITE_ORIGIN,
     logo: `${SITE_ORIGIN}/icon.svg`,
-    founder: { '@type': 'Person', name: ABOUT_PUBLISHER },
+    founder: author(),
     sameAs: [LANDING_LINKS.download, LANDING_LINKS.instagram, LANDING_LINKS.x],
   };
 }
@@ -112,7 +119,7 @@ export function articleNode({
     description,
     inLanguage,
     dateModified: updatedAt,
-    author: { '@type': 'Person', name: ABOUT_PUBLISHER, url: `${SITE_ORIGIN}/a-propos` },
+    author: author(),
     publisher: { '@id': ORGANIZATION_ID },
     about: { '@id': APP_ID },
   };

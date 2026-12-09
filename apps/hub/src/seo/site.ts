@@ -1,4 +1,5 @@
 import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { AUTHOR, AUTHOR_PATH } from '@/content/author';
 import { EN_PAGES } from '@/content/en/pages';
 import { PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { COMPETITORS } from '@/content/seo-competitors';
@@ -35,6 +36,7 @@ export function publicPages(): PublicPage[] {
     { path: '/', updatedAt: HOME_UPDATED_AT },
     ...Object.values(PILLARS).map((p) => ({ path: `/${p.slug}`, updatedAt: p.updatedAt })),
     { path: ABOUT_PATH, updatedAt: ABOUT.updatedAt },
+    { path: AUTHOR_PATH, updatedAt: AUTHOR.updatedAt },
     { path: HELP_ROOT, updatedAt: latestDate(HELP_CATEGORIES.map((c) => c.updatedAt)) },
     ...HELP_CATEGORIES.map((c) => ({ path: categoryHref(c), updatedAt: c.updatedAt })),
     ...allArticles().map(({ category, article }) => ({
