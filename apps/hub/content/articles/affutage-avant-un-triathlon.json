@@ -1,0 +1,34 @@
+{
+  "slug": "affutage-avant-un-triathlon",
+  "title": "Affûtage avant un triathlon : combien de temps, et quoi garder",
+  "metaTitle": "Affûtage avant un triathlon : durée et méthode",
+  "metaDescription": "Combien de temps dure l’affûtage avant un triathlon, de combien baisser le volume, et pourquoi garder de l’intensité jusqu’au jour de la course.",
+  "directAnswer": "L’affûtage dure en général une à trois semaines selon la distance : environ une semaine pour un sprint ou un M, deux semaines pour un 70.3 ou un Ironman. Le principe est de réduire nettement le volume, de l’ordre de 40 à 60 %, tout en gardant l’intensité et la fréquence des séances. Tu restes vif sans accumuler de fatigue, et tu arrives sur la ligne frais.",
+  "body": "### Pourquoi s’affûter\n\nPendant la préparation, la fatigue masque une partie de ta forme. L’affûtage enlève cette fatigue tout en gardant les adaptations acquises. Bien mené, il améliore la performance du jour J de quelques pourcents, ce qui sur un triathlon représente souvent plusieurs minutes.\n\n### Combien de temps\n\n- **Sprint et M** : environ une semaine.\n- **70.3 et Ironman** : environ deux semaines, la dernière grosse sortie se plaçant vers trois semaines de la course.\n\nPlus la course est longue et la préparation chargée, plus l’affûtage peut être long. Trop court, la fatigue reste ; trop long, la forme commence à s’éroder.\n\n### Quoi réduire, quoi garder\n\n- **Réduire le volume** : moins d’heures dans chaque sport, de l’ordre de 40 à 60 % de moins qu’au pic de préparation.\n- **Garder l’intensité** : quelques efforts courts à allure de course dans chaque sport, pour rester vif.\n- **Garder la fréquence** : continue à nager, rouler et courir régulièrement, avec des séances plus courtes.\n\n### La dernière semaine\n\nDes séances courtes avec quelques accélérations, une vérification du matériel, du sommeil et une alimentation habituelle. Rien de nouveau : ni chaussures, ni gels, ni boisson que tu n’as pas testés à l’entraînement.\n\n### Les erreurs fréquentes\n\n- Rattraper une séance manquée pendant l’affûtage : elle n’apportera plus de forme, seulement de la fatigue.\n- Tout arrêter : une coupure complète fait perdre la sensation de vitesse.\n- Profiter de l’énergie retrouvée pour en faire trop la veille.",
+  "faq": [
+    {
+      "question": "Faut-il s’affûter pour un premier triathlon sprint ?",
+      "answer": "Oui, mais court : quelques jours plus légers avant la course suffisent, en gardant une ou deux séances avec de courtes accélérations."
+    },
+    {
+      "question": "Est-ce normal de se sentir lourd pendant l’affûtage ?",
+      "answer": "Oui, c’est fréquent les premiers jours. Les jambes reviennent en général à l’approche de la course ; ne compense pas en ajoutant du volume."
+    },
+    {
+      "question": "Que faire la veille de la course ?",
+      "answer": "Une courte séance très facile ou du repos, la vérification du matériel et un repas habituel."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Bosquet et al. (2007), Effects of tapering on performance: a meta-analysis",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/17762369/"
+    },
+    {
+      "label": "Mujika & Padilla (2003), Scientific bases for precompetition tapering strategies",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/12840640/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
