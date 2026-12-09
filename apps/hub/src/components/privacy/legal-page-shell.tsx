@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { SiteFooter, SiteNav } from '@/components/site/site-chrome';
 
 export function LegalPageShell({
@@ -5,12 +6,14 @@ export function LegalPageShell({
   version,
   lastUpdatedLabel,
   lang = 'fr',
+  translation,
   children,
 }: {
   title: string;
   version: string;
   lastUpdatedLabel: string;
   lang?: 'fr' | 'en';
+  translation?: { href: string; label: string };
   children: React.ReactNode;
 }) {
   return (
@@ -24,6 +27,13 @@ export function LegalPageShell({
               ? `Version ${version} · updated ${lastUpdatedLabel}`
               : `Version ${version} · mise à jour ${lastUpdatedLabel}`}
           </p>
+          {translation ? (
+            <p className="text-sm">
+              <Link className="underline underline-offset-4" href={translation.href}>
+                {translation.label}
+              </Link>
+            </p>
+          ) : null}
           {lang === 'fr' ? (
             <p className="text-muted-foreground text-xs">
               {/* Source: content/legal/*_PAGE_FR_V0.md — Privacy Santé drafts */}

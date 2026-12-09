@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { LANDING_FOOTER_LINKS } from '@sharpit/app/lib/landing/landing-copy';
+import { PILLARS } from '@/content/seo-pillars';
+import { SITE_SECTIONS } from '@/content/site-sections';
+import { articleHref, categoryHref, HELP_CATEGORIES, HELP_ROOT } from '@/help/help-center';
+import { LEGAL_TRANSLATIONS } from '@/legal/load-legal-page';
+import { publicPaths } from './site';
+
+/** The links each page renders, as the components draw them: the footer is on every page. */
+function linksFrom(path: string): string[] {
+  const footer = [
+    ...LANDING_FOOTER_LINKS.map((link) => link.href),
+    ...Object.values(PILLARS).map((pillar) => `/${pillar.slug}`),
+    ...SITE_SECTIONS.map((section) => section.path),
+  ];
+  const section = SITE_SECTIONS.find((s) => s.path === path);
+  const pillar = Object.values(PILLARS).find((p) => `/${p.slug}` === path);
+  const category = HELP_CATEGORIES.find((c) => categoryHref(c) === path);
+  return [
+    ...footer,
+    ...(section ? section.items().map((item) => item.href) : []),
+    ...(pillar ? pillar.related.map((link) => link.href) : []),
+    ...(path === HELP_ROOT ? HELP_CATEGORIES.map(categoryHref) : []),
+    ...(path === '/privacy' ? [LEGAL_TRANSLATIONS.privacy?.href ?? ''] : []),
+    ...(category ? category.articles.map((a) => articleHref(category, a)) : []),
+  ];
+}
+
+describe('the apex link graph', () => {
+  it('reaches every public page within three clicks of the home page', () => {
+    const depth = new Map([['/', 0]]);
+    const queue = ['/'];
+    while (queue.length) {
+      const from = queue.shift() as string;
+      for (const to of linksFrom(from)) {
+        if (!depth.has(to)) {
+          depth.set(to, (depth.get(from) ?? 0) + 1);
+          queue.push(to);
+        }
+      }
+    }
+    const tooDeep = publicPaths().filter((path) => (depth.get(path) ?? Infinity) > 3);
+    expect(tooDeep).toEqual([]);
+  });
+});

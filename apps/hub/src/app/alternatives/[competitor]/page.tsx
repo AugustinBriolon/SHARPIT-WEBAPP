@@ -61,7 +61,7 @@ export default async function AlternativePage({ params }: Props) {
   const path = `/alternatives/${competitor.slug}`;
   const trail = [
     { label: 'Accueil', href: '/' },
-    { label: 'Alternatives' },
+    { label: 'Alternatives', href: '/alternatives' },
     { label: competitor.name },
   ];
   const jsonLd = jsonLdGraph(

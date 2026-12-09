@@ -54,7 +54,11 @@ export default async function RoundupPage({ params }: Props) {
   }
 
   const path = `/comparatifs/${roundup.slug}`;
-  const trail = [{ label: 'Accueil', href: '/' }, { label: 'Comparatifs' }, { label: roundup.h1 }];
+  const trail = [
+    { label: 'Accueil', href: '/' },
+    { label: 'Comparatifs', href: '/comparatifs' },
+    { label: roundup.h1 },
+  ];
   const jsonLd = jsonLdGraph(
     articleNode({
       path,

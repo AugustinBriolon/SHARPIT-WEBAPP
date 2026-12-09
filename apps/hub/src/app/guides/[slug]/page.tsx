@@ -56,7 +56,7 @@ export default async function GuidePage({ params }: Props) {
   const path = `/guides/${guide.slug}`;
   const trail = [
     { label: 'Accueil', href: '/' },
-    { label: 'Guides d’entraînement' },
+    { label: 'Guides', href: '/guides' },
     { label: guide.h1 },
   ];
   const jsonLd = jsonLdGraph(

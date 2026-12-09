@@ -3,6 +3,7 @@ import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
+import { latestDate, SITE_SECTIONS } from '@/content/site-sections';
 import {
   allArticles,
   articleHref,
@@ -19,8 +20,6 @@ export const HOME_UPDATED_AT = '2026-12-08';
 /** A public page and, when its copy carries one, the date it last changed. */
 export type PublicPage = { path: string; updatedAt?: string };
 
-const latest = (dates: string[]) => dates.reduce((a, b) => (a > b ? a : b));
-
 /** Every public, indexable page of the apex. The sitemap is this list and nothing else. */
 export function publicPages(): PublicPage[] {
   const guides = Object.values(GUIDES);
@@ -30,11 +29,15 @@ export function publicPages(): PublicPage[] {
     { path: '/', updatedAt: HOME_UPDATED_AT },
     ...Object.values(PILLARS).map((p) => ({ path: `/${p.slug}`, updatedAt: p.updatedAt })),
     { path: ABOUT_PATH, updatedAt: ABOUT.updatedAt },
-    { path: HELP_ROOT, updatedAt: latest(HELP_CATEGORIES.map((c) => c.updatedAt)) },
+    { path: HELP_ROOT, updatedAt: latestDate(HELP_CATEGORIES.map((c) => c.updatedAt)) },
     ...HELP_CATEGORIES.map((c) => ({ path: categoryHref(c), updatedAt: c.updatedAt })),
     ...allArticles().map(({ category, article }) => ({
       path: articleHref(category, article),
       updatedAt: category.updatedAt,
+    })),
+    ...SITE_SECTIONS.map((section) => ({
+      path: section.path,
+      updatedAt: latestDate(section.items().map((item) => item.updatedAt)),
     })),
     ...guides.map((g) => ({ path: `/guides/${g.slug}`, updatedAt: g.updatedAt })),
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),

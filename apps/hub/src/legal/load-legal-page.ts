@@ -11,6 +11,12 @@ const LEGAL_FILES = {
 
 export type LegalPageId = keyof typeof LEGAL_FILES;
 
+/** The other language of a legal page, linked under its title so neither version is orphaned. */
+export const LEGAL_TRANSLATIONS: Partial<Record<LegalPageId, { href: string; label: string }>> = {
+  privacy: { href: '/privacy/en', label: 'English version' },
+  'privacy-en': { href: '/privacy', label: 'Version française' },
+};
+
 /**
  * Loads FR legal draft from content/legal (Privacy Santé source of truth).
  * Strips the status meta blockquote so athletes only see the published page body.
