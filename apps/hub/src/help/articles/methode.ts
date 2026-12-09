@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const METHODE: HelpCategory = {
   slug: 'methode',
-  updatedAt: '2026-11-10',
+  updatedAt: '2026-12-09',
   title: 'La méthode',
   description:
     'Comment SharpIt passe de tes mesures à une décision, et ce qu’il fait quand il doute.',
@@ -28,7 +28,7 @@ Cinq lectures indépendantes sont arbitrées en [une seule décision](/aide/meth
 
 ### 4. Programmer
 
-Le coach propose tes séances selon ton objectif, tes jours libres et ton matériel. Chaque proposition passe [dix-sept contrôles](/aide/plan/garde-fous) avant de t’être montrée.
+Le coach propose tes séances selon ton objectif, tes jours libres et ton matériel. Chaque proposition passe [dix-huit contrôles](/aide/plan/garde-fous) avant de t’être montrée.
 
 ### 5. Réparer
 

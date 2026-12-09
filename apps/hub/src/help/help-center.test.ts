@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LANDING_GATE_RULE_COUNT } from '@sharpit/app/lib/landing/landing-copy';
 import { PRO_DAILY_BUDGET_USD, questionsFor } from '@sharpit/app/lib/access/ai-budget-shared';
 import {
   HELP_CATEGORIES,
@@ -56,6 +57,11 @@ describe('help centre content', () => {
         expect(exists, `${article.slug} → ${href}`).toBeTruthy();
       }
     }
+  });
+
+  it('lists one guardrail per rule of the plan Gate', () => {
+    const body = findArticle('plan', 'garde-fous')?.article.body ?? '';
+    expect(body.match(/^\d+\. /gm)).toHaveLength(LANDING_GATE_RULE_COUNT);
   });
 
   it('uses no em dash, as the landing', () => {

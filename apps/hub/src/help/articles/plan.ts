@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const PLAN: HelpCategory = {
   slug: 'plan',
-  updatedAt: '2026-11-10',
+  updatedAt: '2026-12-09',
   title: 'Plan et séances',
   description: 'Ta semaine, tes séances clés, les garde-fous, et comment le plan se répare.',
   icon: 'plan',
@@ -53,13 +53,13 @@ Le badge **Clé** apparaît dans le Plan, dans le Résumé et sur les propositio
     },
     {
       slug: 'garde-fous',
-      title: 'Les dix-sept garde-fous du plan',
+      title: 'Les dix-huit garde-fous du plan',
       summary:
-        'Le coach rédige, des règles fixes vérifient. Chaque séance proposée passe dix-sept contrôles avant d’arriver dans ton plan.',
+        'Le coach rédige, des règles fixes vérifient. Chaque séance proposée passe dix-huit contrôles avant d’arriver dans ton plan.',
       body: `
 Une proposition n’est jamais modifiée en silence : elle passe, elle est signalée, elle attend ta confirmation, ou elle est retirée.
 
-### Les dix-sept contrôles
+### Les dix-huit contrôles
 
 1. Compatible avec le verdict du jour **et** son [niveau de confiance](/aide/methode/niveau-de-confiance) (confiance faible ou insuffisante : la séance est retirée)
 2. Respecte ton état physique
@@ -78,6 +78,7 @@ Une proposition n’est jamais modifiée en silence : elle passe, elle est signa
 15. Sans seuils connus, il demande ta confirmation
 16. Ni doublon, ni séance mal formée
 17. Rien d’intense tant qu’un terrain de santé déclaré attend un avis médical : seule l’endurance passe
+18. Respecte la semaine que tu as décrite : tes horaires, tes jours gardés pour les séances courtes, le sport de chaque jour et l’écart entre deux séances le même jour
 
 Ces contrôles s’appliquent à la semaine préparée par le coach, aux ajustements et aux changements proposés dans la conversation.
 `,
