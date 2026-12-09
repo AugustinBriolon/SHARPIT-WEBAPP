@@ -1,4 +1,5 @@
 import { COMPETITORS } from './seo-competitors';
+import { GLOSSARY } from './seo-glossary';
 import { GUIDES } from './seo-guides';
 import { ROUNDUPS } from './seo-roundups';
 import { TOOLS } from './seo-tools';
@@ -47,6 +48,22 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
         title: t.h1,
         description: t.metaDescription,
         href: `/outils/${t.slug}`,
+        updatedAt: t.updatedAt,
+      })),
+  },
+  {
+    path: '/lexique',
+    label: 'Lexique',
+    metaTitle: 'Lexique de l’entraînement d’endurance : VMA, FTP, VFC… · SharpIt',
+    metaDescription:
+      'VMA, FTP, CSS, VFC, CTL, affûtage : les mots de l’entraînement en course, vélo, natation et triathlon, définis en une phrase.',
+    h1: 'Lexique de l’entraînement',
+    lead: 'Les mots de l’endurance, définis en une phrase puis expliqués.',
+    items: () =>
+      Object.values(GLOSSARY).map((t) => ({
+        title: t.term,
+        description: t.definition,
+        href: `/lexique/${t.slug}`,
         updatedAt: t.updatedAt,
       })),
   },

@@ -5,6 +5,7 @@ import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
 import { TOOLS } from '@/content/seo-tools';
+import { GLOSSARY } from '@/content/seo-glossary';
 import { allArticles, articleHref, HELP_CATEGORIES } from '@/help/help-center';
 import { SITE_ORIGIN } from './site';
 
@@ -49,6 +50,10 @@ export function llmsTxt(): string {
     '## Outils',
     '',
     ...Object.values(TOOLS).map((t) => link(t.h1, `/outils/${t.slug}`, t.metaDescription)),
+    '',
+    '## Lexique',
+    '',
+    ...Object.values(GLOSSARY).map((t) => link(t.term, `/lexique/${t.slug}`, t.definition)),
     '',
     '## Comparatifs et guides',
     '',
@@ -98,6 +103,9 @@ export function llmsFullTxt(): string {
         ...t.blocks.map((b) => `### ${b.title}\n\n${b.body}`),
         faqText(t.faq),
       ),
+    ),
+    ...Object.values(GLOSSARY).map((t) =>
+      section(t.term, `/lexique/${t.slug}`, t.definition, ...t.body),
     ),
     ...Object.values(GUIDES).map((g) =>
       section(

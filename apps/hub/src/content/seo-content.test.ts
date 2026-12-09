@@ -6,9 +6,10 @@ import { publicPaths } from '@/seo/site';
 import { GUIDES } from './seo-guides';
 import { PILLARS } from './seo-pillars';
 import { TOOLS } from './seo-tools';
+import { GLOSSARY } from './seo-glossary';
 import { ROUNDUPS } from './seo-roundups';
 
-const copy = JSON.stringify([ABOUT, COMPETITORS, GUIDES, ROUNDUPS, PILLARS, TOOLS]);
+const copy = JSON.stringify([ABOUT, COMPETITORS, GUIDES, ROUNDUPS, PILLARS, TOOLS, GLOSSARY]);
 
 describe('the SEO pages copy', () => {
   it('speaks tu, like the landing, the app and the help', () => {
@@ -25,8 +26,10 @@ describe('the SEO pages copy', () => {
     expect(copy).not.toMatch(/indépendant|honnête|rebutant|sans blesser|protège votre corps/i);
   });
 
-  it('links pillars only to public pages', () => {
-    const links = Object.values(PILLARS).flatMap((pillar) => pillar.related.map((l) => l.href));
+  it('links pillars and terms only to public pages', () => {
+    const links = [...Object.values(PILLARS), ...Object.values(GLOSSARY)].flatMap((page) =>
+      page.related.map((l) => l.href),
+    );
     expect(links.filter((href) => !publicPaths().includes(href))).toEqual([]);
   });
 });
