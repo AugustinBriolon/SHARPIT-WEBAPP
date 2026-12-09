@@ -19,8 +19,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Lighthouse CI
-        run: npx -y @lhci/cli@0.14.0 autorun --config=lighthouserc.hub.json
+      # collect, upload, then assert: `autorun` skips the upload when an assertion fails, which
+      # is exactly when the reports are needed.
+      - name: Measure
+        run: npx -y @lhci/cli@0.14.0 collect --config=lighthouserc.hub.json
+      - name: Write the reports
+        run: npx -y @lhci/cli@0.14.0 upload --config=lighthouserc.hub.json
+      - name: Check the budget
+        run: npx -y @lhci/cli@0.14.0 assert --config=lighthouserc.hub.json
       - name: Keep the reports
         if: always()
         uses: actions/upload-artifact@v4
