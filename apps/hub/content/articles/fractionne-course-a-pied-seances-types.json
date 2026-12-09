@@ -1,0 +1,34 @@
+{
+  "slug": "fractionne-course-a-pied-seances-types",
+  "title": "Fractionné course à pied : 6 séances types pour progresser",
+  "metaTitle": "Fractionné course à pied : 6 séances types",
+  "metaDescription": "30/30, 400 m, 1000 m, seuil, côtes : 6 séances de fractionné pour progresser en course à pied, à quelle allure les courir et combien en faire par semaine.",
+  "directAnswer": "Le fractionné alterne des portions rapides et des récupérations pour courir plus longtemps à haute intensité qu’en continu. Une séance par semaine suffit à la plupart des coureurs, deux au maximum. Les plus efficaces : 30/30 à VMA, 10 x 400 m, 6 x 1000 m à 90-95 % de VMA, blocs au seuil et côtes courtes. Le reste de la semaine reste facile.",
+  "body": "### Pourquoi fractionner\n\nCourir à ta VMA en continu, tu tiens quelques minutes. En découpant l’effort, tu cumules beaucoup plus de temps à haute intensité dans une seule séance. C’est ce temps passé près de ta consommation maximale d’oxygène qui fait progresser ta [VMA](/lexique/vma) et ton allure de course.\n\n### Avant de commencer\n\n- **Connais tes allures** : calcule-les avec le [calculateur VMA et allures](/outils/calcul-vma-allures).\n- **Échauffe-toi 15 à 20 minutes** en footing facile, puis quelques accélérations progressives.\n- **Termine par 10 minutes** de retour au calme.\n\n### Les 6 séances types\n\n| Séance | Contenu | Allure | Objectif |\n|---|---|---|---|\n| 30/30 | 2 x 10 x (30 s vite, 30 s trot) | 100 % VMA | Découvrir le fractionné, VMA |\n| 400 m | 10 x 400 m, récup 1 min | 95-100 % VMA | VMA, vitesse |\n| 1000 m | 6 x 1000 m, récup 2 min | 90-95 % VMA | Allure 5 à 10 km |\n| Seuil | 3 x 10 min, récup 2 min | 85-88 % VMA | Allure semi, endurance à haute intensité |\n| Pyramide | 200-400-600-800-600-400-200 m | 95 % VMA | Varier les durées |\n| Côtes | 10 x 30 s en côte, retour en trottinant | Effort vif | Force, foulée |\n\n### Combien par semaine\n\n- **1 séance** : la règle pour la plupart des coureurs, surtout en dessous de 4 sorties par semaine.\n- **2 séances** : possible pour les coureurs réguliers, en alternant une séance courte et rapide et une séance au [seuil](/lexique/seuil).\n\nTout le reste se court en [endurance fondamentale](/guides/endurance-fondamentale-quelle-allure). C’est le principe de l’[entraînement polarisé 80/20](/guides/entrainement-polarise-80-20).\n\n### Les erreurs fréquentes\n\n- **Partir trop vite** sur les premières répétitions : la dernière doit être aussi rapide que la première.\n- **Raccourcir les récupérations** pour se faire mal : la séance change de nature.\n- **Enchaîner deux jours de fractionné** : laisse au moins 48 heures entre deux séances dures.\n- **Fractionner avec des jambes fatiguées** : si ta [récupération](/aide/scores/recuperation) est basse, décale la séance.\n\nLe [plan 10 km en moins de 50 minutes](/plans/10-km-moins-50-minutes-10-semaines) enchaîne ces séances dans le bon ordre, et le [coach running](/coach-running) SharpIt les ajuste à ta forme du jour.",
+  "faq": [
+    {
+      "question": "Le fractionné fait-il maigrir ?",
+      "answer": "Il dépense beaucoup d’énergie en peu de temps, mais la perte de poids dépend surtout du volume total et de l’alimentation. Il ne remplace pas les sorties faciles."
+    },
+    {
+      "question": "Peut-on faire du fractionné tous les jours ?",
+      "answer": "Non. Le fractionné fatigue fortement les muscles et le système nerveux : une à deux séances par semaine, séparées d’au moins 48 heures."
+    },
+    {
+      "question": "Fractionné sur piste ou sur route ?",
+      "answer": "Les deux conviennent. La piste facilite le contrôle des distances ; une route plate et peu fréquentée suffit avec une montre GPS."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Billat (2001), Interval training for performance, Part I: aerobic interval training",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/11219499/"
+    },
+    {
+      "label": "Laursen & Jenkins (2002), The scientific basis for high-intensity interval training",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/11772161/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
