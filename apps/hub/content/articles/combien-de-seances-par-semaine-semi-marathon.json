@@ -1,0 +1,34 @@
+{
+  "slug": "combien-de-seances-par-semaine-semi-marathon",
+  "title": "Combien de séances par semaine pour préparer un semi-marathon ?",
+  "metaTitle": "Semi-marathon : combien de séances par semaine ?",
+  "metaDescription": "3 séances par semaine suffisent pour finir un semi-marathon, 4 à 5 pour viser un chrono. Le contenu de chaque séance et une semaine type.",
+  "directAnswer": "Pour finir un semi-marathon, 3 séances par semaine suffisent : une sortie longue, une séance d’allure ou de fractionné et un footing facile. Pour viser un chrono, passe à 4 ou 5 séances en ajoutant surtout du footing facile. La régularité sur 10 à 12 semaines compte plus que le nombre de séances d’une semaine isolée.",
+  "body": "### La réponse selon ton objectif\n\n| Objectif | Séances par semaine | Volume indicatif |\n|---|---|---|\n| Finir son premier semi | 3 | 20 à 30 km |\n| Courir en moins de 2 h | 3 à 4 | 30 à 40 km |\n| Viser moins de 1 h 45 | 4 à 5 | 40 à 55 km |\n| Viser moins de 1 h 30 | 5 à 6 | 55 km et plus |\n\nCes repères dépendent de ton passé de coureur. Si tu cours déjà régulièrement, tu peux partir du haut de la fourchette ; si tu reprends, commence en bas.\n\n### Les trois séances indispensables\n\n- **La sortie longue** : 1 h 15 à 1 h 45 en endurance fondamentale. Elle construit l’endurance qui te portera sur les 21,1 km.\n- **La séance de qualité** : fractionné au seuil ou blocs à allure semi, par exemple 3 x 10 minutes à allure cible. Elle t’habitue à l’allure de course.\n- **Le footing facile** : 40 à 50 minutes à allure de conversation. Il ajoute du volume sans fatigue.\n\nÀ partir de 4 séances, ajoute d’abord des footings faciles plutôt qu’une deuxième séance dure. Environ 80 % de ton temps de course doit rester facile : c’est le principe de l’[entraînement polarisé](/guides/entrainement-polarise-80-20).\n\n### Une semaine type à 4 séances\n\n- **Mardi** : footing 45 minutes avec 6 lignes droites.\n- **Jeudi** : séance au [seuil](/lexique/seuil), 3 x 10 minutes avec 2 minutes de récupération.\n- **Samedi** : footing facile 40 minutes.\n- **Dimanche** : sortie longue 1 h 30.\n\n### Combien de semaines\n\n10 à 12 semaines conviennent à la plupart des coureurs qui courent déjà 2 à 3 fois par semaine. La dernière semaine est un [affûtage](/lexique/affutage) : volume réduit, quelques accélérations, pas de séance épuisante.\n\nTu veux un cadre prêt à suivre ? Le [plan semi-marathon en 2 h sur 12 semaines](/plans/semi-marathon-2h-12-semaines) détaille chaque séance, et SharpIt l’adapte à ta forme du jour. Pour fixer tes allures, utilise le [calculateur VMA et allures](/outils/calcul-vma-allures).",
+  "faq": [
+    {
+      "question": "Peut-on préparer un semi-marathon avec 2 séances par semaine ?",
+      "answer": "Pour finir, c’est possible si tu as déjà une base de course, mais l’effort sera plus dur. Une troisième séance, même courte, rend la course beaucoup plus confortable."
+    },
+    {
+      "question": "Quelle distance pour la sortie longue la plus longue ?",
+      "answer": "Entre 16 et 20 km, ou 1 h 30 à 1 h 50 de course. Inutile de courir 21 km avant le jour J."
+    },
+    {
+      "question": "Faut-il faire du renforcement musculaire en plus ?",
+      "answer": "Oui, une à deux courtes séances par semaine aident à tenir la charge. Elles ne remplacent pas une séance de course."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Midgley et al. (2007), Training to enhance the physiological determinants of long-distance running performance",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/17887811/"
+    },
+    {
+      "label": "Seiler (2010), What is best practice for training intensity and duration distribution in endurance athletes?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/20861519/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
