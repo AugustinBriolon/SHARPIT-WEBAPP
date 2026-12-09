@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import robots from '@/app/robots';
+import robots, { NAMED_CRAWLERS } from '@/app/robots';
 import sitemap from '@/app/sitemap';
 import { publicPaths } from './site';
 
@@ -18,5 +18,29 @@ describe('the apex sitemap', () => {
     const { rules, sitemap: location } = robots();
     expect(location).toBe('https://sharpit.app/sitemap.xml');
     expect(JSON.stringify(rules)).toContain('/connect/');
+  });
+
+  it('dates every content page with a real, past, ISO day', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const dated = sitemap().filter((entry) => entry.lastModified);
+    expect(dated.length).toBeGreaterThan(50);
+    for (const { url, lastModified } of dated) {
+      expect(String(lastModified), url).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(String(lastModified) <= today, url).toBe(true);
+    }
+    expect(
+      sitemap().find((e) => e.url === 'https://sharpit.app/terms')?.lastModified,
+    ).toBeUndefined();
+  });
+
+  it('names the AI answer engines and lets them read the same pages as everyone', () => {
+    const rules = [robots().rules].flat();
+    const named = rules.find((rule) => [rule.userAgent].flat().includes('OAI-SearchBot'));
+    expect([named?.userAgent].flat()).toEqual([...NAMED_CRAWLERS]);
+    for (const bot of ['PerplexityBot', 'Claude-SearchBot', 'Googlebot', 'Bingbot']) {
+      expect(NAMED_CRAWLERS).toContain(bot);
+    }
+    expect(named?.allow).toBe('/');
+    expect(named?.disallow).toEqual(rules.find((rule) => rule.userAgent === '*')?.disallow);
   });
 });

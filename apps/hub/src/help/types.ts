@@ -25,6 +25,8 @@ export type HelpArticle = {
 
 export type HelpCategory = {
   slug: string;
+  /** Last real edit of the category's articles, as YYYY-MM-DD, for the sitemap. Bump it with the copy. */
+  updatedAt: string;
   title: string;
   description: string;
   icon: HelpIcon;

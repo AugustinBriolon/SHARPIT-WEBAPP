@@ -1,7 +1,7 @@
-import { ABOUT_PATH } from '@/content/about';
-import { allCompetitorSlugs } from '@/content/seo-competitors';
-import { allGuideSlugs } from '@/content/seo-guides';
-import { allRoundupSlugs } from '@/content/seo-roundups';
+import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { COMPETITORS } from '@/content/seo-competitors';
+import { GUIDES } from '@/content/seo-guides';
+import { ROUNDUPS } from '@/content/seo-roundups';
 import {
   allArticles,
   articleHref,
@@ -12,19 +12,38 @@ import {
 
 export const SITE_ORIGIN = 'https://sharpit.app';
 
-/** Every public, indexable page of the apex, as a path. The sitemap is this list and nothing else. */
-export function publicPaths(): string[] {
+/** Last real edit of the landing's copy, as YYYY-MM-DD. Bump it with the landing. */
+export const HOME_UPDATED_AT = '2026-12-08';
+
+/** A public page and, when its copy carries one, the date it last changed. */
+export type PublicPage = { path: string; updatedAt?: string };
+
+const latest = (dates: string[]) => dates.reduce((a, b) => (a > b ? a : b));
+
+/** Every public, indexable page of the apex. The sitemap is this list and nothing else. */
+export function publicPages(): PublicPage[] {
+  const guides = Object.values(GUIDES);
+  const roundups = Object.values(ROUNDUPS);
+  const competitors = Object.values(COMPETITORS);
   return [
-    '/',
-    ABOUT_PATH,
-    HELP_ROOT,
-    ...HELP_CATEGORIES.map(categoryHref),
-    ...allArticles().map(({ category, article }) => articleHref(category, article)),
-    ...allGuideSlugs().map((slug) => `/guides/${slug}`),
-    ...allRoundupSlugs().map((slug) => `/comparatifs/${slug}`),
-    ...allCompetitorSlugs().map((slug) => `/alternatives/${slug}`),
-    '/privacy',
-    '/privacy/en',
-    '/terms',
+    { path: '/', updatedAt: HOME_UPDATED_AT },
+    { path: ABOUT_PATH, updatedAt: ABOUT.updatedAt },
+    { path: HELP_ROOT, updatedAt: latest(HELP_CATEGORIES.map((c) => c.updatedAt)) },
+    ...HELP_CATEGORIES.map((c) => ({ path: categoryHref(c), updatedAt: c.updatedAt })),
+    ...allArticles().map(({ category, article }) => ({
+      path: articleHref(category, article),
+      updatedAt: category.updatedAt,
+    })),
+    ...guides.map((g) => ({ path: `/guides/${g.slug}`, updatedAt: g.updatedAt })),
+    ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),
+    ...competitors.map((c) => ({ path: `/alternatives/${c.slug}`, updatedAt: c.updatedAt })),
+    // Legal pages date themselves inside their markdown, in prose; no machine date to give.
+    { path: '/privacy' },
+    { path: '/privacy/en' },
+    { path: '/terms' },
   ];
+}
+
+export function publicPaths(): string[] {
+  return publicPages().map((page) => page.path);
 }

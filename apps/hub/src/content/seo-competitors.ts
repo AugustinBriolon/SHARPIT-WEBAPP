@@ -14,6 +14,8 @@ export type FaqItem = {
 
 export type CompetitorData = {
   slug: string;
+  /** Last real edit of this copy, as YYYY-MM-DD: the sitemap and the page show it. Bump it with the copy. */
+  updatedAt: string;
   name: string;
   metaTitle: string;
   metaDescription: string;
@@ -30,6 +32,7 @@ export type CompetitorData = {
 export const COMPETITORS: Record<string, CompetitorData> = {
   runna: {
     slug: 'runna',
+    updatedAt: '2026-11-26',
     name: 'Runna',
     metaTitle: 'Alternative à Runna : un plan qui se répare quand tu rates une séance',
     metaDescription:
@@ -89,6 +92,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   'campus-coach': {
     slug: 'campus-coach',
+    updatedAt: '2026-11-26',
     name: 'Campus Coach',
     metaTitle: 'Alternative à Campus Coach : un plan qui se recale après un imprévu',
     metaDescription:

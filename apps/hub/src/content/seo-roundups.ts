@@ -12,6 +12,8 @@ export type AppReview = {
 
 export type RoundupData = {
   slug: string;
+  /** Last real edit of this copy, as YYYY-MM-DD: the sitemap and the page show it. Bump it with the copy. */
+  updatedAt: string;
   metaTitle: string;
   metaDescription: string;
   h1: string;
@@ -27,6 +29,7 @@ export type RoundupData = {
 export const ROUNDUPS: Record<string, RoundupData> = {
   'meilleures-applications-plan-entrainement-running': {
     slug: 'meilleures-applications-plan-entrainement-running',
+    updatedAt: '2026-11-26',
     metaTitle: 'Les 7 meilleures applications de plan d’entraînement running en 2026',
     metaDescription:
       'Comparatif par l’équipe SharpIt, critères publiés : Garmin Coach, Campus Coach, Runna, TrainingPeaks… Trouve l’application qui colle à ta pratique.',
@@ -162,6 +165,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
   },
   'meilleures-applications-coach-triathlon-ia': {
     slug: 'meilleures-applications-coach-triathlon-ia',
+    updatedAt: '2026-12-08',
     metaTitle: 'Les 5 meilleures applications de coach triathlon par IA en 2026',
     metaDescription:
       'Comparatif par l’équipe SharpIt, critères publiés : SharpIt, TriDot, Humango, Garmin Triathlon Coach, TrainingPeaks. Distances, montres, adaptation du plan.',

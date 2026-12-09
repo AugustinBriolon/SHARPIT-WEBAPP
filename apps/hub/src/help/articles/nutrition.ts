@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const NUTRITION: HelpCategory = {
   slug: 'nutrition',
+  updatedAt: '2026-11-23',
   title: 'Nutrition',
   description:
     'Noter tes repas, tes aliments et recettes, et les notes de repas dans le journal SharpIt.',

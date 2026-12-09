@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const CONFIDENTIALITE: HelpCategory = {
   slug: 'confidentialite',
+  updatedAt: '2026-10-24',
   title: 'Confidentialité et données',
   description:
     'Tes consentements, où vont tes données, comment les exporter ou supprimer ton compte.',

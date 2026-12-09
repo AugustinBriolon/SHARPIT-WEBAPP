@@ -9,6 +9,7 @@ export const ABOUT_PUBLISHER = 'Augustin Briolon';
 
 // Every line repeats a fact the landing, the help or the privacy page already publishes.
 export const ABOUT = {
+  updatedAt: '2026-12-08',
   metaTitle: 'À propos de SharpIt, le coach d’endurance pour iPhone',
   metaDescription:
     'SharpIt est une application iPhone de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Qui l’édite, ce qu’elle fait, ce qu’elle coûte.',

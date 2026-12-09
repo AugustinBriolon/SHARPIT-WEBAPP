@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const COACH: HelpCategory = {
   slug: 'coach',
+  updatedAt: '2026-10-13',
   title: 'Le coach',
   description: 'Lui poser une question, valider ses propositions, et ce qu’il garde en mémoire.',
   icon: 'coach',

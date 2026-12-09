@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const CONTACT: HelpCategory = {
   slug: 'contact',
+  updatedAt: '2026-10-06',
   title: 'Nous contacter',
   description: 'Un bug, une idée, une question sur tes données : à qui écrire.',
   icon: 'contact',

@@ -7,6 +7,8 @@ export type GuideStep = {
 
 export type GuideData = {
   slug: string;
+  /** Last real edit of this copy, as YYYY-MM-DD: the sitemap and the page show it. Bump it with the copy. */
+  updatedAt: string;
   metaTitle: string;
   metaDescription: string;
   h1: string;
@@ -22,6 +24,7 @@ export type GuideData = {
 export const GUIDES: Record<string, GuideData> = {
   'rattraper-seance-course-a-pied-sans-se-blesser': {
     slug: 'rattraper-seance-course-a-pied-sans-se-blesser',
+    updatedAt: '2026-11-26',
     metaTitle: 'Comment rattraper une séance de course à pied ratée sans se blesser',
     metaDescription:
       'Séance manquée ? La règle pour réorganiser ta semaine d’entraînement sans te surcharger ni accumuler de fatigue inutile.',
@@ -70,6 +73,7 @@ export const GUIDES: Record<string, GuideData> = {
   },
   'statut-garmin-non-productif-que-faire': {
     slug: 'statut-garmin-non-productif-que-faire',
+    updatedAt: '2026-11-26',
     metaTitle: 'Statut Garmin « Non productif » : pourquoi et comment réagir ?',
     metaDescription:
       'Ta montre Garmin affiche le statut Non productif ? Comprends pourquoi ta charge monte alors que ta condition stagne, et comment ajuster tes séances dès aujourd’hui.',

@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const SOURCES: HelpCategory = {
   slug: 'sources',
+  updatedAt: '2026-10-24',
   title: 'Sources connectées',
   description:
     'Garmin, Strava, Apple Santé, Withings, Google Agenda et Calendrier Apple : les connecter, choisir qui fait foi, les déconnecter.',

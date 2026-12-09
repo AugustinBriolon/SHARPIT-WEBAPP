@@ -3,6 +3,7 @@ import type { HelpCategory } from '../types';
 
 export const COMPTE: HelpCategory = {
   slug: 'compte',
+  updatedAt: '2026-12-03',
   title: 'Compte et SharpIt Pro',
   description: 'Ton profil, l’abonnement Pro, les widgets, les notifications et le calendrier.',
   icon: 'account',

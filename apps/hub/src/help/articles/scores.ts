@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const SCORES: HelpCategory = {
   slug: 'scores',
+  updatedAt: '2026-10-06',
   title: 'Scores et mesures',
   description:
     'Récupération, sommeil, effort, fatigue, adaptation et forme : ce que chaque chiffre veut dire.',

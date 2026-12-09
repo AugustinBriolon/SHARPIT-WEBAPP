@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const PLAN: HelpCategory = {
   slug: 'plan',
+  updatedAt: '2026-11-10',
   title: 'Plan et séances',
   description: 'Ta semaine, tes séances clés, les garde-fous, et comment le plan se répare.',
   icon: 'plan',

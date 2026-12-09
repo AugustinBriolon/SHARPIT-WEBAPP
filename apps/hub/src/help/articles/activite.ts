@@ -2,6 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const ACTIVITE: HelpCategory = {
   slug: 'activite',
+  updatedAt: '2026-12-03',
   title: 'Activité',
   description: 'Tes séances relues face au plan et tes records.',
   icon: 'activity',
