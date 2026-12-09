@@ -21,7 +21,6 @@ import {
 
 export const metadata: Metadata = {
   title: { default: 'SharpIt', template: '%s · SharpIt' },
-  robots: { index: false, follow: false },
 };
 
 export default function CarnetLayout({ children }: { children: ReactNode }) {

@@ -13,6 +13,10 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'SharpIt',
   description: 'Ton carnet d’entraînement : ta saison, tes séances et ton corps, à relire.',
+  // web.sharpit.app is the signed-in logbook: nothing here is for search engines. Sign-in and
+  // sign-up render client-side, so indexed they read as empty pages (GSC « indexed without
+  // content »). Public pages live on sharpit.app.
+  robots: { index: false, follow: false },
   applicationName: 'SharpIt',
   // Opens without Safari's chrome once added to an iPhone's or iPad's home screen.
   appleWebApp: { capable: true, title: 'SharpIt', statusBarStyle: 'default' },

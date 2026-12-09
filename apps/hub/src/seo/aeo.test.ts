@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_FAQ } from '@sharpit/app/lib/landing/landing-copy';
 import { aboutJsonLd, homeJsonLd } from './home-json-ld';
+import { GET as llmsFullRoute } from '@/app/llms-full.txt/route';
+import { GET as llmsRoute } from '@/app/llms.txt/route';
 import { llmsFullTxt, llmsTxt } from './llms';
 import { PILLARS } from '@/content/seo-pillars';
 import { allArticles } from '@/help/help-center';
@@ -29,6 +31,14 @@ describe('llms-full.txt', () => {
       expect(text).toContain(`## ${article.title}`);
     }
     expect(text).not.toMatch(/undefined|\[object Object\]/);
+  });
+});
+
+describe('the llms files', () => {
+  it('are read by answer engines but kept out of search results', () => {
+    for (const response of [llmsRoute(), llmsFullRoute()]) {
+      expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+    }
   });
 });
 
