@@ -106,6 +106,8 @@ export const PILLARS: Record<string, PillarData> = {
         label: 'Les meilleures applications de coach triathlon par IA',
         href: '/comparatifs/meilleures-applications-coach-triathlon-ia',
       },
+      { label: 'Alternative à TriDot', href: '/alternatives/tridot' },
+      { label: 'Alternative à TrainingPeaks', href: '/alternatives/trainingpeaks' },
       { label: 'Les enchaînements dans SharpIt', href: '/aide/plan/enchainements' },
       { label: 'Les séances clés', href: '/aide/plan/seances-cles' },
       { label: 'Les garde-fous du plan', href: '/aide/plan/garde-fous' },
