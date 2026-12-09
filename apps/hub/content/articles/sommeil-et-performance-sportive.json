@@ -1,0 +1,34 @@
+{
+  "slug": "sommeil-et-performance-sportive",
+  "title": "Sommeil et performance sportive : pourquoi tes nuits comptent autant que tes séances",
+  "metaTitle": "Sommeil et performance sportive : le guide",
+  "metaDescription": "Combien d’heures dormir quand on s’entraîne, l’effet d’une mauvaise nuit sur la performance et comment adapter ta séance après une nuit courte.",
+  "directAnswer": "Le sommeil est le moment où ton corps récupère et assimile l’entraînement. Un sportif d’endurance a besoin en général de 7 à 9 heures par nuit, parfois plus en période de charge. Une nuit courte isolée ne ruine pas ta forme, mais une dette de sommeil répétée réduit l’endurance, augmente l’effort perçu et le risque de blessure.",
+  "body": "### Ce qui se passe quand tu dors\n\nPendant le sommeil profond, l’hormone de croissance est sécrétée et les muscles se réparent. Le sommeil paradoxal consolide la coordination et l’apprentissage technique. Une nuit écourtée rogne d’abord la fin de nuit, riche en sommeil paradoxal.\n\n### L’effet d’une mauvaise nuit\n\n- **Une nuit courte isolée** : effet modeste sur la performance, surtout sur l’effort perçu. Tu peux faire ta séance facile.\n- **Plusieurs nuits courtes** : endurance réduite, motivation en baisse, récupération ralentie, risque de blessure plus élevé.\n- **Allonger son sommeil** : des athlètes qui dorment plus longtemps pendant plusieurs semaines améliorent leur vitesse et leur précision.\n\n### Adapter ta séance après une nuit courte\n\nGarde la séance facile, déplace la séance dure. Si ta nuit a été très mauvaise et que ta [VFC](/lexique/vfc) est basse au réveil, remplace la séance de qualité par un footing ou du repos. Notre guide sur la [VFC basse le matin](/guides/vfc-basse-le-matin-courir-ou-pas) détaille la décision.\n\n### Mieux dormir quand on s’entraîne\n\n- **Horaires réguliers**, même le week-end.\n- **Séances intenses plutôt avant 19 h** si tu as du mal à t’endormir après.\n- **Chambre fraîche et sombre**, écrans éteints 30 à 60 minutes avant le coucher.\n- **Caféine avant 14 h** environ.\n- **Sieste courte** de 20 minutes si la nuit a été courte.\n\n### La veille de course\n\nL’excitation perturbe souvent la dernière nuit. Ce n’est pas grave : ce sont surtout les nuits des jours précédents qui comptent. Soigne donc ton sommeil toute la semaine d’[affûtage](/guides/affutage-avant-un-triathlon).\n\nSharpIt calcule un [score de sommeil](/aide/scores/sommeil) à partir de ta montre et en tient compte dans ta recommandation du jour.\n\n### Quand consulter\n\nDes ronflements importants, des réveils en étouffant ou une fatigue persistante malgré des nuits longues justifient de consulter un médecin.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Combien d’heures de sommeil pour un marathonien ?",
+      "answer": "Visez 7 à 9 heures par nuit, et davantage pendant les semaines les plus chargées de la préparation."
+    },
+    {
+      "question": "Peut-on s’entraîner après une nuit blanche ?",
+      "answer": "Une séance très facile ou du repos. Évite les séances intenses et la conduite longue après une nuit blanche."
+    },
+    {
+      "question": "La sieste compense-t-elle une nuit courte ?",
+      "answer": "En partie. Une sieste de 20 à 30 minutes améliore la vigilance sans perturber la nuit suivante."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Fullagar et al. (2015), Sleep and athletic performance",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/25315456/"
+    },
+    {
+      "label": "Mah et al. (2011), The effects of sleep extension on the athletic performance of collegiate basketball players",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/21731144/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
