@@ -1,0 +1,34 @@
+{
+  "slug": "courir-a-jeun",
+  "title": "Courir à jeun : bonne idée ou fausse bonne idée ?",
+  "metaTitle": "Courir à jeun : bienfaits, risques et règles",
+  "metaDescription": "Courir à jeun fait-il brûler plus de graisses ? Ce que montrent les études, pour quelles séances c’est acceptable et quand il vaut mieux manger avant.",
+  "directAnswer": "Courir à jeun augmente l’utilisation des graisses pendant l’effort, mais n’améliore pas la performance. Pour un footing facile de moins d’une heure, c’est sans problème si tu te sens bien. Pour une sortie longue, une séance de fractionné ou une course, mange avant : à jeun, la qualité des efforts longs et intenses baisse.",
+  "body": "### Ce qui se passe à jeun\n\nAprès une nuit, les réserves de glycogène du foie sont en partie vidées. Pendant l’effort, ton corps utilise alors un peu plus de graisses. C’est l’argument des partisans de la course à jeun.\n\n### Ce que disent les études\n\n- **Effort court et facile** (moins d’une heure) : pas de différence de performance entre à jeun et après un repas.\n- **Effort long** : la performance est en général meilleure quand tu as mangé avant.\n- **Graisses** : on en brûle davantage pendant la séance à jeun, mais la perte de poids dépend surtout de l’équilibre sur la journée et la semaine.\n\n### Quand c’est acceptable\n\n- Un footing facile de 30 à 50 minutes, le matin, en [endurance fondamentale](/guides/endurance-fondamentale-quelle-allure).\n- Quand tu te sens bien et que tu as bien mangé la veille.\n- Avec un verre d’eau, et éventuellement un café.\n\n### Quand il vaut mieux manger\n\n- **Sortie longue** de plus d’une heure : voir notre guide sur la [sortie longue](/guides/sortie-longue-course-a-pied).\n- **Fractionné ou séance au seuil** : l’intensité demande du glycogène.\n- **Course** : un petit-déjeuner riche en glucides 2 à 3 heures avant.\n- **Période de forte charge**, de perte de poids ou de fatigue : le risque de manquer d’énergie augmente.\n\n### Si tu ne peux pas manger longtemps avant\n\nUne banane, une compote ou une tranche de pain avec du miel 30 à 60 minutes avant suffisent souvent. Teste ce que ton estomac tolère pendant les séances faciles.\n\n### Les signaux pour arrêter\n\nVertiges, jambes vides, sueurs froides, tremblements : arrête, prends du sucre et rentre en marchant.\n\n### Quand consulter\n\nEn cas de diabète, de malaise à l’effort ou de trouble du comportement alimentaire, n’essaie pas la course à jeun sans en parler à un médecin.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Courir à jeun fait-il maigrir plus vite ?",
+      "answer": "Pas de façon nette. On brûle plus de graisses pendant la séance, mais la perte de poids dépend du bilan énergétique global."
+    },
+    {
+      "question": "Peut-on boire un café avant de courir à jeun ?",
+      "answer": "Oui. Un café sans sucre ne casse pas vraiment le jeûne et peut même aider à se sentir plus alerte."
+    },
+    {
+      "question": "Combien de temps peut-on courir à jeun ?",
+      "answer": "Jusqu’à environ une heure en endurance fondamentale pour la plupart des coureurs habitués. Au-delà, prends des glucides."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Aird et al. (2018), Effects of fasted vs fed-state exercise on performance and post-exercise metabolism",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/29315892/"
+    },
+    {
+      "label": "Thomas, Erdman & Burke (2016), ACSM joint position statement: Nutrition and Athletic Performance",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/26891166/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
