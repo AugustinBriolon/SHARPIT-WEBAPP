@@ -25,17 +25,8 @@ const RISE = 28;
 const ON_ENTER = 'top 82%';
 const WIDE = '(min-width: 768px)';
 
-/** The opening: the field of daylight opens, the promise rises line by line, the phone lands. */
-function playHeroEntrance() {
-  gsap
-    .timeline({ defaults: { ease: OUT } })
-    .from('[data-hero-field]', { scale: 0.92, autoAlpha: 0, duration: SLOW })
-    .from('[data-hero] [data-line]', { yPercent: 115, duration: SLOW, stagger: 0.1 }, 0.25)
-    .from('[data-hero-fade]', { autoAlpha: 0, y: RISE, duration: BASE, stagger: 0.1 }, 0.6)
-    .from('[data-hero-device]', { y: 220, scale: 0.9, autoAlpha: 0, duration: 1.4 }, 0.45)
-    .from('[data-chip]', { autoAlpha: 0, scale: 0.85, y: 40, duration: BASE, stagger: 0.12 }, 1.1)
-    .from('[data-nav]', { y: -90, autoAlpha: 0, duration: BASE }, 0.9);
-}
+// The hero's entrance plays in CSS from the first paint (globals.css), not here: waiting for
+// hydration held the page's title back for seconds on a slow phone.
 
 /** Leaving the hero: the copy lifts away, the phone and each chip move at their own depth. */
 function scrubHeroDepth() {
@@ -281,7 +272,6 @@ export function LandingMotion({ children }: { children: ReactNode }) {
             return;
           }
           const inTrack = (element: Element) => element.closest('[data-track]') !== null;
-          playHeroEntrance();
           scrubHeroDepth();
           revealLines();
           riseGroups();
@@ -302,8 +292,6 @@ export function LandingMotion({ children }: { children: ReactNode }) {
           // The faces change line heights once they load: measure the triggers again.
           document.fonts.ready.then(() => ScrollTrigger.refresh());
         });
-      // Every element now stands in its starting state: the content can show (globals.css).
-      scope.current?.setAttribute('data-motion-ready', '');
     },
     { scope },
   );
