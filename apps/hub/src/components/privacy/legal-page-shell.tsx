@@ -17,8 +17,8 @@ export function LegalPageShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-background text-foreground min-h-dvh">
-      <SiteNav spacer />
+    <div className="bg-background text-foreground min-h-dvh" lang={lang}>
+      <SiteNav locale={lang} spacer />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-10 sm:py-14">
         <header className="space-y-3">
           <h1 className="text-page-title">{title}</h1>
@@ -34,16 +34,10 @@ export function LegalPageShell({
               </Link>
             </p>
           ) : null}
-          {lang === 'fr' ? (
-            <p className="text-muted-foreground text-xs">
-              {/* Source: content/legal/*_PAGE_FR_V0.md — Privacy Santé drafts */}
-              Brouillon V0 — source content/legal (Privacy Santé).
-            </p>
-          ) : null}
         </header>
         <div>{children}</div>
       </div>
-      <SiteFooter />
+      <SiteFooter locale={lang} />
     </div>
   );
 }

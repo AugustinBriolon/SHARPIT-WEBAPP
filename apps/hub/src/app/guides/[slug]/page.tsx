@@ -100,7 +100,7 @@ export default async function GuidePage({ params }: Props) {
 
         <section aria-labelledby="steps-heading" className="my-16 max-w-3xl">
           <h2 className={cn(HEADING, 'text-foreground text-2xl sm:text-3xl')} id="steps-heading">
-            Comment procéder étape par étape
+            {guide.stepsTitle}
           </h2>
           <div className="divide-border mt-6 divide-y">
             {guide.steps.map((step) => (

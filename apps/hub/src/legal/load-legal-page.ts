@@ -11,6 +11,12 @@ const LEGAL_FILES = {
 
 export type LegalPageId = keyof typeof LEGAL_FILES;
 
+const FALLBACK_TITLES: Record<LegalPageId, string> = {
+  privacy: 'Politique de confidentialité',
+  'privacy-en': 'Privacy Policy',
+  terms: 'CGU',
+};
+
 /** The other language of a legal page, linked under its title so neither version is orphaned. */
 export const LEGAL_TRANSLATIONS: Partial<Record<LegalPageId, { href: string; label: string }>> = {
   privacy: { href: '/privacy/en', label: 'English version' },
@@ -40,13 +46,7 @@ export async function loadLegalPageMarkdown(page: LegalPageId): Promise<{
   );
 
   return {
-    title:
-      titleMatch?.[1]?.trim() ??
-      (page === 'terms'
-        ? 'CGU'
-        : page === 'privacy-en'
-          ? 'Privacy Policy'
-          : 'Politique de confidentialité'),
+    title: titleMatch?.[1]?.trim() ?? FALLBACK_TITLES[page],
     version: CURRENT_PRIVACY_VERSION,
     lastUpdatedLabel: updatedMatch?.[1]?.trim() ?? '2 septembre 2026',
     bodyMarkdown,

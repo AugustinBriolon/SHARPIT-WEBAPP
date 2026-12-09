@@ -16,6 +16,8 @@ export type GuideData = {
   directAnswer: string;
   calloutTitle: string;
   calloutText: string;
+  /** The heading over `steps`: what they are (steps to follow, causes to check). */
+  stepsTitle: string;
   steps: GuideStep[];
   goldenRules: string[];
   faq: { question: string; answer: string }[];
@@ -34,6 +36,7 @@ export const GUIDES: Record<string, GuideData> = {
       'Si tu as manqué une séance, ne double pas ton volume le lendemain et ne cherche pas à combler le kilométrage manquant. Si c’était un simple footing en endurance fondamentale, ignore-le : un footing raté ne change rien à ta préparation. S’il s’agissait d’une séance clé (fractionné, seuil ou sortie longue), déplace-la au surlendemain à la place d’un footing léger, en gardant au moins 24 h avant ta prochaine séance intense. Ne programme jamais deux séances dures deux jours de suite.',
     calloutTitle: 'Comment SharpIt gère tes séances manquées',
     calloutText: `Avec SharpIt Pro, « Rattraper ma semaine » recale tes jours restants, garde tes séances clés et vérifie chaque séance avec ${LANDING_GATE_RULE_COUNT} règles.`,
+    stepsTitle: 'Comment procéder étape par étape',
     steps: [
       {
         title: 'Étape 1 : Classer la séance manquée',
@@ -73,7 +76,7 @@ export const GUIDES: Record<string, GuideData> = {
   },
   'statut-garmin-non-productif-que-faire': {
     slug: 'statut-garmin-non-productif-que-faire',
-    updatedAt: '2026-11-26',
+    updatedAt: '2026-12-09',
     metaTitle: 'Statut Garmin « Non productif » : pourquoi et comment réagir ?',
     metaDescription:
       'Ta montre Garmin affiche le statut Non productif ? Comprends pourquoi ta charge monte alors que ta condition stagne, et comment ajuster tes séances dès aujourd’hui.',
@@ -84,6 +87,7 @@ export const GUIDES: Record<string, GuideData> = {
     calloutTitle: 'SharpIt lit ta forme chaque matin',
     calloutText:
       'SharpIt lit chaque matin ta nuit et ta VFC (Apple Santé, Withings) et te propose d’alléger ou de garder la séance du jour.',
+    stepsTitle: 'Pourquoi ta montre affiche ce statut, et quoi faire',
     steps: [
       {
         title: 'Cause n°1 : Trop de temps passé en zone grise',
