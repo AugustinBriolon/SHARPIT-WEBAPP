@@ -45,13 +45,12 @@ describe('Privacy Santé FR drafts consumed by /privacy and /terms', () => {
     expect(loadDraft('PRIVACY_PAGE_FR_V0.md')).toMatch(/création de compte, ouvert à tous/);
   });
 
-  it('terms draft keeps classic Clerk signup wording', () => {
+  it('terms draft keeps the classic Clerk signup, open to all, no beta', () => {
     const body = loadDraft('TERMS_PAGE_FR_V0.md');
     expect(body).toContain('augustin.briolon@gmail.com');
     expect(body).toMatch(/parcours\s+\*\*classique\*\*|création de compte/i);
-    expect(body).toMatch(
-      /n['’]est\s+\*\*pas\*\*\s+un service accessible « sur invitation uniquement »/,
-    );
+    expect(body).toMatch(/ouverte à tous/);
+    expect(body).not.toMatch(/\bb[eê]ta\b|cercle restreint/i);
   });
 });
 

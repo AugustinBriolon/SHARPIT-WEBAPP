@@ -1,6 +1,6 @@
 ## Conditions générales d’utilisation de Sharpit
 
-**Dernière mise à jour :** 1er octobre 2026
+**Dernière mise à jour :** 9 décembre 2026
 
 ### 1. Objet
 
@@ -10,11 +10,11 @@ Contact : [augustin.briolon@gmail.com](mailto:augustin.briolon@gmail.com)
 
 En créant un compte ou en utilisant Sharpit, vous acceptez les présentes CGU et la [politique de confidentialité](/privacy).
 
-### 2. Service en bêta — inscription classique
+### 2. Accès au service — inscription
 
-Sharpit est proposé en **bêta**. L’accès est destiné en pratique à un **cercle restreint** d’athlètes (diffusion principalement par bouche-à-oreille). L’inscription s’effectue via un parcours **classique** de création de compte (authentification via Clerk). Sharpit n’est **pas** un service accessible « sur invitation uniquement » au sens d’un verrou technique d’invitation.
+Sharpit est disponible sur le web et en application iPhone, publiée sur l’App Store. L’inscription, ouverte à tous, s’effectue via un parcours **classique** de création de compte (authentification via Clerk).
 
-Les fonctionnalités, la disponibilité et les contenus peuvent évoluer, être interrompus ou corrigés sans préavis dans le cadre de la bêta.
+Les fonctionnalités, la disponibilité et les contenus peuvent évoluer, être interrompus ou corrigés sans préavis.
 
 ### 3. Ce que Sharpit n’est pas
 
@@ -64,7 +64,7 @@ Sharpit, sa marque, son interface, ses textes et ses composants logiciels resten
 
 Dans les limites autorisées par la loi applicable :
 
-- Sharpit est fourni **« en l’état »** pendant la bêta, sans garantie d’absence d’erreurs, d’adéquation à un objectif particulier, ou de disponibilité continue ;
+- Sharpit est fourni **« en l’état »**, sans garantie d’absence d’erreurs, d’adéquation à un objectif particulier, ou de disponibilité continue ;
 - Augustin Briolon / Sharpit ne saurait être tenu responsable des dommages indirects, pertes de chance, pertes de données chez des tiers, ou décisions d’entraînement / de santé prises sur la base des estimations du service ;
 - rien dans les présentes n’exclut la responsabilité qui ne peut être exclue ou limitée en droit français (notamment dol, faute lourde, ou droits des consommateurs le cas échéant).
 
