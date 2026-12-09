@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
-import { SeoBreadcrumbs, SeoCtaBanner, SeoFooter, SeoHeader } from '@/components/seo/seo-shell';
+import {
+  SeoBreadcrumbs,
+  SeoCtaBanner,
+  SeoFooter,
+  SeoHeader,
+  SeoUpdated,
+} from '@/components/seo/seo-shell';
 import { JsonLdScript } from '@/components/seo/json-ld-script';
 import { ABOUT, ABOUT_PATH } from '@/content/about';
 import { aboutJsonLd } from '@/seo/home-json-ld';
@@ -26,6 +32,7 @@ export default function AboutPage() {
         <header className="max-w-3xl">
           <h1 className={cn(HEADING, 'mt-3 text-3xl leading-tight sm:text-5xl')}>{ABOUT.h1}</h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{ABOUT.lead}</p>
+          <SeoUpdated date={ABOUT.updatedAt} />
         </header>
 
         <dl className="border-border/60 my-12 max-w-3xl divide-y rounded-2xl border">

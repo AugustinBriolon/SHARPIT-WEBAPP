@@ -9,7 +9,7 @@ export const ABOUT_PUBLISHER = 'Augustin Briolon';
 
 // Every line repeats a fact the landing, the help or the privacy page already publishes.
 export const ABOUT = {
-  updatedAt: '2026-12-08',
+  updatedAt: '2026-12-09',
   metaTitle: 'À propos de SharpIt, le coach d’endurance pour iPhone',
   metaDescription:
     'SharpIt est une application iPhone de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Qui l’édite, ce qu’elle fait, ce qu’elle coûte.',
@@ -19,7 +19,8 @@ export const ABOUT = {
     { label: 'Ce que c’est', value: 'Une application de coach d’endurance par IA' },
     { label: 'Sports', value: 'Triathlon, course, vélo, natation et renforcement' },
     { label: 'Plateforme', value: 'iPhone, sur l’App Store. Pas d’application Android.' },
-    { label: 'Langue', value: 'Français' },
+    { label: 'Disponibilité', value: 'Version publique sur l’App Store, pas une bêta.' },
+    { label: 'Langues', value: 'Application en français et en anglais. Site en français.' },
     {
       label: 'Sources reliées',
       value: 'Garmin, Strava, Apple Santé, Withings et Google Agenda',
@@ -28,6 +29,11 @@ export const ABOUT = {
       label: 'Prix',
       value: `${LANDING_PRICING.tiers[0].name} pour tes données. ${LANDING_PRICING.tiers[1].name} : ${LANDING_PRICING.tiers[1].price}.`,
     },
+    {
+      label: 'Contrôles du plan',
+      value: `${LANDING_GATE_RULE_COUNT} règles fixes vérifient chaque séance avant qu’elle entre dans ton plan.`,
+    },
+    { label: 'Données', value: 'Sur des serveurs en Europe, jamais dans iCloud.' },
     { label: 'Éditeur', value: `${ABOUT_PUBLISHER}, personne physique` },
     { label: 'Site', value: 'sharpit.app' },
   ],
