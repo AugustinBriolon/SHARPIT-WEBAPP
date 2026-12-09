@@ -27,12 +27,14 @@ export function Phone() {
       <span className={`${BUTTON} top-[188px] -right-[2px] h-[76px]`} aria-hidden />
       <div className={`${RIM} relative rounded-[3.3rem] p-[3px]`}>
         <div className="relative overflow-hidden rounded-[3.1rem] bg-black p-[9px]">
+          {/* The hero's largest image: `priority` is deprecated in Next 16 and was served Low. */}
           <Image
             alt="Résumé : le verdict du jour « Reste en endurance facile », le sommeil et la récupération en anneaux, la séance prévue."
             className="block h-auto w-full rounded-[2.55rem]"
+            fetchPriority="high"
+            loading="eager"
             sizes="300px"
             src={resume}
-            priority
           />
           <div
             className="absolute inset-x-[9px] top-[9px] flex h-[50px] items-center justify-between px-7 text-(--landing-night-foreground)"
