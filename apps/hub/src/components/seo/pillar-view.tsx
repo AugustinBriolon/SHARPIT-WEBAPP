@@ -14,6 +14,7 @@ import {
   SeoUpdated,
 } from '@/components/seo/seo-shell';
 import { EN_MORNING } from '@/content/en/pages';
+import { guideLinks } from '@/content/published-articles';
 import type { PillarData } from '@/content/seo-pillars';
 import {
   articleNode,
@@ -124,6 +125,26 @@ export function PillarView({
         </section>
 
         <SeoFaqSection items={pillar.faq} locale={locale} />
+
+        {pillar.guides?.length ? (
+          <section aria-labelledby="guides-heading" className="my-16 max-w-3xl">
+            <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="guides-heading">
+              {t.guides}
+            </h2>
+            <ul className="mt-6 space-y-3">
+              {guideLinks(pillar.guides).map((link) => (
+                <li key={link.href}>
+                  <Link
+                    className="text-base font-medium underline underline-offset-4"
+                    href={link.href}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section aria-labelledby="related-heading" className="my-16 max-w-3xl">
           <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="related-heading">

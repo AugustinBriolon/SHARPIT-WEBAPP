@@ -37,3 +37,14 @@ export const PUBLISHED_ARTICLES: readonly PublishedArticle[] = loadPublishedArti
 export function findPublishedArticle(slug: string): PublishedArticle | undefined {
   return PUBLISHED_ARTICLES.find((article) => article.slug === slug);
 }
+
+/** A guide's title and URL, hand-written or published; an unknown slug fails the build. */
+export function guideLinks(slugs: readonly string[]): { label: string; href: string }[] {
+  return slugs.map((slug) => {
+    const label = GUIDES[slug]?.h1 ?? findPublishedArticle(slug)?.title;
+    if (!label) {
+      throw new Error(`No guide or published article is called "${slug}"`);
+    }
+    return { label, href: `/guides/${slug}` };
+  });
+}

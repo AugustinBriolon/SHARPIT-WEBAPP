@@ -4,6 +4,7 @@ import { ABOUT } from './about';
 import { COMPETITORS } from './seo-competitors';
 import { publicPaths } from '@/seo/site';
 import { GUIDES } from './seo-guides';
+import { guideLinks } from './published-articles';
 import { PILLARS } from './seo-pillars';
 import { TOOLS } from './seo-tools';
 import { GLOSSARY } from './seo-glossary';
@@ -47,6 +48,15 @@ describe('the SEO pages copy', () => {
       ...Object.values(RACES),
     ].flatMap((page) => page.related.map((l) => l.href));
     expect(links.filter((href) => !publicPaths().includes(href))).toEqual([]);
+  });
+
+  it('points each sport pillar to guides that exist and are public', () => {
+    for (const pillar of Object.values(PILLARS)) {
+      const hrefs = guideLinks(pillar.guides ?? []).map((link) => link.href);
+      expect(hrefs.length, pillar.slug).toBeGreaterThan(0);
+      expect(hrefs.filter((href) => !publicPaths().includes(href))).toEqual([]);
+    }
+    expect(() => guideLinks(['no-such-guide'])).toThrow('no-such-guide');
   });
 
   it('gives plans a lighter fourth week and at most four quality sessions a week', () => {

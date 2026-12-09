@@ -19,6 +19,8 @@ export type PillarData = {
   blocks: PillarBlock[];
   rows: PillarRow[];
   faq: { question: string; answer: string }[];
+  /** Slugs of the guides this sport's readers need next, titles read from the guides themselves. */
+  guides?: string[];
   related: PillarLink[];
 };
 
@@ -100,6 +102,15 @@ export const PILLARS: Record<string, PillarData> = {
           'SharpIt planifie et ajuste à partir de tes données, et te laisse le dernier mot. Un coach humain peut travailler à côté : rien ne change sans ton accord.',
       },
       { question: 'Combien ça coûte ?', answer: PRICE_ANSWER },
+    ],
+    guides: [
+      'triathlon-debutant-par-ou-commencer',
+      'enchainement-velo-course-a-pied-triathlon',
+      'affutage-avant-un-triathlon',
+      'entrainement-polarise-80-20',
+      'seances-home-trainer-velo',
+      'sommeil-et-performance-sportive',
+      'surentrainement-signes-et-symptomes',
     ],
     related: [
       {
@@ -184,6 +195,20 @@ export const PILLARS: Record<string, PillarData> = {
       },
       { question: 'Combien ça coûte ?', answer: PRICE_ANSWER },
     ],
+    guides: [
+      'endurance-fondamentale-quelle-allure',
+      'fractionne-course-a-pied-seances-types',
+      'sortie-longue-course-a-pied',
+      'allure-marathon-comment-la-calculer',
+      'combien-de-seances-par-semaine-semi-marathon',
+      'que-manger-avant-un-marathon',
+      'recuperation-apres-un-marathon',
+      'courir-avec-des-courbatures',
+      'reprendre-la-course-a-pied-apres-une-blessure',
+      'courir-a-jeun',
+      'vfc-basse-le-matin-courir-ou-pas',
+      'frequence-cardiaque-au-repos-elevee',
+    ],
     related: [
       {
         label: 'Les meilleures applications de plan d’entraînement running',
@@ -257,6 +282,13 @@ export const PILLARS: Record<string, PillarData> = {
       },
       { question: 'Faut-il un capteur de puissance ?', answer: WATCH_ANSWER },
       { question: 'Combien ça coûte ?', answer: PRICE_ANSWER },
+    ],
+    guides: [
+      'seances-home-trainer-velo',
+      'entrainement-polarise-80-20',
+      'enchainement-velo-course-a-pied-triathlon',
+      'frequence-cardiaque-au-repos-elevee',
+      'sommeil-et-performance-sportive',
     ],
     related: [
       { label: 'Coach triathlon en ligne', href: '/coach-triathlon' },

@@ -3,7 +3,8 @@ import { LANDING_FOOTER_LINKS } from '@sharpit/app/lib/landing/landing-copy';
 import { ABOUT_PATH } from '@/content/about';
 import { AUTHOR_PATH } from '@/content/author';
 import { EN_PAGES, EN_PILLARS } from '@/content/en/pages';
-import { PILLARS } from '@/content/seo-pillars';
+import { guideLinks } from '@/content/published-articles';
+import { PILLARS, type PillarData } from '@/content/seo-pillars';
 import { SITE_SECTIONS } from '@/content/site-sections';
 import { articleHref, categoryHref, HELP_CATEGORIES, HELP_ROOT } from '@/help/help-center';
 import { LEGAL_TRANSLATIONS } from '@/legal/load-legal-page';
@@ -11,6 +12,15 @@ import { publicPaths } from './site';
 
 // The templates whose date line names the author (SeoUpdated's byline).
 const BYLINED = /^\/(guides|lexique|outils|plans|courses|comparatifs|alternatives)\//;
+
+/** A pillar's related links, its guides and the author in its date line. */
+function pillarLinks(pillar: PillarData): string[] {
+  return [
+    ...pillar.related.map((link) => link.href),
+    ...guideLinks(pillar.guides ?? []).map((link) => link.href),
+    AUTHOR_PATH,
+  ];
+}
 
 /** The links each page renders, as the components draw them: the footer is on every page. */
 function linksFrom(path: string): string[] {
@@ -35,11 +45,11 @@ function linksFrom(path: string): string[] {
   return [
     ...footer,
     ...(section ? section.items().map((item) => item.href) : []),
-    ...(pillar ? pillar.related.map((link) => link.href) : []),
+    ...(pillar ? pillarLinks(pillar) : []),
     ...(path === HELP_ROOT ? HELP_CATEGORIES.map(categoryHref) : []),
     ...(path === '/privacy' ? [LEGAL_TRANSLATIONS.privacy?.href ?? ''] : []),
     ...(category ? category.articles.map((a) => articleHref(category, a)) : []),
-    ...(BYLINED.test(path) || path === ABOUT_PATH || pillar ? [AUTHOR_PATH] : []),
+    ...(BYLINED.test(path) || path === ABOUT_PATH ? [AUTHOR_PATH] : []),
   ];
 }
 
