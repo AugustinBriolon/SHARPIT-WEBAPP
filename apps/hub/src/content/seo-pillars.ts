@@ -106,6 +106,7 @@ export const PILLARS: Record<string, PillarData> = {
         label: 'Les meilleures applications de coach triathlon par IA',
         href: '/comparatifs/meilleures-applications-coach-triathlon-ia',
       },
+      { label: 'Préparer l’IRONMAN France Nice 2027', href: '/courses/ironman-france-nice-2027' },
       { label: 'Alternative à TriDot', href: '/alternatives/tridot' },
       { label: 'Alternative à TrainingPeaks', href: '/alternatives/trainingpeaks' },
       { label: 'Les enchaînements dans SharpIt', href: '/aide/plan/enchainements' },

@@ -9,6 +9,7 @@ import { latestDate, SITE_SECTIONS } from '@/content/site-sections';
 import { TOOLS } from '@/content/seo-tools';
 import { GLOSSARY } from '@/content/seo-glossary';
 import { PLANS } from '@/content/seo-plans';
+import { RACES } from '@/content/seo-races';
 import {
   allArticles,
   articleHref,
@@ -47,6 +48,7 @@ export function publicPages(): PublicPage[] {
     ...Object.values(TOOLS).map((t) => ({ path: `/outils/${t.slug}`, updatedAt: t.updatedAt })),
     ...Object.values(GLOSSARY).map((t) => ({ path: `/lexique/${t.slug}`, updatedAt: t.updatedAt })),
     ...Object.values(PLANS).map((p) => ({ path: `/plans/${p.slug}`, updatedAt: p.updatedAt })),
+    ...Object.values(RACES).map((r) => ({ path: `/courses/${r.slug}`, updatedAt: r.updatedAt })),
     ...guides.map((g) => ({ path: `/guides/${g.slug}`, updatedAt: g.updatedAt })),
     ...PUBLISHED_ARTICLES.map((a) => ({ path: `/guides/${a.slug}`, updatedAt: a.updatedAt })),
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),

@@ -8,6 +8,8 @@ import { PILLARS } from './seo-pillars';
 import { TOOLS } from './seo-tools';
 import { GLOSSARY } from './seo-glossary';
 import { PLANS } from './seo-plans';
+import { RACES } from './seo-races';
+import { frenchDay, raceMilestones } from '@/tools/race-calendar';
 import { EN_ABOUT, EN_COMPETITORS, EN_PILLARS, EN_ROUNDUP } from './en/pages';
 import { ROUNDUPS } from './seo-roundups';
 
@@ -42,6 +44,7 @@ describe('the SEO pages copy', () => {
       ...Object.values(PILLARS),
       ...Object.values(GLOSSARY),
       ...Object.values(PLANS),
+      ...Object.values(RACES),
     ].flatMap((page) => page.related.map((l) => l.href));
     expect(links.filter((href) => !publicPaths().includes(href))).toEqual([]);
   });
@@ -62,5 +65,17 @@ describe('the SEO pages copy', () => {
     expect(english).toContain(`${LANDING_GATE_RULE_COUNT} fixed rules`);
     expect(english).toContain('Catch up on my week');
     expect(english).not.toMatch(/\b(Rattraper|séance|Accueil)\b/);
+  });
+
+  it('says the same preparation dates in race copy as the calendar computes', () => {
+    for (const race of Object.values(RACES)) {
+      const { start, lastLongSession, taper } = raceMilestones(race.raceDay, race.buildWeeks);
+      const copy = `${race.directAnswer} ${race.faq.map((item) => item.answer).join(' ')}`;
+      for (const day of [start, lastLongSession, taper]) {
+        const [d, month] = frenchDay(day).split(' ');
+        expect(copy, `${race.slug} ${day}`).toContain(`${d} ${month}`);
+      }
+      expect(copy).toContain(frenchDay(race.raceDay));
+    }
   });
 });

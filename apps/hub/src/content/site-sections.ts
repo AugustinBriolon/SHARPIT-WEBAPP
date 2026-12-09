@@ -2,6 +2,7 @@ import { PUBLISHED_ARTICLES } from './published-articles';
 import { COMPETITORS } from './seo-competitors';
 import { GLOSSARY } from './seo-glossary';
 import { PLANS } from './seo-plans';
+import { RACES } from './seo-races';
 import { GUIDES } from './seo-guides';
 import { ROUNDUPS } from './seo-roundups';
 import { TOOLS } from './seo-tools';
@@ -59,6 +60,22 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
         updatedAt: a.updatedAt,
       })),
     ],
+  },
+  {
+    path: '/courses',
+    label: 'Courses',
+    metaTitle: 'Préparer une course 2027 : dates, parcours, calendrier · SharpIt',
+    metaDescription:
+      'IRONMAN France Nice et IRONMAN 70.3 Nice 2027 : dates relevées sur le site de l’organisateur, parcours et calendrier de préparation.',
+    h1: 'Préparer une course',
+    lead: 'Les dates et les parcours relevés chez l’organisateur, et le calendrier de ta préparation.',
+    items: () =>
+      Object.values(RACES).map((r) => ({
+        title: r.h1,
+        description: r.metaDescription,
+        href: `/courses/${r.slug}`,
+        updatedAt: r.updatedAt,
+      })),
   },
   {
     path: '/outils',
