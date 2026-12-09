@@ -1,0 +1,33 @@
+{
+  "ci": {
+    "collect": {
+      "numberOfRuns": 3,
+      "url": [
+        "https://sharpit.app/",
+        "https://sharpit.app/coach-triathlon",
+        "https://sharpit.app/plans/semi-marathon-2h-12-semaines",
+        "https://sharpit.app/outils/calcul-vma-allures",
+        "https://sharpit.app/aide/plan/garde-fous"
+      ],
+      "settings": {
+        "formFactor": "mobile",
+        "onlyCategories": ["performance", "seo", "accessibility"]
+      }
+    },
+    "assert": {
+      "assertions": {
+        "largest-contentful-paint": [
+          "error",
+          { "maxNumericValue": 2500, "aggregationMethod": "median" }
+        ],
+        "cumulative-layout-shift": [
+          "error",
+          { "maxNumericValue": 0.1, "aggregationMethod": "median" }
+        ],
+        "total-blocking-time": ["warn", { "maxNumericValue": 300, "aggregationMethod": "median" }],
+        "categories:seo": ["error", { "minScore": 0.95 }]
+      }
+    },
+    "upload": { "target": "filesystem", "outputDir": ".lighthouseci" }
+  }
+}

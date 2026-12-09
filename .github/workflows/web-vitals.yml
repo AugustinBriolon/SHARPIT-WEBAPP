@@ -1,0 +1,30 @@
+name: Web vitals
+
+# Daily lab check of five sharpit.app templates on a throttled phone (lighthouserc.hub.json):
+# LCP and CLS over budget, or an SEO score under 0.95, fail the run. Reports are kept as an
+# artifact, never uploaded to a public server.
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Lighthouse CI
+        run: npx -y @lhci/cli@0.14.0 autorun --config=lighthouserc.hub.json
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          retention-days: 14
