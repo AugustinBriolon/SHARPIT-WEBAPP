@@ -1,0 +1,30 @@
+{
+  "slug": "courir-avec-des-courbatures",
+  "title": "Courir avec des courbatures : bonne ou mauvaise idée ?",
+  "metaTitle": "Courir avec des courbatures : oui, mais comment ?",
+  "metaDescription": "Peut-on courir avec des courbatures ? Oui, en footing très facile. Les signes qui doivent te faire lever le pied et comment adapter ta semaine.",
+  "directAnswer": "Oui, tu peux courir avec des courbatures légères à modérées, à condition de courir très facilement : un footing court en endurance fondamentale, sans fractionné ni côtes. Ce mouvement doux ne retarde pas la récupération et soulage souvent les jambes. Si la douleur est forte, localisée d’un seul côté ou modifie ta foulée, repose-toi : ce n’est plus une courbature.",
+  "body": "### Qu’est-ce qu’une courbature\n\nLa courbature (ou DOMS, pour douleur musculaire d’apparition retardée) apparaît 24 à 72 heures après un effort inhabituel : une descente, une séance de côtes, un retour de coupure, une première séance de renforcement. Elle traduit des micro-lésions des fibres musculaires et l’inflammation qui les répare. C’est désagréable, mais c’est aussi le signe que ton corps s’adapte.\n\n### Courir ou se reposer\n\nLa règle simple : **la courbature autorise l’effort facile, pas l’effort dur.**\n\n- **Courbature légère** (gêne au démarrage qui disparaît après 10 minutes) : footing facile de 20 à 40 minutes, sans problème.\n- **Courbature marquée** (escaliers pénibles, foulée raccourcie) : vélo ou natation tranquilles, marche, ou repos. Remets la course au lendemain.\n- **Séance de qualité prévue** : décale-la. Un fractionné sur des jambes courbaturées est moins efficace et augmente le risque de mauvaise foulée.\n\nPour savoir à quelle allure courir facile, calcule tes allures avec le [calculateur VMA](/outils/calcul-vma-allures) et reste en [endurance fondamentale](/lexique/endurance-fondamentale).\n\n### Ce qui aide vraiment\n\n- **Le mouvement doux** : footing léger, vélo facile. Il soulage temporairement la douleur.\n- **Le sommeil et l’alimentation** : assez de protéines et de glucides dans les heures qui suivent la séance.\n- **La patience** : la plupart des courbatures disparaissent en 3 à 5 jours.\n\nLes étirements intensifs, le froid ou les massages ont des effets modestes et surtout ressentis. Ils ne remplacent pas le temps.\n\n### Courbature ou blessure ?\n\n| Courbature | Blessure possible |\n|---|---|\n| Diffuse, des deux côtés | Localisée, d’un seul côté |\n| Apparaît 1 à 2 jours après | Apparaît pendant l’effort |\n| Diminue en courant doucement | Augmente en courant |\n| Disparaît en quelques jours | Persiste au-delà d’une semaine |\n\n### Éviter les prochaines\n\nLes courbatures fortes viennent presque toujours d’une nouveauté : plus de dénivelé, plus de vitesse, une reprise trop rapide. Augmente une seule variable à la fois et laisse ton plan absorber la charge. SharpIt ajuste ta semaine quand tes [scores de récupération](/aide/scores/recuperation) signalent une fatigue inhabituelle.\n\n### Quand consulter\n\nUne douleur vive pendant l’effort, un gonflement, une urine foncée après un effort très intense ou une douleur qui dure plus d’une semaine justifient un avis médical.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Les courbatures sont-elles le signe d’une bonne séance ?",
+      "answer": "Non. Elles signalent un effort inhabituel, pas un entraînement efficace. Une séance peut être très utile sans laisser de courbature."
+    },
+    {
+      "question": "Faut-il s’étirer pour éviter les courbatures ?",
+      "answer": "Les étirements avant ou après l’effort réduisent peu les courbatures. Une progression graduelle de la charge est bien plus efficace."
+    },
+    {
+      "question": "Combien de temps durent les courbatures ?",
+      "answer": "En général 3 à 5 jours, avec un pic entre 24 et 72 heures après l’effort."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Cheung et al. (2003), Delayed onset muscle soreness: treatment strategies and performance factors",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/12617692/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
