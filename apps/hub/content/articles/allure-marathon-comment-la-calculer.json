@@ -1,0 +1,34 @@
+{
+  "slug": "allure-marathon-comment-la-calculer",
+  "title": "Allure marathon : comment la calculer et la tenir",
+  "metaTitle": "Allure marathon : comment la calculer ?",
+  "metaDescription": "Calcule ton allure marathon à partir de ta VMA ou de ton chrono au semi, vérifie-la à l’entraînement et évite le départ trop rapide le jour de la course.",
+  "directAnswer": "Ton allure marathon se situe en général entre 75 et 85 % de ta VMA selon ton niveau : autour de 75 % pour un premier marathon, plus proche de 85 % pour un coureur entraîné. Autre repère : ton temps au semi-marathon multiplié par environ 2,1. Valide ensuite cette allure sur des blocs à l’entraînement, et pars prudemment le jour J.",
+  "body": "### Trois façons de l’estimer\n\n- **Par la VMA** : 75 à 85 % de ta VMA. Le [calculateur VMA et allures](/outils/calcul-vma-allures) te donne la fourchette.\n- **Par un semi récent** : temps au semi x 2,1 environ. Exemple : 1 h 45 au semi donne environ 3 h 40 au marathon.\n- **Par les sensations** : une allure que tu peux tenir en respirant fort mais sans être essoufflé, en pouvant dire quelques phrases courtes.\n\n| VMA | Allure marathon (75-85 % VMA) | Temps estimé |\n|---|---|---|\n| 13 km/h | 9,8 à 11 km/h | 3 h 49 à 4 h 20 |\n| 15 km/h | 11,3 à 12,8 km/h | 3 h 19 à 3 h 45 |\n| 17 km/h | 12,8 à 14,5 km/h | 2 h 55 à 3 h 19 |\n\nCes estimations supposent une préparation complète. Sans sorties longues suffisantes, vise le bas de la fourchette.\n\n### Pourquoi l’allure marathon est si particulière\n\nElle se situe sous ton seuil : assez lente pour durer, assez rapide pour vider peu à peu tes réserves de glycogène. Le marathon se joue sur ta capacité à tenir longtemps une forte fraction de ta VMA, et sur ton carburant.\n\n### La valider à l’entraînement\n\n- **Blocs à allure marathon** : 3 x 15 minutes puis 2 x 30 minutes au fil de la préparation.\n- **Fin de sortie longue** : les 30 à 45 dernières minutes à allure marathon, une fois toutes les deux semaines.\n- Si ces blocs deviennent faciles, ton allure est réaliste. S’ils restent très durs, revois-la à la baisse.\n\n### Le jour J\n\n- **Les 5 premiers kilomètres** : 5 à 10 secondes par kilomètre plus lents que l’allure cible.\n- **Du 5e au 30e** : l’allure cible, sans chercher à gagner du temps.\n- **Après le 30e** : accélère seulement si tu te sens vraiment bien.\n- **Mange et bois** dès le début, voir [que manger avant un marathon](/guides/que-manger-avant-un-marathon).\n\nLe [coach running](/coach-running) SharpIt recalcule ton allure marathon à partir de tes séances réelles au fil de la préparation.",
+  "faq": [
+    {
+      "question": "Faut-il courir le marathon en negative split ?",
+      "answer": "Une deuxième moitié légèrement plus rapide ou égale à la première est la stratégie la plus sûre. Partir trop vite coûte presque toujours plus cher à la fin."
+    },
+    {
+      "question": "Quelle allure marathon pour finir en 4 heures ?",
+      "answer": "Environ 5:41 min/km, soit 10,5 km/h, sans compter les ravitaillements et les zigzags."
+    },
+    {
+      "question": "L’allure marathon est-elle la même que l’allure semi ?",
+      "answer": "Non, elle est plus lente : souvent 10 à 20 secondes par kilomètre de moins que ton allure semi."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Joyner & Coyle (2008), Endurance exercise performance: the physiology of champions",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/17901124/"
+    },
+    {
+      "label": "Midgley et al. (2007), Training to enhance the physiological determinants of long-distance running performance",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/17887811/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
