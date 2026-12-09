@@ -73,7 +73,8 @@
     animation: entrance-line 1.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   [data-help-motion] [data-help-fade] {
-    animation: entrance-rise-short 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.25s backwards;
+    /* No delay: the article text is the page's largest paint; it starts fading in at once. */
+    animation: entrance-rise-short 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 
@@ -100,10 +101,10 @@
     opacity: 0;
   }
 }
+/* No fade on the phone: it is the hero's largest paint, and the field around it already fades in. */
 @keyframes entrance-device {
   from {
     transform: translateY(220px) scale(0.9);
-    opacity: 0;
   }
 }
 @keyframes entrance-chip {
