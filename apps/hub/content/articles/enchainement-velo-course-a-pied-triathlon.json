@@ -1,0 +1,30 @@
+{
+  "slug": "enchainement-velo-course-a-pied-triathlon",
+  "title": "Enchaînement vélo course à pied : comment s’entraîner au triathlon",
+  "metaTitle": "Enchaînement vélo-course : comment s’entraîner",
+  "metaDescription": "Jambes lourdes en sortant du vélo ? Comment travailler l’enchaînement vélo-course à pied en triathlon : séances types, fréquence et erreurs à éviter.",
+  "directAnswer": "Pour réussir l’enchaînement vélo course à pied, fais une séance enchaînée par semaine ou toutes les deux semaines : une sortie vélo suivie immédiatement de 10 à 30 minutes de course. Le but est d’habituer tes jambes au changement de geste et de caler ton allure de départ. Les premières minutes doivent rester contrôlées, un peu plus lentes que ton allure cible.",
+  "body": "### Pourquoi les jambes sont lourdes\n\nEn sortant du vélo, tes muscles ont travaillé dans une position et une amplitude différentes, et ton cardio est déjà élevé. Les premières minutes de course paraissent donc pénibles et ta foulée est souvent raccourcie. Ces sensations s’atténuent avec l’entraînement : c’est tout l’intérêt de l’[enchaînement](/lexique/enchainement).\n\n### Trois séances enchaînées types\n\n- **L’enchaînement court** : 1 h de vélo facile puis 10 à 15 minutes de course à allure de course. Idéal pour apprendre la transition sans fatigue.\n- **L’enchaînement spécifique** : 1 h 30 de vélo avec 2 x 15 minutes à allure de course, puis 20 à 30 minutes de course à allure cible.\n- **Les enchaînements répétés** : 3 à 4 fois (10 minutes de vélo soutenu + 5 minutes de course). Excellent pour travailler les transitions dans les dernières semaines.\n\n### Combien en faire\n\nUne séance enchaînée par semaine en période spécifique, une toutes les deux semaines le reste du temps. Elles sont exigeantes : compte-les comme une séance de qualité, pas en plus. Le [plan triathlon M sur 12 semaines](/plans/triathlon-m-12-semaines) en place une chaque semaine à partir de la phase spécifique.\n\n### Bien gérer les premières minutes\n\n- **Pars un peu plus lentement** que ton allure cible pendant 3 à 5 minutes, puis accélère.\n- **Garde une cadence élevée** : petits pas rapides plutôt que grandes foulées.\n- **Prépare la transition sur le vélo** : moule un peu plus vite les 5 dernières minutes pour relancer la circulation dans les jambes.\n\n### Les erreurs fréquentes\n\n- Partir à fond en sortant du parc : ton allure ressentie est faussée par l’adrénaline.\n- Faire tous ses enchaînements à intensité maximale : la récupération devient trop longue.\n- Négliger le matériel : chaussures à lacets élastiques, ravitaillement prêt, tout se répète à l’entraînement.\n\nSharpIt planifie et évalue tes enchaînements : la page [enchaînements](/aide/plan/enchainements) explique comment ils sont notés. Pour un accompagnement complet, découvre le [coach triathlon](/coach-triathlon).",
+  "faq": [
+    {
+      "question": "Faut-il faire des enchaînements pour un triathlon sprint ?",
+      "answer": "Oui, quelques-uns suffisent : 3 à 5 enchaînements courts dans les semaines avant la course évitent la mauvaise surprise des premières minutes."
+    },
+    {
+      "question": "Combien de temps courir après le vélo à l’entraînement ?",
+      "answer": "De 10 à 30 minutes. Plus long ajoute surtout de la fatigue sans grand bénéfice supplémentaire."
+    },
+    {
+      "question": "Peut-on faire l’enchaînement course puis vélo ?",
+      "answer": "Oui, en duathlon c’est utile. En triathlon, l’ordre vélo puis course reste la priorité car c’est celui de la course."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Millet & Vleck (2000), Physiological and biomechanical adaptations to the cycle to run transition in Olympic triathlon",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/11049151/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
