@@ -1,0 +1,34 @@
+{
+  "slug": "seances-home-trainer-velo",
+  "title": "Séances home trainer : 5 entraînements efficaces en moins d’une heure",
+  "metaTitle": "Séances home trainer : 5 entraînements efficaces",
+  "metaDescription": "Endurance, sweet spot, seuil, PMA, 30/30 : 5 séances de home trainer en moins d’une heure, avec les puissances en % de FTP et comment les placer dans ta semaine.",
+  "directAnswer": "Le home trainer permet des séances courtes et précises. Les cinq plus utiles : une endurance en zone 2, du sweet spot (88 à 94 % de ta FTP), des blocs au seuil (95 à 105 %), des intervalles PMA de 3 à 5 minutes (106 à 120 %) et des 30/30. Place une à deux séances intenses par semaine, le reste en endurance.",
+  "body": "### Pourquoi le home trainer est efficace\n\nPas de feux, pas de descentes, pas de vent : chaque minute compte. C’est idéal pour les séances d’intervalles et pour s’entraîner en semaine quand le temps manque. Les zones sont exprimées en pourcentage de ta [FTP](/lexique/ftp), la puissance que tu peux tenir environ une heure.\n\n### Les 5 séances\n\n| Séance | Contenu | Intensité | Durée |\n|---|---|---|---|\n| Endurance | Pédalage continu, cadence 85 à 95 | 56-75 % FTP | 45 à 60 min |\n| Sweet spot | 3 x 12 min, récup 4 min | 88-94 % FTP | 60 min |\n| Seuil | 2 x 15 min, récup 5 min | 95-105 % FTP | 55 min |\n| PMA | 5 x 4 min, récup 4 min | 106-120 % FTP | 55 min |\n| 30/30 | 2 x 10 x (30 s fort, 30 s facile) | 120-150 % FTP | 45 min |\n\nChaque séance commence par 10 à 15 minutes d’échauffement progressif et finit par 5 à 10 minutes faciles.\n\n### Comment les placer dans la semaine\n\n- **2 à 3 séances par semaine** : une intense (seuil, PMA ou 30/30), une sweet spot, une endurance.\n- **Triathlètes** : une séance intense de vélo, pas le même jour que le fractionné de course.\n- **Le week-end**, si possible, une sortie dehors plus longue en [zone 2](/lexique/zone-2).\n\nGarde la majorité du temps facile : c’est le principe de l’[entraînement polarisé](/guides/entrainement-polarise-80-20).\n\n### Bien s’installer\n\n- **Ventilateur puissant** : la chaleur fait monter le cardio et baisser la puissance.\n- **Bidon et serviette** : on transpire beaucoup plus qu’en extérieur.\n- **Test FTP** toutes les 6 à 8 semaines pour recaler tes zones.\n\n### Si tu n’as pas de capteur de puissance\n\nUtilise la fréquence cardiaque, avec tes [zones cardiaques](/outils/zones-cardiaques), ou la sensation. Les séances courtes et très intenses se pilotent mieux à la sensation, car le cardio réagit en retard.\n\nLe [coach vélo](/coach-velo) SharpIt construit ces séances avec ta FTP et les envoie sur ta montre ou ton compteur.",
+  "faq": [
+    {
+      "question": "Combien de temps de home trainer par semaine ?",
+      "answer": "2 à 4 heures suffisent pour progresser nettement si les séances sont structurées."
+    },
+    {
+      "question": "Une heure de home trainer équivaut à combien de vélo dehors ?",
+      "answer": "Une heure en intérieur est souvent plus dense qu’une heure dehors, faute de pauses. Compte la charge en TSS plutôt qu’en temps."
+    },
+    {
+      "question": "Faut-il un home trainer connecté ?",
+      "answer": "Non, mais un home trainer connecté ou un capteur de puissance rend les séances plus précises et plus faciles à suivre."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Laursen & Jenkins (2002), The scientific basis for high-intensity interval training",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/11772161/"
+    },
+    {
+      "label": "Seiler (2010), What is best practice for training intensity and duration distribution in endurance athletes?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/20861519/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
