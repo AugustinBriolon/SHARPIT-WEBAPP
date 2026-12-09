@@ -73,15 +73,15 @@
     animation: entrance-line 1.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   [data-help-motion] [data-help-fade] {
-    /* No delay: the article text is the page's largest paint; it starts fading in at once. */
+    /* No delay: the article text is the page's largest paint; it moves from the first frame. */
     animation: entrance-rise-short 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 
+/* Scale only: the field holds the title, the page's largest paint; a fade would hold it back. */
 @keyframes entrance-scale {
   from {
     transform: scale(0.92);
-    opacity: 0;
   }
 }
 @keyframes entrance-line {
@@ -95,13 +95,13 @@
     opacity: 0;
   }
 }
+/* Rise only: the help text is its page's largest paint, so it is never transparent. */
 @keyframes entrance-rise-short {
   from {
     transform: translateY(20px);
-    opacity: 0;
   }
 }
-/* No fade on the phone: it is the hero's largest paint, and the field around it already fades in. */
+/* No fade on the phone either: the field and its title are on screen from the first frame. */
 @keyframes entrance-device {
   from {
     transform: translateY(220px) scale(0.9);
