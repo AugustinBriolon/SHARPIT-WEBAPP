@@ -4,6 +4,7 @@ import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
 import { latestDate, SITE_SECTIONS } from '@/content/site-sections';
+import { TOOLS } from '@/content/seo-tools';
 import {
   allArticles,
   articleHref,
@@ -39,6 +40,7 @@ export function publicPages(): PublicPage[] {
       path: section.path,
       updatedAt: latestDate(section.items().map((item) => item.updatedAt)),
     })),
+    ...Object.values(TOOLS).map((t) => ({ path: `/outils/${t.slug}`, updatedAt: t.updatedAt })),
     ...guides.map((g) => ({ path: `/guides/${g.slug}`, updatedAt: g.updatedAt })),
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),
     ...competitors.map((c) => ({ path: `/alternatives/${c.slug}`, updatedAt: c.updatedAt })),

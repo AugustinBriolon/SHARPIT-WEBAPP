@@ -4,6 +4,7 @@ import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
+import { TOOLS } from '@/content/seo-tools';
 import { allArticles, articleHref, HELP_CATEGORIES } from '@/help/help-center';
 import { SITE_ORIGIN } from './site';
 
@@ -45,6 +46,10 @@ export function llmsTxt(): string {
       ),
       '',
     ]),
+    '## Outils',
+    '',
+    ...Object.values(TOOLS).map((t) => link(t.h1, `/outils/${t.slug}`, t.metaDescription)),
+    '',
     '## Comparatifs et guides',
     '',
     ...Object.values(ROUNDUPS).map((r) => link(r.h1, `/comparatifs/${r.slug}`, r.metaDescription)),
@@ -83,6 +88,15 @@ export function llmsFullTxt(): string {
         p.directAnswer,
         ...p.blocks.map((b) => `### ${b.title}\n\n${b.body}`),
         faqText(p.faq),
+      ),
+    ),
+    ...Object.values(TOOLS).map((t) =>
+      section(
+        t.h1,
+        `/outils/${t.slug}`,
+        t.directAnswer,
+        ...t.blocks.map((b) => `### ${b.title}\n\n${b.body}`),
+        faqText(t.faq),
       ),
     ),
     ...Object.values(GUIDES).map((g) =>

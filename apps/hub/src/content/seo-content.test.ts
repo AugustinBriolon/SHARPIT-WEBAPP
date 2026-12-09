@@ -5,9 +5,10 @@ import { COMPETITORS } from './seo-competitors';
 import { publicPaths } from '@/seo/site';
 import { GUIDES } from './seo-guides';
 import { PILLARS } from './seo-pillars';
+import { TOOLS } from './seo-tools';
 import { ROUNDUPS } from './seo-roundups';
 
-const copy = JSON.stringify([ABOUT, COMPETITORS, GUIDES, ROUNDUPS, PILLARS]);
+const copy = JSON.stringify([ABOUT, COMPETITORS, GUIDES, ROUNDUPS, PILLARS, TOOLS]);
 
 describe('the SEO pages copy', () => {
   it('speaks tu, like the landing, the app and the help', () => {

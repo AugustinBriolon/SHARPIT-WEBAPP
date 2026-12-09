@@ -1,6 +1,7 @@
 import { COMPETITORS } from './seo-competitors';
 import { GUIDES } from './seo-guides';
 import { ROUNDUPS } from './seo-roundups';
+import { TOOLS } from './seo-tools';
 
 export type SectionItem = { title: string; description: string; href: string; updatedAt: string };
 
@@ -31,6 +32,22 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
         description: g.metaDescription,
         href: `/guides/${g.slug}`,
         updatedAt: g.updatedAt,
+      })),
+  },
+  {
+    path: '/outils',
+    label: 'Outils',
+    metaTitle: 'Calculateurs d’entraînement gratuits : VMA, allures, zones · SharpIt',
+    metaDescription:
+      'Calcule tes allures depuis ta VMA et tes zones cardiaques avec Karvonen : des calculateurs gratuits, sources à l’appui.',
+    h1: 'Outils d’entraînement',
+    lead: 'Des calculateurs gratuits pour régler tes allures et tes zones.',
+    items: () =>
+      Object.values(TOOLS).map((t) => ({
+        title: t.h1,
+        description: t.metaDescription,
+        href: `/outils/${t.slug}`,
+        updatedAt: t.updatedAt,
       })),
   },
   {
@@ -69,7 +86,9 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
 
 export function findSection(path: string): SiteSection {
   const section = SITE_SECTIONS.find((s) => s.path === path);
-  if (!section) throw new Error(`no site section at ${path}`);
+  if (!section) {
+    throw new Error(`no site section at ${path}`);
+  }
   return section;
 }
 
