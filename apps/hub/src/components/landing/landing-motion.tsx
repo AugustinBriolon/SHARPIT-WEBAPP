@@ -272,25 +272,37 @@ export function LandingMotion({ children }: { children: ReactNode }) {
             return;
           }
           const inTrack = (element: Element) => element.closest('[data-track]') !== null;
-          scrubHeroDepth();
-          revealLines();
-          riseGroups();
-          scrubStatement();
-          playMorning();
-          if (wide) {
-            pinTrack();
-          } else {
-            stackTrack();
+          // Every trigger below the first screen is built on the first scroll, not on load:
+          // measuring them all up front cost ~2 s of main thread on a phone (Lighthouse TBT),
+          // and nothing they animate is visible before the visitor scrolls.
+          const setup = context.add('setupScroll', () => {
+            scrubHeroDepth();
+            revealLines();
+            riseGroups();
+            scrubStatement();
+            playMorning();
+            if (wide) {
+              pinTrack();
+            } else {
+              stackTrack();
+            }
+            riseCards(inTrack);
+            playQuantities();
+            scrubClosing();
+            // Triggers were made by kind, not from the top of the page down: put them in page
+            // order, so the ones above the pinned track are not measured past its spacer.
+            ScrollTrigger.sort();
+            ScrollTrigger.refresh();
+            // The faces change line heights once they load: measure the triggers again.
+            document.fonts.ready.then(() => ScrollTrigger.refresh());
+          });
+          const onFirstScroll = () => setup();
+          if (window.scrollY > 0) {
+            onFirstScroll();
+            return;
           }
-          riseCards(inTrack);
-          playQuantities();
-          scrubClosing();
-          // Triggers were made by kind, not from the top of the page down: put them in page
-          // order, so the ones above the pinned track are not measured past its spacer.
-          ScrollTrigger.sort();
-          ScrollTrigger.refresh();
-          // The faces change line heights once they load: measure the triggers again.
-          document.fonts.ready.then(() => ScrollTrigger.refresh());
+          window.addEventListener('scroll', onFirstScroll, { once: true, passive: true });
+          return () => window.removeEventListener('scroll', onFirstScroll);
         });
     },
     { scope },

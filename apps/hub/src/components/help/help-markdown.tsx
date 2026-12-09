@@ -7,8 +7,9 @@ import { HEADING, RULE } from '@/components/landing/landing-parts';
 const BODY = 'text-muted-foreground text-base leading-relaxed text-pretty sm:text-[1.0625rem]';
 
 const components: Components = {
+  // Bodies open their sections with ###, right under the page's h1: they are h2 in the outline.
   h3: ({ children }) => (
-    <h3 className={cn(HEADING, 'text-foreground mt-12 text-2xl first:mt-0')}>{children}</h3>
+    <h2 className={cn(HEADING, 'text-foreground mt-12 text-2xl first:mt-0')}>{children}</h2>
   ),
   p: ({ children }) => <p className={cn(BODY, 'mt-4')}>{children}</p>,
   ul: ({ children }) => (

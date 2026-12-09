@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { buttonVariants } from '@sharpit/ui/components/ui/button';
 import { cn } from '@sharpit/app/lib/utils';
-import { HEADING, LEAD } from '@/components/landing/landing-parts';
+import { HEADING } from '@/components/landing/landing-parts';
 import { SiteNav } from '@/components/site/site-chrome';
 import { SEO_UI, type Locale } from '@/seo/locale';
 
@@ -104,7 +104,9 @@ export function SeoCtaBanner({
       <h2 className={cn(HEADING, 'text-foreground mx-auto max-w-2xl text-2xl sm:text-4xl')}>
         {title}
       </h2>
-      <p className={cn(LEAD, 'mx-auto mt-4 max-w-xl text-sm sm:text-base')}>{subtitle}</p>
+      <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-pretty text-(--landing-night-muted) sm:text-base">
+        {subtitle}
+      </p>
       <div className="mt-8 flex flex-wrap justify-center gap-4">
         <a
           className={buttonVariants({ size: 'lg', className: 'px-6 font-medium' })}
