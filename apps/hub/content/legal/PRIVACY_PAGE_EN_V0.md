@@ -1,6 +1,6 @@
 ## SharpIt Privacy Policy
 
-**Last updated:** 8 December 2026
+**Last updated:** 9 December 2026
 
 This is the English version of the [French privacy policy](/privacy). The French version is the reference text.
 
@@ -14,7 +14,7 @@ Privacy contact: [augustin.briolon@gmail.com](mailto:augustin.briolon@gmail.com)
 
 ### 2. What is SharpIt?
 
-SharpIt is a training-support tool (wellness / coaching), available on the web and as an iPhone app. During the **beta**, access is meant for a **small circle** of athletes. SharpIt is **not** a medical device and does not replace medical advice.
+SharpIt is a training-support tool (wellness / coaching), available on the web and as an iPhone app on the App Store, open to everyone through a standard sign-up. SharpIt is **not** a medical device and does not replace medical advice.
 
 ### 3. What data do we process?
 

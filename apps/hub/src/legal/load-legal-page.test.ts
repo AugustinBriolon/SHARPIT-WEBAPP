@@ -34,12 +34,15 @@ describe('Privacy Santé FR drafts consumed by /privacy and /terms', () => {
     );
   }
 
-  it('privacy draft is classic signup / word-of-mouth beta, not invite-only product', () => {
-    const body = loadDraft('PRIVACY_PAGE_FR_V0.md');
-    expect(body).toContain('augustin.briolon@gmail.com');
-    expect(body).toContain('Augustin Briolon');
-    expect(body).toMatch(/création de compte/i);
-    expect(body).toMatch(/n['’]est pas un service « sur invitation uniquement »/);
+  it('privacy draft describes the public app with an open, classic signup', () => {
+    for (const file of ['PRIVACY_PAGE_FR_V0.md', 'PRIVACY_PAGE_EN_V0.md']) {
+      const body = loadDraft(file);
+      expect(body).toContain('augustin.briolon@gmail.com');
+      expect(body).toContain('Augustin Briolon');
+      expect(body).toMatch(/App Store/);
+      expect(body).not.toMatch(/\bb[eê]ta\b|cercle restreint|small circle/i);
+    }
+    expect(loadDraft('PRIVACY_PAGE_FR_V0.md')).toMatch(/création de compte, ouvert à tous/);
   });
 
   it('terms draft keeps classic Clerk signup wording', () => {

@@ -1,6 +1,6 @@
 ## Politique de confidentialité de Sharpit
 
-**Dernière mise à jour :** 8 décembre 2026
+**Dernière mise à jour :** 9 décembre 2026
 
 ### 1. Qui est responsable du traitement ?
 
@@ -12,7 +12,7 @@ Contact confidentialité : [augustin.briolon@gmail.com](mailto:augustin.briolon@
 
 ### 2. Qu’est-ce que Sharpit ?
 
-Sharpit est un outil d’aide à l’entraînement (wellness / coaching), disponible sur le web et en application iPhone. En phase **bêta**, l’accès est destiné à un **cercle restreint** d’athlètes (diffusion principalement par bouche-à-oreille). L’inscription reste un parcours classique (création de compte) — Sharpit n’est pas un service « sur invitation uniquement ».
+Sharpit est un outil d’aide à l’entraînement (wellness / coaching), disponible sur le web et en application iPhone, publiée sur l’App Store. L’inscription est un parcours classique de création de compte, ouvert à tous.
 
 Sharpit n’est **pas** un dispositif médical et ne remplace pas un avis médical.
 
