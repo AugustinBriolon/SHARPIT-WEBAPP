@@ -1,0 +1,34 @@
+{
+  "slug": "entrainement-polarise-80-20",
+  "title": "Entraînement polarisé 80/20 : le principe expliqué",
+  "metaTitle": "Entraînement polarisé 80/20 : principe et exemple",
+  "metaDescription": "80 % facile, 20 % intense : le principe de l’entraînement polarisé, pourquoi il fonctionne en course à pied, vélo et triathlon, et une semaine type.",
+  "directAnswer": "L’entraînement polarisé consiste à faire environ 80 % de ton entraînement à faible intensité et 20 % à haute intensité, en évitant la zone intermédiaire. C’est la répartition observée chez la plupart des athlètes d’endurance de haut niveau. Elle permet d’accumuler beaucoup de volume sans fatigue excessive, tout en gardant des séances dures vraiment efficaces.",
+  "body": "### Le principe\n\nOn découpe l’intensité en trois zones, séparées par les deux seuils ventilatoires :\n\n| Zone | Intensité | Sensation |\n|---|---|---|\n| Zone 1 | Sous le premier seuil | Facile, tu peux parler |\n| Zone 2 | Entre les deux seuils | Soutenu, phrases courtes |\n| Zone 3 | Au-dessus du second seuil | Dur, quelques mots seulement |\n\nLe modèle polarisé place environ 80 % des séances en zone 1 et 20 % en zone 3, avec peu de temps entre les deux. Attention : cette zone 1 correspond à la [zone 2](/lexique/zone-2) des modèles à 5 zones des montres.\n\n### Pourquoi ça marche\n\n- **Le volume facile** développe l’endurance de base sans fatigue lourde.\n- **Les séances intenses** restent de qualité parce que tu arrives frais.\n- **La zone intermédiaire** fatigue presque autant que l’intense sans en donner tous les bénéfices quand elle devient l’essentiel de l’entraînement.\n\nDes études comparant plusieurs modèles ont montré des gains plus nets avec la répartition polarisée chez des athlètes déjà entraînés.\n\n### Compter en séances ou en temps\n\nLe plus simple pour un amateur : compter en séances. Sur 5 séances par semaine, 4 sont faciles et 1 est intense. Sur 3 séances, 2 faciles et 1 de qualité est une bonne adaptation.\n\n### Une semaine type en course à pied\n\n- **Lundi** : repos.\n- **Mardi** : footing 50 minutes en [endurance fondamentale](/guides/endurance-fondamentale-quelle-allure).\n- **Mercredi** : 6 x 3 minutes à allure VMA, 2 minutes de récupération.\n- **Jeudi** : footing 45 minutes.\n- **Samedi** : footing 40 minutes avec lignes droites.\n- **Dimanche** : sortie longue 1 h 30 facile.\n\n### Les pièges\n\n- Courir les séances faciles trop vite : vérifie tes allures avec le [calculateur VMA](/outils/calcul-vma-allures) ou tes [zones cardiaques](/outils/zones-cardiaques).\n- Ajouter de l’intensité quand tu manques de temps : réduis plutôt une séance facile.\n- Appliquer 80/20 à la lettre : c’est une tendance, pas une règle mathématique. Les phases proches de la course incluent plus de travail au [seuil](/lexique/seuil) et à allure spécifique.\n\nSharpIt répartit ton intensité selon ce principe dans chaque plan, en [course à pied](/coach-running), en [vélo](/coach-velo) comme en [triathlon](/coach-triathlon).",
+  "faq": [
+    {
+      "question": "L’entraînement polarisé convient-il aux débutants ?",
+      "answer": "Oui. Les débutants gagnent même beaucoup à courir lentement la plupart du temps, avec une seule séance plus intense par semaine."
+    },
+    {
+      "question": "Quelle différence entre polarisé et entraînement au seuil ?",
+      "answer": "L’entraînement au seuil concentre l’effort dans la zone intermédiaire. Le polarisé l’évite en grande partie au profit du facile et de l’intense."
+    },
+    {
+      "question": "Le 80/20 s’applique-t-il au vélo et à la natation ?",
+      "answer": "Oui, le même principe se retrouve chez les cyclistes, rameurs, skieurs et triathlètes de haut niveau."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Seiler (2010), What is best practice for training intensity and duration distribution in endurance athletes?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/20861519/"
+    },
+    {
+      "label": "Stöggl & Sperlich (2014), Polarized training has greater impact on key endurance variables",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/24550842/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
