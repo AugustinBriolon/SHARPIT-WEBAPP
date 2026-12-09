@@ -10,8 +10,11 @@ import {
   SeoFaqSection,
   SeoFooter,
   SeoHeader,
+  SeoUpdated,
 } from '@/components/seo/seo-shell';
 import { LANDING_GATE_RULE_COUNT } from '@sharpit/app/lib/landing/landing-copy';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
+import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
 import { allGuideSlugs, findGuide } from '@/content/seo-guides';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -50,54 +53,36 @@ export default async function GuidePage({ params }: Props) {
     notFound();
   }
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Article',
-        headline: guide.h1,
-        description: guide.metaDescription,
-        author: {
-          '@type': 'Organization',
-          name: 'SharpIt',
-          url: 'https://sharpit.app',
-        },
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: guide.faq.map((item) => ({
-          '@type': 'Question',
-          name: item.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: item.answer,
-          },
-        })),
-      },
-    ],
-  };
+  const path = `/guides/${guide.slug}`;
+  const trail = [
+    { label: 'Accueil', href: '/' },
+    { label: 'Guides d’entraînement' },
+    { label: guide.h1 },
+  ];
+  const jsonLd = jsonLdGraph(
+    articleNode({
+      path,
+      headline: guide.h1,
+      description: guide.metaDescription,
+      updatedAt: guide.updatedAt,
+    }),
+    breadcrumbList(trail, path),
+    faqPage(guide.faq),
+  );
 
   return (
     <div className="bg-background text-foreground min-h-screen">
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        type="application/ld+json"
-      />
+      <JsonLdScript data={jsonLd} />
       <SeoHeader />
 
       <main className={cn(CONTAINER, 'py-8 sm:py-12')}>
-        <SeoBreadcrumbs
-          trail={[
-            { label: 'Accueil', href: '/' },
-            { label: 'Guides d’entraînement' },
-            { label: guide.h1 },
-          ]}
-        />
+        <SeoBreadcrumbs trail={trail} />
 
         <header className="max-w-3xl">
           <p className="text-muted-foreground text-xs font-medium">Guide pratique d’endurance</p>
           <h1 className={cn(HEADING, 'mt-3 text-3xl leading-tight sm:text-5xl')}>{guide.h1}</h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{guide.tagline}</p>
+          <SeoUpdated date={guide.updatedAt} />
         </header>
 
         {/* 100-word direct answer (GEO / AI citation optimized) */}

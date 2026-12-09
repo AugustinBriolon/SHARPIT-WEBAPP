@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
 import { SeoBreadcrumbs, SeoCtaBanner, SeoFooter, SeoHeader } from '@/components/seo/seo-shell';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
 import { ABOUT, ABOUT_PATH } from '@/content/about';
 import { aboutJsonLd } from '@/seo/home-json-ld';
 import { SITE_ORIGIN } from '@/seo/site';
@@ -16,10 +17,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <div className="bg-background text-foreground min-h-screen">
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutJsonLd()) }}
-        type="application/ld+json"
-      />
+      <JsonLdScript data={aboutJsonLd()} />
       <SeoHeader />
 
       <main className={cn(CONTAINER, 'py-8 sm:py-12')}>

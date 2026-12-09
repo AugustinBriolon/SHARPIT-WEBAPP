@@ -10,7 +10,16 @@ import {
   SeoFaqSection,
   SeoFooter,
   SeoHeader,
+  SeoUpdated,
 } from '@/components/seo/seo-shell';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
+import {
+  articleNode,
+  breadcrumbList,
+  faqPage,
+  jsonLdGraph,
+  mobileApplication,
+} from '@/seo/json-ld';
 import { allCompetitorSlugs, findCompetitor } from '@/content/seo-competitors';
 
 type Props = { params: Promise<{ competitor: string }> };
@@ -49,52 +58,31 @@ export default async function AlternativePage({ params }: Props) {
     notFound();
   }
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'SoftwareApplication',
-        name: 'SharpIt',
-        applicationCategory: 'HealthAndFitnessApplication',
-        operatingSystem: 'iOS, Web',
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'EUR',
-        },
-        description:
-          'Coach d’endurance adaptatif : plan qui se répare et décision chaque matin basée sur le sommeil et la VFC.',
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: competitor.faq.map((item) => ({
-          '@type': 'Question',
-          name: item.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: item.answer,
-          },
-        })),
-      },
-    ],
-  };
+  const path = `/alternatives/${competitor.slug}`;
+  const trail = [
+    { label: 'Accueil', href: '/' },
+    { label: 'Alternatives' },
+    { label: competitor.name },
+  ];
+  const jsonLd = jsonLdGraph(
+    articleNode({
+      path,
+      headline: competitor.h1,
+      description: competitor.metaDescription,
+      updatedAt: competitor.updatedAt,
+    }),
+    mobileApplication(),
+    breadcrumbList(trail, path),
+    faqPage(competitor.faq),
+  );
 
   return (
     <div className="bg-background text-foreground min-h-screen">
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        type="application/ld+json"
-      />
+      <JsonLdScript data={jsonLd} />
       <SeoHeader />
 
       <main className={cn(CONTAINER, 'py-8 sm:py-12')}>
-        <SeoBreadcrumbs
-          trail={[
-            { label: 'Accueil', href: '/' },
-            { label: 'Alternatives' },
-            { label: competitor.name },
-          ]}
-        />
+        <SeoBreadcrumbs trail={trail} />
 
         <header className="max-w-3xl">
           <p className="text-muted-foreground text-xs font-medium">Comparatif & Alternative</p>
@@ -102,6 +90,7 @@ export default async function AlternativePage({ params }: Props) {
             {competitor.h1}
           </h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{competitor.tagline}</p>
+          <SeoUpdated date={competitor.updatedAt} />
         </header>
 
         {/* 100-word direct answer (GEO / AI citation optimized) */}

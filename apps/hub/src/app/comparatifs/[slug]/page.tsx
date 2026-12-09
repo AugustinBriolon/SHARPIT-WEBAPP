@@ -11,7 +11,10 @@ import {
   SeoFaqSection,
   SeoFooter,
   SeoHeader,
+  SeoUpdated,
 } from '@/components/seo/seo-shell';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
+import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
 import { allRoundupSlugs, findRoundup } from '@/content/seo-roundups';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -50,46 +53,36 @@ export default async function RoundupPage({ params }: Props) {
     notFound();
   }
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'ItemList',
-        name: roundup.h1,
-        description: roundup.metaDescription,
-        itemListElement: roundup.apps.map((app) => ({
-          '@type': 'ListItem',
-          position: app.rank,
-          name: app.name,
-          description: app.verdict,
-        })),
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: roundup.faq.map((item) => ({
-          '@type': 'Question',
-          name: item.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: item.answer,
-          },
-        })),
-      },
-    ],
-  };
+  const path = `/comparatifs/${roundup.slug}`;
+  const trail = [{ label: 'Accueil', href: '/' }, { label: 'Comparatifs' }, { label: roundup.h1 }];
+  const jsonLd = jsonLdGraph(
+    articleNode({
+      path,
+      headline: roundup.h1,
+      description: roundup.metaDescription,
+      updatedAt: roundup.updatedAt,
+    }),
+    {
+      '@type': 'ItemList',
+      name: roundup.h1,
+      itemListElement: roundup.apps.map((app) => ({
+        '@type': 'ListItem',
+        position: app.rank,
+        name: app.name,
+        description: app.verdict,
+      })),
+    },
+    breadcrumbList(trail, path),
+    faqPage(roundup.faq),
+  );
 
   return (
     <div className="bg-background text-foreground min-h-screen">
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        type="application/ld+json"
-      />
+      <JsonLdScript data={jsonLd} />
       <SeoHeader />
 
       <main className={cn(CONTAINER, 'py-8 sm:py-12')}>
-        <SeoBreadcrumbs
-          trail={[{ label: 'Accueil', href: '/' }, { label: 'Comparatifs' }, { label: roundup.h1 }]}
-        />
+        <SeoBreadcrumbs trail={trail} />
 
         <header className="max-w-3xl">
           <p className="text-muted-foreground text-xs font-medium">
@@ -97,6 +90,7 @@ export default async function RoundupPage({ params }: Props) {
           </p>
           <h1 className={cn(HEADING, 'mt-3 text-3xl leading-tight sm:text-5xl')}>{roundup.h1}</h1>
           <p className={cn(LEAD, 'mt-4 text-base sm:text-xl')}>{roundup.tagline}</p>
+          <SeoUpdated date={roundup.updatedAt} />
         </header>
 
         {/* 100-word direct answer (GEO / AI citation optimized) */}

@@ -13,6 +13,7 @@ import {
   HelpHeader,
   RisingTitle,
 } from '@/components/help/help-shell';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
 import {
   HELP_ROOT,
   allArticles,
@@ -22,6 +23,7 @@ import {
   neighbours,
   type HelpArticleRef,
 } from '@/help/help-center';
+import { articleNode, breadcrumbList, jsonLdGraph } from '@/seo/json-ld';
 
 type Props = { params: Promise<{ categorie: string; article: string }> };
 
@@ -112,8 +114,24 @@ export default async function HelpArticlePage({ params }: Props) {
     notFound();
   }
   const { previous, next } = neighbours(ref);
+  const path = articleHref(ref.category, ref.article);
+  const trail = [
+    { label: 'Aide', href: HELP_ROOT },
+    { label: ref.category.title, href: categoryHref(ref.category) },
+    { label: ref.article.title },
+  ];
+  const jsonLd = jsonLdGraph(
+    articleNode({
+      path,
+      headline: ref.article.title,
+      description: ref.article.summary,
+      updatedAt: ref.category.updatedAt,
+    }),
+    breadcrumbList(trail, path),
+  );
   return (
-    <HelpMotion key={articleHref(ref.category, ref.article)}>
+    <HelpMotion key={path}>
+      <JsonLdScript data={jsonLd} />
       <HelpHeader />
       <main>
         <div
@@ -123,13 +141,7 @@ export default async function HelpArticlePage({ params }: Props) {
           )}
         >
           <article className="max-w-3xl">
-            <Breadcrumbs
-              trail={[
-                { label: 'Aide', href: HELP_ROOT },
-                { label: ref.category.title, href: categoryHref(ref.category) },
-                { label: ref.article.title },
-              ]}
-            />
+            <Breadcrumbs trail={trail} />
             <RisingTitle
               className="mt-10 text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[0.98]"
               lines={[ref.article.title]}

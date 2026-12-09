@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
 import { Landing } from '@/components/landing/landing';
 import { homeJsonLd } from '@/seo/home-json-ld';
 
@@ -13,10 +14,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <>
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd()) }}
-        type="application/ld+json"
-      />
+      <JsonLdScript data={homeJsonLd()} />
       <Landing />
     </>
   );

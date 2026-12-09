@@ -7,6 +7,22 @@ import { SiteNav } from '@/components/site/site-chrome';
 
 export type SeoCrumb = { label: string; href?: string };
 
+const UPDATED = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** « Mis à jour le 26 novembre 2026 »: the copy's real date, shown under the title. */
+export function SeoUpdated({ date }: { date: string }) {
+  return (
+    <p className="text-muted-foreground mt-4 text-sm">
+      Mis à jour le <time dateTime={date}>{UPDATED.format(new Date(date))}</time>
+    </p>
+  );
+}
+
 export function SeoHeader() {
   return <SiteNav spacer />;
 }

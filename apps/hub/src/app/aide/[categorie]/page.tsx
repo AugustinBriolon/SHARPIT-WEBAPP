@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, DATA, HEADING, LEAD, RULE } from '@/components/landing/landing-parts';
+import { JsonLdScript } from '@/components/seo/json-ld-script';
 import { HelpMotion } from '@/components/help/help-motion';
 import {
   Breadcrumbs,
@@ -21,6 +22,7 @@ import {
   categoryHref,
   findCategory,
 } from '@/help/help-center';
+import { breadcrumbList, jsonLdGraph } from '@/seo/json-ld';
 
 type Props = { params: Promise<{ categorie: string }> };
 
@@ -45,13 +47,15 @@ export default async function HelpCategoryPage({ params }: Props) {
   if (!category) {
     notFound();
   }
+  const trail = [{ label: 'Aide', href: HELP_ROOT }, { label: category.title }];
   return (
     <HelpMotion key={category.slug}>
+      <JsonLdScript data={jsonLdGraph(breadcrumbList(trail, categoryHref(category)))} />
       <HelpHeader />
       <main>
         <section aria-label={category.title} className="landing-canvas">
           <div className={cn(CONTAINER, 'pt-12 pb-16 sm:pt-16 sm:pb-20')}>
-            <Breadcrumbs trail={[{ label: 'Aide', href: HELP_ROOT }, { label: category.title }]} />
+            <Breadcrumbs trail={trail} />
             <span
               className="bg-card mt-10 grid size-12 place-items-center rounded-full shadow-sm"
               data-help-fade
