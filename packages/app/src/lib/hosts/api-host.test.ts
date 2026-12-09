@@ -71,6 +71,7 @@ describe('api host guards', () => {
       '/api/billing/apple/notifications',
       '/api/garmin/push',
       '/api/garmin/push/a-secret-in-the-path',
+      '/api/content/articles',
     ]) {
       expect(isSelfAuthenticatedPath(path)).toBe(true);
       expect(screenApiHostRequest(request(`https://api.sharpit.app${path}`))).toBeNull();
@@ -78,6 +79,7 @@ describe('api host guards', () => {
     expect(isSelfAuthenticatedPath('/api/strava/connect')).toBe(false);
     expect(isSelfAuthenticatedPath('/api/strava/callback/extra')).toBe(false);
     expect(isSelfAuthenticatedPath('/api/garmin/push/a/b')).toBe(false);
+    expect(isSelfAuthenticatedPath('/api/content/articles/x')).toBe(false);
   });
 
   it('lets a Bearer request through to authentication', () => {
