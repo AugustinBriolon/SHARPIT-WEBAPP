@@ -1,0 +1,34 @@
+{
+  "slug": "frequence-cardiaque-au-repos-elevee",
+  "title": "Fréquence cardiaque au repos élevée : que dit-elle de ta forme ?",
+  "metaTitle": "Fréquence cardiaque au repos élevée : que faire ?",
+  "metaDescription": "Ta FC au repos monte de quelques battements ? Fatigue, mauvaise nuit, maladie, chaleur : ce qu’elle signale vraiment et comment adapter ton entraînement.",
+  "directAnswer": "Une fréquence cardiaque au repos plus haute que d’habitude, de quelques battements plusieurs matins d’affilée, signale souvent une fatigue accumulée, une mauvaise nuit, le début d’une infection, la chaleur ou du stress. Un seul matin élevé n’a pas grande valeur. Compare-la toujours à ta propre moyenne, pas à celle des autres, et croise-la avec ta VFC et tes sensations.",
+  "body": "### Quelle est une fréquence cardiaque au repos normale\n\nChez l’adulte, elle se situe en général entre 60 et 100 battements par minute. Les sportifs d’endurance ont souvent une fréquence plus basse, parfois entre 40 et 60, parce que leur cœur éjecte plus de sang à chaque battement. La valeur absolue compte peu : c’est l’écart avec ta propre ligne de base qui t’informe.\n\n### Ce qui la fait monter\n\n- **La fatigue d’entraînement** : après un bloc chargé ou une course.\n- **Le manque de sommeil** : une ou plusieurs nuits courtes.\n- **Une infection qui commence** : souvent avant les premiers symptômes.\n- **La chaleur, la déshydratation, l’alcool** : même la veille.\n- **Le stress** : travail, voyage, décalage horaire.\n\n### Comment la mesurer correctement\n\nLe matin, au réveil, allongé, dans les mêmes conditions chaque jour. La plupart des montres la mesurent la nuit, ce qui est encore plus fiable. Suis la tendance sur 7 jours plutôt que la valeur d’un seul matin.\n\n### Que faire quand elle monte\n\n| Situation | Décision |\n|---|---|\n| Un matin à +3 ou +4 battements, bonnes sensations | Séance prévue |\n| Plusieurs matins au-dessus de ta moyenne | Allège : séance facile ou plus courte |\n| Hausse nette avec gorge irritée, fièvre ou courbatures sans raison | Repos |\n\nLa [VFC](/lexique/vfc) est souvent plus sensible que la fréquence cardiaque au repos : les deux ensemble donnent un signal plus fiable. Notre guide [VFC basse le matin](/guides/vfc-basse-le-matin-courir-ou-pas) détaille la décision.\n\n### Et quand elle baisse\n\nUne fréquence au repos qui baisse doucement sur plusieurs mois accompagne souvent une meilleure forme aérobie. Une baisse brutale associée à une grande fatigue et à des performances en berne peut au contraire accompagner un [surentraînement](/guides/surentrainement-signes-et-symptomes).\n\nSharpIt compare chaque matin ta fréquence cardiaque au repos et ta VFC à ta [ligne de base](/aide/methode/ligne-de-base) avant de recommander ta séance du jour.\n\n### Quand consulter\n\nUne fréquence au repos durablement au-dessus de 100, des palpitations, un essoufflement inhabituel, une douleur dans la poitrine ou un malaise imposent un avis médical rapide.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "De combien de battements la FC au repos doit-elle monter pour alerter ?",
+      "answer": "Il n’y a pas de seuil universel. Plusieurs matins nettement au-dessus de ta moyenne habituelle, avec des sensations moins bonnes, justifient d’alléger."
+    },
+    {
+      "question": "La caféine fait-elle monter la fréquence cardiaque au repos ?",
+      "answer": "Elle peut l’augmenter légèrement chez certaines personnes. Mesure-la avant ton café pour comparer des matins comparables."
+    },
+    {
+      "question": "Faut-il s’entraîner avec une FC au repos élevée et un rhume ?",
+      "answer": "Avec des symptômes au-dessus du cou seulement, une séance très facile peut convenir. Fièvre, courbatures ou symptômes dans la poitrine : repos."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Buchheit (2014), Monitoring training status with HR measures: do all roads lead to Rome?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/24578692/"
+    },
+    {
+      "label": "Meeusen et al. (2013), Prevention, diagnosis and treatment of the overtraining syndrome: joint consensus statement",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/23247672/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
