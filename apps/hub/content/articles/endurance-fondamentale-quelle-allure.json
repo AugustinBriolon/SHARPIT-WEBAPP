@@ -1,0 +1,34 @@
+{
+  "slug": "endurance-fondamentale-quelle-allure",
+  "title": "Endurance fondamentale : à quelle allure courir ?",
+  "metaTitle": "Endurance fondamentale : quelle allure courir ?",
+  "metaDescription": "L’endurance fondamentale se court à 60-70 % de ta VMA, en pouvant parler. Comment calculer ton allure, la vérifier au cardio et éviter de courir trop vite.",
+  "directAnswer": "L’endurance fondamentale se court à environ 60 à 70 % de ta VMA, soit une allure où tu peux tenir une conversation sans être essoufflé. Au cardiofréquencemètre, cela correspond en général à 65 à 75 % de ta fréquence cardiaque maximale. Pour un coureur à 15 km/h de VMA, cela donne une allure autour de 9 à 10,5 km/h.",
+  "body": "### Pourquoi courir lentement\n\nL’[endurance fondamentale](/lexique/endurance-fondamentale) développe ton moteur aérobie : plus de capillaires, plus de mitochondries, une meilleure utilisation des graisses. Elle construit la base qui rend les séances rapides efficaces, sans accumuler la fatigue. C’est pour cela qu’elle représente la majorité du temps d’entraînement des coureurs d’endurance.\n\n### Trois façons de trouver ton allure\n\n- **Par la VMA** : 60 à 70 % de ta VMA. Le [calculateur VMA et allures](/outils/calcul-vma-allures) te donne directement la fourchette en min/km.\n- **Par la fréquence cardiaque** : 65 à 75 % de ta FC max, ou la zone 2 de tes [zones cardiaques](/outils/zones-cardiaques).\n- **Par la sensation** : tu peux parler en phrases complètes. Si tu ne peux dire que quelques mots, tu cours trop vite.\n\n| VMA | Allure endurance fondamentale |\n|---|---|\n| 12 km/h | 7,2 à 8,4 km/h, soit 7:09 à 8:20 min/km |\n| 15 km/h | 9 à 10,5 km/h, soit 5:43 à 6:40 min/km |\n| 18 km/h | 10,8 à 12,6 km/h, soit 4:46 à 5:33 min/km |\n\n### L’erreur la plus fréquente : courir trop vite\n\nBeaucoup de coureurs font leurs footings dans une zone intermédiaire : trop rapide pour récupérer, trop lente pour progresser. Résultat, ils arrivent fatigués aux séances de qualité. Si ton allure facile te paraît ridiculement lente, c’est probablement la bonne.\n\n### Quand l’allure varie\n\nLa chaleur, le dénivelé, la fatigue ou une mauvaise nuit font monter le cardio à allure égale. Ces jours-là, cale-toi sur la sensation ou la fréquence cardiaque, pas sur le chrono. Une [VFC basse le matin](/guides/vfc-basse-le-matin-courir-ou-pas) est aussi un bon signal pour ralentir.\n\n### Combien d’endurance fondamentale\n\nEnviron 75 à 80 % de ton temps de course. Sur 4 séances par semaine, cela fait en pratique 3 séances faciles et une séance de qualité. Pour aller plus loin, lis notre guide sur l’[entraînement polarisé 80/20](/guides/entrainement-polarise-80-20).",
+  "faq": [
+    {
+      "question": "Endurance fondamentale et zone 2, c’est pareil ?",
+      "answer": "Presque. La zone 2 est la traduction en fréquence cardiaque de l’endurance fondamentale dans un modèle à 5 zones. Les deux désignent un effort facile et durable."
+    },
+    {
+      "question": "Peut-on marcher pendant une sortie en endurance fondamentale ?",
+      "answer": "Oui. Si ton cardio monte trop en côte, marcher quelques instants est une bonne façon de rester dans la bonne intensité."
+    },
+    {
+      "question": "Combien de temps dure une sortie en endurance fondamentale ?",
+      "answer": "De 30 minutes à plus de 2 heures selon ton niveau et ton objectif. La sortie longue en est la version la plus longue."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Seiler (2010), What is best practice for training intensity and duration distribution in endurance athletes?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/20861519/"
+    },
+    {
+      "label": "Stöggl & Sperlich (2014), Polarized training has greater impact on key endurance variables",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/24550842/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
