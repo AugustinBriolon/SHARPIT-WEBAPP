@@ -24,6 +24,12 @@ Three Vercel projects build from this repository: `sharpit-webapp` (`apps/web`),
 - **`ignoreCommand`** stays as a second guard: [`scripts/ci/vercel-ignore-build.mjs`](../../scripts/ci/vercel-ignore-build.mjs)
   `--app <name>` skips a build when nothing in the app's scope changed since its last deployment
   (`VERCEL_GIT_PREVIOUS_SHA`); unknown range → build (fail open).
+- **To apply a changed environment variable, redeploy the app's last _Ready_ deployment**
+  (Vercel → Deployments → the last Ready one → Redeploy, or
+  `vercel redeploy <its url> --target production`). Redeploying the latest `main` commit, or running
+  the Deploy workflow by hand, is cancelled by `ignoreCommand` whenever `main` moved only outside the
+  app's scope since its last deployment (seen 2026-12-09 on `sharpit-api`): the same commit again
+  is an empty diff, which builds.
 
 ### Deploy Hooks (one-time, per project)
 
