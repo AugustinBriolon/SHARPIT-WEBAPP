@@ -1,5 +1,6 @@
 import { LANDING_FAQ, LANDING_PRICING } from '@sharpit/app/lib/landing/landing-copy';
 import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
@@ -67,6 +68,7 @@ export function llmsTxt(): string {
       link(c.h1, `/alternatives/${c.slug}`, c.metaDescription),
     ),
     ...Object.values(GUIDES).map((g) => link(g.h1, `/guides/${g.slug}`, g.metaDescription)),
+    ...PUBLISHED_ARTICLES.map((a) => link(a.title, `/guides/${a.slug}`, a.metaDescription)),
     '',
   ].join('\n');
 }
@@ -131,6 +133,9 @@ export function llmsFullTxt(): string {
         ...g.steps.map((step) => `### ${step.title}\n\n${step.body}`),
         faqText(g.faq),
       ),
+    ),
+    ...PUBLISHED_ARTICLES.map((a) =>
+      section(a.title, `/guides/${a.slug}`, a.directAnswer, a.body.trim(), faqText(a.faq)),
     ),
     ...Object.values(COMPETITORS).map((c) =>
       section(

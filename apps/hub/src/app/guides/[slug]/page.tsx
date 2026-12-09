@@ -15,19 +15,27 @@ import {
 import { LANDING_GATE_RULE_COUNT } from '@sharpit/app/lib/landing/landing-copy';
 import { JsonLdScript } from '@/components/seo/json-ld-script';
 import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
+import {
+  PublishedArticleView,
+  publishedArticleMetadata,
+} from '@/components/seo/published-article-view';
+import { findPublishedArticle, PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { allGuideSlugs, findGuide } from '@/content/seo-guides';
 
 type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  return allGuideSlugs().map((slug) => ({ slug }));
+  return [...allGuideSlugs(), ...PUBLISHED_ARTICLES.map((article) => article.slug)].map((slug) => ({
+    slug,
+  }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const guide = findGuide(slug);
   if (!guide) {
-    return {};
+    const article = findPublishedArticle(slug);
+    return article ? publishedArticleMetadata(article) : {};
   }
 
   return {
@@ -50,7 +58,11 @@ export default async function GuidePage({ params }: Props) {
   const guide = findGuide(slug);
 
   if (!guide) {
-    notFound();
+    const article = findPublishedArticle(slug);
+    if (!article) {
+      notFound();
+    }
+    return <PublishedArticleView article={article} />;
   }
 
   const path = `/guides/${guide.slug}`;

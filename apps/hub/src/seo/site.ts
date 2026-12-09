@@ -1,4 +1,5 @@
 import { ABOUT, ABOUT_PATH } from '@/content/about';
+import { PUBLISHED_ARTICLES } from '@/content/published-articles';
 import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
@@ -46,6 +47,7 @@ export function publicPages(): PublicPage[] {
     ...Object.values(GLOSSARY).map((t) => ({ path: `/lexique/${t.slug}`, updatedAt: t.updatedAt })),
     ...Object.values(PLANS).map((p) => ({ path: `/plans/${p.slug}`, updatedAt: p.updatedAt })),
     ...guides.map((g) => ({ path: `/guides/${g.slug}`, updatedAt: g.updatedAt })),
+    ...PUBLISHED_ARTICLES.map((a) => ({ path: `/guides/${a.slug}`, updatedAt: a.updatedAt })),
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),
     ...competitors.map((c) => ({ path: `/alternatives/${c.slug}`, updatedAt: c.updatedAt })),
     // Legal pages date themselves inside their markdown, in prose; no machine date to give.

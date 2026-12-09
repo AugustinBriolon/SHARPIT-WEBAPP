@@ -1,3 +1,4 @@
+import { PUBLISHED_ARTICLES } from './published-articles';
 import { COMPETITORS } from './seo-competitors';
 import { GLOSSARY } from './seo-glossary';
 import { PLANS } from './seo-plans';
@@ -44,13 +45,20 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
       'Séance ratée, statut Garmin, fatigue : des réponses courtes et concrètes pour t’entraîner en course, vélo, natation et triathlon.',
     h1: 'Guides d’entraînement',
     lead: 'Des réponses concrètes aux questions qui reviennent quand on prépare une course.',
-    items: () =>
-      Object.values(GUIDES).map((g) => ({
+    items: () => [
+      ...Object.values(GUIDES).map((g) => ({
         title: g.h1,
         description: g.metaDescription,
         href: `/guides/${g.slug}`,
         updatedAt: g.updatedAt,
       })),
+      ...PUBLISHED_ARTICLES.map((a) => ({
+        title: a.title,
+        description: a.metaDescription,
+        href: `/guides/${a.slug}`,
+        updatedAt: a.updatedAt,
+      })),
+    ],
   },
   {
     path: '/outils',
