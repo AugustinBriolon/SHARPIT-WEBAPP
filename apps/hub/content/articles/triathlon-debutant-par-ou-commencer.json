@@ -1,0 +1,34 @@
+{
+  "slug": "triathlon-debutant-par-ou-commencer",
+  "title": "Triathlon débutant : par où commencer ?",
+  "metaTitle": "Triathlon débutant : par où commencer ?",
+  "metaDescription": "Quelle distance choisir, combien de séances par semaine, quel matériel acheter : le guide pour préparer ton premier triathlon sans te ruiner ni te blesser.",
+  "directAnswer": "Pour un premier triathlon, choisis un format XS (environ 400 m de natation, 10 km de vélo et 2,5 km de course) ou S (750 m, 20 km, 5 km). Prévois 8 à 12 semaines avec 4 à 6 séances par semaine, deux par sport si possible. Un vélo de route ou même un VTT, une trifonction ou un maillot de bain et tes chaussures de course suffisent pour commencer.",
+  "body": "### Choisir sa première distance\n\n| Format | Natation | Vélo | Course | Pour qui |\n|---|---|---|---|---|\n| XS | 400 m environ | 10 km environ | 2,5 km environ | Découverte |\n| S (sprint) | 750 m | 20 km | 5 km | Premier objectif |\n| M (olympique) | 1500 m | 40 km | 10 km | Après une saison |\n\nLes distances XS varient selon les organisateurs. Commence par le format où le sport le plus faible pour toi reste raisonnable : souvent la natation.\n\n### Combien de séances par semaine\n\n- **4 séances** : 1 natation, 1 vélo, 1 course, plus 1 séance dans ton sport le plus faible.\n- **6 séances** : 2 dans chaque sport.\n\nGarde la plupart des séances faciles, et ajoute un [enchaînement vélo course à pied](/guides/enchainement-velo-course-a-pied-triathlon) toutes les deux semaines dans le dernier mois.\n\n### Le matériel indispensable\n\n- **Natation** : maillot, lunettes, bonnet. La combinaison n’est utile qu’en eau froide ; elle se loue.\n- **Vélo** : n’importe quel vélo en bon état et un casque homologué, obligatoire.\n- **Course** : tes chaussures habituelles, idéalement avec des lacets élastiques.\n- **Une trifonction** est pratique mais pas indispensable pour un XS.\n\n### La natation, souvent le point faible\n\nSi tu ne nages pas le crawl, commence tôt : deux séances par semaine pendant quelques mois changent tout. La brasse est autorisée en course. Entraîne-toi aussi en eau libre avant le jour J si possible, accompagné.\n\n### Le jour de la course\n\n- Repère le parc à vélo et les entrées et sorties.\n- Pars prudemment en natation, sur le côté du peloton.\n- Les premières minutes de course après le vélo sont lourdes : c’est normal.\n\nLe [plan triathlon M sur 12 semaines](/plans/triathlon-m-12-semaines) prend le relais après un premier sprint. Pour un plan construit autour de ton emploi du temps, découvre le [coach triathlon](/coach-triathlon) SharpIt.",
+  "faq": [
+    {
+      "question": "Peut-on faire un triathlon sans savoir nager le crawl ?",
+      "answer": "Oui, la brasse est autorisée. Sur un XS ou un S, beaucoup de débutants nagent en brasse."
+    },
+    {
+      "question": "Faut-il une licence pour faire un triathlon ?",
+      "answer": "En France, les non-licenciés peuvent courir la plupart des épreuves avec un pass journée, souvent avec un certificat médical ou un questionnaire de santé selon les règles en vigueur."
+    },
+    {
+      "question": "Combien coûte un premier triathlon ?",
+      "answer": "L’inscription à un XS ou un S coûte souvent quelques dizaines d’euros. Avec le matériel que tu as déjà, le budget peut rester très modeste."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Etxebarria et al. (2019), Training and competition readiness in triathlon",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/31035719/"
+    },
+    {
+      "label": "Millet & Vleck (2000), Physiological and biomechanical adaptations to the cycle to run transition in Olympic triathlon",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/11049151/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
