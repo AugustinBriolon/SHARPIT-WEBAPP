@@ -6,6 +6,7 @@ import { ROUNDUPS } from '@/content/seo-roundups';
 import { latestDate, SITE_SECTIONS } from '@/content/site-sections';
 import { TOOLS } from '@/content/seo-tools';
 import { GLOSSARY } from '@/content/seo-glossary';
+import { PLANS } from '@/content/seo-plans';
 import {
   allArticles,
   articleHref,
@@ -43,6 +44,7 @@ export function publicPages(): PublicPage[] {
     })),
     ...Object.values(TOOLS).map((t) => ({ path: `/outils/${t.slug}`, updatedAt: t.updatedAt })),
     ...Object.values(GLOSSARY).map((t) => ({ path: `/lexique/${t.slug}`, updatedAt: t.updatedAt })),
+    ...Object.values(PLANS).map((p) => ({ path: `/plans/${p.slug}`, updatedAt: p.updatedAt })),
     ...guides.map((g) => ({ path: `/guides/${g.slug}`, updatedAt: g.updatedAt })),
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),
     ...competitors.map((c) => ({ path: `/alternatives/${c.slug}`, updatedAt: c.updatedAt })),

@@ -6,6 +6,7 @@ import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
 import { TOOLS } from '@/content/seo-tools';
 import { GLOSSARY } from '@/content/seo-glossary';
+import { PLANS } from '@/content/seo-plans';
 import { allArticles, articleHref, HELP_CATEGORIES } from '@/help/help-center';
 import { SITE_ORIGIN } from './site';
 
@@ -47,6 +48,10 @@ export function llmsTxt(): string {
       ),
       '',
     ]),
+    '## Plans d’entraînement',
+    '',
+    ...Object.values(PLANS).map((p) => link(p.h1, `/plans/${p.slug}`, p.metaDescription)),
+    '',
     '## Outils',
     '',
     ...Object.values(TOOLS).map((t) => link(t.h1, `/outils/${t.slug}`, t.metaDescription)),
@@ -92,6 +97,17 @@ export function llmsFullTxt(): string {
         `/${p.slug}`,
         p.directAnswer,
         ...p.blocks.map((b) => `### ${b.title}\n\n${b.body}`),
+        faqText(p.faq),
+      ),
+    ),
+    ...Object.values(PLANS).map((p) =>
+      section(
+        p.h1,
+        `/plans/${p.slug}`,
+        p.directAnswer,
+        p.weeks
+          .map((w, i) => `- Semaine ${i + 1} (${w.focus}) : ${w.sessions.join(' ; ')}`)
+          .join('\n'),
         faqText(p.faq),
       ),
     ),

@@ -7,9 +7,19 @@ import { GUIDES } from './seo-guides';
 import { PILLARS } from './seo-pillars';
 import { TOOLS } from './seo-tools';
 import { GLOSSARY } from './seo-glossary';
+import { PLANS } from './seo-plans';
 import { ROUNDUPS } from './seo-roundups';
 
-const copy = JSON.stringify([ABOUT, COMPETITORS, GUIDES, ROUNDUPS, PILLARS, TOOLS, GLOSSARY]);
+const copy = JSON.stringify([
+  ABOUT,
+  COMPETITORS,
+  GUIDES,
+  ROUNDUPS,
+  PILLARS,
+  TOOLS,
+  GLOSSARY,
+  PLANS,
+]);
 
 describe('the SEO pages copy', () => {
   it('speaks tu, like the landing, the app and the help', () => {
@@ -27,9 +37,21 @@ describe('the SEO pages copy', () => {
   });
 
   it('links pillars and terms only to public pages', () => {
-    const links = [...Object.values(PILLARS), ...Object.values(GLOSSARY)].flatMap((page) =>
-      page.related.map((l) => l.href),
-    );
+    const links = [
+      ...Object.values(PILLARS),
+      ...Object.values(GLOSSARY),
+      ...Object.values(PLANS),
+    ].flatMap((page) => page.related.map((l) => l.href));
     expect(links.filter((href) => !publicPaths().includes(href))).toEqual([]);
+  });
+
+  it('gives plans a lighter fourth week and at most four quality sessions a week', () => {
+    for (const plan of Object.values(PLANS)) {
+      expect(plan.weeks[3].focus, plan.slug).toBe('Semaine légère');
+      for (const week of plan.weeks) {
+        const hard = week.sessions.filter((s) => /VMA|seuil|A10|AS\b|CSS|allure course/.test(s));
+        expect(hard.length, `${plan.slug} ${week.focus}`).toBeLessThanOrEqual(4);
+      }
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { COMPETITORS } from './seo-competitors';
 import { GLOSSARY } from './seo-glossary';
+import { PLANS } from './seo-plans';
 import { GUIDES } from './seo-guides';
 import { ROUNDUPS } from './seo-roundups';
 import { TOOLS } from './seo-tools';
@@ -19,6 +20,22 @@ export type SiteSection = {
 
 /** The editorial sections of the apex: each has an index page, a footer link and a crumb. */
 export const SITE_SECTIONS: readonly SiteSection[] = [
+  {
+    path: '/plans',
+    label: 'Plans',
+    metaTitle: 'Plans d’entraînement gratuits : semi, 10 km, triathlon · SharpIt',
+    metaDescription:
+      'Des plans d’entraînement gratuits et détaillés semaine par semaine : semi-marathon, 10 km et triathlon M.',
+    h1: 'Plans d’entraînement gratuits',
+    lead: 'Des plans complets, semaine par semaine, à suivre tels quels ou à confier à SharpIt.',
+    items: () =>
+      Object.values(PLANS).map((p) => ({
+        title: p.h1,
+        description: p.metaDescription,
+        href: `/plans/${p.slug}`,
+        updatedAt: p.updatedAt,
+      })),
+  },
   {
     path: '/guides',
     label: 'Guides',
