@@ -7,7 +7,6 @@ import {
 import { LANDING_LINKS } from '@sharpit/app/lib/landing/landing-copy';
 import { cn } from '@sharpit/app/lib/utils';
 import { FONT_VARIABLES } from '@sharpit/ui/fonts';
-import { AppClerkProvider } from '@sharpit/ui/providers/clerk-provider';
 import { ThemeProvider } from '@sharpit/ui/providers/theme-provider';
 import './globals.css';
 
@@ -36,19 +35,17 @@ export const viewport: Viewport = {
 /** The apex shell: no app chrome — the handoff and legal pages stand alone. */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <AppClerkProvider>
-      <html
-        className={cn(...FONT_VARIABLES, 'bg-background h-full antialiased')}
-        lang="fr"
-        suppressHydrationWarning
-      >
-        <head>
-          <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} id="theme-init" />
-        </head>
-        <body className="bg-background text-foreground min-h-full font-sans">
-          <ThemeProvider>{children}</ThemeProvider>
-        </body>
-      </html>
-    </AppClerkProvider>
+    <html
+      className={cn(...FONT_VARIABLES, 'bg-background h-full antialiased')}
+      lang="fr"
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} id="theme-init" />
+      </head>
+      <body className="bg-background text-foreground min-h-full font-sans">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
+    </html>
   );
 }
