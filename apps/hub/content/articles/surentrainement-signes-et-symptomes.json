@@ -1,0 +1,30 @@
+{
+  "slug": "surentrainement-signes-et-symptomes",
+  "title": "Surentraînement : les signes qui doivent t’alerter",
+  "metaTitle": "Surentraînement : signes, symptômes et que faire",
+  "metaDescription": "Fatigue qui dure, performances en baisse, sommeil perturbé : les signes du surentraînement, la différence avec la fatigue normale et comment récupérer.",
+  "directAnswer": "Le surentraînement se reconnaît à une baisse de performance qui persiste malgré plusieurs jours de repos, accompagnée de fatigue, de troubles du sommeil, d’une humeur dégradée ou de maladies à répétition. La fatigue normale disparaît en quelques jours de récupération ; le surmenage, en quelques semaines ; le vrai syndrome de surentraînement peut durer des mois.",
+  "body": "### Fatigue normale, surmenage, surentraînement\n\n| État | Durée de récupération | Ce que c’est |\n|---|---|---|\n| Fatigue d’entraînement | Quelques jours | Normale et voulue, elle précède la progression |\n| Surmenage (non fonctionnel) | Quelques semaines | Trop de charge pour trop peu de récupération |\n| Syndrome de surentraînement | Plusieurs mois | Épuisement durable, rare mais sérieux |\n\n### Les signes à surveiller\n\n- **Performance** : allures habituelles plus dures, impossibilité de finir les séances de qualité.\n- **Cardio** : fréquence cardiaque au repos qui reste élevée, [VFC](/lexique/vfc) durablement basse, cardio qui ne monte plus à l’effort.\n- **Sommeil** : difficultés à s’endormir ou réveils nocturnes malgré la fatigue.\n- **Humeur** : irritabilité, perte de motivation, envie de sauter les séances.\n- **Santé** : rhumes à répétition, douleurs musculaires qui ne passent pas, perte d’appétit.\n\nUn seul signe isolé ne suffit pas. C’est l’association de plusieurs signes, sur plusieurs semaines, qui doit alerter.\n\n### Les causes fréquentes\n\n- Une hausse trop rapide du volume ou de l’intensité.\n- Trop de séances intenses, pas assez de séances faciles.\n- Un manque de sommeil ou d’énergie : manger trop peu pour la charge d’entraînement.\n- Le stress de la vie quotidienne, qui s’ajoute à celui de l’entraînement.\n\n### Que faire\n\n1. **Réduis nettement la charge** pendant 1 à 2 semaines : séances courtes et faciles uniquement.\n2. **Dors et mange suffisamment**, glucides compris.\n3. **Reprends l’intensité progressivement**, seulement quand les sensations et la performance reviennent.\n\n### Le prévenir\n\nSuis ta charge dans le temps avec des indicateurs comme le [CTL, l’ATL et le TSB](/lexique/ctl-atl-tsb), garde environ 80 % d’entraînement facile et prévois une semaine allégée toutes les 3 à 4 semaines. SharpIt croise ta [charge et forme](/aide/scores/charge-et-forme) avec ton [score de fatigue](/aide/scores/fatigue) et allège ton plan avant que la fatigue ne s’installe.\n\n### Quand consulter\n\nUne fatigue inexpliquée qui dure plus de 2 semaines doit faire consulter : une anémie, une carence, une infection ou un trouble hormonal peuvent donner les mêmes symptômes.\n\nCe guide donne des repères d’entraînement, pas un avis médical.",
+  "faq": [
+    {
+      "question": "Le surentraînement touche-t-il les coureurs amateurs ?",
+      "answer": "Le vrai syndrome est rare, mais le surmenage est fréquent chez les amateurs qui cumulent travail, famille et entraînement."
+    },
+    {
+      "question": "Combien de temps pour se remettre d’un surentraînement ?",
+      "answer": "Quelques semaines pour un surmenage, plusieurs mois pour un syndrome de surentraînement installé."
+    },
+    {
+      "question": "La VFC permet-elle de détecter le surentraînement ?",
+      "answer": "Une VFC durablement basse par rapport à ta ligne de base est un signal utile, à croiser avec la performance et les sensations."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Meeusen et al. (2013), Prevention, diagnosis and treatment of the overtraining syndrome: joint consensus statement",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/23247672/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
