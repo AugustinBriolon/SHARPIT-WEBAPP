@@ -1,0 +1,34 @@
+{
+  "slug": "vfc-basse-le-matin-courir-ou-pas",
+  "title": "VFC basse ce matin : je cours ou pas ?",
+  "metaTitle": "VFC basse le matin : faut-il courir ou se reposer ?",
+  "metaDescription": "Ta variabilité cardiaque est plus basse que d’habitude ce matin. Comment la lire, quand garder ta séance, quand l’alléger, et quand ne rien changer.",
+  "directAnswer": "Une VFC basse un seul matin ne suffit pas à annuler une séance. Compare-la à ta propre moyenne des dernières semaines : un petit écart est du bruit. Si l’écart est net et que d’autres signaux vont dans le même sens (sommeil court, fréquence cardiaque au repos plus haute, jambes lourdes), allège la séance du jour : garde la durée, baisse l’intensité. Si la VFC reste basse plusieurs jours de suite, c’est un vrai signal de fatigue : réduis la charge de la semaine.",
+  "body": "### Ce que mesure la VFC\n\nLa variabilité de la fréquence cardiaque (VFC) mesure les petites variations de temps entre deux battements. Elle reflète en partie l’état de ton système nerveux autonome : plutôt haute quand tu es reposé, plutôt basse quand tu accumules fatigue, stress ou manque de sommeil.\n\nSa valeur seule ne veut presque rien dire. Une VFC de 45 ms est haute pour certains et basse pour d’autres. Ce qui compte, c’est l’écart à **ta** normale, mesurée dans les mêmes conditions : le matin, au calme, ou la nuit par ta montre.\n\n### Un matin bas n’est pas une tendance\n\nLa VFC varie naturellement d’un jour à l’autre : un repas tardif, un verre d’alcool, une mauvaise nuit ou une séance dure la veille suffisent à la faire baisser. Les études sur l’entraînement guidé par la VFC regardent donc une moyenne glissante sur plusieurs jours, et une zone de variation normale autour de cette moyenne, plutôt qu’une valeur isolée.\n\n### Que faire ce matin\n\n- **Écart faible** par rapport à ta moyenne : garde ta séance telle quelle.\n- **Écart net, autres signaux au vert** : garde la séance, surveille tes sensations pendant l’échauffement.\n- **Écart net et autres signaux au rouge** (sommeil court, fréquence au repos plus haute, courbatures inhabituelles) : allège. Remplace un fractionné par une sortie facile de même durée.\n- **Plusieurs jours bas d’affilée** : c’est une tendance. Réduis la charge de la semaine et priorise le sommeil.\n\n### Ce que disent les études\n\nChez des coureurs entraînés, un programme où l’intensité de chaque jour dépendait de la VFC du matin a donné une progression au moins aussi bonne qu’un plan fixe, avec moins de séances dures. Chez des triathlètes élites, c’est la tendance de la VFC sur plusieurs jours, et sa variabilité d’un jour à l’autre, qui renseignait le mieux sur l’état de forme.\n\n### Les limites\n\nLa VFC est un indicateur parmi d’autres, pas un diagnostic. Elle dépend de l’appareil, de l’heure et des conditions de mesure : compare-toi toujours à toi-même, avec le même appareil. En cas de symptômes (fièvre, douleur thoracique, malaise), arrête-toi et demande un avis médical.",
+  "faq": [
+    {
+      "question": "Quelle est une bonne VFC ?",
+      "answer": "Il n’y a pas de bonne valeur universelle. Elle dépend de l’âge, de la génétique, de l’appareil et des conditions de mesure. Seul l’écart à ta propre moyenne est utile."
+    },
+    {
+      "question": "Faut-il mesurer la VFC tous les jours ?",
+      "answer": "Oui, si tu veux t’en servir pour décider : une moyenne glissante a besoin de mesures régulières, prises dans les mêmes conditions."
+    },
+    {
+      "question": "Ma montre mesure la VFC la nuit, c’est fiable ?",
+      "answer": "C’est utile pour suivre ta tendance, à condition de garder la même montre et de comparer tes nuits entre elles plutôt qu’à d’autres personnes."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Kiviniemi et al. (2007), Endurance training guided individually by daily heart rate variability measurements",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/17849143/"
+    },
+    {
+      "label": "Plews et al. (2012), Heart rate variability in elite triathletes, is variation in variability the key to effective training?",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/22367011/"
+    }
+  ],
+  "publishedAt": "2026-12-09",
+  "updatedAt": "2026-12-09"
+}
