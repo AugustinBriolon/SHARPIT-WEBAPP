@@ -1,0 +1,29 @@
+name: IndexNow
+
+# Daily, after the night's deploys: submit the sharpit.app pages whose sitemap date is recent.
+on:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Submit pages changed in the last N days'
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test
+        run: node --test scripts/seo/indexnow.test.mjs
+      - name: Submit
+        env:
+          INDEXNOW_DAYS: ${{ github.event.inputs.days || '2' }}
+        run: node scripts/seo/indexnow.mjs
