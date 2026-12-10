@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleNode, breadcrumbList, jsonLdGraph } from './json-ld';
+import { articleNode, breadcrumbList, jsonLdGraph, sportsEventNode } from './json-ld';
 
 describe('the shared JSON-LD', () => {
   it('opens every graph with the same organisation and website', () => {
@@ -43,6 +43,30 @@ describe('the shared JSON-LD', () => {
         '@id': 'https://sharpit.app/a-propos/auteur#person',
         url: 'https://sharpit.app/a-propos/auteur',
       },
+    });
+  });
+
+  it('describes a one-day race with its organiser, status and share image', () => {
+    const node = sportsEventNode({
+      path: '/courses/x-2027',
+      name: 'X 2027',
+      description: 'd',
+      raceDay: '2027-09-12',
+      sport: 'Triathlon',
+      city: 'Nice',
+      country: 'France',
+      officialUrl: 'https://example.com/x',
+      organizer: { name: 'Org', url: 'https://example.com' },
+    });
+    expect(node).toMatchObject({
+      '@type': 'SportsEvent',
+      description: 'd',
+      startDate: '2027-09-12',
+      endDate: '2027-09-12',
+      eventStatus: 'https://schema.org/EventScheduled',
+      image: 'https://sharpit.app/courses/x-2027/opengraph-image',
+      organizer: { '@type': 'Organization', name: 'Org', url: 'https://example.com' },
+      url: 'https://example.com/x',
     });
   });
 });

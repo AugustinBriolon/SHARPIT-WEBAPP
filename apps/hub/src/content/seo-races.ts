@@ -13,6 +13,8 @@ export type RaceData = {
   registration: string;
   /** Where the facts above were read, and when: they change, the page says so. */
   source: { label: string; href: string; readOn: string };
+  /** Who puts the race on: named in the page's structured data, never spoken for. */
+  organizer: { name: string; url: string };
   /** Weeks of specific build before race day, for the preparation calendar. */
   buildWeeks: number;
   metaTitle: string;
@@ -27,6 +29,7 @@ export type RaceData = {
 
 const READ_ON = '2026-12-09';
 const IRONMAN_RACES = 'https://www.ironman.com/races';
+const IRONMAN = { name: 'IRONMAN', url: 'https://www.ironman.com' };
 
 // Race facts (date, profile, registration) come only from the organiser's listing, read on
 // READ_ON; the preparation advice is general and says so. Nothing here speaks for the organiser.
@@ -47,6 +50,7 @@ export const RACES: Record<string, RaceData> = {
       href: `${IRONMAN_RACES}/im-france`,
       readOn: READ_ON,
     },
+    organizer: IRONMAN,
     buildWeeks: 30,
     metaTitle: 'Préparer l’IRONMAN France Nice 2027 : date, parcours, calendrier',
     metaDescription:
@@ -113,6 +117,7 @@ export const RACES: Record<string, RaceData> = {
       href: IRONMAN_RACES,
       readOn: READ_ON,
     },
+    organizer: IRONMAN,
     buildWeeks: 16,
     metaTitle: 'Préparer l’IRONMAN 70.3 Nice 2027 : date, parcours, calendrier',
     metaDescription:

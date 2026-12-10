@@ -14,7 +14,7 @@ import {
   SeoUpdated,
 } from '@/components/seo/seo-shell';
 import { findRace, RACES, type RaceData } from '@/content/seo-races';
-import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
+import { articleNode, breadcrumbList, faqPage, jsonLdGraph, sportsEventNode } from '@/seo/json-ld';
 import { pageMetadata } from '@/seo/page-metadata';
 import { frenchDay, raceMilestones } from '@/tools/race-calendar';
 
@@ -99,14 +99,17 @@ export default async function RacePage({ params }: Props) {
         updatedAt: race.updatedAt,
       }),
       // The page is about the event; it never claims to organise it.
-      about: {
-        '@type': 'SportsEvent',
+      about: sportsEventNode({
+        path,
         name: race.name,
-        startDate: race.raceDay,
+        description: race.metaDescription,
+        raceDay: race.raceDay,
         sport: 'Triathlon',
-        location: { '@type': 'Place', name: race.city, address: `${race.city}, ${race.country}` },
-        url: race.source.href,
-      },
+        city: race.city,
+        country: race.country,
+        officialUrl: race.source.href,
+        organizer: race.organizer,
+      }),
     },
     breadcrumbList(trail, path),
     faqPage(race.faq),

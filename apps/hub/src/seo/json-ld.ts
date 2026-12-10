@@ -125,6 +125,40 @@ export function articleNode({
   };
 }
 
+type SportsEventInput = {
+  path: string;
+  name: string;
+  description: string;
+  /** One-day race, YYYY-MM-DD: it starts and ends the same day. */
+  raceDay: string;
+  sport: string;
+  city: string;
+  country: string;
+  officialUrl: string;
+  organizer: { name: string; url: string };
+};
+
+/** A race a page is about: the facts its organiser publishes, and the page's own share image. */
+export function sportsEventNode(event: SportsEventInput): JsonLdNode {
+  return {
+    '@type': 'SportsEvent',
+    name: event.name,
+    description: event.description,
+    startDate: event.raceDay,
+    endDate: event.raceDay,
+    eventStatus: 'https://schema.org/EventScheduled',
+    sport: event.sport,
+    location: {
+      '@type': 'Place',
+      name: event.city,
+      address: `${event.city}, ${event.country}`,
+    },
+    image: `${url(event.path)}/opengraph-image`,
+    organizer: { '@type': 'Organization', ...event.organizer },
+    url: event.officialUrl,
+  };
+}
+
 export function faqPage(items: Faq): JsonLdNode {
   return {
     '@type': 'FAQPage',
