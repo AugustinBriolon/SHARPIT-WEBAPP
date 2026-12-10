@@ -1,4 +1,9 @@
 import { ActivityType, HrZoneMethod } from '@prisma/client';
+import {
+  HR_PERCENT_ZONE_BOUNDS,
+  HR_ZONE_NAMES,
+  LTHR_ZONE_BOUNDS,
+} from '@sharpit/app/lib/training/hr-zone-bounds';
 import { isSet } from '@sharpit/shared/value';
 
 /** Seuils athlète pour le calcul des zones et métriques avancées. */
@@ -98,55 +103,20 @@ const PHYSIO_ZONE_COLORS = [
   'var(--color-chart-5)',
 ] as const;
 
-const HR_ZONE_DEFS: ZoneDef[] = [
-  {
-    id: 'z1',
-    label: 'Récupération',
-    shortLabel: 'Z1',
-    color: PHYSIO_ZONE_COLORS[0],
-    minPct: 0,
-    maxPct: 81,
-  },
-  {
-    id: 'z2',
-    label: 'Endurance',
-    shortLabel: 'Z2',
-    color: PHYSIO_ZONE_COLORS[1],
-    minPct: 81,
-    maxPct: 89,
-  },
-  {
-    id: 'z3',
-    label: 'Tempo',
-    shortLabel: 'Z3',
-    color: PHYSIO_ZONE_COLORS[2],
-    minPct: 89,
-    maxPct: 93,
-  },
-  {
-    id: 'z4',
-    label: 'Seuil',
-    shortLabel: 'Z4',
-    color: PHYSIO_ZONE_COLORS[3],
-    minPct: 93,
-    maxPct: 100,
-  },
-  {
-    id: 'z5',
-    label: 'VO2max+',
-    shortLabel: 'Z5',
-    color: PHYSIO_ZONE_COLORS[4],
-    minPct: 100,
-    maxPct: null,
-  },
-];
+const HR_ZONE_DEFS: ZoneDef[] = HR_ZONE_NAMES.map((label, i) => ({
+  id: `z${i + 1}`,
+  label,
+  shortLabel: `Z${i + 1}`,
+  color: PHYSIO_ZONE_COLORS[i],
+  minPct: LTHR_ZONE_BOUNDS[i] as number,
+  maxPct: LTHR_ZONE_BOUNDS[i + 1],
+}));
 
 /** The common five-zone model, used for both %HRmax and %HRR (Karvonen) — ADR-165. */
-const HR_PERCENT_BOUNDS = [0, 60, 70, 80, 90, null] as const;
 const HR_PERCENT_ZONE_DEFS: ZoneDef[] = HR_ZONE_DEFS.map((zone, i) => ({
   ...zone,
-  minPct: HR_PERCENT_BOUNDS[i] as number,
-  maxPct: HR_PERCENT_BOUNDS[i + 1],
+  minPct: HR_PERCENT_ZONE_BOUNDS[i] as number,
+  maxPct: HR_PERCENT_ZONE_BOUNDS[i + 1],
 }));
 
 /** Where a pulse sits: pct = (hr − offset) / ref × 100 against the zone bounds. */
