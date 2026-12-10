@@ -175,6 +175,7 @@
 | [ADR-186](./ADR-186-the-journey-is-measured-in-a-product-event-table.md)                   | The journey is measured in a first-party `ProductEvent` table: server steps, two app-only events, a funnel in the beta report                                                                                   |
 | [ADR-187](./ADR-187-the-apex-hub-carries-dated-structured-seo-pages.md)                    | The apex hub carries dated, structured SEO pages: real `updatedAt`, one JSON-LD graph, sport pillars, share cards, daily IndexNow                                                                               |
 | [ADR-188](./ADR-188-articles-are-published-by-a-signed-webhook-that-commits.md)            | Articles are published by a signed webhook (`api.`) that commits JSON to the repository; CI validates before deploy                                                                                             |
+| [ADR-189](./ADR-189-public-calculators-share-the-apps-zone-bounds.md)                      | Public calculators read the app's heart-rate zone bounds from one module, offer its three methods and show the worked calculation                                                                               |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
