@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 
 /**
- * A number field kept in the page's query string (`?vma=16`), so a result can be shared by
+ * A field kept in the page's query string (`?vma=16`), so a result can be shared by
  * copying the URL. Read after mount: the static page renders without it.
  */
-export function useQueryNumber(key: string): [string, (value: string) => void] {
+export function useQueryParam(key: string): [string, (value: string) => void] {
   const [value, setValue] = useState('');
   useEffect(() => {
     setValue(new URLSearchParams(window.location.search).get(key) ?? '');

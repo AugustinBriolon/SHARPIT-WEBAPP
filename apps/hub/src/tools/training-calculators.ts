@@ -1,20 +1,20 @@
-/** Training intensities as a share of VMA (maximal aerobic speed), as French coaching uses them. */
-export const VMA_INTENSITIES = [
-  { name: 'Endurance fondamentale', from: 0.6, to: 0.7 },
-  { name: 'Allure marathon', from: 0.75, to: 0.8 },
-  { name: 'Allure semi-marathon', from: 0.8, to: 0.85 },
-  { name: 'Seuil, allure 10 km', from: 0.85, to: 0.9 },
-  { name: 'Allure 5 km', from: 0.9, to: 0.95 },
-  { name: 'VMA, fractionné court', from: 0.95, to: 1.05 },
-] as const;
+import {
+  HR_PERCENT_ZONE_BOUNDS,
+  HR_ZONE_NAMES,
+  LTHR_ZONE_BOUNDS,
+} from '@sharpit/app/lib/training/hr-zone-bounds';
 
-/** Heart-rate zones as a share of heart-rate reserve (Karvonen). */
-export const HR_ZONES = [
-  { name: 'Zone 1 · récupération', from: 0.5, to: 0.6 },
-  { name: 'Zone 2 · endurance fondamentale', from: 0.6, to: 0.7 },
-  { name: 'Zone 3 · tempo', from: 0.7, to: 0.8 },
-  { name: 'Zone 4 · seuil', from: 0.8, to: 0.9 },
-  { name: 'Zone 5 · VMA', from: 0.9, to: 1 },
+/**
+ * Training intensities as a share of VMA (maximal aerobic speed), as French coaching uses them,
+ * with the track distances a coach would time each one on (a kilometre is the pace itself).
+ */
+export const VMA_INTENSITIES = [
+  { name: 'Endurance fondamentale', from: 0.6, to: 0.7, splits: [] },
+  { name: 'Allure marathon', from: 0.75, to: 0.8, splits: [] },
+  { name: 'Allure semi-marathon', from: 0.8, to: 0.85, splits: [] },
+  { name: 'Seuil, allure 10 km', from: 0.85, to: 0.9, splits: [2000] },
+  { name: 'Allure 5 km', from: 0.9, to: 0.95, splits: [400, 800] },
+  { name: 'VMA, fractionné court', from: 0.95, to: 1.05, splits: [200, 400] },
 ] as const;
 
 /** A 6-minute run test: the distance in metres divided by 100 gives VMA in km/h. */
@@ -27,21 +27,41 @@ export function paceSecondsPerKm(kmh: number): number {
   return 3600 / kmh;
 }
 
-/** « 5:07 /km »: minutes and seconds, rounded to the second. */
-export function formatPace(secondsPerKm: number): string {
-  const total = Math.round(secondsPerKm);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')} /km`;
+/** « 5:07 »: minutes and seconds, rounded to the second. */
+export function formatDuration(seconds: number): string {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-export type PaceRow = { name: string; kmh: [number, number]; pace: [string, string] };
+/** « 5:07 /km ». */
+export function formatPace(secondsPerKm: number): string {
+  return `${formatDuration(secondsPerKm)} /km`;
+}
 
-/** Each intensity's speed range and pace range for a VMA; the faster pace is the higher speed. */
+export type Split = { metres: number; time: [string, string] };
+export type PaceRow = {
+  name: string;
+  share: [number, number];
+  kmh: [number, number];
+  pace: [string, string];
+  splits: Split[];
+};
+
+/** Each intensity's speed, pace and track splits for a VMA; slower bound first. */
 export function pacesFromVma(vma: number): PaceRow[] {
-  return VMA_INTENSITIES.map(({ name, from, to }) => ({
-    name,
-    kmh: [vma * from, vma * to],
-    pace: [formatPace(paceSecondsPerKm(vma * from)), formatPace(paceSecondsPerKm(vma * to))],
-  }));
+  return VMA_INTENSITIES.map(({ name, from, to, splits }) => {
+    const kmh: [number, number] = [vma * from, vma * to];
+    return {
+      name,
+      share: [from, to],
+      kmh,
+      pace: [formatPace(paceSecondsPerKm(kmh[0])), formatPace(paceSecondsPerKm(kmh[1]))],
+      splits: splits.map((metres) => ({
+        metres,
+        time: [formatDuration((metres * 3.6) / kmh[0]), formatDuration((metres * 3.6) / kmh[1])],
+      })),
+    };
+  });
 }
 
 /** Maximum heart rate estimated from age (Tanaka, 2001): 208 − 0.7 × age. */
@@ -49,15 +69,52 @@ export function estimatedMaxHr(age: number): number {
   return Math.round(208 - 0.7 * age);
 }
 
-export type HrRow = { name: string; bpm: [number, number] };
+/** The three zone methods of the app (ADR-165). */
+export type HrMethod = 'max' | 'reserve' | 'threshold';
 
-/** Karvonen zones: resting HR plus a share of the reserve (max − resting). */
-export function karvonenZones(maxHr: number, restingHr: number): HrRow[] {
-  const reserve = maxHr - restingHr;
-  return HR_ZONES.map(({ name, from, to }) => ({
-    name,
-    bpm: [Math.round(restingHr + from * reserve), Math.round(restingHr + to * reserve)],
-  }));
+export type HrInputs = { maxHr: number; restingHr: number; lthr: number };
+
+export type HrRow = {
+  name: string;
+  short: string;
+  /** Bounds in % of the method's reference; null above Z5. */
+  pct: [number, number | null];
+  /** Bounds in bpm; null where the zone is open (below Z1 or above Z5 without a max HR). */
+  bpm: [number | null, number | null];
+};
+
+/** The reference a percentage applies to, and what it is added to. */
+function scale(method: HrMethod, { maxHr, restingHr, lthr }: HrInputs) {
+  if (method === 'reserve') {
+    return { offset: restingHr, ref: maxHr - restingHr, bounds: HR_PERCENT_ZONE_BOUNDS };
+  }
+  if (method === 'max') {
+    return { offset: 0, ref: maxHr, bounds: HR_PERCENT_ZONE_BOUNDS };
+  }
+  return { offset: 0, ref: lthr, bounds: LTHR_ZONE_BOUNDS };
+}
+
+/** A bound in bpm, rounded as the app's activity analysis rounds it. */
+export function hrBound(method: HrMethod, inputs: HrInputs, pct: number): number {
+  const { offset, ref } = scale(method, inputs);
+  return Math.round(offset + (ref * pct) / 100);
+}
+
+/**
+ * The five zones of a method, with the app's bounds. Z1 starts at rest for the reserve and is
+ * open below otherwise; Z5 ends at max HR when it is known.
+ */
+export function hrZones(method: HrMethod, inputs: HrInputs): HrRow[] {
+  const { bounds } = scale(method, inputs);
+  const knownMax = Number.isFinite(inputs.maxHr) ? inputs.maxHr : null;
+  return HR_ZONE_NAMES.map((name, i) => {
+    const from = bounds[i] as number;
+    const to = bounds[i + 1];
+    const floor = method === 'reserve' ? inputs.restingHr : null;
+    const low = i === 0 ? floor : hrBound(method, inputs, from);
+    const high = to === null ? knownMax : hrBound(method, inputs, to);
+    return { name, short: `Z${i + 1}`, pct: [from, to], bpm: [low, high] };
+  });
 }
 
 /** Inputs a person can plausibly type; anything else shows no result instead of a wrong one. */
@@ -67,6 +124,7 @@ export const LIMITS = {
   age: [12, 90],
   maxHr: [120, 230],
   restingHr: [30, 110],
+  lthr: [100, 215],
 } as const;
 
 export function inRange(value: number, [min, max]: readonly [number, number]): boolean {

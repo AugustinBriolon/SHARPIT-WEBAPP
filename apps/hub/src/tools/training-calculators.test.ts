@@ -3,7 +3,7 @@ import {
   estimatedMaxHr,
   formatPace,
   inRange,
-  karvonenZones,
+  hrZones,
   LIMITS,
   pacesFromVma,
   vmaFromSixMinutes,
@@ -28,12 +28,58 @@ describe('the VMA calculator', () => {
   });
 });
 
+describe('the VMA track splits', () => {
+  it('times each repetition at both ends of the intensity', () => {
+    const rows = pacesFromVma(16);
+    expect(rows.find((row) => row.name === 'Allure 5 km')?.splits[0]).toEqual({
+      metres: 400,
+      time: ['1:40', '1:35'],
+    });
+    expect(rows.at(-1)?.splits[0]).toEqual({ metres: 200, time: ['0:47', '0:43'] });
+    expect(rows[0].splits).toEqual([]);
+  });
+});
+
 describe('the heart-rate zones calculator', () => {
-  it('estimates max HR with Tanaka and builds Karvonen zones', () => {
+  const inputs = { maxHr: 180, restingHr: 60, lthr: 170 };
+
+  it('estimates max HR with Tanaka', () => {
     expect(estimatedMaxHr(40)).toBe(180);
-    const zones = karvonenZones(180, 50);
-    expect(zones[1].bpm).toEqual([128, 141]);
-    expect(zones.at(-1)?.bpm).toEqual([167, 180]);
+  });
+
+  it('builds Karvonen zones from rest, as ACSM computes the reserve', () => {
+    expect(hrZones('reserve', inputs).map((zone) => zone.bpm)).toEqual([
+      [60, 132],
+      [132, 144],
+      [144, 156],
+      [156, 168],
+      [168, 180],
+    ]);
+  });
+
+  it('builds %max zones open below Z1', () => {
+    const zones = hrZones('max', { ...inputs, maxHr: 190 });
+    expect(zones[0].bpm).toEqual([null, 114]);
+    expect(zones[3].bpm).toEqual([152, 171]);
+    expect(zones[4].bpm).toEqual([171, 190]);
+  });
+
+  it('builds threshold zones on the app bounds, open above without a max HR', () => {
+    const zones = hrZones('threshold', { ...inputs, maxHr: Number.NaN });
+    expect(zones.map((zone) => zone.bpm)).toEqual([
+      [null, 138],
+      [138, 151],
+      [151, 158],
+      [158, 170],
+      [170, null],
+    ]);
+    expect(zones.map((zone) => zone.name)).toEqual([
+      'Récupération',
+      'Endurance',
+      'Tempo',
+      'Seuil',
+      'VO2max+',
+    ]);
   });
 
   it('refuses inputs no one can have', () => {
