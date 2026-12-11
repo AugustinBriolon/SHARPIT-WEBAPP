@@ -1,4 +1,9 @@
 import {
+  predictRunRaces,
+  type PredictionConfidence,
+  RIEGEL_EXPONENT,
+} from '@sharpit/app/lib/training/periodization/performance-predictor';
+import {
   HR_PERCENT_ZONE_BOUNDS,
   HR_ZONE_NAMES,
   LTHR_ZONE_BOUNDS,
@@ -117,6 +122,49 @@ export function hrZones(method: HrMethod, inputs: HrInputs): HrRow[] {
   });
 }
 
+/** The race a time was run on; distances as the app's predictor uses them. */
+export const RACE_DISTANCES = [
+  { value: '5', label: '5 km', metres: 5000 },
+  { value: '10', label: '10 km', metres: 10000 },
+  { value: 'semi', label: 'Semi', metres: 21097 },
+  { value: 'marathon', label: 'Marathon', metres: 42195 },
+] as const;
+
+export { RIEGEL_EXPONENT };
+
+/** « 45:00 » or « 1:45:00 » in seconds; anything else is NaN. */
+export function parseDuration(text: string): number {
+  const parts = text.trim().split(/[:h']/).filter(Boolean).map(Number);
+  if (parts.length < 2 || parts.length > 3 || parts.some((n) => !Number.isInteger(n) || n < 0)) {
+    return NaN;
+  }
+  if (parts.slice(1).some((n) => n > 59)) {
+    return NaN;
+  }
+  return parts.reduce((total, n) => total * 60 + n, 0);
+}
+
+/** « 3:27:01 », or « 21:35 » under an hour. */
+export function formatRaceTime(seconds: number): string {
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const rest = formatDuration(total % 3600).padStart(5, '0');
+  return hours > 0 ? `${hours}:${rest}` : formatDuration(total);
+}
+
+/** The app's own prediction (Riegel, the reference race as the only effort). */
+export function predictRaces(metres: number, seconds: number) {
+  return predictRunRaces([], [{ meters: metres, seconds }]);
+}
+
+export type { PredictionConfidence };
+
+/** A pace between 2:30 and 12:00 per km: anything else is a typo, not a runner. */
+export function plausibleRace(metres: number, seconds: number): boolean {
+  const pace = seconds / (metres / 1000);
+  return inRange(metres, LIMITS.raceMetres) && pace >= 150 && pace <= 720;
+}
+
 /** Inputs a person can plausibly type; anything else shows no result instead of a wrong one. */
 export const LIMITS = {
   vma: [8, 26],
@@ -125,6 +173,7 @@ export const LIMITS = {
   maxHr: [120, 230],
   restingHr: [30, 110],
   lthr: [100, 215],
+  raceMetres: [1000, 50000],
 } as const;
 
 export function inRange(value: number, [min, max]: readonly [number, number]): boolean {

@@ -13,6 +13,7 @@ import {
   SeoUpdated,
 } from '@/components/seo/seo-shell';
 import { HrZonesCalculator } from '@/components/tools/hr-zones-calculator';
+import { RacePredictor } from '@/components/tools/race-predictor';
 import { VmaCalculator } from '@/components/tools/vma-calculator';
 import { findTool, TOOLS } from '@/content/seo-tools';
 import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
@@ -20,7 +21,11 @@ import { SITE_ORIGIN } from '@/seo/site';
 
 type Props = { params: Promise<{ outil: string }> };
 
-const WIDGETS = { vma: VmaCalculator, 'hr-zones': HrZonesCalculator } as const;
+const WIDGETS = {
+  vma: VmaCalculator,
+  'hr-zones': HrZonesCalculator,
+  race: RacePredictor,
+} as const;
 
 export function generateStaticParams() {
   return Object.keys(TOOLS).map((outil) => ({ outil }));

@@ -80,11 +80,11 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   {
     path: '/outils',
     label: 'Outils',
-    metaTitle: 'Calculateurs d’entraînement gratuits : VMA, allures, zones · SharpIt',
+    metaTitle: 'Calculateurs d’entraînement gratuits : VMA, zones, temps de course · SharpIt',
     metaDescription:
-      'Calcule tes allures depuis ta VMA et tes zones cardiaques avec Karvonen : des calculateurs gratuits, sources à l’appui.',
+      'Tes allures depuis ta VMA, tes zones cardiaques selon trois méthodes et tes temps de course estimés : des calculateurs gratuits, calcul détaillé et sources à l’appui.',
     h1: 'Outils d’entraînement',
-    lead: 'Des calculateurs gratuits pour régler tes allures et tes zones.',
+    lead: 'Des calculateurs gratuits pour régler tes allures, tes zones et tes objectifs de course, avec les mêmes calculs que l’app.',
     items: () =>
       Object.values(TOOLS).map((t) => ({
         title: t.h1,

@@ -2,7 +2,7 @@ export type ToolData = {
   slug: string;
   /** Last real edit of this copy, as YYYY-MM-DD: the sitemap and the page show it. Bump it with the copy. */
   updatedAt: string;
-  widget: 'vma' | 'hr-zones';
+  widget: 'vma' | 'hr-zones' | 'race';
   metaTitle: string;
   metaDescription: string;
   h1: string;
@@ -120,6 +120,56 @@ export const TOOLS: Record<string, ToolData> = {
       {
         label: 'Joe Friel, Quick guide to setting zones (test de FC seuil de 30 minutes)',
         href: 'https://www.trainingpeaks.com/blog/joe-friel-s-quick-guide-to-setting-zones/',
+      },
+    ],
+  },
+  'prediction-temps-course': {
+    slug: 'prediction-temps-course',
+    updatedAt: '2026-12-10',
+    widget: 'race',
+    metaTitle: 'Prédiction de temps de course : 5 km, 10 km, semi, marathon',
+    metaDescription:
+      'Entre un chrono récent : estime tes temps sur 5 km, 10 km, semi-marathon et marathon, avec l’allure de chacun. Loi de Riegel, calcul détaillé, le même que l’app SharpIt.',
+    h1: 'Prédiction de temps de course',
+    tagline:
+      'Un chrono récent, et tes temps estimés du 5 km au marathon, avec l’allure de chacun et la fiabilité de chaque estimation.',
+    directAnswer:
+      'La loi de Riegel estime un temps sur une autre distance à partir d’un chrono réel : temps 2 = temps 1 × (distance 2 ÷ distance 1) puissance 1,06. Un 10 km en 45 minutes donne environ 21:35 sur 5 km, 1:39:17 sur semi-marathon et 3:27:01 sur marathon. Plus la distance visée est loin de ta course, moins l’estimation est sûre.',
+    blocks: [
+      {
+        title: 'Quel chrono choisir',
+        body: 'Ta course la plus récente courue à fond, sur un parcours plat et mesuré. Un chrono de plus de trois mois ou couru en côte fausse toutes les estimations.',
+      },
+      {
+        title: 'Pourquoi le marathon est le moins sûr',
+        body: 'Riegel suppose que tu es aussi préparé pour la distance visée que pour ta course de référence. Au-delà du semi, le volume de sorties longues et la nutrition comptent : sans eux, le marathon réel est souvent plus lent que l’estimation.',
+      },
+      {
+        title: 'Utiliser l’estimation',
+        body: 'Prends-la comme objectif de départ, puis ajuste-le avec tes séances à allure cible. Si l’allure marathon estimée te paraît dure sur 10 km en fin de sortie longue, vise plus lent.',
+      },
+    ],
+    faq: [
+      {
+        question: 'Quel temps sur marathon avec 45 minutes au 10 km ?',
+        answer:
+          'Environ 3 h 27 selon Riegel, si ta préparation marathon est aussi bonne que ta forme sur 10 km. Avec peu de sorties longues, vise plus lent : le dernier tiers du marathon se paie.',
+      },
+      {
+        question: 'D’où vient le coefficient 1,06 ?',
+        answer:
+          'Peter Riegel l’a tiré des records du monde en 1981 : le temps augmente un peu plus vite que la distance, parce qu’on ralentit quand l’effort s’allonge.',
+      },
+      {
+        question: 'La prédiction marche-t-elle pour le trail ?',
+        answer:
+          'Non : le dénivelé et le terrain changent l’effort. Elle vaut pour la route et la piste, sur parcours plat.',
+      },
+    ],
+    sources: [
+      {
+        label: 'Riegel (1981), Athletic records and human endurance, American Scientist',
+        href: 'https://www.jstor.org/stable/27850427',
       },
     ],
   },

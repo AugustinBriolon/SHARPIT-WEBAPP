@@ -61,12 +61,17 @@ export function NumberField({
   unit,
   value,
   onChange,
+  placeholder,
+  inputMode = 'decimal',
 }: {
   id: string;
   label: string;
   hint: string;
   unit: string;
   value: string;
+  placeholder?: string;
+  /** A duration needs « : », which the decimal keypad lacks. */
+  inputMode?: 'decimal' | 'text';
   onChange: (value: string) => void;
 }) {
   return (
@@ -79,11 +84,12 @@ export function NumberField({
           aria-describedby={`${id}-hint`}
           autoComplete="off"
           id={id}
-          inputMode="decimal"
+          inputMode={inputMode}
+          placeholder={placeholder}
           value={value}
           className={cn(
             DATA,
-            'border-border bg-background text-foreground block h-12 w-full rounded-xl border pr-16 pl-4 text-base',
+            'border-border bg-background text-foreground placeholder:text-muted-foreground/60 block h-12 w-full rounded-xl border pr-16 pl-4 text-base',
             'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
           )}
           onChange={(event) => onChange(event.target.value)}

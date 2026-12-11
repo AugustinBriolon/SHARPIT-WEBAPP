@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   estimatedMaxHr,
   formatPace,
+  formatRaceTime,
+  parseDuration,
+  plausibleRace,
+  predictRaces,
   inRange,
   hrZones,
   LIMITS,
@@ -86,5 +90,31 @@ describe('the heart-rate zones calculator', () => {
     expect(inRange(16, LIMITS.vma)).toBe(true);
     expect(inRange(40, LIMITS.vma)).toBe(false);
     expect(inRange(Number.NaN, LIMITS.age)).toBe(false);
+  });
+});
+
+describe('the race time predictor', () => {
+  it('reads « 45:00 » and « 1:45:00 », and refuses the rest', () => {
+    expect(parseDuration('45:00')).toBe(2700);
+    expect(parseDuration('1:45:00')).toBe(6300);
+    expect(parseDuration('45')).toBeNaN();
+    expect(parseDuration('45:75')).toBeNaN();
+  });
+
+  it('projects a 45-minute 10 km with Riegel, as worked by hand', () => {
+    const races = predictRaces(10000, 2700);
+    expect(races.map((race) => formatRaceTime(race.seconds))).toEqual([
+      '21:35',
+      '45:00',
+      '1:39:17',
+      '3:27:01',
+    ]);
+    expect(races.map((race) => race.confidence)).toEqual(['medium', 'high', 'medium', 'low']);
+  });
+
+  it('refuses a time no runner runs', () => {
+    expect(plausibleRace(10000, 2700)).toBe(true);
+    expect(plausibleRace(10000, 600)).toBe(false);
+    expect(plausibleRace(42195, 30 * 3600)).toBe(false);
   });
 });
