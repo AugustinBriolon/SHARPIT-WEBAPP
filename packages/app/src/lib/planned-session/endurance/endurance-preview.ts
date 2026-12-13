@@ -84,6 +84,8 @@ export type EndurancePreviewStep = {
   /** Repetitions of the group this step belongs to. 1 for a plain step. */
   repeat: number;
   durationLabel: string;
+  /** The step's length when it is timed; null for a distance or an open step. */
+  seconds: number | null;
   /** Resolved band, or null when the step carries no guidance. */
   targetLabel: string | null;
   strokeLabel: string | null;
@@ -114,6 +116,7 @@ export function previewEnduranceSteps(
         group: `${blockIndex}`,
         repeat,
         durationLabel: formatDurationLabel(step.duration),
+        seconds: step.duration.type === 'time' ? step.duration.seconds : null,
         targetLabel: formatTargetLabel(resolved),
         strokeLabel: sport === 'SWIM' && step.stroke ? STROKE_LABEL_FR[step.stroke] : null,
         notes: step.notes?.trim() || null,

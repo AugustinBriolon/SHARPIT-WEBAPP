@@ -11,7 +11,10 @@
  */
 
 import type { ActivityType, SessionIntensity } from '@prisma/client';
-import { enduranceSportFromActivityType } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
+import {
+  enduranceSportFromActivityType,
+  type EnduranceStepKind,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { previewEnduranceSteps } from '@sharpit/app/lib/planned-session/endurance/endurance-preview';
 import { effectiveEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-session';
 import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
@@ -40,6 +43,10 @@ export type PlannedSessionStep = {
   group: string;
   /** Repetitions of the group this step belongs to. 1 for a plain step. */
   repeat: number;
+  /** Endurance only: what the step is (warm-up, work, recovery…), so a client can draw the session's shape. */
+  kind?: EnduranceStepKind;
+  /** Endurance only: the step's length when it is timed. */
+  seconds?: number | null;
   notes: string | null;
 };
 
@@ -116,6 +123,8 @@ export function buildPlannedSessionSteps(
     group: step.group,
     repeat: step.repeat,
     notes: step.notes,
+    kind: step.kind,
+    seconds: step.seconds,
   }));
 
   const routines = resolveSessionRoutines({

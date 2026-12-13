@@ -428,6 +428,11 @@ describe('POST /api/coach/plan', () => {
     // session's are — not on one derived block.
     expect(body.sessions[0].breakdown.derived).toBe(false);
     expect(body.sessions[0].breakdown.steps.map((step) => step.repeat)).toEqual([1, 4, 4, 6, 6, 1]);
+    expect(body.sessions[0].breakdown.steps.at(-1)).toMatchObject({
+      kind: 'cooldown',
+      seconds: 600,
+    });
+    expect(body.sessions[0].breakdown.steps.every((step) => step.seconds !== undefined)).toBe(true);
     const [[, call]] = vi.mocked(createCoachingDecision).mock.calls;
     expect(call.proposal.endurancePrescription?.blocks?.[1]?.times).toBe(6);
   });
