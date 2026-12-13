@@ -424,6 +424,10 @@ describe('POST /api/coach/plan', () => {
     );
 
     expect(body.sessions[0].endurancePrescription?.blocks).toHaveLength(3);
+    // The proposal opens on the coach's own steps — the warm-up's strides added, as a stored
+    // session's are — not on one derived block.
+    expect(body.sessions[0].breakdown.derived).toBe(false);
+    expect(body.sessions[0].breakdown.steps.map((step) => step.repeat)).toEqual([1, 4, 4, 6, 6, 1]);
     const [[, call]] = vi.mocked(createCoachingDecision).mock.calls;
     expect(call.proposal.endurancePrescription?.blocks?.[1]?.times).toBe(6);
   });
@@ -555,6 +559,7 @@ describe('POST /api/coach/plan', () => {
     expect(body.sessions[0].startTime).toBe('09:05');
     expect(body.sessions[0].durationMin).toBe(41);
     expect(body.sessions[0].strengthPrescription?.sets[0]?.pattern).toBeNull();
+    expect(body.sessions[0].breakdown.steps.map((step) => step.label)).toEqual(['Clamshell']);
     vi.mocked(getAthleteProfile).mockResolvedValue(null);
   });
 

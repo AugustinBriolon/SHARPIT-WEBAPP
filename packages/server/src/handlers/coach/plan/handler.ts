@@ -657,16 +657,24 @@ async function finalizePlan(
     const thresholds = athleteThresholds(profile);
     const keySessions = chooseKeySessions(offeredSessions);
     const sessionsWithDecisionId = offeredSessions.map((s, position) => {
+      // The coach's prescriptions in the stored shape: read as written, the steps builder knew
+      // none of them and every proposal opened on one derived block.
+      const stored = generatedSessionPayload({ ...s, decisionId: null }, goalId);
       return {
         ...s,
         key: keySessions.has(position),
-        breakdown: buildPlannedSessionSteps(s, thresholds, {
-          defaultPoolLengthM: profile?.defaultPoolLengthM,
-          zones,
-        }),
+        breakdown: buildPlannedSessionSteps(
+          {
+            ...s,
+            endurancePrescription: stored.endurancePrescription,
+            strengthPrescription: stored.strengthPrescription,
+          },
+          thresholds,
+          { defaultPoolLengthM: profile?.defaultPoolLengthM, zones },
+        ),
         title: sanitizeCoachCopy(s.title),
         // Written from the steps, not by the coach: the model spends no time on prose.
-        description: generatedSessionPayload({ ...s, decisionId: null }, goalId).description,
+        description: stored.description,
         rationale: sanitizeCoachCopy(s.rationale),
         decisionId: offeredDecisionIds[position],
       };
