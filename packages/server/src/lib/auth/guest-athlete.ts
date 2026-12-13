@@ -8,6 +8,12 @@ import { recordProductEvent } from '@sharpit/server/lib/product-events/product-e
 /** A guest who never signs up is erased after this long (ADR-190). */
 export const GUEST_TTL_MS = 48 * 60 * 60 * 1000;
 
+/**
+ * A profile another request of the same sign-in provisioned moments ago, never onboarded: it
+ * holds nothing, so the guest's profile takes its place.
+ */
+export const FRESH_ACCOUNT_MS = 15 * 60 * 1000;
+
 function isLive(createdAt: Date, now: Date): boolean {
   return now.getTime() - createdAt.getTime() < GUEST_TTL_MS;
 }
@@ -33,7 +39,8 @@ export type GuestClaim = 'claimed' | 'account_exists' | 'unknown_guest';
 /**
  * Sign-up: the guest's profile becomes the Clerk user's, with everything written on it — the
  * consents on record, the goal, the zones. An identity that already has a profile keeps it
- * untouched: the guest is erased and the app writes its answers to the account instead.
+ * untouched: the guest is erased and the app writes its answers to the account instead — but
+ * for the empty profile the sign-in's own first requests provision, which steps aside.
  */
 export async function claimGuestAthlete(
   token: string,
@@ -50,11 +57,21 @@ export async function claimGuestAthlete(
   }
   const existing = await prisma.athleteProfile.findUnique({
     where: { clerkUserId: userId },
-    select: { id: true },
+    select: { id: true, createdAt: true, onboardingCompletedAt: true },
   });
   if (existing) {
-    await eraseAthleteData(guest.id);
-    return 'account_exists';
+    const isFresh =
+      !existing.onboardingCompletedAt &&
+      now.getTime() - existing.createdAt.getTime() < FRESH_ACCOUNT_MS;
+    if (!isFresh) {
+      await eraseAthleteData(guest.id);
+      return 'account_exists';
+    }
+    // Set aside under a guest id, not deleted: the purge erases it with the unclaimed guests.
+    await prisma.athleteProfile.update({
+      where: { id: existing.id },
+      data: { clerkUserId: `${GUEST_ID_PREFIX}replaced_${existing.id}` },
+    });
   }
   try {
     await prisma.athleteProfile.update({

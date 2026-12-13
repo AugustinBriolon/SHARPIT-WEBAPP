@@ -73,10 +73,31 @@ describe('guest athlete', () => {
     const { token } = await createGuestAthlete();
     profile.findUnique
       .mockResolvedValueOnce({ id: 'g1', createdAt: fresh })
-      .mockResolvedValueOnce({ id: 'a1' });
+      .mockResolvedValueOnce({ id: 'a1', createdAt: stale, onboardingCompletedAt: null });
+    expect(await claimGuestAthlete(token, 'user_1', NOW)).toBe('account_exists');
+    profile.findUnique
+      .mockResolvedValueOnce({ id: 'g1', createdAt: fresh })
+      .mockResolvedValueOnce({ id: 'a1', createdAt: fresh, onboardingCompletedAt: fresh });
     expect(await claimGuestAthlete(token, 'user_1', NOW)).toBe('account_exists');
     expect(profile.update).not.toHaveBeenCalled();
     expect(deletion.eraseAthleteData).toHaveBeenCalledWith('g1');
+  });
+
+  it('takes the place of the empty profile the sign-in just provisioned', async () => {
+    const { token } = await createGuestAthlete();
+    profile.findUnique
+      .mockResolvedValueOnce({ id: 'g1', createdAt: fresh })
+      .mockResolvedValueOnce({ id: 'a1', createdAt: fresh, onboardingCompletedAt: null });
+    expect(await claimGuestAthlete(token, 'user_1', NOW)).toBe('claimed');
+    expect(profile.update).toHaveBeenNthCalledWith(1, {
+      where: { id: 'a1' },
+      data: { clerkUserId: 'guest_replaced_a1' },
+    });
+    expect(profile.update).toHaveBeenNthCalledWith(2, {
+      where: { clerkUserId: await guestIdForToken(token) },
+      data: { clerkUserId: 'user_1' },
+    });
+    expect(deletion.eraseAthleteData).not.toHaveBeenCalled();
   });
 
   it('reads a profile provisioned during the claim as an existing account', async () => {

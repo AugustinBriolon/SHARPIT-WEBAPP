@@ -59,3 +59,12 @@ That needs a profile the server can write to and plan from without a Clerk user.
   session" error); the app falls back to asking for the account first.
 - **Neutral.** `clerkUserId` now holds two shapes (`user_…`, `guest_…`); code that calls Clerk with it
   must not be reached by a guest, which the allowlist ensures.
+
+## Amendment (2026-12-13): a profile the sign-in just provisioned steps aside
+
+Seen in production the day the flow shipped: on sign-up, another request of the same session
+provisioned the user's empty profile seconds before the claim, which was then refused and the guest —
+with the week the athlete had just read — erased. `claimGuestAthlete` now treats an existing profile
+that is not onboarded and younger than `FRESH_ACCOUNT_MS` (15 min) as that artefact: it is renamed to
+a `guest_replaced_…` id, which the 48 h guest purge erases, and the guest takes the user's id. Any
+other existing profile still refuses the claim.
