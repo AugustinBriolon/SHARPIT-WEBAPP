@@ -75,6 +75,8 @@ export const rateLimiters = {
   /** « Donner un avis »: a few notes an hour is a talkative tester, more is a stuck button. */
   feedback: limiter(10, '1 h', 'feedback'),
   productEvents: limiter(60, '1 h', 'product-events'),
+  /** A weight typed by hand: a few a day is an athlete correcting a typo. */
+  bodyWeight: limiter(20, '1 h', 'body-weight'),
 };
 
 export type RateLimitCause = 'limited' | 'unavailable';
