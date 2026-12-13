@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { purgeSoftDeletedAthletes } from '@sharpit/server/lib/privacy/account-deletion';
 import { processInactiveAccounts } from '@sharpit/server/lib/privacy/inactive-accounts';
 import { purgeProcessedGarminPushes } from '@sharpit/server/lib/integrations/garmin/garmin-push';
+import { purgeExpiredGuests } from '@sharpit/server/lib/auth/guest-athlete';
 import { verifyCronSecret } from '@sharpit/server/lib/cron/verify-cron-secret';
 import { logSafeError } from '@sharpit/server/lib/privacy/safe-log';
 
@@ -19,11 +20,13 @@ export async function GET(request: Request) {
     const result = await purgeSoftDeletedAthletes();
     const purgedGarminPushes = await purgeProcessedGarminPushes();
     const inactive = await processInactiveAccounts();
+    const purgedGuests = await purgeExpiredGuests();
     // 500 when an erasure is stuck: the run shows as failed, and the body says which step.
     return NextResponse.json(
       {
         ok: result.failed.length === 0,
         purgedGarminPushes,
+        purgedGuests,
         // ids only — never profile metrics
         inactiveNotifiedAthleteIds: inactive.notified,
         inactiveDeletedAthleteIds: inactive.deleted,

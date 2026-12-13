@@ -97,6 +97,8 @@ export const NATIVE_V1_ONLY = [
   { path: 'sync-status', methods: ['GET'] },
   { path: 'health-samples', methods: ['POST'] },
   { path: 'body-weight', methods: ['POST'] },
+  { path: 'onboarding/guest', methods: ['POST'] },
+  { path: 'onboarding/claim', methods: ['POST'] },
   { path: 'health-workouts', methods: ['POST'] },
   { path: 'strength-sessions', methods: ['POST'] },
   { path: 'strength-exercises', methods: ['GET', 'PUT'] },

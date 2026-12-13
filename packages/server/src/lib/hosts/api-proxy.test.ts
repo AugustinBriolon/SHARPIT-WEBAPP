@@ -55,6 +55,39 @@ describe('apiProxy', () => {
     expect(checkRateLimit).toHaveBeenCalledWith(expect.anything(), 'user_1', { failClosed: true });
   });
 
+  it("admits a guest token on the first run's routes only", async () => {
+    const guest = `Bearer sg_${'a'.repeat(43)}`;
+    const { checkRateLimit } = await import('@sharpit/server/lib/rate-limit');
+    const allowed = await run('https://api.sharpit.app/api/v1/athlete-profile', {
+      authorization: guest,
+    });
+    expect(allowed.status).toBe(200);
+    expect(checkRateLimit).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.stringMatching(/^guest_[0-9a-f]{64}$/),
+      { failClosed: true },
+    );
+    for (const path of ['/api/v1/today', '/api/coach/chat', '/api/v1/coach/plan/insert']) {
+      const refused = await run(`https://api.sharpit.app${path}`, { authorization: guest });
+      expect(refused.status, path).toBe(401);
+    }
+  });
+
+  it('opens a guest without a Bearer, and nothing else', async () => {
+    const { apiProxy } = await import('./api-proxy');
+    const open = await apiProxy(
+      new NextRequest('https://api.sharpit.app/api/v1/onboarding/guest', { method: 'POST' }),
+      {} as never,
+    );
+    expect(open.status).toBe(200);
+    expect(state.authCalls).toBe(0);
+    const claim = await apiProxy(
+      new NextRequest('https://api.sharpit.app/api/v1/onboarding/claim', { method: 'POST' }),
+      {} as never,
+    );
+    expect(claim.status).toBe(401);
+  });
+
   it('refuses a Bearer Clerk rejects', async () => {
     const response = await run('https://api.sharpit.app/api/v1/today', {
       authorization: 'Bearer t',

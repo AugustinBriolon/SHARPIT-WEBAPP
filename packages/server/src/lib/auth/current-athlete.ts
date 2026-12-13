@@ -1,5 +1,6 @@
 import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
 import { cache } from 'react';
+import { headers } from 'next/headers';
 import { auth, clerkClient } from '@clerk/nextjs/server';
 import { DEMO_CLERK_USER_ID, isDemoSession } from '@sharpit/app/lib/demo/demo-session';
 import { ensureDemoSeedFresh } from '@sharpit/server/lib/demo/seed-demo-data';
@@ -10,6 +11,8 @@ import {
   eraseAthleteData,
   restoreAthleteAccount,
 } from '@sharpit/server/lib/privacy/account-deletion';
+import { findGuestAthleteId } from '@sharpit/server/lib/auth/guest-athlete';
+import { guestTokenFromAuthorization } from '@sharpit/server/lib/auth/guest-token';
 import { isDueForPrivacyPurge } from '@sharpit/server/lib/privacy/consent';
 
 const DEACTIVATED_ACCOUNT_ERROR = 'Compte supprimé';
@@ -135,6 +138,18 @@ async function createAthleteProfile(userId: string): Promise<string> {
 }
 
 /**
+ * No Clerk session: the first run's guest athlete (ADR-190), on the routes the proxy opens to it.
+ */
+async function resolveGuestAthleteId(): Promise<string> {
+  const token = guestTokenFromAuthorization((await headers()).get('authorization'));
+  const athleteId = token ? await findGuestAthleteId(token) : null;
+  if (!athleteId) {
+    throw new Error('getCurrentAthleteId called without an authenticated session');
+  }
+  return athleteId;
+}
+
+/**
  * Resolves the signed-in Clerk user to their `AthleteProfile.id` (ADR-025).
  *
  * Lazily provisions a fresh, empty profile on a brand-new Clerk user's first
@@ -161,7 +176,7 @@ export const getCurrentAthleteId = cache(async (): Promise<string> => {
 
   const { userId } = await auth();
   if (!userId) {
-    throw new Error('getCurrentAthleteId called without an authenticated session');
+    return resolveGuestAthleteId();
   }
 
   return findOrCreateAthleteProfile(userId);

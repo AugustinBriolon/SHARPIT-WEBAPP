@@ -1,0 +1,89 @@
+import { randomBytes } from 'node:crypto';
+import { prisma } from '@sharpit/db/client';
+import { GUEST_ID_PREFIX, GUEST_TOKEN_PREFIX, guestIdForToken } from './guest-token';
+import { eraseAthleteData } from '@sharpit/server/lib/privacy/account-deletion';
+import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
+import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
+
+/** A guest who never signs up is erased after this long (ADR-190). */
+export const GUEST_TTL_MS = 48 * 60 * 60 * 1000;
+
+function isLive(createdAt: Date, now: Date): boolean {
+  return now.getTime() - createdAt.getTime() < GUEST_TTL_MS;
+}
+
+/** A provisional profile and the only copy of its token. */
+export async function createGuestAthlete(): Promise<{ token: string }> {
+  const token = GUEST_TOKEN_PREFIX + randomBytes(32).toString('base64url');
+  await prisma.athleteProfile.create({ data: { clerkUserId: await guestIdForToken(token) } });
+  return { token };
+}
+
+/** The athlete a guest token stands for, while it lives. */
+export async function findGuestAthleteId(token: string, now = new Date()): Promise<string | null> {
+  const guest = await prisma.athleteProfile.findUnique({
+    where: { clerkUserId: await guestIdForToken(token) },
+    select: { id: true, createdAt: true, deletedAt: true },
+  });
+  return guest && !guest.deletedAt && isLive(guest.createdAt, now) ? guest.id : null;
+}
+
+export type GuestClaim = 'claimed' | 'account_exists' | 'unknown_guest';
+
+/**
+ * Sign-up: the guest's profile becomes the Clerk user's, with everything written on it — the
+ * consents on record, the goal, the zones. An identity that already has a profile keeps it
+ * untouched: the guest is erased and the app writes its answers to the account instead.
+ */
+export async function claimGuestAthlete(
+  token: string,
+  userId: string,
+  now = new Date(),
+): Promise<GuestClaim> {
+  const guestId = await guestIdForToken(token);
+  const guest = await prisma.athleteProfile.findUnique({
+    where: { clerkUserId: guestId },
+    select: { id: true, createdAt: true },
+  });
+  if (!guest || !isLive(guest.createdAt, now)) {
+    return 'unknown_guest';
+  }
+  const existing = await prisma.athleteProfile.findUnique({
+    where: { clerkUserId: userId },
+    select: { id: true },
+  });
+  if (existing) {
+    await eraseAthleteData(guest.id);
+    return 'account_exists';
+  }
+  try {
+    await prisma.athleteProfile.update({
+      where: { clerkUserId: guestId },
+      data: { clerkUserId: userId },
+    });
+  } catch (error) {
+    // Another request of the same sign-in provisioned the profile in between.
+    if (isUniqueViolation(error)) {
+      await eraseAthleteData(guest.id);
+      return 'account_exists';
+    }
+    throw error;
+  }
+  await recordProductEvent(guest.id, 'signed_up');
+  return 'claimed';
+}
+
+/** Erases the guests nobody claimed. Run by `/api/cron/privacy-purge`. */
+export async function purgeExpiredGuests(now = new Date()): Promise<number> {
+  const expired = await prisma.athleteProfile.findMany({
+    where: {
+      clerkUserId: { startsWith: GUEST_ID_PREFIX },
+      createdAt: { lt: new Date(now.getTime() - GUEST_TTL_MS) },
+    },
+    select: { id: true },
+  });
+  for (const guest of expired) {
+    await eraseAthleteData(guest.id);
+  }
+  return expired.length;
+}

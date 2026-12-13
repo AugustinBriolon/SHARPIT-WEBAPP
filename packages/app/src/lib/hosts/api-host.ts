@@ -38,6 +38,8 @@ const PUBLIC_PATHS = [
   /^\/api\/billing\/apple\/notifications$/,
   /^\/api\/garmin\/push(\/[^/]+)?$/,
   /^\/api\/content\/articles$/,
+  // A guest athlete is opened before any account exists (ADR-190): limited by address in its route.
+  /^\/api\/v1\/onboarding\/guest$/,
 ];
 
 /**

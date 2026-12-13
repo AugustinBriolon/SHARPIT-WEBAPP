@@ -14,6 +14,11 @@ import {
   isDemoClerkUser,
 } from '@sharpit/app/lib/demo/demo-identity';
 import {
+  guestIdForToken,
+  guestTokenFromAuthorization,
+  isGuestAllowedRequest,
+} from '@sharpit/server/lib/auth/guest-token';
+import {
   checkRateLimit,
   rateLimiters,
   rateLimitJsonResponse,
@@ -38,12 +43,24 @@ export async function rateLimitApiUser(
   return NextResponse.json(limited.body, { status: limited.status });
 }
 
+/**
+ * A guest athlete's token (ADR-190) is not a Clerk session: it opens the first run's routes and
+ * nothing else. The route's `getCurrentAthleteId` checks that the guest exists and still lives.
+ */
+async function admitGuest(req: NextRequest): Promise<NextResponse | null> {
+  const token = guestTokenFromAuthorization(req.headers.get('authorization'));
+  if (!token || !isGuestAllowedRequest(req.method, req.nextUrl.pathname)) {
+    return apiHostError(req, 401, 'Invalid or expired token');
+  }
+  return rateLimitApiUser(await guestIdForToken(token), req.nextUrl.pathname);
+}
+
 // Bearer only: no page, no sign-in redirect, no handshake — a missing or rejected token is a
 // 401 JSON, never Clerk's 404 rewrite.
 const bearerProxy = clerkMiddleware(async (auth, req) => {
   const { userId } = await auth();
   if (!userId) {
-    return apiHostError(req, 401, 'Invalid or expired token');
+    return admitGuest(req);
   }
   if (isDemoBlockedRequest(req.method, req.nextUrl.pathname) && (await isDemoClerkUser(userId))) {
     return NextResponse.json({ error: DEMO_READ_ONLY_ERROR }, { status: 403 });

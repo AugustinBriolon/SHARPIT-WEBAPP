@@ -77,6 +77,10 @@ export const rateLimiters = {
   productEvents: limiter(60, '1 h', 'product-events'),
   /** A weight typed by hand: a few a day is an athlete correcting a typo. */
   bodyWeight: limiter(20, '1 h', 'body-weight'),
+  /** Guest athletes (ADR-190), keyed by caller address: the route has no Bearer to key on. */
+  guestCreate: limiter(3, '24 h', 'guest-create'),
+  /** Every guest together: caps the coach weeks strangers can have written in an hour. */
+  guestCreateAll: limiter(200, '1 h', 'guest-create-all'),
 };
 
 export type RateLimitCause = 'limited' | 'unavailable';

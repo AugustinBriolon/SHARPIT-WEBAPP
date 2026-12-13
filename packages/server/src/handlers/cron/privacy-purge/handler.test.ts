@@ -11,6 +11,10 @@ vi.mock('@sharpit/server/lib/privacy/inactive-accounts', () => ({
   processInactiveAccounts: () => Promise.resolve({ notified: [], deleted: [] }),
 }));
 
+vi.mock('@sharpit/server/lib/auth/guest-athlete', () => ({
+  purgeExpiredGuests: () => Promise.resolve(2),
+}));
+
 beforeEach(() => vi.clearAllMocks());
 
 describe('GET /cron/privacy-purge', () => {
@@ -23,6 +27,7 @@ describe('GET /cron/privacy-purge', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       ok: true,
+      purgedGuests: 2,
       purgedCount: 1,
       failedErasures: [],
     });

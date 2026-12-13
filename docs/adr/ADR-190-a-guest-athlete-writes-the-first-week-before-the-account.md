@@ -1,0 +1,61 @@
+# ADR-190: A guest athlete writes the first week before the account
+
+**Status:** Accepted
+**Date:** 2026-12-13
+**Author:** Augustin Briolon (with Claude Code)
+**Related:** ADR-040 (versioned native API), ADR-097 (the coach is Pro), SHARPIT-APP `docs/adr/0061`
+
+---
+
+## Context
+
+The iPhone's first run asks its questions before any account exists, then asked for the account
+before the coach wrote the first week: every route needed a Clerk session, and the week is written
+from the profile, the goal, the sensitive zones and the consents stored server-side. The athlete
+asked for the opposite order (2026-12-13): see the week first, then create the account to keep it.
+That needs a profile the server can write to and plan from without a Clerk user.
+
+## Decision
+
+- **A guest is an `AthleteProfile` without a Clerk user.** `POST /api/v1/onboarding/guest`, with no
+  token, creates one and returns `sg_` + 32 random bytes once. Only `guest_` + its SHA-256 is stored,
+  in the existing `clerkUserId` column: no migration, no new variable, and a database leak hands out
+  no usable token.
+- **Creation is capped where it fails closed.** 3 a day per caller address, 200 an hour for
+  everyone (`guestCreate`, `guestCreateAll`); a limiter that cannot answer refuses.
+- **A guest token opens the onboarding routes only.** The API proxy lets a request with no Clerk
+  user through only when it carries a guest token and targets the allowlist of
+  `isGuestAllowedRequest` (profile, goal, physical notes, health grounds, consents, body weight,
+  the week generation and its job); everything else is 401 as before. `getCurrentAthleteId` falls
+  back to the living guest, so the handlers, the safety gate, the consent checks and the per-athlete
+  limits run unchanged.
+- **The account claims the guest.** `POST /api/v1/onboarding/claim` (Clerk session + guest token)
+  rewrites the guest's `clerkUserId` to the user's. If that user already has a profile the claim is
+  refused (409) and the guest erased: an existing account is never overwritten.
+- **An unclaimed guest lives 48 h.** A token older than that resolves to nothing, and the existing
+  privacy purge cron erases the profile and everything attached through `eraseAthleteData`.
+
+## Options considered
+
+- **Guest profile with a hashed bearer (chosen).** Reuses every handler and every guard; the new
+  surface is two routes, one allowlist and one fallback.
+- **Stateless generation: the app sends its answers, nothing is stored.** No guest rows, but the
+  generator reads the stored profile, goal and consents; it would need a second input path, and the
+  health consent would have no record before health data is processed.
+- **Anonymous Clerk users.** Keeps one identity system, but Clerk bills and counts them, and turning
+  one into an Apple or Google account is not a flow Clerk's native SDK offers.
+- **App Attest on creation.** The right proof that the caller is the app; left out for now as it
+  needs a key ceremony on both sides. The caps bound the cost until then.
+
+## Consequences
+
+- **Positive.** The week is shown before sign-up with no change to the generator, the safety gate or
+  the consent model. Health data is still written only after the health consent, on a profile the
+  athlete can keep or that disappears by itself.
+- **Negative.** An unauthenticated route creates rows and can trigger AI spend: an attacker rotating
+  addresses is bounded only by the global cap (200 guests an hour, each under the per-athlete
+  generation limit). Guests count as athletes in raw profile counts for up to 48 h. A dead or
+  unknown guest token on an allowed route answers 500 rather than 401 (the handlers' own "no
+  session" error); the app falls back to asking for the account first.
+- **Neutral.** `clerkUserId` now holds two shapes (`user_…`, `guest_…`); code that calls Clerk with it
+  must not be reached by a guest, which the allowlist ensures.

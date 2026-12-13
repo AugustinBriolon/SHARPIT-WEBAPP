@@ -19,6 +19,13 @@ vi.mock('@clerk/nextjs/server', () => ({
   }),
 }));
 
+const requestHeaders = { authorization: null as string | null };
+vi.mock('next/headers', () => ({
+  headers: async () => ({
+    get: (name: string) => (name === 'authorization' ? requestHeaders.authorization : null),
+  }),
+}));
+
 vi.mock('@sharpit/server/lib/demo/seed-demo-data', () => ({
   ensureDemoSeedFresh: vi.fn().mockResolvedValue(false),
 }));
@@ -55,6 +62,7 @@ async function importFresh() {
 describe('getCurrentAthleteId', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    requestHeaders.authorization = null;
     getUserMock.mockResolvedValue({ id: 'user' });
     deleteManyMock.mockResolvedValue({ count: 1 });
   });
@@ -89,6 +97,29 @@ describe('getCurrentAthleteId', () => {
 
     await expect(getCurrentAthleteId()).rejects.toThrow(/without an authenticated session/);
     expect(findUniqueMock).not.toHaveBeenCalled();
+  });
+
+  it('resolves a living guest from its token when there is no session', async () => {
+    authMock.mockResolvedValue({ userId: null });
+    requestHeaders.authorization = `Bearer sg_${'a'.repeat(43)}`;
+    findUniqueMock.mockResolvedValue({ id: 'guest_1', createdAt: new Date(), deletedAt: null });
+    const { getCurrentAthleteId } = await importFresh();
+
+    await expect(getCurrentAthleteId()).resolves.toBe('guest_1');
+    expect(findUniqueMock).toHaveBeenCalledWith({
+      where: { clerkUserId: expect.stringMatching(/^guest_[0-9a-f]{64}$/) },
+      select: { id: true, createdAt: true, deletedAt: true },
+    });
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses an expired guest', async () => {
+    authMock.mockResolvedValue({ userId: null });
+    requestHeaders.authorization = `Bearer sg_${'a'.repeat(43)}`;
+    findUniqueMock.mockResolvedValue({ id: 'guest_1', createdAt: new Date(0), deletedAt: null });
+    const { getCurrentAthleteId } = await importFresh();
+
+    await expect(getCurrentAthleteId()).rejects.toThrow(/without an authenticated session/);
   });
 
   it('returns the existing profile id for a known Clerk user', async () => {
