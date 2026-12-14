@@ -349,6 +349,10 @@ model AthleteProfile {
   /// First-login wizard finished (sports + intention + optional providers). Null = must complete onboarding.
   onboardingCompletedAt DateTime?
 
+  /// When a Free athlete last kept a week the coach wrote (ADR-193): one every 30 days,
+  /// the onboarding's included. Null = never. Written only by `claimFreeWeek`.
+  freeWeekUsedAt DateTime?
+
   /// Privacy mini V0 — legal + processing consents (null = not yet accepted).
   /// Field names map to product snake_case: terms_accepted_at, privacy_accepted_at,
   /// privacy_version, health_data_consent_at, ai_processing_consent_at,

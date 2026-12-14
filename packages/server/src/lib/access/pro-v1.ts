@@ -1,5 +1,6 @@
 import type { AccessTier } from '@prisma/client';
 import { ALL_PRO_PERKS } from '@sharpit/app/lib/access/pro-perks';
+import { nextFreeWeekAt } from './free-week';
 
 export type V1ProSubscription = {
   status: 'active' | 'grace_period' | 'billing_retry' | 'expired' | 'revoked';
@@ -19,6 +20,8 @@ export type V1Pro = {
     status: 'pro' | 'included' | 'planned';
   }>;
   subscription: V1ProSubscription | null;
+  /** The Free athlete's week of the month (ADR-193): `nextAt` null means one is open now. */
+  freeWeek: { nextAt: string | null };
 };
 
 /**
@@ -26,7 +29,11 @@ export type V1Pro = {
  * (`pro-perks.ts` — the app never duplicates the copy) and the subscription behind the
  * tier, when there is one.
  */
-export function projectV1Pro(tier: AccessTier, subscription: V1ProSubscription | null): V1Pro {
+export function projectV1Pro(
+  tier: AccessTier,
+  subscription: V1ProSubscription | null,
+  freeWeekUsedAt: Date | null = null,
+): V1Pro {
   return {
     apiVersion: 1,
     tier,
@@ -37,5 +44,6 @@ export function projectV1Pro(tier: AccessTier, subscription: V1ProSubscription |
       status,
     })),
     subscription,
+    freeWeek: { nextAt: nextFreeWeekAt(freeWeekUsedAt)?.toISOString() ?? null },
   };
 }

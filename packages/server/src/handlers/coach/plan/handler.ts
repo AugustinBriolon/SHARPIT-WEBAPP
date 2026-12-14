@@ -466,7 +466,10 @@ export async function preparePlanRequest(
   if (aiBlocked) {
     return { ok: false, response: aiBlocked };
   }
-  const proBlocked = await requirePro(athleteId, { allowOnboardingPreview: true });
+  const proBlocked = await requirePro(athleteId, {
+    allowOnboardingPreview: true,
+    allowFreeWeek: true,
+  });
   if (proBlocked) {
     return { ok: false, response: proBlocked };
   }

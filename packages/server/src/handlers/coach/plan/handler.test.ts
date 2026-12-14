@@ -615,7 +615,10 @@ describe('POST /api/coach/plan · Pro (ADR-097)', () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: 'pro_required' });
-    expect(requirePro).toHaveBeenCalledWith(expect.any(String), { allowOnboardingPreview: true });
+    expect(requirePro).toHaveBeenCalledWith(expect.any(String), {
+      allowOnboardingPreview: true,
+      allowFreeWeek: true,
+    });
     expect(runStructuredCoachStream).not.toHaveBeenCalled();
   });
 });

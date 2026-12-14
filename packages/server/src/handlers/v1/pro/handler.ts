@@ -11,8 +11,8 @@ export async function GET() {
 
   try {
     const athleteId = await getCurrentAthleteId();
-    const { tier, subscription } = await loadProState(athleteId);
-    return NextResponse.json(projectV1Pro(tier, subscription));
+    const { tier, subscription, freeWeekUsedAt } = await loadProState(athleteId);
+    return NextResponse.json(projectV1Pro(tier, subscription, freeWeekUsedAt));
   } catch (error) {
     console.error('[api/v1/pro]', error);
     return NextResponse.json({ error: 'Impossible de charger SharpIt Pro' }, { status: 500 });

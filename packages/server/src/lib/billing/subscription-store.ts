@@ -146,12 +146,16 @@ export function toV1ProSubscription(row: Subscription): V1ProSubscription {
 
 export async function loadProState(athleteId: string) {
   const [profile, rows] = await Promise.all([
-    prisma.athleteProfile.findUnique({ where: { id: athleteId }, select: { tier: true } }),
+    prisma.athleteProfile.findUnique({
+      where: { id: athleteId },
+      select: { tier: true, freeWeekUsedAt: true },
+    }),
     prisma.subscription.findMany({ where: { athleteId } }),
   ]);
   const displayed = pickDisplayedSubscription(rows);
   return {
     tier: profile?.tier ?? ('FREE' as const),
     subscription: displayed ? toV1ProSubscription(displayed) : null,
+    freeWeekUsedAt: profile?.freeWeekUsedAt ?? null,
   };
 }

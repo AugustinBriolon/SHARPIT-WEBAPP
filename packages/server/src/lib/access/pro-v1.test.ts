@@ -11,6 +11,14 @@ describe('projectV1Pro', () => {
     expect(Object.keys(pro.perks[0]!).sort()).toEqual(['description', 'id', 'status', 'title']);
   });
 
+  it('says when the free week of the month opens again', () => {
+    expect(projectV1Pro('FREE', null).freeWeek).toEqual({ nextAt: null });
+    const usedAt = new Date(Date.now() - 86_400_000);
+    expect(projectV1Pro('FREE', null, usedAt).freeWeek).toEqual({
+      nextAt: new Date(usedAt.getTime() + 30 * 86_400_000).toISOString(),
+    });
+  });
+
   it('keeps perk ids unique', () => {
     const ids = ALL_PRO_PERKS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);

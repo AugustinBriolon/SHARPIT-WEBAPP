@@ -49,6 +49,17 @@ async function insert(body: unknown) {
 vi.mock('@sharpit/server/lib/access/require-pro', () => ({
   PRO_REQUIRED: 'pro_required',
   requirePro: vi.fn().mockResolvedValue(null),
+  proRequiredBody: (nextFreeWeek: Date | null = null) =>
+    nextFreeWeek
+      ? { error: 'pro_required', nextFreeWeekAt: nextFreeWeek.toISOString() }
+      : { error: 'pro_required' },
+}));
+
+const freeWeek = vi.hoisted(() => ({ claim: vi.fn(), release: vi.fn() }));
+
+vi.mock('@sharpit/server/lib/access/free-week', () => ({
+  claimFreeWeek: freeWeek.claim,
+  releaseFreeWeek: freeWeek.release,
 }));
 
 describe('coach plan insert', () => {
@@ -109,16 +120,62 @@ describe('coach plan insert', () => {
   });
 });
 
-describe('coach plan insert · Pro (ADR-097)', () => {
-  it('keeps the onboarding preview from a Free athlete: nothing is written', async () => {
+describe('coach plan insert · the free week (ADR-193)', () => {
+  beforeEach(async () => {
+    created.bodies = [];
+    created.fail = false;
+    freeWeek.claim.mockReset();
+    freeWeek.release.mockReset();
     const { requirePro } = await import('@sharpit/server/lib/access/require-pro');
     vi.mocked(requirePro).mockResolvedValueOnce(
       NextResponse.json({ error: 'pro_required' }, { status: 403 }),
     );
+  });
+
+  it('never spends a free week on a Pro athlete', async () => {
+    const { requirePro } = await import('@sharpit/server/lib/access/require-pro');
+    vi.mocked(requirePro).mockReset().mockResolvedValue(null);
+    expect((await insert({ sessions: [session()] })).status).toBe(201);
+    expect(freeWeek.claim).not.toHaveBeenCalled();
+  });
+
+  it('lets a Free athlete keep the week while their free week is open', async () => {
+    freeWeek.claim.mockResolvedValue({ ok: true, previous: null });
+
+    const response = await insert({ goalId: 'goal-1', sessions: [session()] });
+
+    expect(response.status).toBe(201);
+    expect(created.bodies).toHaveLength(1);
+    expect(freeWeek.release).not.toHaveBeenCalled();
+  });
+
+  it('refuses a second week in the month, writes nothing and says when the next opens', async () => {
+    const nextAt = new Date('2027-01-03T10:00:00Z');
+    freeWeek.claim.mockResolvedValue({ ok: false, nextAt });
 
     const response = await insert({ goalId: 'goal-1', sessions: [session()] });
 
     expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: 'pro_required',
+      nextFreeWeekAt: nextAt.toISOString(),
+    });
     expect(created.bodies).toEqual([]);
+  });
+
+  it('gives the free week back when the week could not be stored', async () => {
+    const previous = new Date('2026-10-01T00:00:00Z');
+    freeWeek.claim.mockResolvedValue({ ok: true, previous });
+    created.fail = true;
+
+    const response = await insert({ sessions: [session({ decisionId: 'd1' })] });
+
+    expect(response.status).toBe(422);
+    expect(freeWeek.release).toHaveBeenCalledWith('athlete-1', previous);
+  });
+
+  it('does not spend the free week on a malformed body', async () => {
+    expect((await insert({ sessions: [] })).status).toBe(400);
+    expect(freeWeek.claim).not.toHaveBeenCalled();
   });
 });

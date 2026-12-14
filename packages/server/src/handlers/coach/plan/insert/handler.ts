@@ -5,7 +5,8 @@ import {
   type GeneratedSessionInput,
 } from '@sharpit/app/lib/planned-session/generated-session-payload';
 import { chooseKeySessions } from '@sharpit/app/lib/planned-session/key-sessions';
-import { requirePro } from '@sharpit/server/lib/access/require-pro';
+import { claimFreeWeek, releaseFreeWeek } from '@sharpit/server/lib/access/free-week';
+import { proRequiredBody, requirePro } from '@sharpit/server/lib/access/require-pro';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { createPlannedSessionFromBody } from '@sharpit/server/handlers/planned-sessions/handler';
 import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
@@ -110,11 +111,6 @@ export function parseGeneratedWeek(raw: unknown): GeneratedWeekBody | null {
 export async function POST(request: NextRequest) {
   try {
     const athleteId = await getCurrentAthleteId();
-    // The onboarding preview is free to read, not to keep: adding it is the Pro step (ADR-097).
-    const proBlocked = await requirePro(athleteId);
-    if (proBlocked) {
-      return proBlocked;
-    }
     const parsed = insertBodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
@@ -122,8 +118,16 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    // A Free athlete keeps one week every thirty days, the onboarding's included (ADR-193).
+    const freeWeek = (await requirePro(athleteId)) ? await claimFreeWeek(athleteId) : null;
+    if (freeWeek && !freeWeek.ok) {
+      return NextResponse.json(proRequiredBody(freeWeek.nextAt), { status: 403 });
+    }
     const inserted = await insertGeneratedWeek(athleteId, parsed.data);
     if ('response' in inserted) {
+      if (freeWeek) {
+        await releaseFreeWeek(athleteId, freeWeek.previous);
+      }
       return inserted.response;
     }
     return NextResponse.json({ created: inserted.ids.length, ids: inserted.ids }, { status: 201 });

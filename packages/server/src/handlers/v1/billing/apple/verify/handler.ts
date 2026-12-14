@@ -53,8 +53,8 @@ export async function POST(request: NextRequest) {
       requireAppAccountToken: true,
       ...verified,
     });
-    const { tier, subscription } = await loadProState(athleteId);
-    return NextResponse.json(projectV1Pro(tier, subscription));
+    const { tier, subscription, freeWeekUsedAt } = await loadProState(athleteId);
+    return NextResponse.json(projectV1Pro(tier, subscription, freeWeekUsedAt));
   } catch (error) {
     if (error instanceof AppleOwnershipError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
