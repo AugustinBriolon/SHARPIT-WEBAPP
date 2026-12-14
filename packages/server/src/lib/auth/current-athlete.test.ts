@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 
 const authMock = vi.fn();
@@ -60,6 +60,12 @@ async function importFresh() {
 }
 
 describe('getCurrentAthleteId', () => {
+  // The first import transforms the module's whole graph; paid here, it no longer counts against
+  // the first test's timeout, which a loaded pre-push run exceeded. Later fresh imports reuse it.
+  beforeAll(async () => {
+    await import('./current-athlete');
+  }, 120_000);
+
   beforeEach(() => {
     vi.clearAllMocks();
     requestHeaders.authorization = null;

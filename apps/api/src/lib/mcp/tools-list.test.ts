@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMcpHandler } from 'mcp-handler';
+// Imported at collection: the server library's cold import paid inside the test timed it out
+// under a loaded pre-push run, even at 60 s.
+import { registerAthleteDataTools } from './server';
 
 vi.mock('server-only', () => ({}));
 
 describe('MCP tool registration (ADR-167)', () => {
   it('lists the seven read-only tools with their JSON input schemas', async () => {
-    const { registerAthleteDataTools } = await import('./server');
     const handler = createMcpHandler(registerAthleteDataTools);
     const response = await handler(
       new Request('http://localhost/mcp', {
@@ -35,6 +37,5 @@ describe('MCP tool registration (ADR-167)', () => {
     expect(
       tools.find((tool) => tool.name === 'list_activities')?.inputSchema.properties,
     ).toHaveProperty('limit');
-    // The cold import pulls the whole server library: past the 15 s default on a CI runner.
-  }, 60_000);
+  });
 });
