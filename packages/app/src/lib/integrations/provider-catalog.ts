@@ -31,17 +31,17 @@ export type DataClassDefinition = {
 export const DATA_CLASSES: DataClassDefinition[] = [
   {
     id: 'activities',
-    label: 'Activités',
+    label: 'Séances',
     description: 'Séances réalisées — course, vélo, natation, force…',
   },
   {
     id: 'wearable_health',
-    label: 'Santé wearable',
-    description: 'Sommeil, HRV, FC repos, stress, readiness',
+    label: 'Sommeil et récupération',
+    description: 'Sommeil, VFC, FC au repos, stress, état de forme',
   },
   {
     id: 'body',
-    label: 'Corps',
+    label: 'Poids',
     description: 'Poids et composition corporelle',
   },
   {
