@@ -29,6 +29,9 @@ describe('guest token', () => {
     expect(isGuestAllowedRequest('POST', '/api/v1/coach/plan')).toBe(true);
     expect(isGuestAllowedRequest('GET', '/api/v1/coach/plan/jobs/job_1')).toBe(true);
     expect(isGuestAllowedRequest('POST', '/api/v1/privacy/consent')).toBe(true);
+    expect(isGuestAllowedRequest('POST', '/api/v1/health-workouts')).toBe(true);
+    expect(isGuestAllowedRequest('POST', '/api/v1/health-samples')).toBe(true);
+    expect(isGuestAllowedRequest('POST', '/api/v1/apple-health/link')).toBe(true);
     for (const [method, path] of [
       ['POST', '/api/v1/coach/plan/insert'],
       ['POST', '/api/coach/chat'],
@@ -40,6 +43,8 @@ describe('guest token', () => {
       ['POST', '/api/v1/onboarding/claim'],
       ['POST', '/api/v1/billing/apple/transactions'],
       ['GET', '/api/v1/today'],
+      ['POST', '/api/v1/strava/handoff'],
+      ['POST', '/api/v1/sync'],
       ['PATCH', '/api/athlete-profile'],
     ]) {
       expect(isGuestAllowedRequest(method, path), `${method} ${path}`).toBe(false);

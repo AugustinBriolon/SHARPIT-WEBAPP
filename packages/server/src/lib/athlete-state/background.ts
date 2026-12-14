@@ -121,6 +121,12 @@ async function runBackgroundTasks(params: BackgroundTaskParams): Promise<void> {
 
   await recomputeNeuromuscularIfNeeded(athleteId, activityIds, dayId);
 
+  // A guest's imported history feeds its first week only: no narrative, no briefing (ADR-190).
+  const { isGuestAthlete } = await import('@sharpit/server/lib/auth/guest-athlete');
+  if (await isGuestAthlete(athleteId)) {
+    return;
+  }
+
   if (activityIds.length > 0 && isCoachConfigured()) {
     const { athleteHasAiProcessingConsent } =
       await import('@sharpit/server/lib/privacy/consent-store');

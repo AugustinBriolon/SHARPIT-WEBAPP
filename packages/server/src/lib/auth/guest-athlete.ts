@@ -104,3 +104,12 @@ export async function purgeExpiredGuests(now = new Date()): Promise<number> {
   }
   return expired.length;
 }
+
+/** True for a provisional profile: nothing the model writes on its own is spent on one. */
+export async function isGuestAthlete(athleteId: string): Promise<boolean> {
+  const profile = await prisma.athleteProfile.findUnique({
+    where: { id: athleteId },
+    select: { clerkUserId: true },
+  });
+  return profile?.clerkUserId.startsWith(GUEST_ID_PREFIX) ?? false;
+}

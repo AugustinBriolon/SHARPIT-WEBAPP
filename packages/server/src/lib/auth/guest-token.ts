@@ -27,7 +27,7 @@ export async function guestIdForToken(token: string): Promise<string> {
 
 /**
  * Everything a guest may call: what the first run writes before sign-up, and the week it
- * generates. Nothing else — no chat, no sync, no purchase, no export, no deletion.
+ * generates, with the Apple Health history it reads. Nothing else — no chat, no provider sync, no purchase, no export, no deletion.
  */
 const GUEST_ROUTES: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
   { methods: ['GET', 'PATCH'], path: /^\/api\/v1\/athlete-profile$/ },
@@ -39,6 +39,10 @@ const GUEST_ROUTES: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> 
   { methods: ['POST'], path: /^\/api\/v1\/coach\/plan$/ },
   { methods: ['POST'], path: /^\/api\/v1\/coach\/plan\/jobs$/ },
   { methods: ['GET'], path: /^\/api\/v1\/coach\/plan\/jobs\/[A-Za-z0-9_-]+$/ },
+  // Apple Health, switched on before the week is written so the coach reads a history.
+  { methods: ['POST'], path: /^\/api\/v1\/apple-health\/link$/ },
+  { methods: ['POST'], path: /^\/api\/v1\/health-samples$/ },
+  { methods: ['POST'], path: /^\/api\/v1\/health-workouts$/ },
 ];
 
 export function isGuestAllowedRequest(method: string, pathname: string): boolean {

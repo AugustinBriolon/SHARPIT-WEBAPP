@@ -23,6 +23,7 @@ const {
   claimGuestAthlete,
   createGuestAthlete,
   findGuestAthleteId,
+  isGuestAthlete,
   purgeExpiredGuests,
 } = await import('./guest-athlete');
 const { guestIdForToken, isGuestToken } = await import('./guest-token');
@@ -135,5 +136,14 @@ describe('guest athlete', () => {
       select: { id: true },
     });
     expect(deletion.eraseAthleteData.mock.calls).toEqual([['g1'], ['g2']]);
+  });
+
+  it('tells a provisional profile from an account', async () => {
+    profile.findUnique.mockResolvedValueOnce({ clerkUserId: 'guest_abc' });
+    expect(await isGuestAthlete('a1')).toBe(true);
+    profile.findUnique.mockResolvedValueOnce({ clerkUserId: 'user_1' });
+    expect(await isGuestAthlete('a2')).toBe(false);
+    profile.findUnique.mockResolvedValueOnce(null);
+    expect(await isGuestAthlete('a3')).toBe(false);
   });
 });

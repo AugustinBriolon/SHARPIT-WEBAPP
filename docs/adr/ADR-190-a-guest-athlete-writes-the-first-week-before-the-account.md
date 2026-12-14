@@ -68,3 +68,13 @@ with the week the athlete had just read — erased. `claimGuestAthlete` now trea
 that is not onboarded and younger than `FRESH_ACCOUNT_MS` (15 min) as that artefact: it is renamed to
 a `guest_replaced_…` id, which the 48 h guest purge erases, and the guest takes the user's id. Any
 other existing profile still refuses the claim.
+
+## Amendment (2026-12-14): a guest may receive Apple Health
+
+The sources now come before the week (SHARPIT-APP ADR-0066), so the generator reads a history. The
+guest allowlist gains `POST /api/v1/apple-health/link`, `/health-samples` and `/health-workouts`:
+the handlers already resolve the athlete from the token and refuse without the health consent. A
+guest's import runs the deterministic inference only — `runBackgroundTasks` stops before the
+activity narratives and the briefing (`isGuestAthlete`), so no model call is spent on a profile
+nobody owns yet. OAuth providers stay closed: their hand-off needs a Clerk user. The health data of
+an unclaimed guest is erased with it after 48 h.
