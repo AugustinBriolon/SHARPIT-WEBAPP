@@ -7,6 +7,9 @@ import { type NextRequest, NextResponse } from 'next/server';
  */
 export const API_HOST = 'api.sharpit.app';
 
+/** Where a production page reaches `api.` when no `NEXT_PUBLIC_API_ORIGIN` is set. */
+export const API_ORIGIN = `https://${API_HOST}`;
+
 /** The thin web — the browser origin `api.` is built for. */
 export const API_ALLOWED_ORIGIN = 'https://web.sharpit.app';
 
@@ -40,6 +43,8 @@ const PUBLIC_PATHS = [
   /^\/api\/content\/articles$/,
   // A guest athlete is opened before any account exists (ADR-190): limited by address in its route.
   /^\/api\/v1\/onboarding\/guest$/,
+  // A sharpit.app visit that came from an AI assistant (ADR-195): counts only, limited by address.
+  /^\/api\/v1\/ai-referrals$/,
 ];
 
 /**

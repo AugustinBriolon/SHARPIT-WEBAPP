@@ -86,6 +86,8 @@ export const rateLimiters = {
   guestCreate: limiter(30, '24 h', 'guest-create'),
   /** Every guest together: caps the coach weeks strangers can have written in an hour. */
   guestCreateAll: limiter(200, '1 h', 'guest-create-all'),
+  /** sharpit.app visits from an AI assistant (ADR-195), keyed by caller address: a visitor reads a few pages. */
+  aiReferral: limiter(30, '1 h', 'ai-referral'),
 };
 
 export type RateLimitCause = 'limited' | 'unavailable';

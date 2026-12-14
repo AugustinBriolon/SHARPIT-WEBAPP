@@ -1,16 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createGuestAthlete } from '@sharpit/server/lib/auth/guest-athlete';
+import { callerAddress } from '@sharpit/server/lib/http/caller-address';
 import {
   checkRateLimit,
   rateLimiters,
   rateLimitJsonResponse,
 } from '@sharpit/server/lib/rate-limit';
-
-/** Vercel sets the caller's address; a client cannot forge the first entry it adds. */
-function callerAddress(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || request.headers.get('x-real-ip') || 'unknown';
-}
 
 /**
  * Opens a guest athlete for the first run (ADR-190): no Bearer, so the only brakes are here —

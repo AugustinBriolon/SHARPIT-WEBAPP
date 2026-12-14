@@ -36,6 +36,7 @@ Depending on your use and the connectors you enable, SharpIt may process:
 | Notifications         | Apple device token (APNs) and your notification preferences                                                                                                                                                                                                             |
 | Inferences            | Training estimates derived from your data (recovery, fatigue, risks) — **estimates**, not a diagnosis                                                                                                                                                                   |
 | Technical data        | Limited technical logs and crash reports — no plain-text passwords or tokens, and no body metrics in application logs                                                                                                                                                   |
+| Site visits           | When you reach sharpit.app from an AI assistant (ChatGPT, Perplexity, Gemini, Claude, Copilot, Mistral): one count per day, assistant and landing page. No address, no cookie, no identifier: nothing can recognise you                                                 |
 
 Some of this data (physiological data and the inferences drawn from it) is treated as **health data** under **Article 9 of the GDPR**.
 

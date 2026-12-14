@@ -1,22 +1,16 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { API_ORIGIN } from '@sharpit/app/lib/hosts/api-host';
 import { buildContentSecurityPolicy } from '@sharpit/app/lib/security/content-security-policy';
 import { legacyRedirects } from './src/seo/legacy-app-paths';
 
 /** Enforced, built from the hosts this deployment talks to (ADR-088). */
 const contentSecurityPolicy = buildContentSecurityPolicy({
-  apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN,
+  // The AI-referral beacon posts to `api.` (ADR-195).
+  apiOrigin: process.env.NEXT_PUBLIC_API_ORIGIN ?? API_ORIGIN,
   clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   isDev: process.env.NODE_ENV === 'development',
 });
-
-/**
- * sharpit.app, the apex (ADR-048 phase 4, ADR-051): the Apple app-site association, the native
- * Garmin handoff (`/connect/*`, immutable for iOS), the legal pages and the sign-in that redeems
- * a handoff ticket, the public landing at `/` and the help centre at `/aide`. Every other path belongs to the web app on
- * `web.sharpit.app`.
- */
-const API_ORIGIN = 'https://api.sharpit.app';
 
 /**
  * App Store Server Notifications may still be registered on the apex (ADR-044). Apple is not
@@ -24,6 +18,12 @@ const API_ORIGIN = 'https://api.sharpit.app';
  */
 const APPLE_NOTIFICATIONS_PATH = '/api/billing/apple/notifications';
 
+/**
+ * sharpit.app, the apex (ADR-048 phase 4, ADR-051): the Apple app-site association, the native
+ * Garmin handoff (`/connect/*`, immutable for iOS), the legal pages and the sign-in that redeems
+ * a handoff ticket, the public landing at `/` and the help centre at `/aide`. Every other path belongs to the web app on
+ * `web.sharpit.app`.
+ */
 const nextConfig: NextConfig = {
   // CI typechecks every commit and Deploy only runs once CI is green, so the Vercel build
   // skips its own pass instead of paying for it twice.

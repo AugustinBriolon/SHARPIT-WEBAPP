@@ -37,6 +37,7 @@ Selon votre usage et les connecteurs que vous activez, Sharpit peut traiter :
 | Notifications                  | Jeton d’appareil Apple (APNs) et vos préférences de notification                                                                                                                                                                                                                                        |
 | Inférences                     | Estimations d’entraînement dérivées de vos données (ex. récupération, fatigue, risques) — **estimations**, pas un diagnostic                                                                                                                                                                            |
 | Données techniques             | Journaux techniques limités et rapports de plantage (fonctionnement, sécurité, diagnostic) — sans mots de passe ni jetons en clair, et sans métriques corporelles dans les journaux applicatifs                                                                                                         |
+| Visites du site                | Quand vous arrivez sur sharpit.app depuis un assistant IA (ChatGPT, Perplexity, Gemini, Claude, Copilot, Mistral) : un compteur par jour, assistant et page d’arrivée. Ni adresse, ni cookie, ni identifiant : rien ne permet de vous reconnaître                                                       |
 
 Certaines de ces données (physiologiques et inférences associées) sont traitées comme des **données de santé** au sens de l’**article 9 du RGPD**.
 

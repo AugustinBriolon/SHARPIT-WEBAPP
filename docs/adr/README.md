@@ -179,6 +179,7 @@
 | [ADR-190](./ADR-190-a-guest-athlete-writes-the-first-week-before-the-account.md)           | The first run writes its week on a guest profile (hashed bearer, onboarding routes only, 48 h), which the account then claims                                                                                   |
 | [ADR-193](./ADR-193-a-free-athlete-keeps-one-week-a-month.md)                              | A Free athlete keeps one generated week every thirty days, the onboarding's included; the rest of the coach stays Pro                                                                                           |
 | [ADR-194](./ADR-194-activity-external-ids-are-unique-per-athlete.md)                       | Activity external ids (Garmin, Strava, Apple Health) are unique per athlete; dedup lookups are scoped to the athlete                                                                                            |
+| [ADR-195](./ADR-195-sharpit-app-counts-visits-from-ai-assistants.md)                       | sharpit.app counts visits from AI assistants: a beacon on arrival, a count per day, assistant and page, nothing about the visitor                                                                               | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

@@ -2318,3 +2318,15 @@ model ConnectedAssistant {
 
   @@unique([athleteId, clientId])
 }
+
+/// Visits to sharpit.app that came from an AI assistant (ADR-195): a count per day, assistant and
+/// page, never a visitor — no address, no cookie, no account.
+model AiReferralVisit {
+  day    DateTime @db.Date
+  /// One of `AI_REFERRAL_SOURCES` (`@sharpit/app/lib/seo/ai-referrals`).
+  source String
+  path   String
+  visits Int      @default(0)
+
+  @@id([day, source, path])
+}

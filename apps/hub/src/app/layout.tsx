@@ -8,6 +8,7 @@ import { LANDING_LINKS } from '@sharpit/app/lib/landing/landing-copy';
 import { cn } from '@sharpit/app/lib/utils';
 import { FONT_VARIABLES } from '@sharpit/ui/fonts';
 import { ThemeProvider } from '@sharpit/ui/providers/theme-provider';
+import { AiReferralBeacon } from '@/components/seo/ai-referral-beacon';
 import './globals.css';
 
 const APP_STORE_ID = LANDING_LINKS.download.split('/id').pop() ?? '';
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="bg-background text-foreground min-h-full font-sans">
         <ThemeProvider>{children}</ThemeProvider>
+        <AiReferralBeacon />
       </body>
     </html>
   );

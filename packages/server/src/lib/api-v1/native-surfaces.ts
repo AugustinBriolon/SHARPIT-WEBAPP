@@ -98,6 +98,8 @@ export const NATIVE_V1_ONLY = [
   { path: 'health-samples', methods: ['POST'] },
   { path: 'body-weight', methods: ['POST'] },
   { path: 'onboarding/guest', methods: ['POST'] },
+  // sharpit.app's beacon, not the app: a visit from an AI assistant (ADR-195).
+  { path: 'ai-referrals', methods: ['POST'] },
   { path: 'onboarding/claim', methods: ['POST'] },
   { path: 'health-workouts', methods: ['POST'] },
   { path: 'strength-sessions', methods: ['POST'] },
