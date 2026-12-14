@@ -15,6 +15,10 @@ import {
   type AthleteThresholds,
   type ResolvedTarget,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import {
+  formatStepGuide,
+  stepGuide,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-guide';
 import { isSet } from '@sharpit/shared/value';
 
 /** Training API V2 §3.1: one segment holds at most 100 steps, repeat groups included. */
@@ -132,10 +136,13 @@ function buildStep(step: EnduranceStep, context: BuildContext): Json {
   warnings.forEach((warning) => context.warnings.add(warning));
 
   const stroke = context.sport === 'SWIM' ? (step.stroke ?? null) : null;
+  const targetLabel = formatTargetLabel(resolved);
+  // An easy step stays OPEN on the watch (ADR-020) but carries its guide as text (ADR-191).
+  const guide = targetLabel ? null : stepGuide(step, context.sport, context.thresholds);
   const description = [
     KIND_LABEL_FR[step.kind],
     stroke ? STROKE_LABEL_FR[stroke] : null,
-    formatTargetLabel(resolved),
+    targetLabel ?? (guide ? formatStepGuide(guide) : null),
     step.notes?.trim(),
   ]
     .filter(Boolean)

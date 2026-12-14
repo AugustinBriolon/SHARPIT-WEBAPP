@@ -36,6 +36,13 @@ export type PlannedSessionStep = {
   /** The resolved band — a pace, a power range, a load. Null when unguided. */
   target: string | null;
   /**
+   * Endurance only, on an unguided easy step: the one bound worth respecting ("max 5:38/km"),
+   * shown as a guide, never as a target (ADR-191). Null without a threshold to derive it from.
+   */
+  guideCeiling?: string | null;
+  /** Endurance only, on an unguided easy step: the effort to feel ("RPE 2–4 · monte progressivement"). */
+  guideFeel?: string | null;
+  /**
    * Steps sharing a group are done together, `repeat` times: a 5 × (bloc + récup) is one
    * group of two steps. A client that listed them apart would read five blocks, then five
    * recoveries.
@@ -120,6 +127,8 @@ export function buildPlannedSessionSteps(
     label: step.strokeLabel ? `${step.kindLabel} · ${step.strokeLabel}` : step.kindLabel,
     detail: step.durationLabel,
     target: step.targetLabel,
+    guideCeiling: step.guide?.ceiling ?? null,
+    guideFeel: step.guide?.feel ?? null,
     group: step.group,
     repeat: step.repeat,
     notes: step.notes,

@@ -17,6 +17,10 @@ import type {
   EnduranceStepKind,
   SwimStroke,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
+import {
+  stepGuide,
+  type StepGuide,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-guide';
 
 export const STROKE_LABEL_FR: Record<SwimStroke, string> = {
   free: 'Crawl',
@@ -88,6 +92,8 @@ export type EndurancePreviewStep = {
   seconds: number | null;
   /** Resolved band, or null when the step carries no guidance. */
   targetLabel: string | null;
+  /** A ceiling and a feel on an unguided easy step (ADR-191); null when the step has a target. */
+  guide: StepGuide | null;
   strokeLabel: string | null;
   notes: string | null;
 };
@@ -109,6 +115,7 @@ export function previewEnduranceSteps(
 
     inner.forEach((step, stepIndex) => {
       const { resolved } = resolveEnduranceTarget(step.target, thresholds, sport);
+      const targetLabel = formatTargetLabel(resolved);
       steps.push({
         key: `${blockIndex}-${stepIndex}`,
         kind: step.kind,
@@ -117,7 +124,8 @@ export function previewEnduranceSteps(
         repeat,
         durationLabel: formatDurationLabel(step.duration),
         seconds: step.duration.type === 'time' ? step.duration.seconds : null,
-        targetLabel: formatTargetLabel(resolved),
+        targetLabel,
+        guide: targetLabel ? null : stepGuide(step, sport, thresholds),
         strokeLabel: sport === 'SWIM' && step.stroke ? STROKE_LABEL_FR[step.stroke] : null,
         notes: step.notes?.trim() || null,
       });

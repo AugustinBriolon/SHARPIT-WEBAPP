@@ -14,6 +14,7 @@ function step(key: string, group: string, repeat = 1): EndurancePreviewStep {
     durationLabel: '3 min',
     seconds: 180,
     targetLabel: null,
+    guide: null,
     strokeLabel: null,
     notes: null,
   };

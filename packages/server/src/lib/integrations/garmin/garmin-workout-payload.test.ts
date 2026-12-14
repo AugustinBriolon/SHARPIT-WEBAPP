@@ -117,6 +117,23 @@ describe('buildGarminWorkoutPayload', () => {
     expect(high).toBeGreaterThan(1000 / 240);
   });
 
+  it('keeps an easy step open on the watch and writes its guide as text (ADR-191)', () => {
+    const { payload } = buildGarminWorkoutPayload({
+      workoutName: 'Seuil',
+      prescription: RUN_INTERVALS,
+      thresholds: THRESHOLDS,
+    });
+    const [, repeat, cooldown] = steps(payload);
+    const recovery = repeat.steps?.[1] as Step;
+
+    expect(recovery).toMatchObject({ targetType: 'OPEN' });
+    expect(recovery.description).toBe(
+      'Récup · repère max 5:18/km, au ressenti (RPE 1–2 · garde le mouvement)',
+    );
+    expect(cooldown).toMatchObject({ targetType: 'OPEN' });
+    expect(cooldown.description).toContain('repère max 5:18/km');
+  });
+
   it('sends an unresolvable target open and says why', () => {
     const { payload, warnings } = buildGarminWorkoutPayload({
       workoutName: 'Seuil',
