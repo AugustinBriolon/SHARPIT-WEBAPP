@@ -229,7 +229,7 @@ const getActivityTool = defineTool({
 const getTrainingPlanTool = defineTool({
   name: 'get_training_plan',
   description:
-    "Planned sessions between two dates (inclusive, YYYY-MM-DD, at most 42 days; default the next 14 days from the athlete's today), with duration, planned load, intensity, completion and the step targets resolved against the athlete's thresholds.",
+    "Planned sessions between two dates (inclusive, YYYY-MM-DD, at most 42 days; default the next 14 days from the athlete's today), with duration, planned load, intensity, completion and the step targets resolved against the athlete's thresholds. A warm-up, recovery or cool-down has no target but a guide: a ceiling not to exceed and an RPE to feel, never a band to hold.",
   inputSchema: z
     .object({ from: day.optional(), to: day.optional() })
     .refine(
@@ -263,10 +263,12 @@ const getTrainingPlanTool = defineTool({
         steps: buildPlannedSessionSteps(session, thresholds, {
           defaultPoolLengthM: profile?.defaultPoolLengthM,
           zones,
-        }).steps.map(({ label, detail, target, repeat, notes }) => ({
+        }).steps.map(({ label, detail, target, guideCeiling, guideFeel, repeat, notes }) => ({
           label,
           detail,
           target,
+          // ADR-191: a guide, not a target — the score never punishes going easier than it.
+          guide: guideFeel ? { ceiling: guideCeiling ?? null, feel: guideFeel } : null,
           repeat,
           notes,
         })),

@@ -138,6 +138,66 @@ describe('athlete data tools (ADR-167)', () => {
       expect(queries.getActivitiesList).not.toHaveBeenCalled();
     });
 
+    it('gives the steps around the work a guide and the work its target (ADR-191)', async () => {
+      vi.mocked(queries.getPlannedSessions).mockResolvedValueOnce([
+        {
+          date: new Date('2026-12-14T00:00:00.000Z'),
+          startTime: '12:15',
+          type: 'BIKE',
+          title: 'Vélo · Tempo',
+          description: null,
+          durationMin: 75,
+          load: 50,
+          intensity: 'TEMPO',
+          isKey: false,
+          completed: false,
+          endurancePrescription: {
+            version: 1,
+            sport: 'BIKE',
+            blocks: [
+              {
+                kind: 'step',
+                step: {
+                  kind: 'warmup',
+                  duration: { type: 'time', seconds: 900 },
+                  target: { metric: 'none' },
+                },
+              },
+              {
+                kind: 'step',
+                step: {
+                  kind: 'interval',
+                  duration: { type: 'time', seconds: 3000 },
+                  target: { metric: 'power', pctMin: 80.5, pctMax: 85.5 },
+                },
+              },
+              {
+                kind: 'step',
+                step: {
+                  kind: 'cooldown',
+                  duration: { type: 'time', seconds: 600 },
+                  target: { metric: 'none' },
+                },
+              },
+            ],
+          },
+        },
+      ] as never);
+
+      const plan = (await tool('get_training_plan').run(ME, {
+        from: '2026-12-14',
+        to: '2026-12-14',
+      })) as { sessions: Array<{ steps: Array<{ target: string | null; guide: unknown }> }> };
+      const [warmup, work, cooldown] = plan.sessions[0]!.steps;
+
+      expect(warmup).toMatchObject({
+        target: null,
+        guide: { ceiling: 'max 181 W', feel: 'RPE 2–4 · monte progressivement' },
+      });
+      expect(work).toMatchObject({ target: '201–214 W', guide: null });
+      expect(cooldown?.guide).toMatchObject({ ceiling: 'max 144 W' });
+    });
+
     it('accepts a 42-day plan window', async () => {
       await expect(
         tool('get_training_plan').run(ME, { from: '2026-12-01', to: '2027-01-11' }),
