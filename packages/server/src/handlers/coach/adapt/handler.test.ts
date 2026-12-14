@@ -119,9 +119,11 @@ describe('POST /api/coach/adapt', () => {
     vi.mocked(requireAiProcessingConsent).mockResolvedValue(null);
   });
 
+  // The route's cold import pulls the coach's whole graph; under a loaded pre-push run it passed
+  // the 40 s hook default, so it gets the room the first import needs.
   beforeAll(async () => {
     await importRoute();
-  });
+  }, 120_000);
 
   /** The route short-circuits when nothing is planned, so gate tests need a session. */
   async function givenUpcomingSession() {

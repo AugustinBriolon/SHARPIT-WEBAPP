@@ -118,9 +118,11 @@ describe('POST /api/coach/plan', () => {
     vi.mocked(requireAiProcessingConsent).mockResolvedValue(null);
   });
 
+  // The route's cold import pulls the coach's whole graph; under a loaded pre-push run it passed
+  // the 40 s hook default, so it gets the room the first import needs.
   beforeAll(async () => {
     await importRoute();
-  });
+  }, 120_000);
 
   it('offers a session the Gate rejects as its lighter version, keeping both decisions', async () => {
     const { runStructuredCoachStream } =
