@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { testTimeouts } from '../../vitest.timeouts';
 
 export default defineConfig({
   test: {
@@ -6,7 +7,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     // Pre-push runs every package's suite at once; under that load these handler tests pass
     // alone but ran past the old 15 s / 20 s ceilings.
-    testTimeout: 30_000,
-    hookTimeout: 40_000,
+    ...testTimeouts({ testTimeout: 30_000, hookTimeout: 40_000 }),
   },
 });

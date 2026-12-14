@@ -41,7 +41,8 @@ cd "$tmp"
 echo "pre-push 2/3 · CI: typecheck, colour guard, tests, evals"
 yarn typecheck
 node scripts/ci/check-hardcoded-text-colors.mjs
-yarn test
+# A loaded Mac stretches cold imports past the ceilings; this run only gets more room (ADR-192).
+SHARPIT_PRE_PUSH=1 yarn test
 yarn api eval:coach-memory >/dev/null
 yarn api eval:weekly-brief >/dev/null
 yarn api eval:coach-prompt-improve >/dev/null

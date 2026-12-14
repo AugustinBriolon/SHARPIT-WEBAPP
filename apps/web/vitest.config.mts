@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { testTimeouts } from '../../vitest.timeouts';
 
 export default defineConfig({
   resolve: {
@@ -12,7 +13,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     // Route tests pay a cold dynamic-import cost; under pre-commit load (lint +
     // typecheck racing the suite) the default 5s flakes on the first `it` of a file.
-    testTimeout: 15_000,
-    hookTimeout: 20_000,
+    ...testTimeouts({ testTimeout: 15_000, hookTimeout: 20_000 }),
   },
 });
