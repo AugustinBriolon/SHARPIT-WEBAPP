@@ -13,6 +13,7 @@ import {
   type GarminTokenResponse,
 } from '@sharpit/server/lib/integrations/garmin/garmin-oauth';
 import {
+  changesNothing,
   garminHealthWrite,
   restrictGarminHealthUpdate,
   SHARED_OBSERVATION_TYPES,
@@ -195,7 +196,7 @@ function healthFields(health: GarminDailyHealth): Prisma.DailyHealthUncheckedUpd
 export async function writeGarminHealthDay(
   athleteId: string,
   health: GarminDailyHealth,
-): Promise<'updated' | 'empty'> {
+): Promise<'updated' | 'unchanged' | 'empty'> {
   const update = healthFields(health);
   if (Object.keys(update).length === 0) {
     return 'empty';
@@ -205,6 +206,11 @@ export async function writeGarminHealthDay(
   const existing = await prisma.dailyHealth.findUnique({
     where: { athleteId_date: { athleteId, date: day } },
   });
+  const restricted = restrictGarminHealthUpdate(update, existing, write);
+  // A re-pushed day would only move `updatedAt` and wake the Core for nothing (Vercel CPU).
+  if (changesNothing(restricted, existing)) {
+    return 'unchanged';
+  }
   await prisma.dailyHealth.upsert({
     where: { athleteId_date: { athleteId, date: day } },
     create: {
@@ -212,7 +218,7 @@ export async function writeGarminHealthDay(
       athleteId,
       date: day,
     } as Prisma.DailyHealthUncheckedCreateInput,
-    update: restrictGarminHealthUpdate(update, existing, write),
+    update: restricted,
   });
   await ingestGarminHealth(athleteId, health, day, write);
   await prisma.garminAccount.updateMany({ where: { athleteId }, data: { lastSyncAt: new Date() } });

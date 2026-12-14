@@ -85,6 +85,17 @@ describe('processGarminPushRow', () => {
     );
   });
 
+  it('leaves the athlete state alone when a re-pushed day changes nothing', async () => {
+    sync.getGarminAccountByUserId.mockResolvedValue({ athleteId: 'athlete-1' });
+    sync.writeGarminHealthDay.mockResolvedValue('unchanged');
+    row('dailies', [{ userId: 'u1', calendarDate: '2026-10-24', steps: 9000 }]);
+    const { processGarminPushRow } = await import('./garmin-push');
+
+    await processGarminPushRow('r');
+
+    expect(onProviderSyncCompleted).not.toHaveBeenCalled();
+  });
+
   it('drops data for a Garmin user no athlete is linked to', async () => {
     sync.getGarminAccountByUserId.mockResolvedValue(null);
     row('dailies', [{ userId: 'stranger', calendarDate: '2026-10-24', steps: 1 }]);

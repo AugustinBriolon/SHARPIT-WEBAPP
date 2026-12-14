@@ -79,5 +79,12 @@ export function restrictGarminHealthUpdate<T extends Day>(
   );
 }
 
+/** True when every field the update would write already holds that value: the push repeats the day. */
+export function changesNothing(update: Day, existing: Day | null): boolean {
+  return (
+    existing !== null && Object.entries(update).every(([field, value]) => existing[field] === value)
+  );
+}
+
 /** Observation types Garmin feeds the Core only when it owns the class's shared fields. */
 export const SHARED_OBSERVATION_TYPES = new Set(['SLEEP', 'HRV', 'RESTING_HR']);

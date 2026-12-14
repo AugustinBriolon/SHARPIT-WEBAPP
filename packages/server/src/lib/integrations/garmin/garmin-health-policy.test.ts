@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSourcePrefs } from '@sharpit/app/lib/integrations/source-prefs';
-import { garminHealthWrite, restrictGarminHealthUpdate } from './garmin-health-policy';
+import {
+  changesNothing,
+  garminHealthWrite,
+  restrictGarminHealthUpdate,
+} from './garmin-health-policy';
 
 const update = {
   sleepMinutes: 420,
@@ -51,5 +55,21 @@ describe('restrictGarminHealthUpdate', () => {
       bodyBattery: 80,
       recoveryScore: 71,
     });
+  });
+});
+
+describe('changesNothing', () => {
+  it('sees a re-pushed day as no change', () => {
+    expect(
+      changesNothing({ sleepMinutes: 420, stress: 31 }, { sleepMinutes: 420, stress: 31, hrv: 55 }),
+    ).toBe(true);
+  });
+
+  it('writes a day whose value moved, a new field or a day not stored yet', () => {
+    expect(changesNothing({ sleepMinutes: 421 }, { sleepMinutes: 420 })).toBe(false);
+    expect(changesNothing({ bodyBattery: 80 }, { sleepMinutes: 420, bodyBattery: null })).toBe(
+      false,
+    );
+    expect(changesNothing({ sleepMinutes: 420 }, null)).toBe(false);
   });
 });
