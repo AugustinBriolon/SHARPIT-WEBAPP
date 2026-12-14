@@ -5,6 +5,7 @@ import { isSet } from '@sharpit/shared/value';
 import { isStravaOnly } from '@sharpit/server/lib/activity/list/activity-dedup';
 import { COACH_MODEL, coachAnalysisGatewayOptions } from '@sharpit/server/lib/ai';
 import { recordAiUsage } from '@sharpit/server/lib/ai/usage';
+import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
 import {
   describeBikeWorkBlocks,
   parsePrescriptionTargets,
@@ -569,7 +570,8 @@ export async function analyzePlannedSession(
   if (!planned?.activity) {
     return null;
   }
-  if (!mayAnalyse(planned.activity)) {
+  // Without the AI consent nothing goes to a model: the computed reading stands in (ADR-173).
+  if (!mayAnalyse(planned.activity) || !(await athleteHasAiProcessingConsent(athleteId))) {
     return computedCompliance(athleteId, planned);
   }
 
@@ -780,7 +782,10 @@ export async function analyzeBrick(
   if (legs.length < 2) {
     return null;
   }
-  if (legs.some((l) => !mayAnalyse(l.activity))) {
+  if (
+    legs.some((l) => !mayAnalyse(l.activity)) ||
+    !(await athleteHasAiProcessingConsent(athleteId))
+  ) {
     return null;
   }
 

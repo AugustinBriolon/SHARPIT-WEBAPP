@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   buildFacts: vi.fn(),
   generateText: vi.fn(),
+  hasAiConsent: vi.fn(),
 }));
 
 vi.mock('ai', () => ({
@@ -18,6 +19,9 @@ vi.mock('@sharpit/server/lib/ai', () => ({
   isCoachConfigured: () => true,
 }));
 vi.mock('@sharpit/server/lib/ai/usage', () => ({ recordAiUsage: vi.fn() }));
+vi.mock('@sharpit/server/lib/privacy/consent-store', () => ({
+  athleteHasAiProcessingConsent: mocks.hasAiConsent,
+}));
 vi.mock('@sharpit/server/lib/access/narrative-access', () => ({
   canGenerateNarrativeForActivity: vi.fn().mockResolvedValue({ allowed: true, isPro: true }),
 }));
@@ -45,6 +49,7 @@ describe('runActivityNarrativeAnalysis — a past triathlon', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.findFirst.mockResolvedValue(pastTriathlon);
+    mocks.hasAiConsent.mockResolvedValue(true);
     mocks.buildFacts.mockResolvedValue('# Cette séance\nSport : Triathlon');
     mocks.generateText.mockResolvedValue({
       output: { headline: 'Course maîtrisée', narrative: 'Bon départ.' },
@@ -54,6 +59,18 @@ describe('runActivityNarrativeAnalysis — a past triathlon', () => {
 
   it('stays out of the automatic path once its day is over', async () => {
     expect(await runActivityNarrativeAnalysis('athlete-1', 'tri')).toBe(false);
+    expect(mocks.generateText).not.toHaveBeenCalled();
+  });
+
+  it('is never written without the AI consent', async () => {
+    mocks.hasAiConsent.mockResolvedValue(false);
+
+    expect(
+      await runActivityNarrativeAnalysis('athlete-1', 'tri', {
+        force: false,
+        allowHistorical: true,
+      }),
+    ).toBe(false);
     expect(mocks.generateText).not.toHaveBeenCalled();
   });
 

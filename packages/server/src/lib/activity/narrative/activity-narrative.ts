@@ -18,6 +18,7 @@ import { buildActivityNarrativeFacts } from '@sharpit/server/lib/activity/narrat
 import { withAnalysisRun } from '@sharpit/server/lib/analysis/analysis-run-store';
 import { mapWithConcurrency } from '@sharpit/server/lib/async/map-with-concurrency';
 import { recordAiUsage } from '@sharpit/server/lib/ai/usage';
+import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
 import { prisma } from '@sharpit/db/client';
 import { activityNarrativeSchema, type ActivityNarrative } from '@sharpit/app/lib/validators/coach';
 import {
@@ -168,7 +169,8 @@ export async function runActivityNarrativeAnalysis(
   }
 
   const access = await canGenerateNarrativeForActivity(athleteId);
-  if (!access.allowed) {
+  // Every path checks the AI consent here: a manual activity's save used to skip it.
+  if (!access.allowed || !(await athleteHasAiProcessingConsent(athleteId))) {
     return false;
   }
 
