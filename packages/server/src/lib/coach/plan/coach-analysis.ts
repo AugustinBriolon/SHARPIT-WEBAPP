@@ -33,7 +33,13 @@ import {
   type RunWorkSummary,
 } from '@sharpit/server/lib/coach/plan/run-work-blocks';
 import { applyRunPaceGuard } from '@sharpit/server/lib/coach/plan/run-pace-guard';
-import { athleteThresholds } from '@sharpit/server/lib/planned-session/session-steps';
+import {
+  athleteThresholds,
+  buildPlannedSessionSteps,
+  type PlannedSessionStep,
+} from '@sharpit/server/lib/planned-session/session-steps';
+import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import { formatStepGuide } from '@sharpit/app/lib/planned-session/endurance/endurance-guide';
 import { effectiveEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-session';
 import { resolveZone2PaceSecPerKm } from '@sharpit/app/lib/training/reference-paces';
 import {
@@ -158,11 +164,48 @@ function plannedHeaderBits(p: PlannedWithActivity): string[] {
   ].filter(Boolean) as string[];
 }
 
-function describePlanned(p: PlannedWithActivity, opts?: { ftpW?: number | null }): string {
+/** One prescribed step, its role kept, so the analysis can tell the work from its edges. */
+export function formatPlannedStepLine(step: PlannedSessionStep): string {
+  const repeat = step.repeat > 1 ? ` (×${step.repeat})` : '';
+  const role = step.kind === 'interval' ? 'TRAVAIL' : 'bord';
+  const guide = step.guideFeel
+    ? formatStepGuide({ ceiling: step.guideCeiling ?? null, feel: step.guideFeel })
+    : null;
+  const aim = step.target ? `cible ${step.target}` : guide;
+  return `- [${role}] ${step.label} ${step.detail ?? ''}${repeat}${aim ? ` · ${aim}` : ''}`;
+}
+
+/** ADR-191: the structure the score is read against — work with its target, edges with their guide. */
+function appendPlannedEnduranceSteps(
+  bits: string[],
+  p: PlannedWithActivity,
+  thresholds: AthleteThresholds | undefined,
+): void {
+  if (!thresholds || p.type === 'STRENGTH') {
+    return;
+  }
+  const { steps } = buildPlannedSessionSteps(p, thresholds);
+  if (steps.length > 0) {
+    bits.push('Étapes prévues :', ...steps.map(formatPlannedStepLine));
+  }
+}
+
+/** The timed cool-down the plan holds, in seconds; 0 when it has none or it runs to the lap button. */
+function plannedCooldownSec(p: PlannedWithActivity, thresholds: AthleteThresholds): number {
+  return buildPlannedSessionSteps(p, thresholds)
+    .steps.filter((step) => step.kind === 'cooldown')
+    .reduce((sum, step) => sum + (step.seconds ?? 0) * step.repeat, 0);
+}
+
+function describePlanned(
+  p: PlannedWithActivity,
+  opts?: { ftpW?: number | null; thresholds?: AthleteThresholds },
+): string {
   const bits = plannedHeaderBits(p);
   if (p.type === 'STRENGTH') {
     appendPlannedStrengthLines(bits, p);
   }
+  appendPlannedEnduranceSteps(bits, p, opts?.thresholds);
   appendPlannedBikeTargetLines(bits, p, opts?.ftpW);
   return bits.join('\n');
 }
@@ -359,6 +402,7 @@ RÈGLES D'ÉVALUATION IMPORTANTES :
 - Si une section "Blocs de travail (stream puissance)" est fournie, juge l'INTENSITÉ sur ces blocs (watts / %FTP des blocs, temps au-dessus du seuil), pas sur avg/NP globaux. La durée totale de séance peut toujours être jugée séparément (séance plus courte/longue).
 - COURSE : l'allure moyenne de la séance entière compte l'échauffement et le retour au calme ; elle n'est PAS l'allure du travail. Si une section "Bloc de travail (stream allure)" est fournie, juge l'INTENSITÉ uniquement sur l'allure du travail détecté face à la cible des étapes, et cite cette allure-là. Un travail tenu dans la cible mais plus court que prévu est une séance PLUS COURTE (SHORTER), jamais PLUS FACILE (EASIER).
 - La cible chiffrée des étapes fait foi sur une note d'étape qui la contredirait (ex. « reste en zone 2 » sur une étape tempo).
+- ÉTAPES [TRAVAIL] ET [bord] : la note se joue sur le TRAVAIL (au moins 80 % du score : volume tenu dans la cible, régularité, intensité). Les bords (échauffement, récupérations, retour au calme) portent un REPÈRE, pas une cible : un plafond et un ressenti RPE. Ne pénalise JAMAIS un bord fait plus lentement que son repère, ni des allures/watts variables sur un bord. Un bord compte seulement pour (a) sa présence et (b) le dépassement net de son plafond : échauffement trop vite avant le travail, récupérations trop rapides entre les répétitions (elles dégradent les suivantes), retour au calme couru à l'allure du travail. Un retour au calme écourté ou absent est une remarque, jamais plus de 5 points et jamais à lui seul un verdict SHORTER.
 - N'affirme PAS que les intervalles « n'ont pas été effectués » si les blocs de travail montrent une puissance proche de la cible — parle plutôt d'écart de volume, de structure, ou de durée si c'est le cas.
 - Les blocs stream sont une heuristique : ne prétends pas avoir vérifié une structure NxM exacte si les données ne le démontrent pas clairement.
 - Si le FTP n'est pas fourni, ne compare PAS à un %FTP inventé et ne cite pas de watts cibles fictifs.
@@ -461,6 +505,7 @@ function formatAthleteThresholdsLine(
 
 function buildSessionAnalysisPrompt(input: {
   planned: PlannedWithActivity;
+  thresholds: AthleteThresholds;
   athleteDescription: string | null;
   ftpW: number | null;
   workSummary: BikeWorkSummary | null;
@@ -472,7 +517,7 @@ function buildSessionAnalysisPrompt(input: {
     ? `\n# Conformité muscu (calcul déterministe)\n${formatStrengthCompliance(input.strengthCompliance)}\n`
     : '';
   return `# Séance PRÉVUE
-${describePlanned(input.planned, { ftpW: input.ftpW })}
+${describePlanned(input.planned, { ftpW: input.ftpW, thresholds: input.thresholds })}
 
 # Séance RÉALISÉE
 ${describeActual(input.planned.activity!, input.athleteDescription, {
@@ -534,6 +579,7 @@ export async function analyzePlannedSession(
   const strengthCompliance = resolveStrengthCompliance(planned);
   const prompt = `${formatAthleteThresholdsLine(profile)}${buildSessionAnalysisPrompt({
     planned,
+    thresholds: athleteThresholds(profile),
     athleteDescription,
     ftpW,
     workSummary,
@@ -567,7 +613,11 @@ export async function analyzePlannedSession(
       strengthCompliance,
     ),
     runWork,
-    { plannedDurationMin: planned.durationMin, actualDurationSec: planned.activity.duration },
+    {
+      plannedDurationMin: planned.durationMin,
+      actualDurationSec: planned.activity.duration,
+      plannedCooldownSec: plannedCooldownSec(planned, athleteThresholds(profile)),
+    },
   );
 }
 
@@ -589,6 +639,7 @@ async function computedCompliance(
   return computeSessionCompliance({
     plannedDurationMin: planned.durationMin,
     actualDurationSec: activity.duration,
+    plannedCooldownSec: plannedCooldownSec(planned, athleteThresholds(profile)),
     intensity: planned.intensity,
     intensityPct: power && ftpW ? (power / ftpW) * 100 : null,
     work:

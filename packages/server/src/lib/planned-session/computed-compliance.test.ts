@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BikeWorkSummary } from '@sharpit/server/lib/coach/plan/bike-work-blocks';
-import { computeSessionCompliance, type ComputedComplianceInput } from './computed-compliance';
+import {
+  computeSessionCompliance,
+  sessionDurationReading,
+  type ComputedComplianceInput,
+} from './computed-compliance';
 
 const BASE: ComputedComplianceInput = {
   plannedDurationMin: 60,
@@ -82,5 +86,47 @@ describe('computeSessionCompliance', () => {
     expect(
       computeSessionCompliance({ ...BASE, plannedDurationMin: null, intensity: null }),
     ).toBeNull();
+  });
+});
+
+describe('sessionDurationReading (ADR-191)', () => {
+  it('counts a skipped cool-down at a third of its minutes', () => {
+    // 75 min planned, 65 done, the 10 missing are the cool-down: 3.3 min really missing.
+    const reading = sessionDurationReading({
+      plannedDurationMin: 75,
+      actualDurationSec: 65 * 60,
+      plannedCooldownSec: 600,
+    });
+
+    expect(reading?.gap).toBeCloseTo(-4.44, 1);
+    expect(reading?.score).toBe(93);
+  });
+
+  it('counts in full what the session missed beyond its cool-down', () => {
+    const reading = sessionDurationReading({
+      plannedDurationMin: 75,
+      actualDurationSec: 55 * 60,
+      plannedCooldownSec: 600,
+    });
+
+    // 20 short: 10 of work at full weight, 10 of cool-down at a third.
+    expect(reading?.gap).toBeCloseTo(-17.78, 1);
+  });
+
+  it('keeps a session without a cool-down read as before', () => {
+    const reading = sessionDurationReading({ plannedDurationMin: 60, actualDurationSec: 54 * 60 });
+
+    expect(reading?.gap).toBeCloseTo(-10, 5);
+  });
+
+  it('keeps a ride whose only cut is its cool-down from reading shorter', () => {
+    const analysis = computeSessionCompliance({
+      ...BASE,
+      plannedDurationMin: 75,
+      actualDurationSec: 63 * 60,
+      plannedCooldownSec: 600,
+    });
+
+    expect(analysis?.verdict).toBe('AS_PLANNED');
   });
 });

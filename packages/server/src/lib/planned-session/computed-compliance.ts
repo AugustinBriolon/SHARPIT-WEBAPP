@@ -12,9 +12,7 @@ import type { BikeWorkSummary } from '@sharpit/server/lib/coach/plan/bike-work-b
  * `SessionAnalysis` the coach writes out.
  */
 
-export type ComputedComplianceInput = {
-  plannedDurationMin: number | null;
-  actualDurationSec: number | null;
+export type ComputedComplianceInput = SessionDurations & {
   intensity: SessionIntensity | null;
   /** Normalized (else average) power over FTP, in percent; null without power or FTP. */
   intensityPct: number | null;
@@ -53,11 +51,29 @@ export function ratioReading(actual: number, planned: number): Reading {
   return { score: clampScore(100 - Math.abs(gap) * DURATION_PENALTY), gap };
 }
 
-function durationReading(input: ComputedComplianceInput): Reading | null {
-  const { plannedDurationMin, actualDurationSec } = input;
-  return plannedDurationMin && actualDurationSec
-    ? ratioReading(actualDurationSec, plannedDurationMin * 60)
-    : null;
+export type SessionDurations = {
+  plannedDurationMin: number | null;
+  actualDurationSec: number | null;
+  /** Timed cool-down in the plan; its skipped minutes weigh less than the work's (ADR-191). */
+  plannedCooldownSec?: number | null;
+};
+
+/**
+ * Share of a skipped cool-down that still counts as missing time. A cool-down helps little
+ * with next-day recovery, so cutting it is a remark, not a session gone short (ADR-191).
+ */
+const COOLDOWN_SHORTFALL_WEIGHT = 1 / 3;
+
+/** The session's length against the plan, a cut cool-down counted at a third. */
+export function sessionDurationReading(durations: SessionDurations): Reading | null {
+  const { plannedDurationMin, actualDurationSec, plannedCooldownSec } = durations;
+  if (!plannedDurationMin || !actualDurationSec) {
+    return null;
+  }
+  const plannedSec = plannedDurationMin * 60;
+  const shortfall = Math.max(0, plannedSec - actualDurationSec);
+  const forgiven = Math.min(shortfall, plannedCooldownSec ?? 0) * (1 - COOLDOWN_SHORTFALL_WEIGHT);
+  return ratioReading(actualDurationSec + forgiven, plannedSec);
 }
 
 function workVolumeReading(work: BikeWorkSummary | null): Reading | null {
@@ -182,7 +198,7 @@ function remarksOf(input: ComputedComplianceInput, duration: Reading | null): st
 
 /** The computed reading; null when the plan gives nothing to measure the session against. */
 export function computeSessionCompliance(input: ComputedComplianceInput): SessionAnalysis | null {
-  const duration = durationReading(input);
+  const duration = sessionDurationReading(input);
   const readings = [duration, workVolumeReading(input.work), intensityReading(input)].filter(
     (reading): reading is Reading => reading !== null,
   );

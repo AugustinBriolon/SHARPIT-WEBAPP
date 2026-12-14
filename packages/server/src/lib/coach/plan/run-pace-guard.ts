@@ -4,7 +4,9 @@ import {
   clampScore,
   DURATION_VERDICT_RATIO,
   ratioReading,
+  sessionDurationReading,
   type Reading,
+  type SessionDurations,
 } from '@sharpit/server/lib/planned-session/computed-compliance';
 import {
   fmtPace,
@@ -20,14 +22,6 @@ import {
  * reading the whole-session average despite the prompt: it gives way to what the figures say —
  * shorter, longer or as planned — and the score cannot fall below the computed one.
  */
-
-type Durations = { plannedDurationMin: number | null; actualDurationSec: number | null };
-
-function durationReading({ plannedDurationMin, actualDurationSec }: Durations): Reading | null {
-  return plannedDurationMin && actualDurationSec
-    ? ratioReading(actualDurationSec, plannedDurationMin * 60)
-    : null;
-}
 
 function workReading(work: RunWorkSummary): Reading | null {
   return work.target.plannedWorkSec ? ratioReading(work.workSec, work.target.plannedWorkSec) : null;
@@ -58,13 +52,13 @@ function workRemark(work: RunWorkSummary): string {
 export function applyRunPaceGuard(
   analysis: SessionAnalysis,
   work: RunWorkSummary | null,
-  durations: Durations,
+  durations: SessionDurations,
 ): SessionAnalysis {
   const gap = work ? runPaceGap(work) : null;
   if (!work || !isSet(gap) || Math.abs(gap) > ON_TARGET_TOLERANCE_SEC_PER_KM) {
     return analysis;
   }
-  const volume = [workReading(work), durationReading(durations)].filter(
+  const volume = [workReading(work), sessionDurationReading(durations)].filter(
     (r): r is Reading => r !== null,
   );
   const computed = clampScore(
