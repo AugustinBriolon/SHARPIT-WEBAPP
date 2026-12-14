@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { consumeCoachProgressStream } from '@sharpit/app/lib/coach/chat/transcript/coach-progress-stream';
 import type { PlanPayload } from './handler';
 import { decisionState, physicalHealthData } from '@sharpit/server/lib/plan-gate/test-fixtures';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
 vi.mock('@sharpit/server/lib/ai', () => ({
   COACH_MODEL: 'mock-model',
@@ -122,7 +123,7 @@ describe('POST /api/coach/plan', () => {
   // the 40 s hook default, so it gets the room the first import needs.
   beforeAll(async () => {
     await importRoute();
-  }, 120_000);
+  }, prePushRoom(120_000));
 
   it('offers a session the Gate rejects as its lighter version, keeping both decisions', async () => {
     const { runStructuredCoachStream } =

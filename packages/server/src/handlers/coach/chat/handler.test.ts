@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextResponse } from 'next/server';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
 const afterCallbacks: Array<() => unknown> = [];
 vi.mock('next/server', async (importOriginal) => ({
@@ -147,7 +148,7 @@ describe('POST /api/coach/chat · journal analyses gate', () => {
   // can exceed Vitest's default 20s hook ceiling under load.
   beforeAll(async () => {
     await importRoute();
-  }, 60_000);
+  }, prePushRoom(60_000));
 
   beforeEach(() => {
     vi.clearAllMocks();

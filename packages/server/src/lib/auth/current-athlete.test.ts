@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
 const authMock = vi.fn();
 const findUniqueMock = vi.fn();
@@ -64,7 +65,7 @@ describe('getCurrentAthleteId', () => {
   // the first test's timeout, which a loaded pre-push run exceeded. Later fresh imports reuse it.
   beforeAll(async () => {
     await import('./current-athlete');
-  }, 120_000);
+  }, prePushRoom(120_000));
 
   beforeEach(() => {
     vi.clearAllMocks();

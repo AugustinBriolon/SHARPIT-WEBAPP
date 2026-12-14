@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
 /**
  * Tenant isolation, against a real Postgres: athlete A calls every `[id]` handler with athlete B's
@@ -355,7 +356,7 @@ describe.skipIf(!databaseUrl)("tenant isolation: athlete A against B's records",
       data: { athleteId: ATHLETE_A, type: 'RUN', date: new Date('2026-09-01T00:00:00.000Z') },
     });
     ids = await seedAthleteB(prisma);
-  }, 60_000);
+  }, prePushRoom(60_000));
 
   afterAll(async () => {
     await prisma?.foodProduct.deleteMany({ where: { ownerId: { in: [ATHLETE_A, ATHLETE_B] } } });

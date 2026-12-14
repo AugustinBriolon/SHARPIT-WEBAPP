@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { decisionState, physicalHealthData } from '@sharpit/server/lib/plan-gate/test-fixtures';
 import { consumeCoachProgressStream } from '@sharpit/app/lib/coach/chat/transcript/coach-progress-stream';
 import type { AdaptPayload } from './handler';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
 vi.mock('@sharpit/server/lib/strength/exercise-history', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -123,7 +124,7 @@ describe('POST /api/coach/adapt', () => {
   // the 40 s hook default, so it gets the room the first import needs.
   beforeAll(async () => {
     await importRoute();
-  }, 120_000);
+  }, prePushRoom(120_000));
 
   /** The route short-circuits when nothing is planned, so gate tests need a session. */
   async function givenUpcomingSession() {

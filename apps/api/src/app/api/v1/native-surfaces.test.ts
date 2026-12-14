@@ -8,6 +8,7 @@ import {
   NATIVE_V1_SURFACES,
 } from '@sharpit/server/lib/api-v1/native-surfaces';
 import { innerHandler } from '@sharpit/server/lib/locale/locale-context';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
 type RouteModule = Record<string, unknown>;
 
@@ -38,7 +39,7 @@ describe('/api/v1 native surfaces', () => {
     const [first] = NATIVE_V1_SURFACES;
     await load(v1Routes, `./${first.path}/route.ts`);
     await load(legacyRoutes, `${LEGACY}/${first.path}/route.ts`);
-  }, 180_000);
+  }, prePushRoom(180_000));
 
   it.each(NATIVE_V1_SURFACES)(
     '/api/v1/$path serves the /api handler',

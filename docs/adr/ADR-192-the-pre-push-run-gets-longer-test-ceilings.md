@@ -17,7 +17,7 @@ Fixing those tests one by one (importing at collection, warming in `beforeAll`) 
 
 ## Decision
 
-The pre-push run sets `SHARPIT_PRE_PUSH=1`. Every package's Vitest config takes its ceilings through `testTimeouts()` (`vitest.timeouts.ts` at the root), which multiplies both ceilings by four when that variable is set.
+The pre-push run sets `SHARPIT_PRE_PUSH=1`. Every package's Vitest config takes its ceilings through `testTimeouts()` (re-exported by `vitest.timeouts.ts` at the root), which multiplies both ceilings by four when that variable is set. A ceiling written on a test or a hook overrides the config's, so it goes through `prePushRoom(ms)` from `@sharpit/shared/test-timeouts`, the same rule.
 
 | Package             | Ceilings elsewhere (test / hook) | Ceilings in pre-push (test / hook) |
 | ------------------- | -------------------------------- | ---------------------------------- |
@@ -46,3 +46,4 @@ The pre-push run happens on the one machine whose load nothing controls. GitHub'
 
 - A test that hangs in pre-push takes up to four times longer to fail there.
 - A new package's Vitest config must go through `testTimeouts()`, or its tests keep the plain ceilings in pre-push.
+- A timeout written on a test or hook must go through `prePushRoom()`, or it caps that test in pre-push: the first push after the change failed on one such 60 s hook.
