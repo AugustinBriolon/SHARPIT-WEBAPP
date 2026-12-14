@@ -33,6 +33,8 @@ export async function guestIdForToken(token: string): Promise<string> {
 const GUEST_ROUTES: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
   { methods: ['GET', 'PATCH'], path: /^\/api\/v1\/athlete-profile$/ },
   { methods: ['POST'], path: /^\/api\/v1\/goals$/ },
+  // A goal changed before sign-up: the wizard removes the earlier one, then creates the new.
+  { methods: ['DELETE'], path: /^\/api\/v1\/goals\/[A-Za-z0-9_-]+$/ },
   { methods: ['POST'], path: /^\/api\/v1\/physical-notes$/ },
   { methods: ['PUT'], path: /^\/api\/v1\/health-grounds$/ },
   { methods: ['GET', 'POST'], path: /^\/api\/v1\/privacy\/consent$/ },

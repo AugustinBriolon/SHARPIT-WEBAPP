@@ -37,6 +37,8 @@ describe('guest token', () => {
       expect(isGuestAllowedRequest('POST', `/api/v1/${provider}/disconnect`)).toBe(true);
     }
     expect(isGuestAllowedRequest('POST', '/api/v1/sync')).toBe(true);
+    expect(isGuestAllowedRequest('DELETE', '/api/v1/goals/goal_1')).toBe(true);
+    expect(isGuestAllowedRequest('PATCH', '/api/v1/goals/goal_1')).toBe(false);
     expect(isGuestAllowedRequest('GET', '/api/v1/sync-status')).toBe(true);
     for (const [method, path] of [
       ['POST', '/api/v1/coach/plan/insert'],

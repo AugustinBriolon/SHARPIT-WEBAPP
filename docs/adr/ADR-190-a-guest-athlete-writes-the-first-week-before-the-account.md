@@ -115,3 +115,10 @@ is shared by many people behind a carrier's NAT or a club's Wi-Fi, so three a da
 real newcomers to the sign-up wall too. `guestCreate` is now 30 per address per 24 h; the cost of
 strangers' coach weeks stays capped by `guestCreateAll` (200 an hour) and the per-athlete generation
 limit.
+
+## Amendment (2026-12-14): a guest may remove its own goal
+
+The wizard replaces a changed goal by deleting the earlier one and creating the new. `DELETE
+/api/v1/goals/[id]` was outside the allowlist, so a guest who went back to change its goal was
+answered 401 and sent to the sign-up. It is now allowed; the handler scopes the delete to the
+caller's athlete, as for an account.
