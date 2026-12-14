@@ -191,10 +191,10 @@ model Activity {
   athlete   AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
 
   source        String  @default("manual") // manual | garmin | strava | apple-health | both | garmin+strava+apple-health | strava+apple-health | …
-  stravaId      String? @unique
-  garminId      String? @unique
+  stravaId      String?
+  garminId      String?
   /// HealthKit workout UUID — stable match when fingerprint is weak (STRENGTH).
-  appleHealthId String? @unique
+  appleHealthId String?
 
   /// Jambes et transitions d'un multisport Garmin (natation, T1, vélo, T2, course…)
   multisportLegs Json?
@@ -238,6 +238,9 @@ model Activity {
   @@index([athleteId])
   @@index([athleteId, mergedIntoId])
   @@index([goalId])
+  @@unique([athleteId, stravaId])
+  @@unique([athleteId, garminId])
+  @@unique([athleteId, appleHealthId])
 }
 
 enum AccessTier {

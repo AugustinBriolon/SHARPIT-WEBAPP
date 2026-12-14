@@ -1,4 +1,4 @@
-import { ActivityType, type Prisma } from '@prisma/client';
+import { ActivityType } from '@prisma/client';
 import { addHours, subHours } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
@@ -258,12 +258,14 @@ function toMatchedActivity(row: {
 }
 
 async function findByExternalId(
+  athleteId: string,
   field: 'garminId' | 'stravaId' | 'appleHealthId',
   value: string,
   excludeId?: string,
 ): Promise<MatchedActivity | null> {
-  const match = await prisma.activity.findUnique({
-    where: { [field]: value } as unknown as Prisma.ActivityWhereUniqueInput,
+  // External ids are unique per athlete only (ADR-194): two accounts may link one provider account.
+  const match = await prisma.activity.findFirst({
+    where: { athleteId, [field]: value },
     select: matchSelect,
   });
   if (!match || match.id === excludeId) {
@@ -287,14 +289,24 @@ export async function findMatchingActivity(
   },
 ): Promise<MatchedActivity | null> {
   if (candidate.garminId) {
-    const byGarmin = await findByExternalId('garminId', candidate.garminId, candidate.excludeId);
+    const byGarmin = await findByExternalId(
+      athleteId,
+      'garminId',
+      candidate.garminId,
+      candidate.excludeId,
+    );
     if (byGarmin) {
       return byGarmin;
     }
   }
 
   if (candidate.stravaId) {
-    const byStrava = await findByExternalId('stravaId', candidate.stravaId, candidate.excludeId);
+    const byStrava = await findByExternalId(
+      athleteId,
+      'stravaId',
+      candidate.stravaId,
+      candidate.excludeId,
+    );
     if (byStrava) {
       return byStrava;
     }
@@ -302,6 +314,7 @@ export async function findMatchingActivity(
 
   if (candidate.appleHealthId) {
     const byApple = await findByExternalId(
+      athleteId,
       'appleHealthId',
       candidate.appleHealthId,
       candidate.excludeId,

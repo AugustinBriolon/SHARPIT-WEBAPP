@@ -178,6 +178,7 @@
 | [ADR-189](./ADR-189-public-calculators-share-the-apps-zone-bounds.md)                      | Public calculators read the app's heart-rate zone bounds from one module, offer its three methods and show the worked calculation                                                                               |
 | [ADR-190](./ADR-190-a-guest-athlete-writes-the-first-week-before-the-account.md)           | The first run writes its week on a guest profile (hashed bearer, onboarding routes only, 48 h), which the account then claims                                                                                   |
 | [ADR-193](./ADR-193-a-free-athlete-keeps-one-week-a-month.md)                              | A Free athlete keeps one generated week every thirty days, the onboarding's included; the rest of the coach stays Pro                                                                                           |
+| [ADR-194](./ADR-194-activity-external-ids-are-unique-per-athlete.md)                       | Activity external ids (Garmin, Strava, Apple Health) are unique per athlete; dedup lookups are scoped to the athlete                                                                                            |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({
   googleAccount: { findUnique: vi.fn() },
-  activity: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  activity: {
+    create: vi.fn(),
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+  },
 }));
 vi.mock('@sharpit/db/client', () => ({ prisma: db }));
 vi.mock('@sharpit/server/lib/engines/observation-engine', () => ({
@@ -14,13 +20,9 @@ const { importAppleHealthWorkouts, appleHealthWorkoutSchema } =
   await import('./apple-health-workouts');
 
 function mockFillSnapshot(row: Record<string, unknown>) {
-  db.activity.findUnique.mockImplementation((args: { where: Record<string, unknown> }) => {
-    const { where } = args;
-    if ('appleHealthId' in where || 'garminId' in where || 'stravaId' in where) {
-      return Promise.resolve(null);
-    }
-    return Promise.resolve(row);
-  });
+  // External-id lookups (findFirst, ADR-194) find nothing; the fill snapshot reads the row.
+  db.activity.findFirst.mockResolvedValue(null);
+  db.activity.findUnique.mockResolvedValue(row);
 }
 
 describe('importAppleHealthWorkouts · a session Garmin already brought', () => {
