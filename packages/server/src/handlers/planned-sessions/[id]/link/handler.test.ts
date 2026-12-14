@@ -102,7 +102,7 @@ describe('POST /api/planned-sessions/[id]/link · Pro (ADR-097)', () => {
     vi.clearAllMocks();
   });
 
-  it('links for a Free athlete but never asks the coach to analyse', async () => {
+  it("reads a Free athlete's session too: the reading is computed then (ADR-196)", async () => {
     const { checkRateLimit } = await import('@sharpit/server/lib/rate-limit');
     vi.mocked(checkRateLimit).mockResolvedValue({ ok: true });
     const { isProAthlete } = await import('@sharpit/server/lib/access/is-pro-athlete');
@@ -112,6 +112,6 @@ describe('POST /api/planned-sessions/[id]/link · Pro (ADR-097)', () => {
     const response = await linkAndRunAfter();
 
     expect(response.status).toBe(200);
-    expect(analyzePlannedSession).not.toHaveBeenCalled();
+    expect(analyzePlannedSession).toHaveBeenCalledWith('athlete-a', 'session-1');
   });
 });

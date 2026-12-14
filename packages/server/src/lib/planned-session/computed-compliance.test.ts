@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BikeWorkSummary } from '@sharpit/server/lib/coach/plan/bike-work-blocks';
 import {
   computeSessionCompliance,
+  computeStrengthReading,
   sessionDurationReading,
   type ComputedComplianceInput,
 } from './computed-compliance';
@@ -13,6 +14,7 @@ const BASE: ComputedComplianceInput = {
   intensityPct: 68,
   work: null,
   locale: 'fr',
+  origin: 'strava',
 };
 
 function work(over: Partial<BikeWorkSummary>): BikeWorkSummary {
@@ -82,6 +84,13 @@ describe('computeSessionCompliance', () => {
     );
   });
 
+  it('names why no model read it (ADR-196)', () => {
+    expect(computeSessionCompliance(BASE)?.remarks.at(-1)).toContain('Strava seul');
+    expect(computeSessionCompliance({ ...BASE, origin: 'no-model' })?.remarks.at(-1)).toBe(
+      'Note calculée sur tes chiffres, sans lecture du coach.',
+    );
+  });
+
   it('gives nothing when the plan holds nothing to measure against', () => {
     expect(
       computeSessionCompliance({ ...BASE, plannedDurationMin: null, intensity: null }),
@@ -128,5 +137,40 @@ describe('sessionDurationReading (ADR-191)', () => {
     });
 
     expect(analysis?.verdict).toBe('AS_PLANNED');
+  });
+});
+
+describe('computeStrengthReading (ADR-196)', () => {
+  const STRENGTH = {
+    prescribedCount: 4,
+    realizedCount: 3,
+    matchedCount: 3,
+    missing: ['Fentes'],
+    extra: [],
+    volumeRatio: 0.9,
+    score: 79,
+  };
+
+  it('reads the sets, never the minutes', () => {
+    const reading = computeStrengthReading(STRENGTH, 'fr', 'no-model');
+
+    expect(reading).toMatchObject({ complianceScore: 79, verdict: 'AS_PLANNED' });
+    expect(reading.remarks).toEqual([
+      'Exercices faits : 3 sur 4 prévus.',
+      'Non faits : Fentes.',
+      'Volume des exercices faits : 90 % du prescrit.',
+      'Note calculée sur tes chiffres, sans lecture du coach.',
+    ]);
+  });
+
+  it('calls a session far from its sets different, not shorter', () => {
+    const reading = computeStrengthReading(
+      { ...STRENGTH, matchedCount: 1, score: 40 },
+      'en',
+      'no-model',
+    );
+
+    expect(reading.verdict).toBe('DIFFERENT');
+    expect(reading.summary).toBe('Session different from the plan.');
   });
 });

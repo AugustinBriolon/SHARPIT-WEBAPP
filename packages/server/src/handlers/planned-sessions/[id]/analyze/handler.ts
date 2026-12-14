@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { isCoachConfigured } from '@sharpit/server/lib/ai';
-import { requirePro } from '@sharpit/server/lib/access/require-pro';
 import { withAnalysisRun } from '@sharpit/server/lib/analysis/analysis-run-store';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { analyzePlannedSession } from '@sharpit/server/lib/coach/plan/coach-analysis';
@@ -24,18 +22,8 @@ export async function POST(_request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
 
-    if (!isCoachConfigured()) {
-      return NextResponse.json(
-        { error: 'Coach IA non configuré. Ajoute AI_GATEWAY_API_KEY dans .env.' },
-        { status: 503 },
-      );
-    }
-
+    // Open to every athlete: the coach reads it when a model may, else it is computed (ADR-196).
     const athleteId = await getCurrentAthleteId();
-    const proBlocked = await requirePro(athleteId);
-    if (proBlocked) {
-      return proBlocked;
-    }
     const existing = await getPlannedSessionById(athleteId, id);
     if (!existing) {
       return NextResponse.json({ error: 'Séance planifiée introuvable' }, { status: 404 });

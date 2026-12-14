@@ -1,6 +1,7 @@
 import type { SessionIntensity } from '@prisma/client';
 import type { SessionAnalysis } from '@sharpit/app/lib/validators/coach';
 import type { BikeWorkSummary } from '@sharpit/server/lib/coach/plan/bike-work-blocks';
+import type { StrengthCompliance } from '@sharpit/server/lib/planned-session/strength/strength-compliance';
 
 /**
  * A session's compliance with its plan, computed with plain arithmetic — no model (ADR-173).
@@ -19,7 +20,11 @@ export type ComputedComplianceInput = SessionDurations & {
   /** Work blocks found in the power series of a structured bike session. */
   work: BikeWorkSummary | null;
   locale: 'fr' | 'en';
+  /** Why no model read it: Strava's terms (ADR-126), or no Pro / no AI consent (ADR-196). */
+  origin: ComputedOrigin;
 };
+
+export type ComputedOrigin = 'strava' | 'no-model';
 
 /** Off the plan by this share of the duration, the session reads shorter or longer. */
 export const DURATION_VERDICT_RATIO = 0.15;
@@ -137,8 +142,18 @@ const COPY = {
       EASIER: 'Vise la cible prescrite la prochaine fois, ou signale ta fatigue à ton coach.',
       DIFFERENT: 'Signale à ton coach ce qui a changé.',
     },
-    origin:
-      'Note calculée sur tes chiffres, sans lecture du coach : la séance vient de Strava seul.',
+    origin: {
+      strava:
+        'Note calculée sur tes chiffres, sans lecture du coach : la séance vient de Strava seul.',
+      'no-model': 'Note calculée sur tes chiffres, sans lecture du coach.',
+    },
+    strength: {
+      exercises: (matched: number, prescribed: number) =>
+        `Exercices faits : ${matched} sur ${prescribed} prévus.`,
+      missing: (names: string) => `Non faits : ${names}.`,
+      extra: (names: string) => `En plus du plan : ${names}.`,
+      volume: (pct: number) => `Volume des exercices faits : ${pct} % du prescrit.`,
+    },
   },
   en: {
     summary: {
@@ -165,8 +180,18 @@ const COPY = {
       EASIER: 'Aim for the prescribed target next time, or tell your coach you are tired.',
       DIFFERENT: 'Tell your coach what changed.',
     },
-    origin:
-      'Score computed from your figures, not read by the coach: the session comes from Strava alone.',
+    origin: {
+      strava:
+        'Score computed from your figures, not read by the coach: the session comes from Strava alone.',
+      'no-model': 'Score computed from your figures, not read by the coach.',
+    },
+    strength: {
+      exercises: (matched: number, prescribed: number) =>
+        `Exercises done: ${matched} of ${prescribed} planned.`,
+      missing: (names: string) => `Not done: ${names}.`,
+      extra: (names: string) => `On top of the plan: ${names}.`,
+      volume: (pct: number) => `Volume of the exercises done: ${pct}% of the prescription.`,
+    },
   },
 } as const;
 
@@ -192,7 +217,7 @@ function remarksOf(input: ComputedComplianceInput, duration: Reading | null): st
       : null,
     work?.plannedWorkMin ? copy.work(minutes(work.totalWorkSec), work.plannedWorkMin) : null,
     intensityLine(input),
-    copy.origin,
+    copy.origin[input.origin],
   ].filter((line): line is string => line !== null);
 }
 
@@ -214,6 +239,37 @@ export function computeSessionCompliance(input: ComputedComplianceInput): Sessio
     verdict,
     summary: copy.summary[verdict],
     remarks: remarksOf(input, duration),
+    recommendation: copy.recommendation[verdict],
+  } as SessionAnalysis;
+}
+
+/** Below this score a strength session reads as different from its plan. */
+const STRENGTH_DIFFERENT_SCORE = 70;
+
+/**
+ * A strength session's computed reading, from the prescribed against the realized sets: never
+ * shorter or longer, whose minutes say nothing of a strength session's work (ADR-196).
+ */
+export function computeStrengthReading(
+  strength: StrengthCompliance,
+  locale: 'fr' | 'en',
+  origin: ComputedOrigin,
+): SessionAnalysis {
+  const copy = COPY[locale];
+  const verdict = strength.score < STRENGTH_DIFFERENT_SCORE ? 'DIFFERENT' : 'AS_PLANNED';
+  return {
+    complianceScore: clampScore(strength.score),
+    verdict,
+    summary: copy.summary[verdict],
+    remarks: [
+      copy.strength.exercises(strength.matchedCount, strength.prescribedCount),
+      strength.missing.length > 0 ? copy.strength.missing(strength.missing.join(', ')) : null,
+      strength.extra.length > 0 ? copy.strength.extra(strength.extra.join(', ')) : null,
+      strength.matchedCount > 0
+        ? copy.strength.volume(Math.round(strength.volumeRatio * 100))
+        : null,
+      copy.origin[origin],
+    ].filter((line): line is string => line !== null),
     recommendation: copy.recommendation[verdict],
   } as SessionAnalysis;
 }

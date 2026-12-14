@@ -382,6 +382,29 @@ function presentWeeklyReview<T extends { content: string } | null>(row: T): T {
   return { ...row, content: sanitizeCoachCopy(row.content) };
 }
 
+/** Why no model writes an athlete's review: the coaching is Pro (ADR-097), then the AI consent. */
+export type ComputedReviewReason = 'pro' | 'consent';
+
+/**
+ * The week's figures with no text: what an athlete no model writes for still reads (ADR-196).
+ * Shaped as a stored review, its content empty, so a reader draws it the same way.
+ */
+export async function getComputedWeeklyReview(
+  athleteId: string,
+  refDate: Date,
+  computedReason: ComputedReviewReason,
+) {
+  const { stats } = await buildWeeklyStats(athleteId, weekStartFor(refDate));
+  return {
+    id: `computed-${stats.weekStart}`,
+    weekStart: stats.weekStart,
+    content: '',
+    stats,
+    generatedAt: null,
+    computedReason,
+  };
+}
+
 /** Lit la rétro hebdo stockée pour la semaine contenant `refDate`. */
 export async function getWeeklyReview(athleteId: string, refDate: Date = new Date()) {
   const row = await prisma.weeklyReview.findUnique({

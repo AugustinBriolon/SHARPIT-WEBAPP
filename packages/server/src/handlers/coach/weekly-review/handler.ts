@@ -10,10 +10,15 @@ import { hasProAccess } from '@sharpit/app/lib/access/tier';
 import { getAthleteProfile } from '@sharpit/server/lib/queries';
 import {
   generateAndStoreWeeklyReview,
+  getComputedWeeklyReview,
   getLatestWeeklyReview,
   getWeeklyReview,
+  type ComputedReviewReason,
 } from '@sharpit/server/lib/coach/weekly-review';
-import { requireAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
+import {
+  athleteHasAiProcessingConsent,
+  requireAiProcessingConsent,
+} from '@sharpit/server/lib/privacy/consent-store';
 import { withCoachTrace } from '@sharpit/server/lib/ai/coach-trace';
 
 /** Parse un paramètre `date` "yyyy-MM-dd" en Date locale (défaut : aujourd'hui). */
@@ -39,19 +44,38 @@ async function requireProAthlete(): Promise<string | NextResponse> {
   return athleteId;
 }
 
+/** Why the coach writes no review for this athlete, or null when it may. */
+async function whyNoWrittenReview(athleteId: string): Promise<ComputedReviewReason | null> {
+  const profile = await getAthleteProfile(athleteId);
+  if (!hasProAccess(profile?.tier ?? 'FREE')) {
+    return 'pro';
+  }
+  return (await athleteHasAiProcessingConsent(athleteId)) ? null : 'consent';
+}
+
 export async function GET(request: NextRequest) {
   // Read search params before try so Cache Components prerender interrupts propagate.
   const latest = request.nextUrl.searchParams.get('latest') === '1';
   const date = parseDate(request.nextUrl.searchParams.get('date'));
 
   try {
-    const athleteId = await requireProAthlete();
-    if (athleteId instanceof NextResponse) {
-      return athleteId;
+    const athleteId = await getCurrentAthleteId();
+    const reason = await whyNoWrittenReview(athleteId);
+    // A Free athlete reads the week's figures without the text (ADR-196).
+    if (reason === 'pro') {
+      return NextResponse.json({
+        review: await getComputedWeeklyReview(athleteId, latest ? new Date() : date, reason),
+      });
     }
     const review = latest
       ? await getLatestWeeklyReview(athleteId)
       : await getWeeklyReview(athleteId, date);
+    // Without the AI consent no new text is written: the figures stand in for a missing week.
+    if (!review && reason === 'consent') {
+      return NextResponse.json({
+        review: await getComputedWeeklyReview(athleteId, latest ? new Date() : date, reason),
+      });
+    }
     return NextResponse.json({ review: review ?? null });
   } catch (error) {
     console.error('[coach/weekly-review] GET', error);

@@ -3,7 +3,12 @@ import { currentLocale, inAnswerLanguage } from '@sharpit/server/lib/locale/loca
 import { generateText, Output } from 'ai';
 import { isSet } from '@sharpit/shared/value';
 import { isStravaOnly } from '@sharpit/server/lib/activity/list/activity-dedup';
-import { COACH_MODEL, coachAnalysisGatewayOptions } from '@sharpit/server/lib/ai';
+import {
+  COACH_MODEL,
+  coachAnalysisGatewayOptions,
+  isCoachConfigured,
+} from '@sharpit/server/lib/ai';
+import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { recordAiUsage } from '@sharpit/server/lib/ai/usage';
 import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
 import {
@@ -26,7 +31,11 @@ import {
 } from '@sharpit/server/lib/queries';
 import { describeBrickEvaluation } from '@sharpit/server/lib/coach/plan/brick-evaluation-prompt';
 import { intensityLabels } from '@sharpit/app/lib/planned-session/sessions';
-import { computeSessionCompliance } from '@sharpit/server/lib/planned-session/computed-compliance';
+import {
+  computeSessionCompliance,
+  computeStrengthReading,
+  type ComputedOrigin,
+} from '@sharpit/server/lib/planned-session/computed-compliance';
 import {
   describeRunWork,
   runWorkTarget,
@@ -570,9 +579,9 @@ export async function analyzePlannedSession(
   if (!planned?.activity) {
     return null;
   }
-  // Without the AI consent nothing goes to a model: the computed reading stands in (ADR-173).
-  if (!mayAnalyse(planned.activity) || !(await athleteHasAiProcessingConsent(athleteId))) {
-    return computedCompliance(athleteId, planned);
+  const origin = await whyNoModel(athleteId, planned.activity);
+  if (origin) {
+    return computedCompliance(athleteId, planned, origin);
   }
 
   const { athleteDescription, profile, physicalNotes, workSummary, runWork } =
@@ -624,13 +633,37 @@ export async function analyzePlannedSession(
 }
 
 /**
- * The reading of a session no model may read (ADR-126): computed from its figures, no prompt,
- * no call (ADR-173).
+ * Why no model may read the session, or null when one may: Strava's terms (ADR-126), then the
+ * coaching being Pro (ADR-097) and the AI consent. Every athlete still gets the computed reading
+ * (ADR-196).
+ */
+async function whyNoModel(
+  athleteId: string,
+  activity: LinkedActivity,
+): Promise<ComputedOrigin | null> {
+  if (!mayAnalyse(activity)) {
+    return 'strava';
+  }
+  const modelMayRun =
+    isCoachConfigured() &&
+    (await isProAthlete(athleteId)) &&
+    (await athleteHasAiProcessingConsent(athleteId));
+  return modelMayRun ? null : 'no-model';
+}
+
+/**
+ * The reading of a session no model may read: computed from its figures, no prompt, no call
+ * (ADR-173). A strength session is read on its sets, never its minutes (ADR-196).
  */
 async function computedCompliance(
   athleteId: string,
   planned: PlannedWithActivity,
+  origin: ComputedOrigin,
 ): Promise<SessionAnalysis | null> {
+  if (planned.type === 'STRENGTH') {
+    const strength = resolveStrengthCompliance(planned);
+    return strength ? computeStrengthReading(strength, currentLocale(), origin) : null;
+  }
   const activity = planned.activity!;
   const [profile, watts] = await Promise.all([
     getAthleteProfile(athleteId),
@@ -654,6 +687,7 @@ async function computedCompliance(
           })
         : null,
     locale: currentLocale(),
+    origin,
   });
 }
 
