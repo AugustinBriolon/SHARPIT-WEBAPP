@@ -20,7 +20,7 @@ Tout ce qui t’appartient : tes séances, celles déjà dans ton plan comprises
 
 ### Ce que Pro ajoute
 
-- **[Un plan qui s’adapte](/aide/plan/remplir-ta-semaine)** : le coach écrit ta semaine et la réajuste après une séance sautée ou une nuit courte.
+- **[Un plan qui s’adapte](/aide/plan/remplir-ta-semaine)** : le coach écrit chaque semaine et la réajuste après une séance sautée ou une nuit courte. Sans Pro, une semaine offerte tous les 30 jours.
 - **[Bilan de la semaine](/aide/coach/bilan-de-la-semaine)** rédigé par le coach, avec un plan pour la suivante.
 - **[Analyse de séance](/aide/activite/relire-une-seance)** par le coach, sur chaque séance, passées comprises.
 - **[Lecture coach de ta nutrition](/aide/nutrition/note-des-repas)**, chaque jour, face à ton entraînement.

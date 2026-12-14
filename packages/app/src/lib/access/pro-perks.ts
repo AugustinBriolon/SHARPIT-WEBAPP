@@ -34,7 +34,7 @@ export const PRO_ONLY_PERKS: ProPerkData[] = [
     id: 'adaptive-plan',
     title: 'Plan qui s’adapte',
     description:
-      'Le coach écrit ta semaine et la réajuste après une séance sautée ou une nuit courte. La suivante arrive avant la fin de celle-ci.',
+      'Le coach écrit chaque semaine et la réajuste après une séance sautée ou une nuit courte. Sans Pro, une semaine offerte tous les 30 jours.',
     status: 'pro',
   },
   {

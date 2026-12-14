@@ -4312,7 +4312,7 @@
   "Session Garmin expirée. Reconnecte Garmin dans les paramètres.": "Garmin session expired. Reconnect Garmin in settings.",
   "Garmin non configuré. Ajoute GARMIN_CLIENT_ID et GARMIN_CLIENT_SECRET dans .env": "Garmin not configured. Add GARMIN_CLIENT_ID and GARMIN_CLIENT_SECRET to .env",
   "Coach à la demande": "On-demand coach",
-  "Le coach écrit ta semaine et la réajuste après une séance sautée ou une nuit courte. La suivante arrive avant la fin de celle-ci.": "The coach writes your week and readjusts it after a skipped session or a short night. The next one arrives before this one ends.",
+  "Le coach écrit chaque semaine et la réajuste après une séance sautée ou une nuit courte. Sans Pro, une semaine offerte tous les 30 jours.": "The coach writes every week and readjusts it after a skipped session or a short night. Without Pro, one week free every 30 days.",
   "Le coach fait le point sur ton volume, ta charge et ta récup, puis prépare la semaine suivante.": "The coach reviews your volume, load and recovery, then prepares the week ahead.",
   "Chaque séance lue par le coach : ce qui a marché, ce qui a coûté, ce que ça change pour la suite.": "Every session read by the coach: what worked, what it cost, what it changes next.",
   "Habitudes qui paient": "Habits that pay off",
