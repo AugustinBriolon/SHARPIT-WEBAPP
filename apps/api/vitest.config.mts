@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { testTimeouts } from '../../vitest.timeouts';
+import { testTimeouts } from '../../vitest.timeouts.mjs';
 
 export default defineConfig({
   test: {
