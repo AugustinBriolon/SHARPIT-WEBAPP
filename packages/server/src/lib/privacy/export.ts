@@ -41,6 +41,7 @@ export const EXPORT_EXCLUDED_MODELS: Record<string, string> = {
   CoachToolExecution: 'diagnostic trace of a conversation already exported',
   AiUsageEvent: 'usage counters, no athlete content',
   GarminPushInbox: 'transient inbox with no athlete link, purged after 7 days',
+  AiReferralVisit: 'site visit counts per day and page, with no athlete or visitor link (ADR-195)',
 };
 
 /** Every model `buildAthleteExportJson` reads, directly or through an include. */
