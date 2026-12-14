@@ -113,6 +113,34 @@ describe('recalibratedStructure', () => {
     expect(recalibratedStructure({ ...base, title: 'Footing' }).title).toBeUndefined();
   });
 
+  it('gives an endurance title naming the other side a plain name when pushed to tempo (ADR-184)', () => {
+    const pushed = recalibratedStructure({
+      type: 'BIKE',
+      endurancePrescription: null,
+      durationMin: 75,
+      fromIntensity: 'ENDURANCE',
+      intensity: 'TEMPO',
+      title: 'Vélo Fondamental',
+      toDescription: null,
+    });
+
+    expect(pushed.title).toBe('Vélo · Tempo');
+  });
+
+  it('never renames a strength title, whatever it names', () => {
+    const lightened = recalibratedStructure({
+      type: 'STRENGTH',
+      endurancePrescription: null,
+      durationMin: 40,
+      fromIntensity: 'THRESHOLD',
+      intensity: 'RECOVERY',
+      title: 'Renfo tempo lent',
+      toDescription: null,
+    });
+
+    expect(lightened.title).toBeUndefined();
+  });
+
   it('writes a pushed strength session’s sets and loads', () => {
     const structure = recalibratedStructure({
       type: 'STRENGTH',

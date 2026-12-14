@@ -1,4 +1,4 @@
-import type { SessionIntensity } from '@prisma/client';
+import type { ActivityType, SessionIntensity } from '@prisma/client';
 import { formatEndurancePrescriptionSummary } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
 import {
   enduranceSportFromActivityType,
@@ -8,6 +8,7 @@ import {
 } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { rescaleEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-rescale';
 import { defaultTargetForIntensity } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import { coherentTitle } from '@sharpit/app/lib/planned-session/endurance/session-coherence';
 import {
   renameIntensityInText,
   retargetStrengthPrescription,
@@ -48,13 +49,27 @@ export function recalibratedStructure(input: {
   title?: string | null;
   toDescription: string | null | undefined;
 }): RecalibratedStructure {
-  const renamedTitle = renameIntensityInText(
-    input.title ?? null,
-    input.fromIntensity ?? null,
+  const renamedTitle = coherentEnduranceTitle(
+    renameIntensityInText(input.title ?? null, input.fromIntensity ?? null, input.intensity),
+    input.type,
     input.intensity,
   );
   const title = renamedTitle !== (input.title ?? null) ? (renamedTitle ?? undefined) : undefined;
   return { ...structureFor(input), ...(title === undefined ? {} : { title }) };
+}
+
+/**
+ * A renamed title can still name the other side of the easy/hard line with a word the rename does
+ * not know (« Vélo Fondamental » pushed to tempo): it then gives way as ADR-184 says.
+ */
+function coherentEnduranceTitle(
+  title: string | null,
+  type: string,
+  intensity: SessionIntensity | null,
+): string | null {
+  return title && enduranceSportFromActivityType(type)
+    ? coherentTitle(title, type as ActivityType, intensity)
+    : title;
 }
 
 function structureFor(input: Parameters<typeof recalibratedStructure>[0]): RecalibratedStructure {
