@@ -106,3 +106,12 @@ Cost: for up to 48 h a stolen guest token can pull and read nothing more than be
 allowlist still has no read route for activities — but it can link or unlink a source on that
 profile. A provider account already linked to another profile is refused by the unique provider id,
 so a guest cannot take over an existing athlete's link.
+
+## Amendment (2026-12-14): thirty guests a day per address, not three
+
+Seen in production: the athlete's third first run of the day was answered 429, and the app — as
+designed — asked for the account on Confidentialité, which read as the flow being broken. An address
+is shared by many people behind a carrier's NAT or a club's Wi-Fi, so three a day would have sent
+real newcomers to the sign-up wall too. `guestCreate` is now 30 per address per 24 h; the cost of
+strangers' coach weeks stays capped by `guestCreateAll` (200 an hour) and the per-athlete generation
+limit.

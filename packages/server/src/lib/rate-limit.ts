@@ -77,8 +77,13 @@ export const rateLimiters = {
   productEvents: limiter(60, '1 h', 'product-events'),
   /** A weight typed by hand: a few a day is an athlete correcting a typo. */
   bodyWeight: limiter(20, '1 h', 'body-weight'),
-  /** Guest athletes (ADR-190), keyed by caller address: the route has no Bearer to key on. */
-  guestCreate: limiter(3, '24 h', 'guest-create'),
+  /**
+   * Guest athletes (ADR-190), keyed by caller address: the route has no Bearer to key on. An
+   * address is not a person — a carrier's NAT, a club's Wi-Fi, a household — and a refusal sends
+   * the first run to the sign-up wall: three a day did that to the athlete on their third try.
+   * The cost brake is `guestCreateAll`.
+   */
+  guestCreate: limiter(30, '24 h', 'guest-create'),
   /** Every guest together: caps the coach weeks strangers can have written in an hour. */
   guestCreateAll: limiter(200, '1 h', 'guest-create-all'),
 };
