@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as targetBlocks from '@sharpit/server/lib/coach/chat/discuss/coach-discuss-target-blocks';
+import * as queryModule from '@sharpit/server/lib/queries';
+import * as recordsModule from '@sharpit/server/lib/training/records/records';
 
 vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 
@@ -25,16 +28,18 @@ function ownedBy<T>(id: string, row: T) {
     athleteId === OWNER && requestedId === id ? row : null;
 }
 
+// Imported once at collection: a first dynamic import inside a test paid the module's whole
+// import graph against that test's timeout, and timed out under a loaded pre-push run.
 async function blocks() {
-  return await import('@sharpit/server/lib/coach/chat/discuss/coach-discuss-target-blocks');
+  return targetBlocks;
 }
 
 async function queries() {
-  return await import('@sharpit/server/lib/queries');
+  return queryModule;
 }
 
 async function records() {
-  return await import('@sharpit/server/lib/training/records/records');
+  return recordsModule;
 }
 
 beforeEach(() => {
