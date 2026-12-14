@@ -1,6 +1,6 @@
 ## SharpIt Privacy Policy
 
-**Last updated:** 9 December 2026
+**Last updated:** 14 December 2026
 
 This is the English version of the [French privacy policy](/privacy). The French version is the reference text.
 
@@ -116,6 +116,7 @@ Some providers may process data outside the European Union; these transfers are 
 - Active account: data is kept as long as the account is needed for the service.
 - **Inactive account:** after **24 months** without a sign-in, the account is deleted. You are warned by e-mail **30 days before**; simply signing in cancels the deletion. An account whose subscription renews is not affected.
 - **Deletion:** on your request, the account is **deactivated immediately** and disconnected from your sources (the Garmin authorisation is revoked), then the account, the sign-in identifier and the associated data are **permanently deleted after 14 days** (a recovery window in case of error).
+- **Before the account is created (iPhone app):** the welcome flow stores your answers, your consents and the first proposed week on a provisional profile, with no email or name. If you turn on **Apple Health** at that step, after giving your health consent, your last six weeks of workouts and measurements are sent to it to write that week. This profile becomes yours when you create the account; without an account it is **permanently deleted after 48 hours**, health data included.
 - Raw messages received from Garmin: deleted **7 days** after they are processed; only the measurements extracted from them are kept with your account.
 - Technical logs and crash reports: kept only as long as needed for operation and security.
 - On the iPhone, a local cache (latest data read) stays on the device; it is erased when another account signs in and when the account is deleted. It is not copied to iCloud.
