@@ -67,6 +67,18 @@ A merge into a Garmin row still fills blanks only: Garmin's own load is never re
 - No schema change. The Core's own stress computation (`strava-adapter.ts`) was already ignoring
   the suffer score when power is present.
 
+## Amendment — 2026-12-14: no suffer score stored at all
+
+The negative above is closed. `stravaSessionLoad` returns a TSS from power or `null`, never the
+suffer score: `Activity.load` holds TSS only (ADR-002), as Garmin's does. A Strava run, swim,
+strength session or ride without power is stored without a load, so its readers fall back to the
+duration (`muscle-freshness.ts`) and the Core scores it from heart rate or pace. The Core's own
+stress input (`strava-adapter.ts`, `PROPRIETARY_MODEL`) is unchanged.
+
+The 7 rows of athlete `default` still holding a suffer score (2 runs, 2 swims, 2 strength, the
+2026-10-11 ride's `BikeMetrics.tss`) were set to null in production, the old values kept in
+`_backup_strava_suffer_load_20261214`.
+
 ## References
 
 - `packages/server/src/lib/integrations/strava/strava-load.ts`

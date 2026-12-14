@@ -198,7 +198,7 @@ async function buildWeeklyStats(
     getHealthEntries(athleteId, 21),
     // Same Core-derived TSS as the ACWR gauge and fitness chart (pmc-server.ts) —
     // raw Activity.load is a bare provider passthrough (Garmin TSS only for
-    // power-based bike sessions, Strava suffer_score only with HR data) and is
+    // power-based sessions, Strava TSS only from power since ADR-174) and is
     // null for most run/hike/swim activities, which silently summed to 0 here.
     loadDailyTrainingStressEntries(athleteId, { refDate: addDays(weekEnd, 1) }),
   ]);

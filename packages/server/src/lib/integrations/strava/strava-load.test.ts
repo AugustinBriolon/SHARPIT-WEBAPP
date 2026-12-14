@@ -14,22 +14,12 @@ describe('stravaSessionLoad', () => {
     expect(stravaSessionLoad(ride, true, 170)).toBe(75);
   });
 
-  it('keeps the suffer score when the ride has no power or the athlete no FTP', () => {
-    expect(stravaSessionLoad({ ...ride, weighted_average_watts: undefined }, true, 170)).toBe(13);
-    expect(stravaSessionLoad(ride, true, null)).toBe(13);
+  it('stores no load, never the suffer score, when the ride has no power or the athlete no FTP (ADR-174, amended)', () => {
+    expect(stravaSessionLoad({ ...ride, weighted_average_watts: undefined }, true, 170)).toBeNull();
+    expect(stravaSessionLoad(ride, true, null)).toBeNull();
   });
 
-  it('keeps the suffer score for a run, whose watts are not read against a bike FTP', () => {
-    expect(stravaSessionLoad(ride, false, 170)).toBe(13);
-  });
-
-  it('has no load when Strava gives nothing', () => {
-    expect(
-      stravaSessionLoad(
-        { suffer_score: undefined, moving_time: 1800, elapsed_time: 1800 },
-        true,
-        170,
-      ),
-    ).toBeNull();
+  it('stores no load for a run or a swim, whose watts are not read against a bike FTP', () => {
+    expect(stravaSessionLoad(ride, false, 170)).toBeNull();
   });
 });
