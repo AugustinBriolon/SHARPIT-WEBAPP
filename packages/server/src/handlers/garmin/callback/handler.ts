@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       request,
       state,
       'garmin',
-      outcome === 'taken' ? 'error' : 'connected',
+      outcome === 'taken' ? 'linked_elsewhere' : 'connected',
     );
   } catch (error) {
     logSafeError('api/garmin/callback', error);

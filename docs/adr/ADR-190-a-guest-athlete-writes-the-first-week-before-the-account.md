@@ -122,3 +122,14 @@ The wizard replaces a changed goal by deleting the earlier one and creating the 
 /api/v1/goals/[id]` was outside the allowlist, so a guest who went back to change its goal was
 answered 401 and sent to the sign-up. It is now allowed; the handler scopes the delete to the
 caller's athlete, as for an account.
+
+## Amendment (2026-12-14): a provider account held by a guest moves; held by an account, it is said
+
+Seen in production: a guest linking Strava was answered « Connexion impossible » — `stravaAthleteId`
+is unique and an earlier profile already held it (P2002 in the callback). One provider user still
+feeds one athlete, and `claimProviderAccount` decides who: a row held by an unclaimed guest is
+released to the profile linking it now (deleted, never revoked at the provider — the new link rides
+the same grant); a row held by a real account stays, and the callback answers `linked_elsewhere`,
+which the page and the app word as « déjà relié à un compte SharpIt ». Strava and Garmin, the two
+with a unique provider id. Rejected: moving the link away from a real account (it would silently cut
+that account's data), and a generic error (the athlete cannot tell a retry will never work).

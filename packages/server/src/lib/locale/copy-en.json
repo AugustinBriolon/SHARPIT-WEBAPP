@@ -4112,6 +4112,8 @@
   "{0} encore à gagner sur la mesure": "{0} still to gain on the measurement",
   "{0} entrées": "{0} entries",
   "{0} est déjà connecté": "{0} is already connected",
+  "{0} est déjà relié à un compte SharpIt": "{0} is already linked to a SharpIt account",
+  "Connecte-toi à ce compte dans l’app, ou délie {0} depuis ce compte avant de le relier ici.": "Sign in to that account in the app, or unlink {0} from it before linking it here.",
   "{0} et {1}": "{0} and {1}",
   "{0} et {1} absents du journal": "{0} and {1} missing from the journal",
   "{0} fait — journée chargée. Repos ce soir.": "{0} done — busy day. Rest tonight.",

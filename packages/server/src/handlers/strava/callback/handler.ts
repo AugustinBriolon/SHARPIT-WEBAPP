@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@sharpit/db/client';
 import { redirectAfterIntegrationConnect } from '@sharpit/server/lib/integrations/oauth-return';
+import { claimProviderAccount } from '@sharpit/server/lib/integrations/provider-account-owner';
 import {
   connectStateMatchesSession,
   readConnectState,
@@ -25,11 +26,19 @@ async function persistStravaAccount(
 ) {
   const { athlete } = token;
   if (!athlete) {
-    return false;
+    return 'no_athlete' as const;
+  }
+  const stravaAthleteId = stravaIdString(athlete);
+  const owner = await prisma.stravaAccount.findUnique({ where: { stravaAthleteId } });
+  const free = await claimProviderAccount(owner, athleteId, (ownerAthleteId) =>
+    prisma.stravaAccount.delete({ where: { athleteId: ownerAthleteId } }),
+  );
+  if (!free) {
+    return 'linked_elsewhere' as const;
   }
 
   const data = {
-    stravaAthleteId: stravaIdString(athlete),
+    stravaAthleteId,
     firstName: athlete.firstname ?? null,
     lastName: athlete.lastname ?? null,
     avatarUrl: athlete.profile ?? null,
@@ -43,7 +52,7 @@ async function persistStravaAccount(
     create: { athleteId, ...data },
     update: data,
   });
-  return true;
+  return 'connected' as const;
 }
 
 /** Arrives with no session (ADR-048): the signed `state` names the athlete. */
@@ -64,11 +73,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const token = await exchangeCodeForToken(code);
-    const saved = await persistStravaAccount(state.athleteId, token);
-    if (!saved) {
-      return redirectAfterIntegrationConnect(request, state, 'strava', 'no_athlete');
-    }
-    return redirectAfterIntegrationConnect(request, state, 'strava', 'connected');
+    const outcome = await persistStravaAccount(state.athleteId, token);
+    return redirectAfterIntegrationConnect(request, state, 'strava', outcome);
   } catch (err) {
     console.error(err);
     return redirectAfterIntegrationConnect(request, state, 'strava', 'error');

@@ -9,7 +9,15 @@ vi.mock('server-only', () => ({}));
 vi.mock('@clerk/nextjs/server', () => ({
   auth: async () => ({ userId: null }),
 }));
-vi.mock('@sharpit/db/client', () => ({ prisma: { stravaAccount: { upsert } } }));
+const { findUnique, remove, isGuestAthlete } = vi.hoisted(() => ({
+  findUnique: vi.fn(),
+  remove: vi.fn(),
+  isGuestAthlete: vi.fn(),
+}));
+vi.mock('@sharpit/db/client', () => ({
+  prisma: { stravaAccount: { upsert, findUnique, delete: remove } },
+}));
+vi.mock('@sharpit/server/lib/auth/guest-athlete', () => ({ isGuestAthlete }));
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
   getCurrentAthleteId: async () => 'ath-1',
 }));
@@ -43,6 +51,9 @@ describe('Strava connect → callback, with no cookie and no session on the way 
     vi.stubEnv('STRAVA_CLIENT_SECRET', 'secret');
     vi.stubEnv('STRAVA_REDIRECT_URI', '');
     upsert.mockReset();
+    findUnique.mockReset();
+    remove.mockReset();
+    isGuestAthlete.mockReset();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -92,6 +103,35 @@ describe('Strava connect → callback, with no cookie and no session on the way 
     expect(landing.searchParams.get('strava')).toBe('connected');
     expect(landing.searchParams.get('dataClass')).toBe('activities');
     expect(persistSourcePrefsMutation).toHaveBeenCalledWith('ath-1', expect.any(Function));
+  });
+
+  async function callBack() {
+    const state = (await startFromTheWeb()).searchParams.get('state')!;
+    const { GET } = await import('../callback/handler');
+    const response = await GET(
+      new NextRequest(
+        `https://api.sharpit.app/api/strava/callback?code=c&state=${encodeURIComponent(state)}`,
+      ),
+    );
+    return new URL(response.headers.get('location')!).searchParams.get('strava');
+  }
+
+  it('takes a Strava account an unclaimed guest holds', async () => {
+    findUnique.mockResolvedValue({ athleteId: 'guest-ath' });
+    isGuestAthlete.mockResolvedValue(true);
+
+    expect(await callBack()).toBe('connected');
+    expect(remove).toHaveBeenCalledWith({ where: { athleteId: 'guest-ath' } });
+    expect(upsert).toHaveBeenCalled();
+  });
+
+  it('says a Strava account a real account holds is linked elsewhere', async () => {
+    findUnique.mockResolvedValue({ athleteId: 'other-ath' });
+    isGuestAthlete.mockResolvedValue(false);
+
+    expect(await callBack()).toBe('linked_elsewhere');
+    expect(remove).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('refuses a forged state and sends the athlete to the web settings', async () => {

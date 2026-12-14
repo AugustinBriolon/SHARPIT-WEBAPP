@@ -50,6 +50,7 @@ export type NativeOAuthHandoffStatus =
   | 'consent_required'
   | 'no_refresh'
   | 'no_athlete'
+  | 'linked_elsewhere'
   | 'error';
 
 const STATUS_SET = new Set<string>([
@@ -61,6 +62,7 @@ const STATUS_SET = new Set<string>([
   'consent_required',
   'no_refresh',
   'no_athlete',
+  'linked_elsewhere',
   'error',
 ]);
 
@@ -156,6 +158,13 @@ export function nativeOAuthHandoffCopy(
         title: 'Profil manquant',
         description: `${name} n’a pas renvoyé ton profil. Réessaie dans un instant.`,
         canRetry: true,
+        tone: 'risk',
+      };
+    case 'linked_elsewhere':
+      return {
+        title: `${name} est déjà relié à un compte SharpIt`,
+        description: `Connecte-toi à ce compte dans l’app, ou délie ${name} depuis ce compte avant de le relier ici.`,
+        canRetry: false,
         tone: 'risk',
       };
     case 'error':

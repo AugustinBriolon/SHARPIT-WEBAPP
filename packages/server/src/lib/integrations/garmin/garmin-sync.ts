@@ -1,3 +1,4 @@
+import { claimProviderAccount } from '@sharpit/server/lib/integrations/provider-account-owner';
 import { Prisma } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
 import { prisma } from '@sharpit/db/client';
@@ -56,7 +57,10 @@ export async function connectGarminAccount(
     fetchGarminPermissions(token.access_token).catch(() => []),
   ]);
   const owner = await getGarminAccountByUserId(garminUserId);
-  if (owner && owner.athleteId !== athleteId) {
+  const free = await claimProviderAccount(owner, athleteId, (ownerAthleteId) =>
+    prisma.garminAccount.delete({ where: { athleteId: ownerAthleteId } }),
+  );
+  if (!free) {
     return 'taken';
   }
   const data = { garminUserId, permissions, ...storedTokens(token) };
