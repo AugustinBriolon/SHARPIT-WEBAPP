@@ -676,6 +676,8 @@ Analyse l'enchaînement DANS SON ENSEMBLE, pas chaque sport isolément :
 - remarks : remarques factuelles et exploitables sur l'ensemble.
 - recommendation : un conseil concret pour mieux réussir les prochains bricks.
 
+Chaque sport liste ses étapes [TRAVAIL] et [bord] : juge chaque sport sur son TRAVAIL. Un bord porte un repère (plafond + RPE), pas une cible : ne pénalise jamais un bord fait plus lentement que son repère ; seuls comptent sa présence et le dépassement net de son plafond.
+
 Si l'athlète a donné son évaluation (RPE global, note des transitions, ressenti, notes), confronte-la aux chiffres : un ressenti qui contredit les données est une information, pas une erreur.
 
 Réponds en français, sois précis et concis.
@@ -721,17 +723,18 @@ function fmtClock(d: Date): string {
  * les transitions (dérive FC, sortie de vélo). Renvoie null si le brick n'a pas
  * au moins 2 jambes toutes liées à une activité réalisée.
  */
-function buildBrickLegBlock(input: {
+export function buildBrickLegBlock(input: {
   leg: Awaited<ReturnType<typeof getBrickSessions>>[number];
   index: number;
   description: string | null;
   ftpW: number | null;
+  thresholds: AthleteThresholds;
   workSummary: BikeWorkSummary | null;
 }): string {
   const header = `## Sport ${input.index + 1} : ${TYPE_FR[input.leg.type] ?? input.leg.type}`;
   return `${header}
 ### Prévu
-${describePlanned(input.leg, { ftpW: input.ftpW })}
+${describePlanned(input.leg, { ftpW: input.ftpW, thresholds: input.thresholds })}
 ### Réalisé
 ${describeActual(input.leg.activity!, input.description, {
   ftpW: input.ftpW,
@@ -793,6 +796,7 @@ export async function analyzeBrick(
   ]);
 
   const ftpW = profile?.ftpW ?? null;
+  const thresholds = athleteThresholds(profile);
 
   const legBlocks = legs.map((leg, i) =>
     buildBrickLegBlock({
@@ -800,6 +804,7 @@ export async function analyzeBrick(
       index: i,
       description: descriptions[i],
       ftpW,
+      thresholds,
       workSummary:
         wattsList[i] && isSet(ftpW)
           ? summarizeBikeWorkBlocks({

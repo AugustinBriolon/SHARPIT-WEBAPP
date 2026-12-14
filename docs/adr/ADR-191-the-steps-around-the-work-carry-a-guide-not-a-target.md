@@ -68,5 +68,5 @@ HR lags by a minute or two on short steps and drifts with heat. Pace and power a
 
 - Every existing plan shows guides at once: they are derived when the plan is read, nothing is stored, and no migration is needed.
 - The guides on the screen, the watch text and the analysis come from one function (`stepGuide`), so the three cannot drift apart.
-- Brick legs do not list their steps in the analysis yet.
+- Brick legs list their steps, work and edges, in the brick analysis too: each leg is read on its work.
 - To check: a blind comparison of scores with a coach's grading on real sessions, and the score's correlation with session RPE. The validation section of the change note lists this.
