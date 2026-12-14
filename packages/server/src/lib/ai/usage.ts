@@ -3,7 +3,9 @@ import { prisma } from '@sharpit/db/client';
 /** `coach` is what the athlete asks for and counts against their budget; `analysis` and
  * `briefing` are written for them in the background and have their own ledgers. */
 /** `autoplan`: the week SharpIt writes on its own when the plan runs out — never the athlete's coach budget. */
-export type AiUsageFeature = 'coach' | 'analysis' | 'briefing' | 'autoplan';
+/** `meal` (a described meal, a chain's menu item) and `nutrition` (the day's reading) are kept apart
+ * from `analysis` (sessions) so each can be priced, and moved to the iPhone, on its own. */
+export type AiUsageFeature = 'coach' | 'analysis' | 'briefing' | 'autoplan' | 'meal' | 'nutrition';
 
 export type AiUsageTokens = {
   inputTokens?: number | null;

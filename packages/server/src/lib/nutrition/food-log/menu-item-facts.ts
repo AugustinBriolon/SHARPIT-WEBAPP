@@ -65,7 +65,7 @@ export async function searchMenuItemFacts(input: {
     providerOptions: coachAnalysisGatewayOptions,
     abortSignal: AbortSignal.timeout(MENU_SEARCH_TIMEOUT_MS),
   });
-  void recordAiUsage(input.athleteId, 'analysis', { ...totalUsage, model: COACH_STRUCTURED_MODEL });
+  void recordAiUsage(input.athleteId, 'meal', { ...totalUsage, model: COACH_STRUCTURED_MODEL });
 
   const searched = steps.flatMap((step) =>
     step.content.flatMap((part) => (part.type === 'tool-result' ? urlsOf(part.output) : [])),

@@ -66,7 +66,7 @@ export async function generateNutritionDayReading(input: {
       prompt: formatNutritionAnalysisPrompt(input.facts),
       providerOptions: coachAnalysisGatewayOptions,
     });
-    void recordAiUsage(input.athleteId, 'analysis', { ...usage, model: COACH_MODEL });
+    void recordAiUsage(input.athleteId, 'nutrition', { ...usage, model: COACH_MODEL });
     if (!output) {
       return;
     }

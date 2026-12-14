@@ -74,7 +74,7 @@ export async function describeMealFromText(input: {
     providerOptions: coachAnalysisGatewayOptions,
     abortSignal: AbortSignal.timeout(DESCRIBE_TIMEOUT_MS),
   });
-  void recordAiUsage(input.athleteId, 'analysis', { ...usage, model: COACH_STRUCTURED_MODEL });
+  void recordAiUsage(input.athleteId, 'meal', { ...usage, model: COACH_STRUCTURED_MODEL });
 
   if (!output?.dishes?.length) {
     throw new FoodDescribeEmptyError();
