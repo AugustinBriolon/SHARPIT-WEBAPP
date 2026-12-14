@@ -32,6 +32,12 @@ describe('guest token', () => {
     expect(isGuestAllowedRequest('POST', '/api/v1/health-workouts')).toBe(true);
     expect(isGuestAllowedRequest('POST', '/api/v1/health-samples')).toBe(true);
     expect(isGuestAllowedRequest('POST', '/api/v1/apple-health/link')).toBe(true);
+    for (const provider of ['strava', 'garmin', 'withings', 'google']) {
+      expect(isGuestAllowedRequest('POST', `/api/v1/${provider}/handoff`)).toBe(true);
+      expect(isGuestAllowedRequest('POST', `/api/v1/${provider}/disconnect`)).toBe(true);
+    }
+    expect(isGuestAllowedRequest('POST', '/api/v1/sync')).toBe(true);
+    expect(isGuestAllowedRequest('GET', '/api/v1/sync-status')).toBe(true);
     for (const [method, path] of [
       ['POST', '/api/v1/coach/plan/insert'],
       ['POST', '/api/coach/chat'],
@@ -43,8 +49,9 @@ describe('guest token', () => {
       ['POST', '/api/v1/onboarding/claim'],
       ['POST', '/api/v1/billing/apple/transactions'],
       ['GET', '/api/v1/today'],
-      ['POST', '/api/v1/strava/handoff'],
-      ['POST', '/api/v1/sync'],
+      ['POST', '/api/v1/strava/backfill'],
+      ['GET', '/api/v1/strava/handoff'],
+      ['POST', '/api/v1/renpho/handoff'],
       ['PATCH', '/api/athlete-profile'],
     ]) {
       expect(isGuestAllowedRequest(method, path), `${method} ${path}`).toBe(false);

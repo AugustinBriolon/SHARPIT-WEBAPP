@@ -78,3 +78,31 @@ guest's import runs the deterministic inference only — `runBackgroundTasks` st
 activity narratives and the briefing (`isGuestAthlete`), so no model call is spent on a profile
 nobody owns yet. OAuth providers stay closed: their hand-off needs a Clerk user. The health data of
 an unclaimed guest is erased with it after 48 h.
+
+## Amendment (2026-12-14): a guest may link Strava, Garmin, Withings and Google Calendar
+
+The athlete's call the same day: a switch on the Sources page that opened the sign-up was read as
+broken. The line above (« OAuth providers stay closed ») no longer holds.
+
+- **Hand-off.** `POST /api/v1/<provider>/handoff` called with a guest token returns the provider's
+  own sign-in URL instead of a Clerk ticket page: a guest has no Clerk user to sign a browser in as.
+  The signed connect state (ten minutes, one provider) names the guest's profile; the provider
+  callback already trusts that state alone when it arrives with no session (ADR-048), stores the
+  tokens encrypted on the profile and lands on `/connect/<provider>/callback`, which ends the
+  iPhone's session. The health consent is checked first (`requireProviderConnectConsent`).
+- **Allowlist.** `POST /api/v1/{strava,garmin,withings,google}/{handoff,disconnect}`,
+  `POST /api/v1/sync` and `GET /api/v1/sync-status`. The pull runs the deterministic inference only,
+  as for Apple Health.
+- **Claim.** The provider accounts are keyed by the profile, so they follow it to the Clerk user
+  with no extra step.
+- **Erasure.** A guest's rows used to go without a word to anyone. `purgeExpiredGuests` and a
+  refused claim now revoke the grants at Strava, Google and Withings and end the Garmin
+  registration first, while the tokens still work (`eraseGuest`).
+
+Rejected: a ticket of our own redeemed by the hub (a second session mechanism to secure, for a page
+that only redirects), and keeping the sign-up before any provider (the athlete's remark).
+
+Cost: for up to 48 h a stolen guest token can pull and read nothing more than before — the guest
+allowlist still has no read route for activities — but it can link or unlink a source on that
+profile. A provider account already linked to another profile is refused by the unique provider id,
+so a guest cannot take over an existing athlete's link.

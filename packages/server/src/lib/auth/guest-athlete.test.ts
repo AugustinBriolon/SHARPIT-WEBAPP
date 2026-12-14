@@ -12,11 +12,21 @@ const db = vi.hoisted(() => ({
   },
 }));
 const deletion = vi.hoisted(() => ({ eraseAthleteData: vi.fn() }));
+const providers = vi.hoisted(() => ({
+  revokeAllProviderAccess: vi.fn(),
+  endGarminRegistration: vi.fn(),
+}));
 const events = vi.hoisted(() => ({ recordProductEvent: vi.fn() }));
 
 vi.mock('@sharpit/db/client', () => db);
 vi.mock('@sharpit/server/lib/privacy/account-deletion', () => deletion);
 vi.mock('@sharpit/server/lib/product-events/product-events', () => events);
+vi.mock('@sharpit/server/lib/integrations/provider-revocation', () => ({
+  revokeAllProviderAccess: providers.revokeAllProviderAccess,
+}));
+vi.mock('@sharpit/server/lib/integrations/garmin/garmin-sync', () => ({
+  endGarminRegistration: providers.endGarminRegistration,
+}));
 
 const {
   GUEST_TTL_MS,
@@ -136,6 +146,16 @@ describe('guest athlete', () => {
       select: { id: true },
     });
     expect(deletion.eraseAthleteData.mock.calls).toEqual([['g1'], ['g2']]);
+  });
+
+  it("ends a linked source's access before a guest's rows go", async () => {
+    profile.findMany.mockResolvedValueOnce([{ id: 'g1' }]);
+    await purgeExpiredGuests(NOW);
+    expect(providers.revokeAllProviderAccess).toHaveBeenCalledWith('g1');
+    expect(providers.endGarminRegistration).toHaveBeenCalledWith('g1');
+    expect(providers.revokeAllProviderAccess.mock.invocationCallOrder[0]).toBeLessThan(
+      deletion.eraseAthleteData.mock.invocationCallOrder[0],
+    );
   });
 
   it('tells a provisional profile from an account', async () => {

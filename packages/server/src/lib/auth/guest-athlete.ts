@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { prisma } from '@sharpit/db/client';
 import { GUEST_ID_PREFIX, GUEST_TOKEN_PREFIX, guestIdForToken } from './guest-token';
+import { endGarminRegistration } from '@sharpit/server/lib/integrations/garmin/garmin-sync';
+import { revokeAllProviderAccess } from '@sharpit/server/lib/integrations/provider-revocation';
 import { eraseAthleteData } from '@sharpit/server/lib/privacy/account-deletion';
 import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
 import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
@@ -16,6 +18,16 @@ export const FRESH_ACCOUNT_MS = 15 * 60 * 1000;
 
 function isLive(createdAt: Date, now: Date): boolean {
   return now.getTime() - createdAt.getTime() < GUEST_TTL_MS;
+}
+
+/**
+ * A guest may have linked a source: each provider hears the access is over while the tokens
+ * still work, then the rows go. Neither call throws.
+ */
+async function eraseGuest(athleteId: string): Promise<void> {
+  await revokeAllProviderAccess(athleteId);
+  await endGarminRegistration(athleteId);
+  await eraseAthleteData(athleteId);
 }
 
 /** A provisional profile and the only copy of its token. */
@@ -64,7 +76,7 @@ export async function claimGuestAthlete(
       !existing.onboardingCompletedAt &&
       now.getTime() - existing.createdAt.getTime() < FRESH_ACCOUNT_MS;
     if (!isFresh) {
-      await eraseAthleteData(guest.id);
+      await eraseGuest(guest.id);
       return 'account_exists';
     }
     // Set aside under a guest id, not deleted: the purge erases it with the unclaimed guests.
@@ -81,7 +93,7 @@ export async function claimGuestAthlete(
   } catch (error) {
     // Another request of the same sign-in provisioned the profile in between.
     if (isUniqueViolation(error)) {
-      await eraseAthleteData(guest.id);
+      await eraseGuest(guest.id);
       return 'account_exists';
     }
     throw error;
@@ -100,7 +112,7 @@ export async function purgeExpiredGuests(now = new Date()): Promise<number> {
     select: { id: true },
   });
   for (const guest of expired) {
-    await eraseAthleteData(guest.id);
+    await eraseGuest(guest.id);
   }
   return expired.length;
 }
