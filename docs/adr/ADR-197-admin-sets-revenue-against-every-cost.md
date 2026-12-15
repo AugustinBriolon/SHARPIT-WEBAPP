@@ -33,6 +33,14 @@ admins only, `loadCostOverview`):
 - **Break-even:** the Pro athletes whose monthly margin (net monthly price minus a Pro athlete's
   AI) covers the fixed bills and the Free athletes' AI; none when the margin is not positive.
 
+- **Margin per Pro athlete:** each Pro's plan, net as above, minus their own AI of the month,
+  lowest first; a Pro granted by hand brings nothing.
+- **Coach ceilings are replayed before they change.** The month's coach calls of the Pro athletes
+  run through each candidate ceiling (`COACH_BUDGET_POLICIES`: today's 0.25 $ per 24 h, 0.15 $ per
+  24 h, 5 $ per 30 days) as the gate would, and the page counts the questions each would have refused
+  and the athletes it would have stopped. A ceiling that protects the margin is only adopted when it
+  refuses nothing to real use: the coach's experience is the constraint, the margin the goal.
+
 The operator's reads span every athlete on purpose, so both `/admin` handlers run inside
 `acrossAthletes` (the athlete-scope guard); before, the athlete list logged a scope error in
 production and failed in development.
@@ -42,6 +50,10 @@ production and failed in development.
 ## Consequences
 
 - The price of Pro, the coach budget (ADR-169) and the Free tier can be judged on one page.
+- The gate itself (ADR-169) is unchanged by this ADR. Whether a monthly envelope should replace
+  the daily ceiling is read from the replay on production data, not decided here. On the local
+  dataset one heavy day already shows the trade: the daily ceiling refuses 7 of 27 questions, a
+  5 $ monthly envelope none.
 - Every rate on the page is an assumption with its date in code: a change of price, commission or
   bill is a one-line edit there, not a schema change.
 - The tier split uses today's tier, so an athlete who moved tier inside the window counts whole

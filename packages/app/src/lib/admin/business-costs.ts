@@ -1,4 +1,5 @@
 import type { AccessTier } from '@prisma/client';
+import { PRO_DAILY_BUDGET_USD } from '@sharpit/app/lib/access/ai-budget-shared';
 import { aiCostUsd, type AiUsageTotals } from './ai-cost';
 
 /**
@@ -62,6 +63,51 @@ export function proAthletesToBreakEven(input: BreakEvenInput): number | null {
   return Math.ceil((input.fixedUsd + input.aiFreeUsd) / marginPerPro);
 }
 
+/**
+ * Coach budgets replayed on the month's real coach calls before any is applied: what each would
+ * have refused, so a ceiling is chosen on its cost to athletes, not guessed (ADR-197).
+ */
+export type CoachBudgetPolicy = { label: string; windowHours: number; budgetUsd: number };
+
+export const COACH_BUDGET_POLICIES: readonly CoachBudgetPolicy[] = [
+  { label: 'Actuel · 0,25 $ par 24 h', windowHours: 24, budgetUsd: PRO_DAILY_BUDGET_USD },
+  { label: '0,15 $ par 24 h', windowHours: 24, budgetUsd: 0.15 },
+  { label: '5 $ par 30 jours', windowHours: 30 * 24, budgetUsd: 5 },
+];
+
+/** One priced coach call of a Pro athlete. */
+export type PricedCoachCall = { athleteId: string; at: Date; usd: number };
+
+export type BudgetReplay = { label: string; blockedCalls: number; athletesBlocked: number };
+
+/**
+ * Runs the calls through a rolling budget as the coach's gate does (`ensureFreeAiBudget`): a call
+ * goes through while the athlete's allowed spend over the window is under the budget, and a refused
+ * call costs nothing. Spend before the first call read is unknown and counts as none.
+ */
+export function replayCoachBudget(
+  calls: readonly PricedCoachCall[],
+  policy: CoachBudgetPolicy,
+): BudgetReplay {
+  const windowMs = policy.windowHours * 3_600_000;
+  const allowedByAthlete = new Map<string, PricedCoachCall[]>();
+  const blockedAthletes = new Set<string>();
+  let blockedCalls = 0;
+  for (const call of [...calls].sort((a, b) => a.at.getTime() - b.at.getTime())) {
+    const allowed = allowedByAthlete.get(call.athleteId) ?? [];
+    const spent = sum(
+      allowed.filter(({ at }) => at.getTime() > call.at.getTime() - windowMs).map(({ usd }) => usd),
+    );
+    if (spent >= policy.budgetUsd) {
+      blockedCalls += 1;
+      blockedAthletes.add(call.athleteId);
+    } else {
+      allowedByAthlete.set(call.athleteId, [...allowed, call]);
+    }
+  }
+  return { label: policy.label, blockedCalls, athletesBlocked: blockedAthletes.size };
+}
+
 export type CostUsageRow = AiUsageTotals & {
   day: string;
   athleteId: string;
@@ -84,6 +130,17 @@ export type AdminCostOverview = {
   subscriptions: { productId: string; count: number; netMonthlyUsd: number | null }[];
   /** Pro granted by hand (the admin toggle): no revenue. */
   manualPro: number;
+  /** Each Pro athlete's month: what their plan brings in against their own AI, lowest first. */
+  proMargins: {
+    athleteId: string;
+    productId: string | null;
+    netUsd: number;
+    aiUsd: number;
+    marginUsd: number;
+  }[];
+  /** The Pro athletes' coach calls of the window, and what each candidate budget would refuse. */
+  coachCalls: number;
+  budgetReplay: BudgetReplay[];
   revenueUsd: number;
   /** Revenue minus the fixed bills and the whole AI bill. */
   resultUsd: number;
@@ -112,6 +169,39 @@ function totalsBy<K>(rows: CostUsageRow[], key: (row: CostUsageRow) => K) {
   return totals;
 }
 
+/**
+ * A Pro athlete's plan net of VAT and Apple against their AI; one granted by hand brings nothing.
+ * An athlete with two live subscriptions counts the better one.
+ */
+function proMargins(
+  usage: CostUsageRow[],
+  paid: { athleteId: string; productId: string }[],
+): AdminCostOverview['proMargins'] {
+  const proAthletes = new Set(
+    usage.filter(({ tier }) => tier === 'PRO').map(({ athleteId }) => athleteId),
+  );
+  for (const { athleteId } of paid) {
+    proAthletes.add(athleteId);
+  }
+  return [...proAthletes]
+    .map((athleteId) => {
+      const plans = paid
+        .filter((subscription) => subscription.athleteId === athleteId)
+        .map(({ productId }) => ({ productId, netUsd: proNetMonthlyUsd(productId) ?? 0 }))
+        .sort((a, b) => b.netUsd - a.netUsd);
+      const aiUsd = sum(usage.filter((row) => row.athleteId === athleteId).map(aiCostUsd));
+      const netUsd = plans[0]?.netUsd ?? 0;
+      return {
+        athleteId,
+        productId: plans[0]?.productId ?? null,
+        netUsd,
+        aiUsd,
+        marginUsd: netUsd - aiUsd,
+      };
+    })
+    .sort((a, b) => a.marginUsd - b.marginUsd);
+}
+
 /** Every athlete's AI over the window, the bills and the subscriptions, read as one month. */
 export function buildCostOverview(input: {
   windowDays: number;
@@ -119,7 +209,12 @@ export function buildCostOverview(input: {
   lastDay: string;
   usage: CostUsageRow[];
   athletesByTier: Record<AccessTier, number>;
-  activeSubscriptions: { productId: string; source: 'apple' | 'stripe' | 'manual' }[];
+  activeSubscriptions: {
+    athleteId: string;
+    productId: string;
+    source: 'apple' | 'stripe' | 'manual';
+  }[];
+  proCoachCalls: readonly PricedCoachCall[];
 }): AdminCostOverview {
   const perAthlete = totalsBy(input.usage, (row) => `${row.tier}:${row.athleteId}`);
   const proCosts = [...perAthlete]
@@ -166,6 +261,11 @@ export function buildCostOverview(input: {
     fixedUsd,
     subscriptions,
     manualPro: input.activeSubscriptions.length - paid.length,
+    proMargins: proMargins(input.usage, paid),
+    coachCalls: input.proCoachCalls.length,
+    budgetReplay: COACH_BUDGET_POLICIES.map((policy) =>
+      replayCoachBudget(input.proCoachCalls, policy),
+    ),
     revenueUsd,
     resultUsd: revenueUsd - fixedUsd - aiTotalUsd,
     proToBreakEven: proAthletesToBreakEven({

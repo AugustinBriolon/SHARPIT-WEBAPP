@@ -6,7 +6,7 @@ import {
   computePlanAdherence,
   type PlanAdherence,
 } from '@sharpit/app/lib/admin/plan-adherence';
-import { athleteAiCost, type AthleteAiCost } from '@sharpit/app/lib/admin/ai-cost';
+import { aiCostUsd, athleteAiCost, type AthleteAiCost } from '@sharpit/app/lib/admin/ai-cost';
 import {
   buildCostOverview,
   type AdminCostOverview,
@@ -132,7 +132,7 @@ type UsageDayRow = {
 /** The month's AI per day, athlete, model and feature, the tiers and the live subscriptions. */
 export async function loadCostOverview(now = new Date()): Promise<AdminCostOverview> {
   const since = new Date(now.getTime() - AI_COST_WINDOW_DAYS * 86_400_000);
-  const [usage, athletes, subscriptions] = await Promise.all([
+  const [usage, athletes, subscriptions, coachCalls] = await Promise.all([
     prisma.$queryRaw<UsageDayRow[]>`
       SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, "athleteId", model, feature,
         count(*) AS calls,
@@ -149,7 +149,18 @@ export async function loadCostOverview(now = new Date()): Promise<AdminCostOverv
         // Sandbox purchases are App Review's and TestFlight's, never revenue.
         OR: [{ environment: null }, { environment: 'Production' }],
       },
-      select: { productId: true, source: true },
+      select: { athleteId: true, productId: true, source: true },
+    }),
+    prisma.aiUsageEvent.findMany({
+      where: { feature: 'coach', createdAt: { gte: since }, athlete: { tier: 'PRO' } },
+      select: {
+        athleteId: true,
+        createdAt: true,
+        model: true,
+        inputTokens: true,
+        outputTokens: true,
+        cacheReadTokens: true,
+      },
     }),
   ]);
   const tierOf = new Map(athletes.map(({ id, tier }) => [id, tier]));
@@ -172,6 +183,17 @@ export async function loadCostOverview(now = new Date()): Promise<AdminCostOverv
       PRO: athletes.filter(({ tier }) => tier === 'PRO').length,
     },
     activeSubscriptions: subscriptions,
+    proCoachCalls: coachCalls.map((call) => ({
+      athleteId: call.athleteId,
+      at: call.createdAt,
+      usd: aiCostUsd({
+        model: call.model,
+        feature: 'coach',
+        inputTokens: call.inputTokens ?? 0,
+        outputTokens: call.outputTokens ?? 0,
+        cacheReadTokens: call.cacheReadTokens ?? 0,
+      }),
+    })),
   });
 }
 

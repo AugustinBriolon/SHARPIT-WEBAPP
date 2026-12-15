@@ -3,6 +3,13 @@ import type { AdminCostOverview } from '@sharpit/app/lib/admin/business-costs';
 const usd = (value: number) =>
   value.toLocaleString('fr-FR', { style: 'currency', currency: 'USD' });
 
+const PLAN_LABELS: Record<string, string> = {
+  'app.sharpit.pro.monthly': 'mensuel',
+  'app.sharpit.pro.yearly': 'annuel',
+};
+
+const planLabel = (productId: string) => PLAN_LABELS[productId] ?? productId;
+
 const FEATURE_LABELS: Record<string, string> = {
   coach: 'Coach (questions)',
   analysis: 'Analyses de séance',
@@ -119,6 +126,42 @@ export function CostOverview({ overview }: { overview: AdminCostOverview }) {
             value={overview.heaviestProUsd === null ? '—' : usd(overview.heaviestProUsd)}
           />
         </div>
+      </Panel>
+
+      <Panel title="Marge par Pro · par mois">
+        {overview.proMargins.length === 0 ? (
+          <p className="text-muted-foreground text-xs">Aucun athlète Pro.</p>
+        ) : (
+          <Rows
+            rows={overview.proMargins.map((pro) => ({
+              label: pro.athleteId,
+              detail: `${pro.productId === null ? 'offert' : planLabel(pro.productId)} · IA ${usd(pro.aiUsd)}`,
+              value: usd(pro.marginUsd),
+            }))}
+          />
+        )}
+        <p className="text-muted-foreground mt-2 text-xs">
+          Ce que rapporte son abonnement, hors TVA et Apple, moins son IA du mois. En tête, les
+          moins rentables.
+        </p>
+      </Panel>
+
+      <Panel title="Plafond du coach · rejoué sur le mois">
+        <Rows
+          rows={overview.budgetReplay.map((replay) => ({
+            label: replay.label,
+            detail:
+              replay.athletesBlocked === 0
+                ? 'personne bloqué'
+                : `${replay.athletesBlocked} athlète${replay.athletesBlocked > 1 ? 's' : ''} bloqué${replay.athletesBlocked > 1 ? 's' : ''}`,
+            value: `${replay.blockedCalls} refus`,
+          }))}
+        />
+        <p className="text-muted-foreground mt-2 text-xs">
+          Les {overview.coachCalls} questions des Pro de ces {overview.windowDays} jours, rejouées
+          contre chaque plafond : un plafond ne change que s&apos;il ne refuse rien à l&apos;usage
+          réel.
+        </p>
       </Panel>
 
       <Panel title="IA par usage">

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCostOverview,
   fixedMonthlyUsd,
+  replayCoachBudget,
   proAthletesToBreakEven,
   proNetMonthlyUsd,
 } from './business-costs';
@@ -66,10 +67,11 @@ describe('buildCostOverview', () => {
     ],
     athletesByTier: { FREE: 5, PRO: 3 },
     activeSubscriptions: [
-      { productId: 'app.sharpit.pro.monthly', source: 'apple' },
-      { productId: 'app.sharpit.pro.yearly', source: 'apple' },
-      { productId: 'manual', source: 'manual' },
+      { athleteId: 'pro-1', productId: 'app.sharpit.pro.monthly', source: 'apple' },
+      { athleteId: 'pro-3', productId: 'app.sharpit.pro.yearly', source: 'apple' },
+      { athleteId: 'pro-2', productId: 'manual', source: 'manual' },
     ],
+    proCoachCalls: [],
   });
 
   it('splits the AI bill by feature, tier and day', () => {
@@ -97,5 +99,48 @@ describe('buildCostOverview', () => {
     expect(overview.revenueUsd).toBeCloseTo(8.18 + 5.25, 1);
     expect(overview.resultUsd).toBeCloseTo(overview.revenueUsd - 31.25 - 2, 6);
     expect(overview.proToBreakEven).toBe(Math.ceil((31.25 + 0.5) / (8.18 - 0.75)));
+  });
+  it("sets each Pro athlete's plan against their own AI, a hand-granted Pro bringing nothing", () => {
+    expect(overview.proMargins.map(({ athleteId }) => athleteId)).toEqual([
+      'pro-2',
+      'pro-3',
+      'pro-1',
+    ]);
+    expect(overview.proMargins[0]).toMatchObject({ productId: null, netUsd: 0, aiUsd: 0.5 });
+    expect(
+      overview.proMargins.find(({ athleteId }) => athleteId === 'pro-1')?.marginUsd,
+    ).toBeCloseTo(8.18 - 1, 1);
+  });
+});
+
+describe('replayCoachBudget', () => {
+  const at = (hours: number) => new Date(Date.UTC(2026, 11, 1) + hours * 3_600_000);
+  const call = (athleteId: string, hours: number, usd = 0.1) => ({ athleteId, at: at(hours), usd });
+
+  it('refuses a call once the allowed spend of the window reaches the budget', () => {
+    const calls = [call('a', 0), call('a', 1), call('a', 2), call('a', 3)];
+    expect(replayCoachBudget(calls, { label: 'x', windowHours: 24, budgetUsd: 0.25 })).toEqual({
+      label: 'x',
+      blockedCalls: 1,
+      athletesBlocked: 1,
+    });
+  });
+
+  it('lets the window slide, and a refused call costs nothing', () => {
+    // Three calls at 0 h fill the day; the one at 25 h finds the window empty again.
+    const calls = [call('a', 0), call('a', 0.1), call('a', 0.2), call('a', 0.3), call('a', 25)];
+    expect(
+      replayCoachBudget(calls, { label: 'x', windowHours: 24, budgetUsd: 0.25 }).blockedCalls,
+    ).toBe(1);
+  });
+
+  it('keeps each athlete to their own budget', () => {
+    const calls = [call('a', 0, 0.3), call('a', 1), call('b', 1), call('b', 2)];
+    expect(
+      replayCoachBudget(calls, { label: 'x', windowHours: 24, budgetUsd: 0.25 }),
+    ).toMatchObject({
+      blockedCalls: 1,
+      athletesBlocked: 1,
+    });
   });
 });
