@@ -65,10 +65,56 @@ export function minuteOf(startTime: string | null): number | null {
   return minute < 24 * 60 ? minute : null;
 }
 
-/** True when a session starting at `startMinute` is announced by the run at `nowMinute`. */
+/**
+ * True when a session starting at `startMinute` is announced by the run at `nowMinute`: any run
+ * in the hour before it, so a session added or moved late is still announced (the claim in
+ * `startSessions` keeps it to once).
+ */
 export function isInSessionWindow(startMinute: number, nowMinute: number): boolean {
   const ahead = startMinute - nowMinute;
-  return ahead > SESSION_LEAD_MIN - CRON_PERIOD_MIN && ahead <= SESSION_LEAD_MIN;
+  return ahead > 0 && ahead <= SESSION_LEAD_MIN;
+}
+
+/**
+ * Between runs that find nothing to start, the cron leaves the database asleep (Neon scales to
+ * zero after 5 minutes, and a run every quarter of an hour kept it awake 9 hours a day). A full
+ * run stores the next moment one could act; earlier runs skip the database. Daytime runs still
+ * look at least every half hour, for sessions added since; at night, not before 06:00.
+ */
+const QUIET_UNTIL_KEY = 'live-activity:quiet-until';
+const DAY_RECHECK_MIN = 30;
+const DAY_START_MINUTE = 6 * 60;
+const DAY_END_MINUTE = 22 * 60;
+
+/** Minutes from `minute` (athlete-local) until the next time a run must read the database. */
+export function minutesUntilNextCheck(input: {
+  minute: number;
+  /** Start minutes of today's sessions still to come, and of tomorrow's (as minute + 1440). */
+  sessionStarts: readonly number[];
+}): number {
+  const { minute } = input;
+  const recheck =
+    minute >= DAY_START_MINUTE && minute < DAY_END_MINUTE
+      ? DAY_RECHECK_MIN
+      : (DAY_START_MINUTE - minute + 24 * 60) % (24 * 60) || 24 * 60;
+  const dues = input.sessionStarts
+    .map((start) => start - SESSION_LEAD_MIN - minute)
+    .filter((due) => due > 0);
+  return Math.min(recheck, ...dues);
+}
+
+/** True while a run may leave the database asleep. Without Redis, never. */
+export async function isQuiet(now: Date = new Date()): Promise<boolean> {
+  if (!redis) {
+    return false;
+  }
+  const until = await redis.get<number>(QUIET_UNTIL_KEY).catch(() => null);
+  return typeof until === 'number' && now.getTime() < until;
+}
+
+/** Wakes the next run: a new device token, or anything else the quiet window did not see. */
+export async function endLiveActivityQuiet(): Promise<void> {
+  await redis?.del(QUIET_UNTIL_KEY).catch(() => undefined);
 }
 
 /** The app's `V1ActivityType.emoji`, for the alert that comes with the start. */
@@ -116,7 +162,7 @@ export function sessionDayStart(session: SessionDayInput, startsAt: Date, now: D
       'dismissal-date': endSec + LINGER_SEC,
       alert: {
         // A session reminder opens on its sport's emoji (SHARPIT-WEBAPP ADR-170).
-        title: `${SPORT_EMOJI[session.type] ?? '📅'} Ta séance dans ${SESSION_LEAD_MIN} min`,
+        title: `${SPORT_EMOJI[session.type] ?? '📅'} Ta séance dans ${Math.max(1, Math.round((startsAt.getTime() - now.getTime()) / 60_000))} min`,
         body: title,
       },
     },
@@ -267,12 +313,18 @@ export async function sendLiveActivityStarts(now: Date = new Date()) {
   }
 
   const summary = { sessionDay: 0, raceDay: 0 };
+  // With no token at all, nothing can start before a device registers one (which ends the quiet).
+  let quietMinutes = 24 * 60;
   for (const [athleteId, entry] of byAthlete) {
     const { dayId, minute } = localDayAndMinute(now, await athleteTimeZone(athleteId));
     const day = new Date(`${dayId}T00:00:00.000Z`);
+    let sessionStarts: number[] = [];
     if (entry.session.length > 0) {
-      summary.sessionDay += await startSessions(athleteId, day, minute, now, entry.session);
+      const run = await startSessions(athleteId, day, minute, now, entry.session);
+      summary.sessionDay += run.sent;
+      sessionStarts = run.upcoming;
     }
+    quietMinutes = Math.min(quietMinutes, minutesUntilNextCheck({ minute, sessionStarts }));
     if (
       entry.race.length > 0 &&
       minute >= RACE_MORNING_MINUTE &&
@@ -281,7 +333,10 @@ export async function sendLiveActivityStarts(now: Date = new Date()) {
       summary.raceDay += await startRace(athleteId, day, minute, now, entry.race);
     }
   }
-  return summary;
+  await redis
+    ?.set(QUIET_UNTIL_KEY, now.getTime() + quietMinutes * 60_000, { ex: 24 * 3600 })
+    .catch(() => undefined);
+  return { ...summary, quietMinutes };
 }
 
 async function startSessions(
@@ -290,10 +345,18 @@ async function startSessions(
   minute: number,
   now: Date,
   tokens: Token[],
-) {
+): Promise<{ sent: number; upcoming: number[] }> {
+  const nextDay = new Date(day.getTime() + 24 * 3600 * 1000);
   const sessions = await prisma.plannedSession.findMany({
-    where: { athleteId, date: day, completed: false, activityId: null, startTime: { not: null } },
+    where: {
+      athleteId,
+      date: { gte: day, lte: nextDay },
+      completed: false,
+      activityId: null,
+      startTime: { not: null },
+    },
     select: {
+      date: true,
       id: true,
       type: true,
       intensity: true,
@@ -306,14 +369,16 @@ async function startSessions(
     },
   });
   let sent = 0;
+  const upcoming: number[] = [];
   for (const session of sessions) {
-    const startMinute = minuteOf(session.startTime);
+    const clock = minuteOf(session.startTime);
     // A brick's later legs follow the first: one activity for the start of it all.
-    if (
-      startMinute === null ||
-      (session.brickOrder ?? 0) > 0 ||
-      !isInSessionWindow(startMinute, minute)
-    ) {
+    if (clock === null || (session.brickOrder ?? 0) > 0) {
+      continue;
+    }
+    const startMinute = session.date.getTime() > day.getTime() ? clock + 24 * 60 : clock;
+    upcoming.push(startMinute);
+    if (!isInSessionWindow(startMinute, minute)) {
       continue;
     }
     if (!(await firstTime(`live-activity:session:${session.id}`))) {
@@ -322,7 +387,7 @@ async function startSessions(
     const startsAt = new Date(now.getTime() + (startMinute - minute) * 60_000);
     sent += await sendToTokens(tokens, sessionDayStart(session, startsAt, now));
   }
-  return sent;
+  return { sent, upcoming };
 }
 
 async function startRace(athleteId: string, day: Date, minute: number, now: Date, tokens: Token[]) {

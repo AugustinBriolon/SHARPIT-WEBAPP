@@ -8,6 +8,7 @@ import {
   rateLimiters,
 } from '@sharpit/server/lib/rate-limit';
 import {
+  endLiveActivityQuiet,
   LIVE_ACTIVITY_KINDS,
   rememberSessionDayEnd,
 } from '@sharpit/server/lib/push/live-activity-push';
@@ -78,6 +79,8 @@ export async function POST(request: NextRequest) {
       create: { athleteId, token, kind, environment },
       update: { kind, environment },
     });
+    // A new device may have a session within the hour: the next cron run reads the database.
+    await endLiveActivityQuiet();
     return NextResponse.json({ apiVersion: 1, ok: true, id: row.id });
   } catch (error) {
     console.error('[api/v1/push/live-activity-token] POST', error);

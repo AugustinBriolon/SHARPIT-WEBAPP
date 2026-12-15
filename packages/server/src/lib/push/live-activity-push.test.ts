@@ -3,17 +3,23 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 vi.mock('@sharpit/server/lib/redis', () => ({ redis: null }));
 
-const { isInSessionWindow, minuteOf, raceDayStart, sessionBlocks, sessionDayStart } =
-  await import('./live-activity-push');
+const {
+  isInSessionWindow,
+  minuteOf,
+  minutesUntilNextCheck,
+  raceDayStart,
+  sessionBlocks,
+  sessionDayStart,
+} = await import('./live-activity-push');
 
 const now = new Date('2026-12-04T16:30:00.000Z');
 
 describe('the session window', () => {
-  it('announces a session once, in the run that sees it 46 to 60 minutes ahead', () => {
+  it('announces a session in any run of the hour before it, never once it has started', () => {
     expect(isInSessionWindow(18 * 60 + 30, 17 * 60 + 30)).toBe(true);
     expect(isInSessionWindow(18 * 60 + 30, 17 * 60 + 15)).toBe(false);
-    expect(isInSessionWindow(18 * 60 + 30, 17 * 60 + 45)).toBe(false);
-    expect(isInSessionWindow(18 * 60 + 25, 17 * 60 + 30)).toBe(true);
+    expect(isInSessionWindow(18 * 60 + 30, 17 * 60 + 45)).toBe(true);
+    expect(isInSessionWindow(18 * 60 + 30, 18 * 60 + 30)).toBe(false);
   });
 
   it('reads only a clock time', () => {
@@ -21,6 +27,30 @@ describe('the session window', () => {
     expect(minuteOf('7:30')).toBeNull();
     expect(minuteOf('25:00')).toBeNull();
     expect(minuteOf(null)).toBeNull();
+  });
+});
+
+describe('when the cron reads the database again', () => {
+  it('waits until the next session enters its hour, rechecking every half hour by day', () => {
+    // 09:00, a session at 18:30: recheck at 09:30.
+    expect(minutesUntilNextCheck({ minute: 9 * 60, sessionStarts: [18 * 60 + 30] })).toBe(30);
+    // 17:10, a session at 18:30: its hour opens at 17:30.
+    expect(minutesUntilNextCheck({ minute: 17 * 60 + 10, sessionStarts: [18 * 60 + 30] })).toBe(20);
+  });
+
+  it('sleeps through the night unless tomorrow starts early', () => {
+    // 23:00, nothing tomorrow before 06:00: 7 hours.
+    expect(minutesUntilNextCheck({ minute: 23 * 60, sessionStarts: [24 * 60 + 9 * 60] })).toBe(
+      7 * 60,
+    );
+    // 23:00, tomorrow at 05:30: its hour opens at 04:30.
+    expect(minutesUntilNextCheck({ minute: 23 * 60, sessionStarts: [24 * 60 + 5 * 60 + 30] })).toBe(
+      5 * 60 + 30,
+    );
+  });
+
+  it('ignores a session already inside its hour', () => {
+    expect(minutesUntilNextCheck({ minute: 18 * 60, sessionStarts: [18 * 60 + 30] })).toBe(30);
   });
 });
 

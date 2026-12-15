@@ -46,5 +46,10 @@ day; the athlete chose the push (2026-12-04).
 - A session without a start time gets no activity: the cron has no hour to aim at.
 - A race has no start time in the goal: its activity says the projection, not a countdown.
 - The cron reads every token holder each quarter of an hour: two queries per athlete with a token.
+  Amended 2026-12-15: that kept Neon awake about 9 hours a day (it sleeps 5 minutes after the last
+  query). A full run now stores in Redis the next moment it could act: the hour before today's or
+  tomorrow's next timed session, at most 30 minutes ahead between 06:00 and 22:00, else 06:00.
+  Earlier runs only read Redis. A new push-to-start token clears it. A session is announced by any
+  run of the hour before it (« Ta séance dans 25 min » for one added late), once.
 - Quiet hours do not apply: a session starts after 07:00 or before 21:30 in practice, and the athlete
   planned it.
