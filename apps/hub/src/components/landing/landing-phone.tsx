@@ -27,12 +27,15 @@ export function Phone() {
       <span className={`${BUTTON} top-[188px] -right-[2px] h-[76px]`} aria-hidden />
       <div className={`${RIM} relative rounded-[3.3rem] p-[3px]`}>
         <div className="relative overflow-hidden rounded-[3.1rem] bg-black p-[9px]">
-          {/* The hero's largest image: `priority` is deprecated in Next 16 and was served Low. */}
+          {/*
+           * The phone's largest paint (LCP on a phone): preloaded from the <head>, else the browser
+           * finds it mid-body after the scripts and the lab measured 2.5 s for a 1.2 s first paint.
+           */}
           <Image
             alt="Résumé : le verdict du jour « Reste en endurance facile », le sommeil et la récupération en anneaux, la séance prévue."
             className="block h-auto w-full rounded-[2.55rem]"
             fetchPriority="high"
-            loading="eager"
+            preload
             sizes="300px"
             src={resume}
           />
