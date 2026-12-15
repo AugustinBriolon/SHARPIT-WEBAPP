@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { analyzeBrick, analyzePlannedSession } from './coach-analysis';
+import { analyzePlannedSession } from './coach-analysis';
 
 // Hoisted so the mock factories can reach them when the static import below loads the module.
 const { generateText, queries, hasAiConsent, isPro } = vi.hoisted(() => ({
@@ -9,8 +9,6 @@ const { generateText, queries, hasAiConsent, isPro } = vi.hoisted(() => ({
   queries: {
     getActivePhysicalNotes: vi.fn(),
     getAthleteProfile: vi.fn(),
-    getBrickEvaluation: vi.fn(),
-    getBrickSessions: vi.fn(),
     getPlannedSessionById: vi.fn(),
   },
 }));
@@ -58,16 +56,6 @@ describe('session analysis and Strava-only activities (ADR-126)', () => {
     expect(generateText).not.toHaveBeenCalled();
   });
 
-  it('does not analyse a brick with a Strava-only leg', async () => {
-    queries.getBrickSessions.mockResolvedValue([
-      { id: 'p1', type: 'BIKE', activity: { id: 'a1', source: 'garmin' } },
-      { id: 'p2', type: 'RUN', activity: { id: 'a2', source: 'strava' } },
-    ]);
-
-    expect(await analyzeBrick('athlete-1', 'brick-1')).toBeNull();
-    expect(generateText).not.toHaveBeenCalled();
-  });
-
   it('computes the reading instead of calling a model without the AI consent', async () => {
     hasAiConsent.mockResolvedValue(false);
     queries.getPlannedSessionById.mockResolvedValue({
@@ -82,17 +70,6 @@ describe('session analysis and Strava-only activities (ADR-126)', () => {
     const analysis = await analyzePlannedSession('athlete-1', 'p1');
 
     expect(analysis).toMatchObject({ verdict: 'AS_PLANNED' });
-    expect(generateText).not.toHaveBeenCalled();
-  });
-
-  it('does not analyse a brick without the AI consent', async () => {
-    hasAiConsent.mockResolvedValue(false);
-    queries.getBrickSessions.mockResolvedValue([
-      { id: 'p1', type: 'BIKE', activity: { id: 'a1', source: 'garmin' } },
-      { id: 'p2', type: 'RUN', activity: { id: 'a2', source: 'garmin' } },
-    ]);
-
-    expect(await analyzeBrick('athlete-1', 'brick-1')).toBeNull();
     expect(generateText).not.toHaveBeenCalled();
   });
 

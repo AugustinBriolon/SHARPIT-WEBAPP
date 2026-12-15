@@ -25,11 +25,8 @@ import {
 import {
   getActivePhysicalNotes,
   getAthleteProfile,
-  getBrickEvaluation,
-  getBrickSessions,
   getPlannedSessionById,
 } from '@sharpit/server/lib/queries';
-import { describeBrickEvaluation } from '@sharpit/server/lib/coach/plan/brick-evaluation-prompt';
 import { intensityLabels } from '@sharpit/app/lib/planned-session/sessions';
 import {
   computeSessionCompliance,
@@ -61,12 +58,7 @@ import {
 } from '@sharpit/server/lib/planned-session/strength/strength-compliance';
 import { parseStrengthPrescription } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
 import { prisma } from '@sharpit/db/client';
-import {
-  brickAnalysisSchema,
-  sessionAnalysisSchema,
-  type BrickAnalysis,
-  type SessionAnalysis,
-} from '@sharpit/app/lib/validators/coach';
+import { sessionAnalysisSchema, type SessionAnalysis } from '@sharpit/app/lib/validators/coach';
 import {
   COACH_COPY_STYLE_RULE,
   sanitizeCoachCopy,
@@ -703,23 +695,6 @@ function resolveStrengthCompliance(planned: PlannedWithActivity): StrengthCompli
   return computeStrengthCompliance(prescription.sets, planned.activity.strengthSets);
 }
 
-const BRICK_SYSTEM = `Tu es un entraîneur expert en triathlon et en sports d'enchaînement (brick). On te donne un enchaînement multisport (ex. vélo → course) avec, pour chaque sport, ce qui était PRÉVU et ce qui a été RÉELLEMENT réalisé, dans l'ordre.
-
-Analyse l'enchaînement DANS SON ENSEMBLE, pas chaque sport isolément :
-- overallScore : 0-100, qualité globale d'exécution du brick (respect des consignes ET gestion de l'enchaînement).
-- summary : synthèse globale en 1-2 phrases.
-- transition : LE point clé. Évalue l'enchaînement entre les sports : dérive cardiaque entre la fin d'un sport et le début du suivant, perte d'allure/puissance en sortie de vélo (jambes « lourdes »), capacité à retrouver son rythme cible dans les premières minutes. Appuie-toi sur les chiffres (FC, allure, puissance) et sur les temps de transition fournis.
-- remarks : remarques factuelles et exploitables sur l'ensemble.
-- recommendation : un conseil concret pour mieux réussir les prochains bricks.
-
-Chaque sport liste ses étapes [TRAVAIL] et [bord] : juge chaque sport sur son TRAVAIL. Un bord porte un repère (plafond + RPE), pas une cible : ne pénalise jamais un bord fait plus lentement que son repère ; seuls comptent sa présence et le dépassement net de son plafond.
-
-Si l'athlète a donné son évaluation (RPE global, note des transitions, ressenti, notes), confronte-la aux chiffres : un ressenti qui contredit les données est une information, pas une erreur.
-
-Réponds en français, sois précis et concis.
-
-${COACH_COPY_STYLE_RULE}`;
-
 function sanitizeSessionAnalysisCopy(analysis: SessionAnalysis): SessionAnalysis {
   return {
     ...analysis,
@@ -735,144 +710,4 @@ function sanitizeSessionAnalysisCopy(analysis: SessionAnalysis): SessionAnalysis
       comment: sanitizeCoachCopy(item.comment),
     })),
   };
-}
-
-function sanitizeBrickAnalysisCopy(analysis: BrickAnalysis): BrickAnalysis {
-  return {
-    ...analysis,
-    summary: sanitizeCoachCopy(analysis.summary),
-    transition: sanitizeCoachCopy(analysis.transition),
-    remarks: analysis.remarks.map(sanitizeCoachCopy),
-    recommendation: sanitizeCoachCopy(analysis.recommendation),
-  };
-}
-
-function fmtClock(d: Date): string {
-  return `${d.getHours().toString().padStart(2, '0')}:${d
-    .getMinutes()
-    .toString()
-    .padStart(2, '0')}`;
-}
-
-/**
- * Analyse GLOBALE d'un brick : agrège les jambes (prévu + réalisé) et évalue
- * les transitions (dérive FC, sortie de vélo). Renvoie null si le brick n'a pas
- * au moins 2 jambes toutes liées à une activité réalisée.
- */
-export function buildBrickLegBlock(input: {
-  leg: Awaited<ReturnType<typeof getBrickSessions>>[number];
-  index: number;
-  description: string | null;
-  ftpW: number | null;
-  thresholds: AthleteThresholds;
-  workSummary: BikeWorkSummary | null;
-}): string {
-  const header = `## Sport ${input.index + 1} : ${TYPE_FR[input.leg.type] ?? input.leg.type}`;
-  return `${header}
-### Prévu
-${describePlanned(input.leg, { ftpW: input.ftpW, thresholds: input.thresholds })}
-### Réalisé
-${describeActual(input.leg.activity!, input.description, {
-  ftpW: input.ftpW,
-  workSummary: input.workSummary,
-})}`;
-}
-
-function describeBrickTransition(
-  prevLeg: Awaited<ReturnType<typeof getBrickSessions>>[number],
-  currLeg: Awaited<ReturnType<typeof getBrickSessions>>[number],
-): string | null {
-  const prev = prevLeg.activity!;
-  const curr = currLeg.activity!;
-  if (prev.duration === undefined || prev.duration === null) {
-    return null;
-  }
-  const prevEnd = new Date(new Date(prev.date).getTime() + prev.duration * 1000);
-  const currStart = new Date(curr.date);
-  const gapMin = Math.round((currStart.getTime() - prevEnd.getTime()) / 60000);
-  const label = `${TYPE_FR[prevLeg.type]} → ${TYPE_FR[currLeg.type]}`;
-  if (gapMin >= 0 && gapMin <= 120) {
-    return `${label} : ~${gapMin} min entre la fin (${fmtClock(prevEnd)}) et le départ suivant (${fmtClock(currStart)}).`;
-  }
-  return `${label} : transition non déterminable de façon fiable (sports peut-être non enregistrés à la suite).`;
-}
-
-function describeBrickTransitions(legs: Awaited<ReturnType<typeof getBrickSessions>>): string[] {
-  const transitions: string[] = [];
-  for (let i = 1; i < legs.length; i++) {
-    const line = describeBrickTransition(legs[i - 1], legs[i]);
-    if (line) {
-      transitions.push(line);
-    }
-  }
-  return transitions;
-}
-
-export async function analyzeBrick(
-  athleteId: string,
-  brickGroupId: string,
-): Promise<BrickAnalysis | null> {
-  const legs = await getBrickSessions(athleteId, brickGroupId);
-  if (legs.length < 2) {
-    return null;
-  }
-  if (
-    legs.some((l) => !mayAnalyse(l.activity)) ||
-    !(await athleteHasAiProcessingConsent(athleteId))
-  ) {
-    return null;
-  }
-
-  const [profile, evaluation, descriptions, wattsList] = await Promise.all([
-    getAthleteProfile(athleteId),
-    getBrickEvaluation(athleteId, brickGroupId),
-    Promise.resolve(legs.map((l) => athleteNotes(l.activity!))),
-    Promise.all(
-      legs.map((l) =>
-        l.type === 'BIKE' && l.activity ? loadCachedWatts(l.activity.id) : Promise.resolve(null),
-      ),
-    ),
-  ]);
-
-  const ftpW = profile?.ftpW ?? null;
-  const thresholds = athleteThresholds(profile);
-
-  const legBlocks = legs.map((leg, i) =>
-    buildBrickLegBlock({
-      leg,
-      index: i,
-      description: descriptions[i],
-      ftpW,
-      thresholds,
-      workSummary:
-        wattsList[i] && isSet(ftpW)
-          ? summarizeBikeWorkBlocks({
-              watts: wattsList[i]!,
-              ftpW,
-              intensity: leg.intensity,
-              description: leg.description,
-            })
-          : null,
-    }),
-  );
-
-  const transitions = describeBrickTransitions(legs);
-  const athleteVerdict = describeBrickEvaluation(evaluation);
-  const prompt = `${formatAthleteThresholdsLine(profile)}# Brick : ${legs.length} sports enchaînés (${legs.map((l) => TYPE_FR[l.type] ?? l.type).join(' → ')})
-
-${legBlocks.join('\n\n')}
-
-# Transitions estimées
-${transitions.length ? transitions.join('\n') : 'Aucune donnée de transition exploitable.'}${athleteVerdict ? `\n\n${athleteVerdict}` : ''}`;
-
-  const { output, usage } = await generateText({
-    model: COACH_MODEL,
-    output: Output.object({ schema: brickAnalysisSchema }),
-    system: inAnswerLanguage(BRICK_SYSTEM),
-    prompt,
-    providerOptions: coachAnalysisGatewayOptions,
-  });
-  void recordAiUsage(athleteId, 'analysis', { ...usage, model: COACH_MODEL });
-
-  return output ? sanitizeBrickAnalysisCopy(output) : output;
 }

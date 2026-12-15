@@ -189,22 +189,6 @@ export async function rescheduleBrickSessions(
   });
 }
 
-export async function getBrickAnalysis(athleteId: string, brickGroupId: string) {
-  return prisma.brickAnalysis.findFirst({ where: { brickGroupId, athleteId } });
-}
-
-export async function setBrickAnalysis(
-  athleteId: string,
-  brickGroupId: string,
-  content: Prisma.InputJsonValue,
-) {
-  return prisma.brickAnalysis.upsert({
-    where: { brickGroupId },
-    create: { brickGroupId, athleteId, content },
-    update: { content, generatedAt: new Date() },
-  });
-}
-
 export async function getBrickEvaluation(athleteId: string, brickGroupId: string) {
   return prisma.brickEvaluation.findFirst({ where: { brickGroupId, athleteId } });
 }

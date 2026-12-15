@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 
-const { buildBrickLegBlock, formatPlannedStepLine } = await import('./coach-analysis');
+const { formatPlannedStepLine } = await import('./coach-analysis');
 
 describe('formatPlannedStepLine (ADR-191)', () => {
   it('marks the work with its target', () => {
@@ -37,58 +37,5 @@ describe('formatPlannedStepLine (ADR-191)', () => {
     ).toBe(
       '- [bord] Échauffement 15 min · repère max 5:38/km, au ressenti (RPE 2–4 · monte progressivement)',
     );
-  });
-});
-
-describe('buildBrickLegBlock (ADR-191)', () => {
-  it('lists the leg steps with the work and its edges', () => {
-    const leg = {
-      type: 'RUN',
-      intensity: 'TEMPO',
-      durationMin: 40,
-      brickGroupId: 'brick-1',
-      endurancePrescription: {
-        version: 1,
-        sport: 'RUN',
-        blocks: [
-          {
-            kind: 'step',
-            step: {
-              kind: 'warmup',
-              duration: { type: 'time', seconds: 600 },
-              target: { metric: 'none' },
-            },
-          },
-          {
-            kind: 'step',
-            step: {
-              kind: 'interval',
-              duration: { type: 'time', seconds: 1800 },
-              target: { metric: 'pace', pctMin: 97.5, pctMax: 102.5 },
-            },
-          },
-        ],
-      },
-      activity: { type: 'RUN', rpe: null, feeling: null, notes: null, strengthSets: [] },
-    } as unknown as Parameters<typeof buildBrickLegBlock>[0]['leg'];
-
-    const block = buildBrickLegBlock({
-      leg,
-      index: 1,
-      description: null,
-      ftpW: null,
-      thresholds: {
-        runThresholdPaceSecPerKm: 270,
-        swimCssSecPer100m: null,
-        ftpW: null,
-        lthr: null,
-        maxHr: null,
-      },
-      workSummary: null,
-    });
-
-    expect(block).toContain('Étapes prévues :');
-    expect(block).toMatch(/\[TRAVAIL\].*cible/);
-    expect(block).toMatch(/\[bord\].*repère/);
   });
 });

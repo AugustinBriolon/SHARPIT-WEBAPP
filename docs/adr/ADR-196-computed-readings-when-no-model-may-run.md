@@ -43,4 +43,12 @@ read back, not coaching (ADR-097).
   sweep), at no model cost.
 - The figures and the computed compliance read the same for every tier; Pro adds the coach's
   sentences, not the numbers.
-- Brick analysis and activity narratives stay model-only: they have no computed form yet.
+- Activity narratives stay model-only: they are text over figures the page already shows.
+- **The brick's global analysis is removed (2026-12-15).** `analyzeBrick` and
+  `/api/planned-sessions/brick/analyze` had no caller since the web became the carnet (#142); the
+  iPhone never called them. Each leg is a planned session and gets its own reading, computed for
+  everyone. The `BrickAnalysis` table and its rows stay, kept in the data export and cleared with
+  the brick.
+- **No « Serveur / Sur l'iPhone / Aucun » setting.** The on-device model failed every output it was
+  measured on (iOS evals 2026-12-15); it keeps sorting short text only. The AI consent already
+  gives the « Aucun » path: the computed readings above.

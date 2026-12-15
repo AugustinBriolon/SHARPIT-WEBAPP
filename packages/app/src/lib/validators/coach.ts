@@ -296,26 +296,6 @@ export const sessionAnalysisSchema = z.object({
 
 export type SessionAnalysis = z.infer<typeof sessionAnalysisSchema>;
 
-/** Analyse GLOBALE d'un brick (enchaînement multisport). */
-export const brickAnalysisSchema = z.object({
-  overallScore: z
-    .number()
-    .int()
-    .min(0)
-    .max(100)
-    .describe("Score global d'exécution du brick 0-100 (transitions incluses)."),
-  summary: z.string().describe('Synthèse globale du brick en 1-2 phrases.'),
-  transition: z
-    .string()
-    .describe(
-      "Analyse de l'enchaînement / des transitions : dérive cardiaque, perte d'allure en sortie de vélo, sensations dans les premières minutes du sport suivant.",
-    ),
-  remarks: z.array(z.string()).max(5).describe("Remarques exploitables sur l'ensemble du brick."),
-  recommendation: z.string().describe('Conseil concret pour améliorer les prochains bricks.'),
-});
-
-export type BrickAnalysis = z.infer<typeof brickAnalysisSchema>;
-
 /** Analyse narrative contextuelle d'une activité (figée en base). */
 export const activityNarrativeSchema = z.object({
   headline: z.string().describe('Titre accrocheur en une phrase.'),
