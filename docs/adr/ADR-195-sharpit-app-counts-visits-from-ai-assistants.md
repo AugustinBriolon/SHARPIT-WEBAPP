@@ -26,7 +26,8 @@ in our database and no third party is added to the site.
   is limited to 30 a hour per caller address (fail closed), and increments
   `AiReferralVisit(day, source, path).visits`. Nothing about the visitor is stored: no address,
   no cookie, no id. The privacy policy names it.
-- Reading the figures is a SQL query on `AiReferralVisit` for now; no dashboard is built.
+- The figures are read on `/admin` (« Visites venues des IA », since 2026-12-15): the last 30 days per
+  assistant and the eight most visited landing pages, from `GET /api/web/admin-ai-referrals` (admin only).
 - The hub's CSP `connect-src` falls back to `https://api.sharpit.app` when `NEXT_PUBLIC_API_ORIGIN`
   is unset.
 

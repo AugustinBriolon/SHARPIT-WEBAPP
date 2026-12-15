@@ -12,6 +12,12 @@ import {
   type AdminCostOverview,
   type CostUsageRow,
 } from '@sharpit/app/lib/admin/business-costs';
+import {
+  AI_REFERRAL_WINDOW_DAYS,
+  summarizeAiReferrals,
+  type AdminAiReferrals,
+} from '@sharpit/app/lib/admin/ai-referrals';
+import { isAiReferralSource } from '@sharpit/app/lib/seo/ai-referrals';
 import { loadNeonBill } from './neon-bill';
 
 export type AdminAthleteRow = {
@@ -207,4 +213,16 @@ export async function loadCostOverview(now = new Date()): Promise<AdminCostOverv
 export async function setAthleteTier(athleteId: string, tier: AccessTier) {
   const { setManualTier } = await import('@sharpit/server/lib/billing/subscription-store');
   return setManualTier(athleteId, tier);
+}
+
+/** The visits AI assistants sent to sharpit.app over the window, per assistant and page (ADR-195). */
+export async function loadAiReferrals(now = new Date()): Promise<AdminAiReferrals> {
+  const since = new Date(now.getTime() - AI_REFERRAL_WINDOW_DAYS * 86_400_000);
+  const rows = await prisma.aiReferralVisit.findMany({
+    where: { day: { gte: since } },
+    select: { source: true, path: true, visits: true },
+  });
+  return summarizeAiReferrals(
+    rows.flatMap((row) => (isAiReferralSource(row.source) ? [{ ...row, source: row.source }] : [])),
+  );
 }
