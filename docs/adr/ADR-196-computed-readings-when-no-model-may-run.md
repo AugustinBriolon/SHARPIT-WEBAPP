@@ -33,6 +33,9 @@ read back, not coaching (ADR-097).
   stores, `content` empty, `computedReason: 'pro'`). A Pro athlete without the AI consent keeps
   the reviews written before and gets the figures for a week with none (`'consent'`). Writing a
   review (`POST`) stays Pro with the consent.
+- **The carnet reads the same.** `/bilans` lists a Free athlete's weeks as figures with a line
+  saying why there is no text (`missingTextLine`), a week with nothing planned or done left out;
+  the printable week says the same in place of the coach's text.
 
 ## Consequences
 

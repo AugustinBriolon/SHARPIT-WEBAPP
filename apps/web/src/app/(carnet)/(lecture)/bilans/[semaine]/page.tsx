@@ -5,7 +5,11 @@ import { fr } from 'date-fns/locale';
 import type { WeeklyStats } from '@sharpit/app/lib/coach/weekly-stats';
 import { activityTypeLabels, formatDuration } from '@sharpit/app/lib/format';
 import { BrandMark } from '@sharpit/ui/components/ui/brand-mark';
-import { loadChange } from '@/components/carnet/carnet-bilan';
+import {
+  type ComputedReviewReason,
+  loadChange,
+  missingTextLine,
+} from '@/components/carnet/carnet-bilan';
 import { CarnetMarkdown } from '@/components/carnet/carnet-markdown';
 import {
   CarnetStepLink,
@@ -24,7 +28,13 @@ export const instant = true;
 
 type PageProps = { params: Promise<{ semaine: string }> };
 
-type Review = { id: string; weekStart: string; content: string; stats: WeeklyStats | null };
+type Review = {
+  id: string;
+  weekStart: string;
+  content: string;
+  stats: WeeklyStats | null;
+  computedReason?: ComputedReviewReason | null;
+};
 
 type Bilan = { review: Review | null; sessions: SeasonSession[] | null };
 
@@ -188,7 +198,9 @@ function Sheet({ bilan, monday }: { bilan: Bilan; monday: string }) {
 
       <section className="space-y-2">
         <p className={LABEL}>Ce que le coach retient</p>
-        {review ? (
+        {review?.computedReason ? (
+          <Quiet>{missingTextLine(review.computedReason)}</Quiet>
+        ) : review ? (
           <CarnetMarkdown content={review.content} />
         ) : (
           <Quiet>Le coach n’a pas encore écrit le bilan de cette semaine.</Quiet>

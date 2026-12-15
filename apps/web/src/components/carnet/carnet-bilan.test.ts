@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadChange } from './carnet-bilan';
+import { hasWeekToShow, loadChange, missingTextLine } from './carnet-bilan';
 
 describe('loadChange', () => {
   it('signs a rise and a fall against the week before', () => {
@@ -9,5 +9,19 @@ describe('loadChange', () => {
 
   it('says nothing without a week before', () => {
     expect(loadChange({ totalLoad: 400, prevTotalLoad: 0 })).toBeNull();
+  });
+});
+
+describe('a week without the coach’s text (ADR-196)', () => {
+  it('says why the text is missing', () => {
+    expect(missingTextLine('pro')).toContain('SharpIt Pro');
+    expect(missingTextLine('consent')).toContain('accord');
+    expect(missingTextLine(null)).toBeNull();
+  });
+
+  it('lists a computed week only when something was planned or done', () => {
+    expect(hasWeekToShow({ sessionsDone: 0, sessionsPlanned: 0 })).toBe(false);
+    expect(hasWeekToShow({ sessionsDone: 0, sessionsPlanned: 2 })).toBe(true);
+    expect(hasWeekToShow(null)).toBe(false);
   });
 });

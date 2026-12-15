@@ -11,7 +11,12 @@ import {
   InApp,
   Quiet,
 } from '@/components/carnet/carnet-parts';
-import { CARNET_FRESHNESS, readPro, readSection } from '@/components/carnet/carnet-read';
+import {
+  type ComputedReviewReason,
+  hasWeekToShow,
+  missingTextLine,
+} from '@/components/carnet/carnet-bilan';
+import { CARNET_FRESHNESS, readSection } from '@/components/carnet/carnet-read';
 import { Reading, Skel } from '@/components/carnet/carnet-reading';
 import { dayIdOf, dayOf, weekLabel, weekStartsEndingAt } from '@/components/carnet/carnet-time';
 
@@ -25,7 +30,8 @@ type Review = {
   weekStart: string;
   content: string;
   stats: WeeklyStats | null;
-  generatedAt: string;
+  generatedAt: string | null;
+  computedReason?: ComputedReviewReason | null;
 };
 
 function hours(minutes: number): string {
@@ -59,17 +65,15 @@ function ReviewFigures({ stats }: { stats: WeeklyStats }) {
   );
 }
 
-/** The reviews of the last weeks, or `'free'` for an account the weekly review is not part of. */
-async function readReviews(): Promise<Review[] | 'free'> {
+/**
+ * The reviews of the last weeks. An account the coach writes no review for gets each week's
+ * figures without the text (ADR-196); a week with nothing planned or done is left out then.
+ */
+async function readReviews(): Promise<Review[]> {
   'use cache: private';
   cacheLife(CARNET_FRESHNESS);
   const today = dayOf(trainingDayIdForNow());
   const mondays = weekStartsEndingAt(today, WEEKS).reverse();
-
-  const pro = await readPro();
-  if (pro && pro.tier !== 'PRO') {
-    return 'free';
-  }
 
   const answers = await Promise.all(
     mondays.map((monday) =>
@@ -83,6 +87,9 @@ async function readReviews(): Promise<Review[] | 'free'> {
     .map((answer) => answer?.review ?? null)
     .filter((review): review is Review => {
       if (!review || seen.has(review.id)) {
+        return false;
+      }
+      if (review.computedReason && !hasWeekToShow(review.stats)) {
         return false;
       }
       seen.add(review.id);
@@ -108,10 +115,7 @@ export default function CarnetReviewsPage() {
   );
 }
 
-function ReviewList({ reviews }: { reviews: Review[] | 'free' }) {
-  if (reviews === 'free') {
-    return <InApp>Le passage à SharpIt Pro</InApp>;
-  }
+function ReviewList({ reviews }: { reviews: Review[] }) {
   if (reviews.length === 0) {
     return (
       <>
@@ -127,14 +131,20 @@ function ReviewList({ reviews }: { reviews: Review[] | 'free' }) {
       title={weekLabel(dayOf(review.weekStart.slice(0, 10)))}
     >
       {review.stats ? <ReviewFigures stats={review.stats} /> : null}
-      <CarnetMarkdown content={review.content} />
+      {review.computedReason ? (
+        <Quiet>{missingTextLine(review.computedReason)}</Quiet>
+      ) : (
+        <CarnetMarkdown content={review.content} />
+      )}
       <CarnetStepLink direction="next" href={`/bilans/${review.weekStart.slice(0, 10)}`}>
         Version à imprimer
       </CarnetStepLink>
-      <Quiet>
-        Dans l&apos;app : régénère la semaine à partir de ce bilan, ou ouvre le coach avec « Discute
-        de mon bilan de la semaine du {weekLabel(dayOf(review.weekStart.slice(0, 10)))} ».
-      </Quiet>
+      {review.computedReason ? null : (
+        <Quiet>
+          Dans l&apos;app : régénère la semaine à partir de ce bilan, ou ouvre le coach avec «
+          Discute de mon bilan de la semaine du {weekLabel(dayOf(review.weekStart.slice(0, 10)))} ».
+        </Quiet>
+      )}
     </CarnetSection>
   ));
 }
