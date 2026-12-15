@@ -15,7 +15,7 @@ export function AdminPanel({
   children: ReactNode;
 }) {
   return (
-    <section className={`analysis-panel flex flex-col px-5 py-4 ${className}`}>
+    <section className={`analysis-panel flex min-w-0 flex-col px-5 py-4 ${className}`}>
       <header className="flex items-baseline justify-between gap-3">
         <h2 className="text-card-title">{title}</h2>
         {aside ? <div className="text-label">{aside}</div> : null}

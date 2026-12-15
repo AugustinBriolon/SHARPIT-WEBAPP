@@ -1,13 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
-
-const { summarizeFunnel, formatFunnelSection } = await import('./product-funnel');
+import { describe, expect, it } from 'vitest';
+import { formatFunnelSection, summarizeFunnel } from './product-funnel';
 
 const now = new Date('2026-12-05T12:00:00Z');
 const daysAgo = (n: number) => new Date(now.getTime() - n * 24 * 60 * 60 * 1000);
 const athlete = (signedUpDaysAgo: number, overrides = {}) => ({
   signedUpAt: daysAgo(signedUpDaysAgo),
+  accountCreated: true,
   onboarded: true,
   activitySynced: false,
   planAdded: false,
@@ -27,12 +25,13 @@ describe('summarizeFunnel', () => {
           paywallViewed: true,
           subscribed: true,
         }),
-        athlete(2, { onboarded: false }),
+        athlete(2, { onboarded: false, accountCreated: false }),
       ],
       now,
     );
     expect(funnel).toMatchObject({
       signedUp: 2,
+      accountCreated: 1,
       onboarded: 1,
       activitySynced: 1,
       planAdded: 1,
@@ -60,7 +59,8 @@ describe('summarizeFunnel', () => {
 describe('formatFunnelSection', () => {
   it('says when nobody has been around long enough for a return to show', () => {
     const text = formatFunnelSection(summarizeFunnel([athlete(1)], now));
-    expect(text).toContain('- inscrits : 1 (100 %)');
+    expect(text).toContain('- profils démarrés, invités compris : 1 (100 %)');
+    expect(text).toContain('- compte créé : 1 (100 %)');
     expect(text).toContain('revenus à J30 : — (personne n’a encore le recul)');
   });
 });

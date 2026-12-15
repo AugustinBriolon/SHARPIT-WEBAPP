@@ -7,15 +7,18 @@ import {
   SpendPanel,
 } from '@/components/admin/cost-overview';
 import { shortDay } from '@/components/admin/admin-format';
+import { FunnelPanel } from '@/components/admin/funnel-panel';
+import type { AdminFunnel } from '@sharpit/app/lib/admin/product-funnel';
 import type { AdminCostOverview } from '@sharpit/app/lib/admin/business-costs';
 import { summarizeCohort } from '@sharpit/app/lib/admin/plan-adherence';
 import type { AdminAthleteView } from '@sharpit/app/lib/web/payloads';
 import { cachedServerApiJson } from '@sharpit/ui/server/api-client';
 
 export default async function AdminPage() {
-  const [athleteList, costs] = await Promise.all([
+  const [athleteList, costs, funnel] = await Promise.all([
     cachedServerApiJson<AdminAthleteView[]>('/api/web/admin-athletes', true),
     cachedServerApiJson<AdminCostOverview>('/api/web/admin-costs', true),
+    cachedServerApiJson<AdminFunnel>('/api/web/admin-funnel', true),
   ]);
   const athletes = athleteList ?? [];
   const cohort = summarizeCohort(
@@ -46,6 +49,8 @@ export default async function AdminPage() {
           </div>
         </>
       ) : null}
+
+      {funnel ? <FunnelPanel funnel={funnel} /> : null}
 
       <AthletesTable athletes={athletes} />
     </div>
