@@ -12,6 +12,7 @@ import {
   type AdminCostOverview,
   type CostUsageRow,
 } from '@sharpit/app/lib/admin/business-costs';
+import { loadNeonBill } from './neon-bill';
 
 export type AdminAthleteRow = {
   id: string;
@@ -132,7 +133,7 @@ type UsageDayRow = {
 /** The month's AI per day, athlete, model and feature, the tiers and the live subscriptions. */
 export async function loadCostOverview(now = new Date()): Promise<AdminCostOverview> {
   const since = new Date(now.getTime() - AI_COST_WINDOW_DAYS * 86_400_000);
-  const [usage, athletes, subscriptions, coachCalls] = await Promise.all([
+  const [usage, athletes, subscriptions, coachCalls, neonBill] = await Promise.all([
     prisma.$queryRaw<UsageDayRow[]>`
       SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, "athleteId", model, feature,
         count(*) AS calls,
@@ -162,9 +163,11 @@ export async function loadCostOverview(now = new Date()): Promise<AdminCostOverv
         cacheReadTokens: true,
       },
     }),
+    loadNeonBill(),
   ]);
   const tierOf = new Map(athletes.map(({ id, tier }) => [id, tier]));
   return buildCostOverview({
+    bills: neonBill ? [neonBill] : [],
     windowDays: AI_COST_WINDOW_DAYS,
     lastDay: dayKey(now),
     usage: usage.map((row): CostUsageRow => ({

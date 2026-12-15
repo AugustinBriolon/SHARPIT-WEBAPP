@@ -8,14 +8,23 @@ import { aiCostUsd, type AiUsageTotals } from './ai-cost';
  * dated assumption the operator updates by hand when a bill or a price changes.
  */
 
+export type MonthlyBill = { label: string; usd: number };
+
 /**
- * Fixed monthly bills, read 2026-12-15. Only a bill the operator has actually seen goes here: Vercel
- * and Neon are left out until their invoice shows a real amount; Clerk, Sentry, Langfuse and Upstash
- * are on free tiers. Apple Intelligence costs nothing: the developer membership is the only Apple bill.
+ * Neon's Launch plan rates, read on neon.com 2026-12-15. The bill is the metered compute plus the
+ * stored data; there is no monthly minimum. Clerk, Sentry, Langfuse and Upstash are on free tiers,
+ * and bills shared with other projects (Vercel, the Apple developer account) are left out.
  */
-export const FIXED_MONTHLY_COSTS_USD: readonly { label: string; usd: number }[] = [
-  { label: 'Compte développeur Apple', usd: 99 / 12 },
-];
+export const NEON_USD_PER_CU_HOUR = 0.106;
+export const NEON_USD_PER_GB_MONTH = 0.35;
+
+/** Neon's bill for its current billing period, from the usage its API reports for the project. */
+export function neonBillUsd(usage: { computeTimeSeconds: number; storageBytes: number }): number {
+  return (
+    (usage.computeTimeSeconds / 3600) * NEON_USD_PER_CU_HOUR +
+    (usage.storageBytes / 1e9) * NEON_USD_PER_GB_MONTH
+  );
+}
 
 /** Pro prices on the App Store, VAT included (iOS ADR 0020). */
 export const PRO_MONTHLY_PRICE_EUR: Record<string, number> = {
@@ -29,10 +38,6 @@ export const VAT_RATE = 0.2;
 export const APPLE_COMMISSION = 0.3;
 // shortcut: a fixed rate, read 2026-12-15; read it from a rates API if the figures need precision.
 export const EUR_TO_USD = 1.08;
-
-export function fixedMonthlyUsd(): number {
-  return FIXED_MONTHLY_COSTS_USD.reduce((sum, cost) => sum + cost.usd, 0);
-}
 
 /** What Apple pays SharpIt for one month of a product, null for a product with no known price. */
 export function proNetMonthlyUsd(productId: string): number | null {
@@ -127,7 +132,7 @@ export type AdminCostOverview = {
   heaviestProUsd: number | null;
   /** The mean AI cost of a Pro athlete who used it, null when none did. */
   aiPerProUsd: number | null;
-  fixed: { label: string; usd: number }[];
+  fixed: MonthlyBill[];
   fixedUsd: number;
   subscriptions: { productId: string; count: number; netMonthlyUsd: number | null }[];
   /** Pro granted by hand (the admin toggle): no revenue. */
@@ -217,6 +222,8 @@ export function buildCostOverview(input: {
     source: 'apple' | 'stripe' | 'manual';
   }[];
   proCoachCalls: readonly PricedCoachCall[];
+  /** Bills read live from their provider; one that could not be read is absent, never guessed. */
+  bills: readonly MonthlyBill[];
 }): AdminCostOverview {
   const perAthlete = totalsBy(input.usage, (row) => `${row.tier}:${row.athleteId}`);
   const proCosts = [...perAthlete]
@@ -239,7 +246,7 @@ export function buildCostOverview(input: {
   const revenueUsd = sum(
     subscriptions.map(({ count, netMonthlyUsd }) => count * (netMonthlyUsd ?? 0)),
   );
-  const fixedUsd = fixedMonthlyUsd();
+  const fixedUsd = sum(input.bills.map(({ usd }) => usd));
 
   return {
     windowDays: input.windowDays,
@@ -259,7 +266,7 @@ export function buildCostOverview(input: {
     })),
     heaviestProUsd: proCosts.length === 0 ? null : Math.max(...proCosts),
     aiPerProUsd,
-    fixed: [...FIXED_MONTHLY_COSTS_USD],
+    fixed: [...input.bills],
     fixedUsd,
     subscriptions,
     manualPro: input.activeSubscriptions.length - paid.length,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCostOverview,
-  fixedMonthlyUsd,
+  neonBillUsd,
   replayCoachBudget,
   proAthletesToBreakEven,
   proNetMonthlyUsd,
@@ -36,9 +36,10 @@ describe('proAthletesToBreakEven', () => {
   });
 });
 
-describe('fixedMonthlyUsd', () => {
-  it('adds the monthly bills', () => {
-    expect(fixedMonthlyUsd()).toBeCloseTo(8.25, 2);
+describe('neonBillUsd', () => {
+  it('prices the compute hours and the stored gigabytes at the Launch rates', () => {
+    // 10 CU-hours at 0.106 $ + 2 GB at 0.35 $
+    expect(neonBillUsd({ computeTimeSeconds: 36_000, storageBytes: 2e9 })).toBeCloseTo(1.76, 6);
   });
 });
 
@@ -72,6 +73,7 @@ describe('buildCostOverview', () => {
       { athleteId: 'pro-2', productId: 'manual', source: 'manual' },
     ],
     proCoachCalls: [],
+    bills: [{ label: 'Neon', usd: 3 }],
   });
 
   it('splits the AI bill by feature, tier and day', () => {
@@ -97,8 +99,8 @@ describe('buildCostOverview', () => {
     expect(overview.subscriptions.map(({ count }) => count)).toEqual([1, 1]);
     expect(overview.manualPro).toBe(1);
     expect(overview.revenueUsd).toBeCloseTo(8.18 + 5.25, 1);
-    expect(overview.resultUsd).toBeCloseTo(overview.revenueUsd - 8.25 - 2, 6);
-    expect(overview.proToBreakEven).toBe(Math.ceil((8.25 + 0.5) / (8.18 - 0.75)));
+    expect(overview.resultUsd).toBeCloseTo(overview.revenueUsd - 3 - 2, 6);
+    expect(overview.proToBreakEven).toBe(Math.ceil((3 + 0.5) / (8.18 - 0.75)));
   });
   it("sets each Pro athlete's plan against their own AI, a hand-granted Pro bringing nothing", () => {
     expect(overview.proMargins.map(({ athleteId }) => athleteId)).toEqual([
