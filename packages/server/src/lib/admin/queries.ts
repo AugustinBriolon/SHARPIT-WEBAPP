@@ -7,6 +7,11 @@ import {
   type PlanAdherence,
 } from '@sharpit/app/lib/admin/plan-adherence';
 import { athleteAiCost, type AthleteAiCost } from '@sharpit/app/lib/admin/ai-cost';
+import {
+  buildCostOverview,
+  type AdminCostOverview,
+  type CostUsageRow,
+} from '@sharpit/app/lib/admin/business-costs';
 
 export type AdminAthleteRow = {
   id: string;
@@ -111,6 +116,63 @@ export async function loadAiCost(now = new Date()): Promise<Map<string, AthleteA
       ),
     ]),
   );
+}
+
+type UsageDayRow = {
+  day: string;
+  athleteId: string;
+  model: string | null;
+  feature: string;
+  calls: bigint;
+  inputTokens: bigint;
+  outputTokens: bigint;
+  cacheReadTokens: bigint;
+};
+
+/** The month's AI per day, athlete, model and feature, the tiers and the live subscriptions. */
+export async function loadCostOverview(now = new Date()): Promise<AdminCostOverview> {
+  const since = new Date(now.getTime() - AI_COST_WINDOW_DAYS * 86_400_000);
+  const [usage, athletes, subscriptions] = await Promise.all([
+    prisma.$queryRaw<UsageDayRow[]>`
+      SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, "athleteId", model, feature,
+        count(*) AS calls,
+        coalesce(sum("inputTokens"), 0) AS "inputTokens",
+        coalesce(sum("outputTokens"), 0) AS "outputTokens",
+        coalesce(sum("cacheReadTokens"), 0) AS "cacheReadTokens"
+      FROM "AiUsageEvent"
+      WHERE "createdAt" >= ${since}
+      GROUP BY 1, 2, 3, 4`,
+    prisma.athleteProfile.findMany({ select: { id: true, tier: true } }),
+    prisma.subscription.findMany({
+      where: {
+        status: { in: ['active', 'grace_period'] },
+        // Sandbox purchases are App Review's and TestFlight's, never revenue.
+        OR: [{ environment: null }, { environment: 'Production' }],
+      },
+      select: { productId: true, source: true },
+    }),
+  ]);
+  const tierOf = new Map(athletes.map(({ id, tier }) => [id, tier]));
+  return buildCostOverview({
+    windowDays: AI_COST_WINDOW_DAYS,
+    lastDay: dayKey(now),
+    usage: usage.map((row): CostUsageRow => ({
+      day: row.day,
+      athleteId: row.athleteId,
+      tier: tierOf.get(row.athleteId) ?? 'FREE',
+      model: row.model,
+      feature: row.feature,
+      calls: Number(row.calls),
+      inputTokens: Number(row.inputTokens),
+      outputTokens: Number(row.outputTokens),
+      cacheReadTokens: Number(row.cacheReadTokens),
+    })),
+    athletesByTier: {
+      FREE: athletes.filter(({ tier }) => tier === 'FREE').length,
+      PRO: athletes.filter(({ tier }) => tier === 'PRO').length,
+    },
+    activeSubscriptions: subscriptions,
+  });
 }
 
 /**

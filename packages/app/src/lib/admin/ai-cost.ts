@@ -1,6 +1,6 @@
 /**
  * What the AI costs per athlete, in US dollars (ADR-104). Prices are the Vercel AI Gateway's list
- * prices per token, read from https://ai-gateway.vercel.sh/v1/models on 2026-10-24; update them
+ * prices per token, read from https://ai-gateway.vercel.sh/v1/models on 2026-12-15; update them
  * when a model or a price changes. An unknown model is priced as the dearest one known, so the
  * figure errs high rather than low.
  */
@@ -9,7 +9,8 @@ type TokenPrices = { input: number; output: number; cacheRead: number };
 export const AI_TOKEN_PRICES_USD: Record<string, TokenPrices> = {
   'google/gemini-3-flash': { input: 0.0000005, output: 0.000003, cacheRead: 0.00000005 },
   'anthropic/claude-haiku-4.5': { input: 0.000001, output: 0.000005, cacheRead: 0.0000001 },
-  'openai/gpt-5-mini': { input: 0.00000025, output: 0.000002, cacheRead: 0.000000025 },
+  'openai/gpt-5-mini': { input: 0.00000025, output: 0.000002, cacheRead: 0.00000003 },
+  'deepseek/deepseek-v4-flash': { input: 0.00000013, output: 0.00000026, cacheRead: 0.000000028 },
 };
 
 const DEAREST = AI_TOKEN_PRICES_USD['anthropic/claude-haiku-4.5']!;

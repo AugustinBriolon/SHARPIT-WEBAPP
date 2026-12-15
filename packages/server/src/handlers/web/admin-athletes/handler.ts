@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { acrossAthletes } from '@sharpit/db/athlete-scope';
 import { isCurrentUserAdmin } from '@sharpit/app/lib/auth/admin';
 import { awaitRequest } from '@sharpit/app/lib/next/await-request';
 import { loadAdminAthletes } from '@sharpit/server/lib/web/admin-athletes';
@@ -9,5 +10,6 @@ export async function GET() {
   if (!(await isCurrentUserAdmin())) {
     return NextResponse.json({ error: 'Introuvable' }, { status: 404 });
   }
-  return NextResponse.json(await loadAdminAthletes());
+  // The operator's view reads every athlete on purpose (athlete-scope guard).
+  return NextResponse.json(await acrossAthletes('the /admin operator view', loadAdminAthletes));
 }

@@ -181,6 +181,7 @@
 | [ADR-194](./ADR-194-activity-external-ids-are-unique-per-athlete.md)                       | Activity external ids (Garmin, Strava, Apple Health) are unique per athlete; dedup lookups are scoped to the athlete                                                                                            |
 | [ADR-195](./ADR-195-sharpit-app-counts-visits-from-ai-assistants.md)                       | sharpit.app counts visits from AI assistants: a beacon on arrival, a count per day, assistant and page, nothing about the visitor                                                                               | Accepted                          |
 | [ADR-196](./ADR-196-computed-readings-when-no-model-may-run.md)                            | Computed readings when no model may run: compliance for every athlete, strength on its sets, the weekly figures without the text                                                                                | Accepted                          |
+| [ADR-197](./ADR-197-admin-sets-revenue-against-every-cost.md)                              | /admin sets the revenue against every cost: AI by feature, tier and day, fixed bills, net Pro revenue, break-even                                                                                               | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
