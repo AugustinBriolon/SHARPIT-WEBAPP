@@ -18,11 +18,21 @@ export type MonthlyBill = { label: string; usd: number };
 export const NEON_USD_PER_CU_HOUR = 0.106;
 export const NEON_USD_PER_GB_MONTH = 0.35;
 
-/** Neon's bill for its current billing period, from the usage its API reports for the project. */
-export function neonBillUsd(usage: { computeTimeSeconds: number; storageBytes: number }): number {
+/**
+ * Neon's bill for a whole billing period, so it reads against the AI's 30 days. The compute used so
+ * far is carried on at the same pace to the period's end (at least one day counts as elapsed, so the
+ * 1st of the month does not multiply a few minutes by thirty); the stored data is billed per month.
+ */
+export function neonBillUsd(usage: {
+  computeTimeSeconds: number;
+  storageBytes: number;
+  elapsedDays: number;
+  periodDays: number;
+}): number {
+  const computeHours =
+    (usage.computeTimeSeconds / 3600) * (usage.periodDays / Math.max(usage.elapsedDays, 1));
   return (
-    (usage.computeTimeSeconds / 3600) * NEON_USD_PER_CU_HOUR +
-    (usage.storageBytes / 1e9) * NEON_USD_PER_GB_MONTH
+    computeHours * NEON_USD_PER_CU_HOUR + (usage.storageBytes / 1e9) * NEON_USD_PER_GB_MONTH
   );
 }
 

@@ -25,7 +25,8 @@ admins only, `loadCostOverview`):
   athlete's tier today), and per day; the mean of a Pro athlete who used it and the dearest one.
 - **Fixed bills:** only the ones SharpIt alone pays, read live, never estimated. Neon is read from
   its API (`NEON_API_KEY`, `NEON_PROJECT_ID`) and priced at the Launch rates in
-  `@sharpit/app/lib/admin/business-costs`; the answer is kept 24 h in Redis, so one call a day, and a
+  `@sharpit/app/lib/admin/business-costs`, its compute so far carried on to the end of the billing
+  period so it reads against the AI's 30 days (a projection, labelled so); the answer is kept 24 h in Redis, so one call a day, and a
   failed read shows no Neon line for an hour. Bills shared with other projects (Vercel, the Apple
   developer account) and free tiers (Clerk, Sentry, Langfuse, Upstash) are left out.
 - **Revenue:** active or grace-period subscriptions from Apple or Stripe, Sandbox purchases left

@@ -8,15 +8,17 @@ import { redis } from '@sharpit/server/lib/redis';
  * guess, and is not retried for an hour.
  */
 
-const CACHE_KEY = 'admin:neon-bill:v1';
+const CACHE_KEY = 'admin:neon-bill:v2';
 const CACHE_SECONDS = 24 * 3600;
 const RETRY_AFTER_MS = 3600_000;
+const DAY_MS = 86_400_000;
 
 type NeonProject = {
   project: {
     compute_time_seconds?: number;
     synthetic_storage_size?: number;
     consumption_period_start?: string;
+    consumption_period_end?: string;
   };
 };
 
@@ -43,11 +45,14 @@ export async function loadNeonBill(now = Date.now()): Promise<MonthlyBill | null
       throw new Error(`Neon API answered ${response.status}`);
     }
     const { project } = (await response.json()) as NeonProject;
+    const { start, end } = billingPeriod(project, now);
     const bill: MonthlyBill = {
-      label: `Neon, depuis le ${periodStart(project.consumption_period_start)}`,
+      label: 'Neon, projeté sur le mois',
       usd: neonBillUsd({
         computeTimeSeconds: project.compute_time_seconds ?? 0,
         storageBytes: project.synthetic_storage_size ?? 0,
+        elapsedDays: (now - start) / DAY_MS,
+        periodDays: (end - start) / DAY_MS,
       }),
     };
     await redis?.set(CACHE_KEY, bill, { ex: CACHE_SECONDS }).catch(() => undefined);
@@ -59,14 +64,17 @@ export async function loadNeonBill(now = Date.now()): Promise<MonthlyBill | null
   }
 }
 
-function periodStart(iso: string | undefined): string {
-  if (!iso) {
-    return '1er';
-  }
-  const date = new Date(iso);
-  return date.getUTCDate() === 1
-    ? '1er'
-    : date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+/** Neon's billing period, or the calendar month (UTC) when the API leaves it out. */
+function billingPeriod(
+  project: NeonProject['project'],
+  now: number,
+): { start: number; end: number } {
+  const today = new Date(now);
+  const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1);
+  const monthEnd = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1);
+  const start = Date.parse(project.consumption_period_start ?? '') || monthStart;
+  const end = Date.parse(project.consumption_period_end ?? '') || monthEnd;
+  return end > start ? { start, end } : { start: monthStart, end: monthEnd };
 }
 
 /** Test seam: forget a failure so the next call reads Neon again. */

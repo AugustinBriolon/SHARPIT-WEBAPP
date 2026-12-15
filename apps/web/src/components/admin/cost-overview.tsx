@@ -179,7 +179,7 @@ export function SpendPanel({ overview }: { overview: AdminCostOverview }) {
   return (
     <AdminPanel
       aside={usd(overview.fixedUsd + overview.aiTotalUsd)}
-      note="Neon est lu sur son API une fois par jour. Clerk, Sentry, Langfuse et Upstash sont gratuits à ce volume ; Vercel et le compte Apple, partagés avec d'autres projets, sont exclus."
+      note="Neon est lu sur son API une fois par jour et projeté sur le mois au rythme actuel. Clerk, Sentry, Langfuse et Upstash sont gratuits à ce volume ; Vercel et le compte Apple, partagés avec d'autres projets, sont exclus."
       title="Dépenses du mois"
     >
       <div className="divide-analysis-border divide-y">
