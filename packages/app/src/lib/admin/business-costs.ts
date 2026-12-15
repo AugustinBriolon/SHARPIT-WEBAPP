@@ -8,7 +8,8 @@ import { aiCostUsd, type AiUsageTotals } from './ai-cost';
  * dated assumption the operator updates by hand when a bill or a price changes.
  */
 
-export type MonthlyBill = { label: string; usd: number };
+/** `usd` counts in the month's costs; `soFarUsd`, when known, is what has been spent to date. */
+export type MonthlyBill = { label: string; usd: number; soFarUsd?: number };
 
 /**
  * Neon's Launch plan rates, read on neon.com 2026-12-15. The bill is the metered compute plus the
@@ -19,21 +20,24 @@ export const NEON_USD_PER_CU_HOUR = 0.106;
 export const NEON_USD_PER_GB_MONTH = 0.35;
 
 /**
- * Neon's bill for a whole billing period, so it reads against the AI's 30 days. The compute used so
- * far is carried on at the same pace to the period's end (at least one day counts as elapsed, so the
- * 1st of the month does not multiply a few minutes by thirty); the stored data is billed per month.
+ * Neon's bill to date and for the whole billing period, so the month reads against the AI's 30 days.
+ * To date: the compute used plus the stored data for the days gone. Whole period: that compute
+ * carried on at the same pace (at least one day counts as elapsed, so the 1st of the month does not
+ * multiply a few minutes by thirty) plus a full month of storage.
  */
 export function neonBillUsd(usage: {
   computeTimeSeconds: number;
   storageBytes: number;
   elapsedDays: number;
   periodDays: number;
-}): number {
-  const computeHours =
-    (usage.computeTimeSeconds / 3600) * (usage.periodDays / Math.max(usage.elapsedDays, 1));
-  return (
-    computeHours * NEON_USD_PER_CU_HOUR + (usage.storageBytes / 1e9) * NEON_USD_PER_GB_MONTH
-  );
+}): { soFarUsd: number; monthUsd: number } {
+  const computeUsd = (usage.computeTimeSeconds / 3600) * NEON_USD_PER_CU_HOUR;
+  const storageMonthUsd = (usage.storageBytes / 1e9) * NEON_USD_PER_GB_MONTH;
+  const elapsedShare = Math.min(usage.elapsedDays / usage.periodDays, 1);
+  return {
+    soFarUsd: computeUsd + storageMonthUsd * elapsedShare,
+    monthUsd: computeUsd * (usage.periodDays / Math.max(usage.elapsedDays, 1)) + storageMonthUsd,
+  };
 }
 
 /** Pro prices on the App Store, VAT included (iOS ADR 0020). */

@@ -45,11 +45,15 @@ describe('loadNeonBill', () => {
     const midPeriod = Date.parse('2026-12-16T00:00:00Z');
     const first = await loadNeonBill(midPeriod);
     const second = await loadNeonBill(midPeriod);
-    // 10 CU-hours in 15 of 30 days → 20 at 0.106 $, + 2 GB at 0.35 $
-    expect(first).toEqual({ label: 'Neon, projeté sur le mois', usd: expect.closeTo(2.82, 6) });
+    // 10 CU-hours in 15 of 30 days (1.06 $), 2 GB (0.70 $ a month)
+    expect(first).toEqual({
+      label: 'Neon',
+      usd: expect.closeTo(2.82, 6),
+      soFarUsd: expect.closeTo(1.41, 6),
+    });
     expect(second).toEqual(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(redis.set).toHaveBeenCalledWith('admin:neon-bill:v2', first, { ex: 86_400 });
+    expect(redis.set).toHaveBeenCalledWith('admin:neon-bill:v3', first, { ex: 86_400 });
   });
 
   it('shows no line when Neon cannot be read, and waits an hour before asking again', async () => {

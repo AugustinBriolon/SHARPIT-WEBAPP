@@ -1,5 +1,6 @@
 import type { AdminCostOverview } from '@sharpit/app/lib/admin/business-costs';
 import type { CohortAdherence } from '@sharpit/app/lib/admin/plan-adherence';
+import { Fragment } from 'react';
 import { AdminPanel, AdminRow } from '@/components/admin/admin-panel';
 import { percent, plural, shortDay, usd } from '@/components/admin/admin-format';
 
@@ -179,12 +180,21 @@ export function SpendPanel({ overview }: { overview: AdminCostOverview }) {
   return (
     <AdminPanel
       aside={usd(overview.fixedUsd + overview.aiTotalUsd)}
-      note="Neon est lu sur son API une fois par jour et projeté sur le mois au rythme actuel. Clerk, Sentry, Langfuse et Upstash sont gratuits à ce volume ; Vercel et le compte Apple, partagés avec d'autres projets, sont exclus."
+      note="Neon est lu sur son API une fois par jour ; seule la projection compte dans le total. Clerk, Sentry, Langfuse et Upstash sont gratuits à ce volume ; Vercel et le compte Apple, partagés avec d'autres projets, sont exclus."
       title="Dépenses du mois"
     >
       <div className="divide-analysis-border divide-y">
         {overview.fixed.map((cost) => (
-          <AdminRow key={cost.label} label={cost.label} value={usd(cost.usd)} />
+          <Fragment key={cost.label}>
+            {cost.soFarUsd === undefined ? null : (
+              <AdminRow detail="consommé à ce jour" label={cost.label} value={usd(cost.soFarUsd)} />
+            )}
+            <AdminRow
+              detail={cost.soFarUsd === undefined ? undefined : 'projeté sur le mois'}
+              label={cost.label}
+              value={usd(cost.usd)}
+            />
+          </Fragment>
         ))}
         {overview.byTier.map((tier) => (
           <AdminRow

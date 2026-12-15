@@ -37,16 +37,25 @@ describe('proAthletesToBreakEven', () => {
 });
 
 describe('neonBillUsd', () => {
-  it('carries the compute on to the end of the period and bills the stored gigabytes per month', () => {
-    // 10 CU-hours in 15 of 30 days → 20 CU-hours at 0.106 $, + 2 GB at 0.35 $
-    expect(
-      neonBillUsd({ computeTimeSeconds: 36_000, storageBytes: 2e9, elapsedDays: 15, periodDays: 30 }),
-    ).toBeCloseTo(2.82, 6);
+  it('gives the spend to date and the whole period at the same pace', () => {
+    // 10 CU-hours in 15 of 30 days (1.06 $), 2 GB (0.70 $ a month)
+    const bill = neonBillUsd({
+      computeTimeSeconds: 36_000,
+      storageBytes: 2e9,
+      elapsedDays: 15,
+      periodDays: 30,
+    });
+    expect(bill.soFarUsd).toBeCloseTo(1.06 + 0.35, 6);
+    expect(bill.monthUsd).toBeCloseTo(2.12 + 0.7, 6);
   });
   it('counts at least one day elapsed on the first day of the period', () => {
-    expect(
-      neonBillUsd({ computeTimeSeconds: 360, storageBytes: 0, elapsedDays: 0.01, periodDays: 31 }),
-    ).toBeCloseTo(0.1 * 31 * 0.106, 6);
+    const bill = neonBillUsd({
+      computeTimeSeconds: 360,
+      storageBytes: 0,
+      elapsedDays: 0.01,
+      periodDays: 31,
+    });
+    expect(bill.monthUsd).toBeCloseTo(0.1 * 31 * 0.106, 6);
   });
 });
 

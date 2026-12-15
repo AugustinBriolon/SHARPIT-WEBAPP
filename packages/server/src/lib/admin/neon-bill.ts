@@ -8,7 +8,7 @@ import { redis } from '@sharpit/server/lib/redis';
  * guess, and is not retried for an hour.
  */
 
-const CACHE_KEY = 'admin:neon-bill:v2';
+const CACHE_KEY = 'admin:neon-bill:v3';
 const CACHE_SECONDS = 24 * 3600;
 const RETRY_AFTER_MS = 3600_000;
 const DAY_MS = 86_400_000;
@@ -46,15 +46,13 @@ export async function loadNeonBill(now = Date.now()): Promise<MonthlyBill | null
     }
     const { project } = (await response.json()) as NeonProject;
     const { start, end } = billingPeriod(project, now);
-    const bill: MonthlyBill = {
-      label: 'Neon, projeté sur le mois',
-      usd: neonBillUsd({
-        computeTimeSeconds: project.compute_time_seconds ?? 0,
-        storageBytes: project.synthetic_storage_size ?? 0,
-        elapsedDays: (now - start) / DAY_MS,
-        periodDays: (end - start) / DAY_MS,
-      }),
-    };
+    const { soFarUsd, monthUsd } = neonBillUsd({
+      computeTimeSeconds: project.compute_time_seconds ?? 0,
+      storageBytes: project.synthetic_storage_size ?? 0,
+      elapsedDays: (now - start) / DAY_MS,
+      periodDays: (end - start) / DAY_MS,
+    });
+    const bill: MonthlyBill = { label: 'Neon', usd: monthUsd, soFarUsd };
     await redis?.set(CACHE_KEY, bill, { ex: CACHE_SECONDS }).catch(() => undefined);
     return bill;
   } catch (error) {
