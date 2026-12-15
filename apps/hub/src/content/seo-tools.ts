@@ -17,11 +17,11 @@ export type ToolData = {
 export const TOOLS: Record<string, ToolData> = {
   'calcul-vma-allures': {
     slug: 'calcul-vma-allures',
-    updatedAt: '2026-12-10',
+    updatedAt: '2026-12-15',
     widget: 'vma',
     metaTitle: 'Calcul VMA et allures d’entraînement : calculateur gratuit',
     metaDescription:
-      'Entre ta VMA ou ton test de 6 minutes : tes allures d’endurance, marathon, semi, seuil, 5 km et VMA en min/km, et tes temps de passage sur piste, de 200 à 2 000 m.',
+      'Entre ta VMA ou ton test de 6 minutes : tes allures d’endurance, marathon, semi, seuil, 5 km et VMA en min/km, tes temps de passage sur piste, et le tableau VMA de 10 à 22 km/h.',
     h1: 'Calcul VMA et allures d’entraînement',
     tagline:
       'Ta VMA, ou la distance de ton test de 6 minutes : tes allures en min/km et tes temps de passage sur piste, calcul détaillé.',

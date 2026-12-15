@@ -69,6 +69,22 @@ export function pacesFromVma(vma: number): PaceRow[] {
   });
 }
 
+/** VMAs the reference table lists, in km/h: from a beginner's 10 to a trained runner's 22. */
+export const VMA_TABLE_SPEEDS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22] as const;
+
+/**
+ * The « tableau VMA » runners search for: one row per VMA, each intensity as its pace range,
+ * slow end first (« 6:00–5:08 »), computed like the calculator so both always agree.
+ */
+export function vmaPaceTable(
+  speeds: readonly number[] = VMA_TABLE_SPEEDS,
+): { vma: number; paces: string[] }[] {
+  return speeds.map((vma) => ({
+    vma,
+    paces: pacesFromVma(vma).map(({ pace }) => pace.map((p) => p.replace(' /km', '')).join('–')),
+  }));
+}
+
 /** Maximum heart rate estimated from age (Tanaka, 2001): 208 − 0.7 × age. */
 export function estimatedMaxHr(age: number): number {
   return Math.round(208 - 0.7 * age);

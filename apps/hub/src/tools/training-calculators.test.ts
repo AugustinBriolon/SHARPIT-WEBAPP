@@ -10,6 +10,7 @@ import {
   hrZones,
   LIMITS,
   pacesFromVma,
+  vmaPaceTable,
   vmaFromSixMinutes,
 } from './training-calculators';
 
@@ -29,6 +30,16 @@ describe('the VMA calculator', () => {
   it('rounds a pace to the second, never showing 60', () => {
     expect(formatPace(299.6)).toBe('5:00 /km');
     expect(formatPace(359.4)).toBe('5:59 /km');
+  });
+});
+
+describe('the VMA reference table', () => {
+  it('lists VMA 10 to 22 with every intensity as a slow–fast pace range', () => {
+    const table = vmaPaceTable();
+    expect(table.map(({ vma }) => vma)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+    const sixteen = table.find(({ vma }) => vma === 16);
+    expect(sixteen?.paces).toHaveLength(6);
+    expect(sixteen?.paces[1]).toBe('5:00–4:41');
   });
 });
 

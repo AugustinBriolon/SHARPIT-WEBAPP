@@ -15,6 +15,7 @@ import {
 import { HrZonesCalculator } from '@/components/tools/hr-zones-calculator';
 import { RacePredictor } from '@/components/tools/race-predictor';
 import { VmaCalculator } from '@/components/tools/vma-calculator';
+import { VmaPaceTable } from '@/components/tools/vma-pace-table';
 import { findTool, TOOLS } from '@/content/seo-tools';
 import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
 import { SITE_ORIGIN } from '@/seo/site';
@@ -90,6 +91,8 @@ export default async function ToolPage({ params }: Props) {
         <Widget />
 
         <DirectAnswerBox directAnswer={tool.directAnswer} />
+
+        {tool.widget === 'vma' ? <VmaPaceTable /> : null}
 
         <section aria-labelledby="explain-heading" className="my-16 max-w-3xl">
           <h2 className={cn(HEADING, 'text-2xl sm:text-3xl')} id="explain-heading">
