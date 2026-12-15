@@ -23,8 +23,8 @@ admins only, `loadCostOverview`):
 
 - **AI:** the last 30 days of `AiUsageEvent` priced as in ADR-104, split by feature, by tier (the
   athlete's tier today), and per day; the mean of a Pro athlete who used it and the dearest one.
-- **Fixed bills:** a dated list in `@sharpit/app/lib/admin/business-costs` (Vercel Pro, Neon
-  compute, the Apple Developer Program). Free tiers (Clerk, Sentry, Langfuse, Upstash) are named
+- **Fixed bills:** a dated list in `@sharpit/app/lib/admin/business-costs` (the Apple Developer
+  Program; Vercel and Neon only once an invoice shows a real amount, never an estimate). Free tiers (Clerk, Sentry, Langfuse, Upstash) are named
   and left out. The operator updates the list when a bill changes.
 - **Revenue:** active or grace-period subscriptions from Apple or Stripe, Sandbox purchases left
   out, each at its App Store price without the 20 % VAT and Apple's commission (30 % until the

@@ -6,12 +6,12 @@ coach budget (ADR-169) and the Free tier.
 
 ## What one athlete costs
 
-|                                                                         | 30 days                            |
-| ----------------------------------------------------------------------- | ---------------------------------- |
-| The one real Pro athlete (the founder, daily user of the coach)         | **4,80 $** of AI                   |
-| Each of the 9 Free accounts with an AI call (sign-up week, ADR-193)     | 0,01–0,03 $, **≈ 0,12 $ together** |
-| 17 other accounts (mostly `guest_…` created 13–14 Dec, tests)           | 0 $                                |
-| Fixed bills (Vercel Pro 20 $, Neon compute 3 $, Apple Developer 8,25 $) | **31,25 $**                        |
+|                                                                       | 30 days                            |
+| --------------------------------------------------------------------- | ---------------------------------- |
+| The one real Pro athlete (the founder, daily user of the coach)       | **4,80 $** of AI                   |
+| Each of the 9 Free accounts with an AI call (sign-up week, ADR-193)   | 0,01–0,03 $, **≈ 0,12 $ together** |
+| 17 other accounts (mostly `guest_…` created 13–14 Dec, tests)         | 0 $                                |
+| Fixed bills (Apple Developer 8,25 $; Vercel and Neon left out, below) | **8,25 $**                         |
 
 Since ADR-196 a Free athlete's compliance and week figures cost no model call: the Free tier is now
 nearly free to run. The AI is the only cost that grows with athletes.
@@ -76,5 +76,7 @@ The coach, the only feature with a ceiling, is a fifth of the cost: 100 question
 
 - The AI cost split by feature and by day: the new `/admin` section shows it once deployed; the
   totals above come from the per-athlete column, read before it.
-- Neon compute is the 2026-12-02 estimate (≈ 3 $), not this month's bill; Vercel may bill a second
-  seat (≈ 1,33 $/day was seen in an export, unverified).
+- Vercel and Neon were dropped from the fixed bills on 2026-12-15 at the operator's request; the
+  3 $ Neon was an estimate, not a bill. Neon goes
+  back only with its invoice amount. With 8,25 $ fixed, break-even at the steady 2,70 $ AI per Pro
+  is 2 Pro on the monthly plan and 4 on the yearly (the 6 and 13 above assumed 31,25 $).

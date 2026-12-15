@@ -38,7 +38,7 @@ describe('proAthletesToBreakEven', () => {
 
 describe('fixedMonthlyUsd', () => {
   it('adds the monthly bills', () => {
-    expect(fixedMonthlyUsd()).toBeCloseTo(31.25, 2);
+    expect(fixedMonthlyUsd()).toBeCloseTo(8.25, 2);
   });
 });
 
@@ -97,8 +97,8 @@ describe('buildCostOverview', () => {
     expect(overview.subscriptions.map(({ count }) => count)).toEqual([1, 1]);
     expect(overview.manualPro).toBe(1);
     expect(overview.revenueUsd).toBeCloseTo(8.18 + 5.25, 1);
-    expect(overview.resultUsd).toBeCloseTo(overview.revenueUsd - 31.25 - 2, 6);
-    expect(overview.proToBreakEven).toBe(Math.ceil((31.25 + 0.5) / (8.18 - 0.75)));
+    expect(overview.resultUsd).toBeCloseTo(overview.revenueUsd - 8.25 - 2, 6);
+    expect(overview.proToBreakEven).toBe(Math.ceil((8.25 + 0.5) / (8.18 - 0.75)));
   });
   it("sets each Pro athlete's plan against their own AI, a hand-granted Pro bringing nothing", () => {
     expect(overview.proMargins.map(({ athleteId }) => athleteId)).toEqual([

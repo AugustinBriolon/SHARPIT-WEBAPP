@@ -8,11 +8,13 @@ import { aiCostUsd, type AiUsageTotals } from './ai-cost';
  * dated assumption the operator updates by hand when a bill or a price changes.
  */
 
-/** Fixed monthly bills, read 2026-12-15. Clerk, Sentry, Langfuse and Upstash are on free tiers. */
+/**
+ * Fixed monthly bills, read 2026-12-15. Only a bill the operator has actually seen goes here: Vercel
+ * and Neon are left out until their invoice shows a real amount; Clerk, Sentry, Langfuse and Upstash
+ * are on free tiers. Apple Intelligence costs nothing: the developer membership is the only Apple bill.
+ */
 export const FIXED_MONTHLY_COSTS_USD: readonly { label: string; usd: number }[] = [
-  { label: 'Vercel Pro', usd: 20 },
-  { label: 'Neon (calcul)', usd: 3 },
-  { label: 'Apple Developer Program', usd: 99 / 12 },
+  { label: 'Compte développeur Apple', usd: 99 / 12 },
 ];
 
 /** Pro prices on the App Store, VAT included (iOS ADR 0020). */
