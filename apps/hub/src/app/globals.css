@@ -46,10 +46,11 @@
     animation-delay: 0.35s;
   }
   [data-landing-motion] [data-hero-fade] {
-    animation: entrance-rise 0.7s cubic-bezier(0.215, 0.61, 0.355, 1) 0.6s backwards;
+    /* No fade and no delay: the hero body is the page's largest paint on a phone (LCP 2.7 s). */
+    animation: entrance-rise-short 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
   }
   [data-landing-motion] [data-hero-fade] ~ [data-hero-fade] {
-    animation-delay: 0.7s;
+    animation-delay: 0.1s;
   }
   [data-landing-motion] [data-hero-device] {
     animation: entrance-device 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
@@ -89,13 +90,7 @@
     transform: translateY(115%);
   }
 }
-@keyframes entrance-rise {
-  from {
-    transform: translateY(28px);
-    opacity: 0;
-  }
-}
-/* Rise only: the help text is its page's largest paint, so it is never transparent. */
+/* Rise only: the help text and the hero body are their page's largest paint, never transparent. */
 @keyframes entrance-rise-short {
   from {
     transform: translateY(20px);
