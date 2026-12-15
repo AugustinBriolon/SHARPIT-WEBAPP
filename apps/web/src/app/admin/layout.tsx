@@ -17,7 +17,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   return (
     <div className="bg-background text-foreground min-h-full">
-      <div className="mx-auto max-w-3xl space-y-4 px-5 py-10">
+      <div className="mx-auto max-w-6xl space-y-4 px-5 py-10 sm:px-8">
         <CarnetStepLink className="-ml-2.5" direction="back" href="/">
           Carnet
         </CarnetStepLink>

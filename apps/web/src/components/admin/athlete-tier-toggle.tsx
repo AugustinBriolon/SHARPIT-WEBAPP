@@ -32,7 +32,9 @@ export function AthleteTierToggle({ athleteId, tier }: { athleteId: string; tier
 
   return (
     <div className="flex items-center gap-2">
-      <Badge variant={tier === 'PRO' ? 'highlight' : 'outline'}>{TIER_LABEL[tier]}</Badge>
+      <Badge className="min-w-16 justify-center" variant={tier === 'PRO' ? 'highlight' : 'outline'}>
+        {TIER_LABEL[tier]}
+      </Badge>
       <Button disabled={isPending} size="sm" variant="ghost" onClick={toggle}>
         Passer en {TIER_LABEL[nextTier]}
       </Button>
