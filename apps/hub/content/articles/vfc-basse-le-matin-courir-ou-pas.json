@@ -2,9 +2,9 @@
   "slug": "vfc-basse-le-matin-courir-ou-pas",
   "title": "VFC basse ce matin : je cours ou pas ?",
   "metaTitle": "VFC basse le matin : faut-il courir ou se reposer ?",
-  "metaDescription": "Ta variabilité cardiaque est plus basse que d’habitude ce matin. Comment la lire, quand garder ta séance, quand l’alléger, et quand ne rien changer.",
+  "metaDescription": "VFC plus basse que d’habitude ce matin ? Les valeurs normales selon l’âge, comment lire l’écart à ta moyenne, et quand garder, alléger ou ne rien changer.",
   "directAnswer": "Une VFC basse un seul matin ne suffit pas à annuler une séance. Compare-la à ta propre moyenne des dernières semaines : un petit écart est du bruit. Si l’écart est net et que d’autres signaux vont dans le même sens (sommeil court, fréquence cardiaque au repos plus haute, jambes lourdes), allège la séance du jour : garde la durée, baisse l’intensité. Si la VFC reste basse plusieurs jours de suite, c’est un vrai signal de fatigue : réduis la charge de la semaine.",
-  "body": "### Ce que mesure la VFC\n\nLa variabilité de la fréquence cardiaque (VFC) mesure les petites variations de temps entre deux battements. Elle reflète en partie l’état de ton système nerveux autonome : plutôt haute quand tu es reposé, plutôt basse quand tu accumules fatigue, stress ou manque de sommeil.\n\nSa valeur seule ne veut presque rien dire. Une VFC de 45 ms est haute pour certains et basse pour d’autres. Ce qui compte, c’est l’écart à **ta** normale, mesurée dans les mêmes conditions : le matin, au calme, ou la nuit par ta montre.\n\n### Un matin bas n’est pas une tendance\n\nLa VFC varie naturellement d’un jour à l’autre : un repas tardif, un verre d’alcool, une mauvaise nuit ou une séance dure la veille suffisent à la faire baisser. Les études sur l’entraînement guidé par la VFC regardent donc une moyenne glissante sur plusieurs jours, et une zone de variation normale autour de cette moyenne, plutôt qu’une valeur isolée.\n\n### Que faire ce matin\n\n- **Écart faible** par rapport à ta moyenne : garde ta séance telle quelle.\n- **Écart net, autres signaux au vert** : garde la séance, surveille tes sensations pendant l’échauffement.\n- **Écart net et autres signaux au rouge** (sommeil court, fréquence au repos plus haute, courbatures inhabituelles) : allège. Remplace un fractionné par une sortie facile de même durée.\n- **Plusieurs jours bas d’affilée** : c’est une tendance. Réduis la charge de la semaine et priorise le sommeil.\n\n### Ce que disent les études\n\nChez des coureurs entraînés, un programme où l’intensité de chaque jour dépendait de la VFC du matin a donné une progression au moins aussi bonne qu’un plan fixe, avec moins de séances dures. Chez des triathlètes élites, c’est la tendance de la VFC sur plusieurs jours, et sa variabilité d’un jour à l’autre, qui renseignait le mieux sur l’état de forme.\n\n### Les limites\n\nLa VFC est un indicateur parmi d’autres, pas un diagnostic. Elle dépend de l’appareil, de l’heure et des conditions de mesure : compare-toi toujours à toi-même, avec le même appareil. En cas de symptômes (fièvre, douleur thoracique, malaise), arrête-toi et demande un avis médical.",
+  "body": "### Ce que mesure la VFC\n\nLa variabilité de la fréquence cardiaque (VFC) mesure les petites variations de temps entre deux battements. Elle reflète en partie l’état de ton système nerveux autonome : plutôt haute quand tu es reposé, plutôt basse quand tu accumules fatigue, stress ou manque de sommeil.\n\nSa valeur seule ne veut presque rien dire. Une VFC de 45 ms est haute pour certains et basse pour d’autres. Ce qui compte, c’est l’écart à **ta** normale, mesurée dans les mêmes conditions : le matin, au calme, ou la nuit par ta montre.\n\n### Un matin bas n’est pas une tendance\n\nLa VFC varie naturellement d’un jour à l’autre : un repas tardif, un verre d’alcool, une mauvaise nuit ou une séance dure la veille suffisent à la faire baisser. Les études sur l’entraînement guidé par la VFC regardent donc une moyenne glissante sur plusieurs jours, et une zone de variation normale autour de cette moyenne, plutôt qu’une valeur isolée.\n\n### Que faire ce matin\n\n- **Écart faible** par rapport à ta moyenne : garde ta séance telle quelle.\n- **Écart net, autres signaux au vert** : garde la séance, surveille tes sensations pendant l’échauffement.\n- **Écart net et autres signaux au rouge** (sommeil court, fréquence au repos plus haute, courbatures inhabituelles) : allège. Remplace un fractionné par une sortie facile de même durée.\n- **Plusieurs jours bas d’affilée** : c’est une tendance. Réduis la charge de la semaine et priorise le sommeil.\n\n### Quelle VFC est normale ?\n\nIl n’existe pas de bonne VFC universelle : 22, 26 ou 50 ms peuvent toutes être normales, selon la personne, l’âge et l’appareil. Les études donnent quand même des repères :\n\n| Repère | Valeur |\n| --- | --- |\n| Moyenne d’adultes en bonne santé, mesure courte au repos (RMSSD) | 42 ms |\n| Moyennes trouvées d’une étude à l’autre | de 19 à 75 ms |\n| Effet de l’âge | environ deux fois moins entre 20 et 60 ans, puis stable |\n| Écart du jour qui compte | au-delà de 5 % de ta moyenne des 14 derniers jours (règle de SharpIt) |\n\nAttention aux appareils : Apple Santé affiche le SDNN, Garmin, Oura ou Whoop la RMSSD. Ce sont deux mesures différentes, aux chiffres non comparables. Compare-toi toujours avec la même montre.\n\n### Ce que disent les études\n\nChez des coureurs entraînés, un programme où l’intensité de chaque jour dépendait de la VFC du matin a donné une progression au moins aussi bonne qu’un plan fixe, avec moins de séances dures. Chez des triathlètes élites, c’est la tendance de la VFC sur plusieurs jours, et sa variabilité d’un jour à l’autre, qui renseignait le mieux sur l’état de forme.\n\n### Les limites\n\nLa VFC est un indicateur parmi d’autres, pas un diagnostic. Elle dépend de l’appareil, de l’heure et des conditions de mesure : compare-toi toujours à toi-même, avec le même appareil. En cas de symptômes (fièvre, douleur thoracique, malaise), arrête-toi et demande un avis médical.",
   "faq": [
     {
       "question": "Quelle est une bonne VFC ?",
@@ -17,6 +17,10 @@
     {
       "question": "Ma montre mesure la VFC la nuit, c’est fiable ?",
       "answer": "C’est utile pour suivre ta tendance, à condition de garder la même montre et de comparer tes nuits entre elles plutôt qu’à d’autres personnes."
+    },
+    {
+      "question": "Quelle est une VFC normale ?",
+      "answer": "Chez l’adulte en bonne santé, une mesure courte au repos donne en moyenne 42 ms de RMSSD, avec des moyennes de 19 à 75 ms selon les études, et la VFC baisse d’environ moitié entre 20 et 60 ans. Ta valeur seule dit donc peu : compare-la à ta propre moyenne des dernières semaines, avec la même montre."
     }
   ],
   "sources": [
@@ -27,8 +31,16 @@
     {
       "label": "Plews et al. (2012), Heart rate variability in elite triathletes, is variation in variability the key to effective training?",
       "href": "https://pubmed.ncbi.nlm.nih.gov/22367011/"
+    },
+    {
+      "label": "Nunan et al. (2010), A quantitative systematic review of normal values for short-term heart rate variability in healthy adults",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/20663071/"
+    },
+    {
+      "label": "Umetani et al. (1998), Twenty-four hour time domain heart rate variability and heart rate: relations to age and gender over nine decades",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/9502641/"
     }
   ],
   "publishedAt": "2026-12-09",
-  "updatedAt": "2026-12-09"
+  "updatedAt": "2026-12-15"
 }

@@ -135,15 +135,18 @@ export const GLOSSARY: Record<string, GlossaryTerm> = {
   },
   vfc: {
     slug: 'vfc',
-    updatedAt: DATE,
+    updatedAt: '2026-12-15',
     term: 'VFC',
     definition:
       'La VFC (variabilité de la fréquence cardiaque) mesure les variations de temps entre deux battements du cœur ; elle reflète l’état de récupération de ton système nerveux.',
     body: [
       'Elle se lit le matin ou la nuit, en millisecondes. Sa valeur seule dit peu : ce qui compte, c’est l’écart à ta propre normale.',
+      'Repères : chez l’adulte en bonne santé, une mesure courte au repos donne en moyenne 42 ms de RMSSD, avec des moyennes de 19 à 75 ms selon les études (revue de Nunan, 2010), et la VFC baisse d’environ moitié entre 20 et 60 ans. 22, 26 ou 50 ms peuvent donc toutes être normales.',
+      'Apple Santé affiche le SDNN, Garmin, Oura ou Whoop la RMSSD : deux mesures différentes, aux chiffres non comparables. Compare-toi toujours avec la même montre.',
       'SharpIt la compare à tes quatorze derniers jours : un écart de moins de 5 % est du bruit, au-delà il est lu dans la décision du jour.',
     ],
     related: [
+      { label: 'VFC basse ce matin : je cours ou pas ?', href: '/guides/vfc-basse-le-matin-courir-ou-pas' },
       { label: 'Ta ligne de base personnelle', href: '/aide/methode/ligne-de-base' },
       { label: 'La récupération', href: '/aide/scores/recuperation' },
     ],
