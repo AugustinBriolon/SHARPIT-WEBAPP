@@ -1,14 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { API_HOST } from './api-origin';
+
+export { API_HOST, API_ORIGIN } from './api-origin';
 
 /**
  * `api.sharpit.app` is the JSON + Bearer host of the split (web. = thin UI, apex = AASA,
  * `/connect/*`, landing). These guards keep `api.` to its contract: JSON only, Clerk Bearer
  * only, no cookies, no HTML, CORS for Sharpit's own web pages only.
  */
-export const API_HOST = 'api.sharpit.app';
-
-/** Where a production page reaches `api.` when no `NEXT_PUBLIC_API_ORIGIN` is set. */
-export const API_ORIGIN = `https://${API_HOST}`;
 
 /** The thin web — the browser origin `api.` is built for. */
 export const API_ALLOWED_ORIGIN = 'https://web.sharpit.app';

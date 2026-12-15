@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { API_ORIGIN } from '@sharpit/app/lib/hosts/api-host';
+import { API_ORIGIN } from '@sharpit/app/lib/hosts/api-origin';
 import { aiReferralSource } from '@sharpit/app/lib/seo/ai-referrals';
 
 const PRODUCTION_HOST = 'sharpit.app';
