@@ -53,13 +53,13 @@ Le badge **Clé** apparaît dans le Plan, dans le Résumé et sur les propositio
     },
     {
       slug: 'garde-fous',
-      title: 'Les dix-huit garde-fous du plan',
+      title: 'Les vingt garde-fous du plan',
       summary:
-        'Le coach rédige, des règles fixes vérifient. Chaque séance proposée passe dix-huit contrôles avant d’arriver dans ton plan.',
+        'Le coach rédige, des règles fixes vérifient. Chaque séance proposée passe vingt contrôles avant d’arriver dans ton plan.',
       body: `
 Une proposition n’est jamais modifiée en silence : elle passe, elle est signalée, elle attend ta confirmation, ou elle est retirée.
 
-### Les dix-huit contrôles
+### Les vingt contrôles
 
 1. Compatible avec le verdict du jour **et** son [niveau de confiance](/aide/methode/niveau-de-confiance) (confiance faible ou insuffisante : la séance est retirée)
 2. Respecte ton état physique
@@ -79,6 +79,8 @@ Une proposition n’est jamais modifiée en silence : elle passe, elle est signa
 16. Ni doublon, ni séance mal formée
 17. Rien d’intense tant qu’un terrain de santé déclaré attend un avis médical : seule l’endurance passe
 18. Respecte la semaine que tu as décrite : tes horaires, tes jours gardés pour les séances courtes, le sport de chaque jour et l’écart entre deux séances le même jour
+19. Respecte tes déplacements et tes contraintes : un sport que tu as écarté, ou un jour sans entraînement, n’a pas de séance ; une période allégée n’a rien d’intense
+20. Suit ton statut : malade ou en pause jusqu’à une date, aucune séance avant elle ; blessé, rien d’intense
 
 Ces contrôles s’appliquent à la semaine préparée par le coach, aux ajustements et aux changements proposés dans la conversation.
 `,

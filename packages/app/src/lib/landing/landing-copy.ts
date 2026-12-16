@@ -82,7 +82,7 @@ export const LANDING_PLAN = {
 } as const;
 
 /** One control per rule of the plan's Gate (ADR-005); the test counts the rule files. */
-export const LANDING_GATE_RULE_COUNT = 18;
+export const LANDING_GATE_RULE_COUNT = 20;
 
 /** The decision engine's confidence policy: where advice turns careful, then complete. */
 export const LANDING_CONFIDENCE_STEPS = [
