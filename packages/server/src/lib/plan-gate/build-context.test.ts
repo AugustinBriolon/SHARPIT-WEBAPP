@@ -36,6 +36,16 @@ vi.mock('@sharpit/server/lib/queries', () => ({
   getTrainingZoneNotes: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
+vi.mock('@sharpit/server/lib/health/activity-status-service', () => ({
+  getActivityStatusStoreDb: vi.fn().mockResolvedValue({
+    status: 'sick',
+    retention: { kind: 'until_date', untilDate: '2026-07-18' },
+  }),
+}));
+const trips = vi.hoisted(() => ({ listRestrictionsOverlapping: vi.fn() }));
+vi.mock('@sharpit/server/lib/travel-context/service', () => trips);
+
 import { buildGateContext } from './build-context';
 
 describe('buildGateContext busyBlocks', () => {
@@ -54,7 +64,10 @@ describe('buildGateContext busyBlocks', () => {
     const busy = [{ dayKey: '2026-07-17', start: '09:00', end: '10:00' }];
     googleSync.getUpcomingBusy.mockResolvedValue(busy);
 
+    trips.listRestrictionsOverlapping.mockResolvedValue([{ label: 'Angers' }]);
+
     const { context } = await buildGateContext({
+      now: new Date('2026-07-10T08:00:00.000Z'),
       athleteId: 'ath-1',
       trainingDayId: '2026-07-15',
       proposals: [baseProposal()],
@@ -62,5 +75,8 @@ describe('buildGateContext busyBlocks', () => {
 
     expect(context.busyBlocks).toEqual(busy);
     expect(googleSync.getUpcomingBusy).toHaveBeenCalledWith('ath-1', 8);
+    // A window or a status left out of here is a rule that never fires.
+    expect(context.restrictions).toEqual([{ label: 'Angers' }]);
+    expect(context.activityStatus).toEqual({ status: 'sick', untilDate: '2026-07-18' });
   });
 });

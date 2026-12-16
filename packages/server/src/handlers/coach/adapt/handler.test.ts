@@ -5,6 +5,16 @@ import { consumeCoachProgressStream } from '@sharpit/app/lib/coach/chat/transcri
 import type { AdaptPayload } from './handler';
 import { prePushRoom } from '@sharpit/shared/test-timeouts';
 
+vi.mock('@sharpit/server/lib/travel-context/service', () => ({
+  listRestrictionsOverlapping: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@sharpit/server/lib/health/activity-status-service', () => ({
+  getActivityStatusStoreDb: vi
+    .fn()
+    .mockResolvedValue({ status: 'active', retention: { kind: 'until_modified' } }),
+}));
+
 vi.mock('@sharpit/server/lib/strength/exercise-history', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadStrengthHistoryBlock: vi.fn(async () => ''),

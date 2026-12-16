@@ -134,4 +134,29 @@ describe('resolvePlanTargetUnderTravel', () => {
     expect(result.allowedDisciplines).toEqual(['MOBILITY']);
     expect(result.planFocus).toMatch(/Mobilité|mobilité/i);
   });
+
+  it('keeps a week-long trip beside a single day without training', () => {
+    const result = resolvePlanTargetUnderTravel({
+      startDate: new Date('2026-12-18'),
+      days: 7,
+      targetLoad: 300,
+      planFocus: null,
+      travels: [
+        {
+          startDate: new Date('2026-12-19'),
+          endDate: new Date('2026-12-19'),
+          trainingConstraint: 'NONE',
+        },
+        {
+          startDate: new Date('2026-12-21'),
+          endDate: new Date('2026-12-27'),
+          label: 'Angers',
+          trainingConstraint: 'FULL',
+          allowedDisciplines: ['RUN', 'STRENGTH', 'MOBILITY'],
+        },
+      ],
+    });
+    expect(result.allowedDisciplines).toEqual(['RUN', 'STRENGTH', 'MOBILITY']);
+    expect(result.targetLoad).toBe(300);
+  });
 });

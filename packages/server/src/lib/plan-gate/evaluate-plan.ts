@@ -1,6 +1,8 @@
 import { decisionCompatibilityRule } from './rules/decision-compatibility';
 import { isSet } from '@sharpit/shared/value';
 import { physicalHealthRule } from './rules/physical-health';
+import { declaredWindowRule } from './rules/declared-window';
+import { activityStatusRule } from './rules/activity-status';
 import { medicalClearanceRule } from './rules/medical-clearance';
 import { malformedAndDuplicateRule } from './rules/malformed-and-duplicate';
 import { completedConflictRule } from './rules/completed-conflict';
@@ -34,6 +36,8 @@ const RULES: readonly PlanGateRule[] = [
   malformedAndDuplicateRule,
   completedConflictRule,
   practicedSportsRule,
+  declaredWindowRule,
+  activityStatusRule,
   decisionCompatibilityRule,
   physicalHealthRule,
   medicalClearanceRule,
@@ -72,11 +76,17 @@ function worstStatus(findings: readonly RuleFinding[]): GateStatus {
   return worst;
 }
 
-function evaluateProposal(context: GateContext, proposal: GateProposal): GateSessionResult {
+function evaluateProposal(
+  context: GateContext,
+  proposal: GateProposal,
+  others: readonly GateProposal[],
+  fromPlan: readonly RuleFinding[],
+): GateSessionResult {
   const findings: RuleFinding[] = [];
   for (const rule of RULES) {
-    findings.push(...rule(context, proposal));
+    findings.push(...rule(context, proposal, others));
   }
+  findings.push(...fromPlan);
 
   const status = worstStatus(findings);
   const requiredAssumptions = findings
@@ -101,12 +111,15 @@ function evaluateProposal(context: GateContext, proposal: GateProposal): GateSes
  * Runs deterministically: identical context + proposals always produce identical results.
  */
 export function evaluatePlan(context: GateContext, proposals: readonly GateProposal[]): GateResult {
-  const sessions = proposals.map((proposal) => evaluateProposal(context, proposal));
-
-  const planLevelFindings: RuleFinding[] = [];
-  for (const rule of PLAN_LEVEL_RULES) {
-    planLevelFindings.push(...rule(context, proposals));
-  }
+  const planLevelFindings = PLAN_LEVEL_RULES.flatMap((rule) => rule(context, proposals));
+  const sessions = proposals.map((proposal, index) =>
+    evaluateProposal(
+      context,
+      proposal,
+      proposals.filter((_, other) => other !== index),
+      planLevelFindings.filter((finding) => finding.proposalIndexes?.includes(index)),
+    ),
+  );
 
   return { sessions, planLevelFindings };
 }

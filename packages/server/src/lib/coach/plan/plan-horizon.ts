@@ -187,7 +187,7 @@ async function applyWeek(athleteId: string, state: PlanHorizonState, job: PlanJo
     console.error('[plan-horizon] apply: unreadable week', athleteId, job.id);
     return;
   }
-  const inserted = await insertGeneratedWeek(athleteId, body);
+  const inserted = await insertGeneratedWeek(athleteId, body, { skipsForbidden: true });
   if ('response' in inserted) {
     console.error('[plan-horizon] apply refused', athleteId, inserted.response.status);
     return;

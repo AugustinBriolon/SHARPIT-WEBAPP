@@ -197,6 +197,24 @@ export async function listRestrictionsOnDay(prisma: PrismaClient, athleteId: str
   });
 }
 
+/** Every declared window over [startDate, endDate]: what a whole week has to respect. */
+export async function listRestrictionsOverlapping(
+  prisma: PrismaClient,
+  athleteId: string,
+  startDate: Date,
+  endDate: Date,
+) {
+  return prisma.athleteTravelContext.findMany({
+    where: {
+      athleteId,
+      type: { in: ['TRAVEL', 'CONSTRAINT', 'INJURY'] },
+      startDate: { lte: toUtcDateOnly(endDate) },
+      endDate: { gte: toUtcDateOnly(startDate) },
+    },
+    orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+  });
+}
+
 /** TRAVEL entries sharing at least one calendar day with [startDate, endDate] (inclusive). */
 export async function listTravelsOverlapping(
   prisma: PrismaClient,

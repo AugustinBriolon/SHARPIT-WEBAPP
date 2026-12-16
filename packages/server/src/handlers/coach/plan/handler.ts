@@ -83,15 +83,16 @@ import {
   weekQualityLabelFr,
 } from '@sharpit/app/lib/training/periodization/week-quality';
 import { stepRaceConstraintLines } from '@sharpit/app/lib/training/periodization/periodization';
-import {
-  formatTravelConstraintPromptRule,
-  resolvePlanTargetUnderTravel,
-} from '@sharpit/app/lib/travel-context/training-constraint';
+import { resolvePlanTargetUnderTravel } from '@sharpit/app/lib/travel-context/training-constraint';
 import {
   COACH_COPY_STYLE_RULE,
   sanitizeCoachCopy,
 } from '@sharpit/app/lib/coach/sanitize-coach-copy';
 import { generatedSessionPayload } from '@sharpit/app/lib/planned-session/generated-session-payload';
+import { prisma } from '@sharpit/db/client';
+import { getActivityStatusStoreDb } from '@sharpit/server/lib/health/activity-status-service';
+import { askedRestrictions } from '@sharpit/server/lib/coach/plan/asked-restrictions';
+import { formatDayFrame } from '@sharpit/server/lib/coach/plan/day-frame';
 import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
 import { normalizeCoachPlanGeneration } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
 import {
@@ -108,6 +109,7 @@ const SYSTEM_PROMPT = `Tu es un entraîneur d'élite en endurance (triathlon, co
 Règles :
 - Périodise vers la course principale (base → spécifique → affûtage) selon les semaines restantes.
 - Module selon TSB et récupération : fatigué (TSB très négatif, readiness basse) → récup/endurance ; frais → séances clés.
+- Le « Cadre jour par jour » prime sur tout le reste : aucun sport interdit un jour donné, aucune séance un jour fermé. Une charge cible ou un équilibre entre sports ne le contourne jamais.
 - Respecte les jours d'entraînement habituels ; repos ailleurs. Ne duplique pas ce qui est déjà planifié.
 - Un jour de repos n'est pas une séance : n'en crée aucune ce jour-là (jamais de « Repos » ni de séance de quelques minutes).
 - 80/20 : majorité d'endurance, 2-3 séances qualité/semaine max, surcharge progressive.
@@ -182,26 +184,12 @@ function buildStepRaceBlock(races: CoachContext['races'], start: Date, days: num
     : '';
 }
 
-function appendTravelConstraintRule(
-  macroBlock: string,
-  travelResolved: ReturnType<typeof resolvePlanTargetUnderTravel>,
-) {
-  if (!travelResolved.constraint && travelResolved.allowedDisciplines.length === 0) {
-    return macroBlock;
-  }
-  return `${macroBlock}\n${formatTravelConstraintPromptRule(
-    travelResolved.constraint,
-    travelResolved.allowedDisciplines,
-  )}`;
-}
-
 function buildMacroBlock(input: {
   effectiveTargetLoad: number | null;
   planPhase: string | undefined;
   effectivePlanFocus: string | null;
-  travelResolved: ReturnType<typeof resolvePlanTargetUnderTravel>;
 }) {
-  const { effectiveTargetLoad, planPhase, effectivePlanFocus, travelResolved } = input;
+  const { effectiveTargetLoad, planPhase, effectivePlanFocus } = input;
   if (effectiveTargetLoad === null && !planPhase && !effectivePlanFocus) {
     return '';
   }
@@ -217,10 +205,9 @@ function buildMacroBlock(input: {
       : null,
     effectivePlanFocus ? `Focus de la semaine : ${athleteText(effectivePlanFocus)}` : null,
   ].filter(Boolean);
-  const macroBlock = `\n\n## Macro-plan de la semaine
+  return `\n\n## Macro-plan de la semaine
 ${bits.join('\n')}
 Une qualité primaire par semaine (voir référentiel qualités Sharpit). Calibre le volume et l'intensité des séances pour approcher cette charge cible sans la dépasser de plus de 10 %.`;
-  return appendTravelConstraintRule(macroBlock, travelResolved);
 }
 
 function buildAgendaBlock(busySummary: string | null) {
@@ -244,6 +231,7 @@ function buildPlanPrompt(input: {
   goalBlock: string;
   macroBlock: string;
   agendaBlock: string;
+  dayFrame: string;
 }) {
   const {
     days,
@@ -256,6 +244,7 @@ function buildPlanPrompt(input: {
     goalBlock,
     macroBlock,
     agendaBlock,
+    dayFrame,
   } = input;
   return `Génère un plan d'entraînement couvrant ${formatJours(days)} à partir du ${format(
     start,
@@ -265,7 +254,7 @@ function buildPlanPrompt(input: {
 
 ${focus ? `Demande spécifique de l'athlète : ${athleteText(focus)}\n\n` : ''}Données de l'athlète :
 
-${contextText}${thresholdBlock}${memoryBlock}${knowledgeBlock}${goalBlock}${macroBlock}${agendaBlock}`;
+${contextText}${thresholdBlock}${memoryBlock}${knowledgeBlock}${goalBlock}${macroBlock}${agendaBlock}${dayFrame}`;
 }
 
 async function buildPlanGenerationContext(
@@ -274,10 +263,11 @@ async function buildPlanGenerationContext(
   start: Date,
 ) {
   const { days = 7, focus, goalId, targetLoad, planPhase, planFocus } = parsed;
-  const [ctx, busySummary, goal] = await Promise.all([
+  const [ctx, busySummary, goal, activityStatus] = await Promise.all([
     buildCoachContext(athleteId, start, { includeScenario: true }),
     buildBusySummary(athleteId, start, days),
     goalId ? getGoalById(athleteId, goalId) : Promise.resolve(null),
+    getActivityStatusStoreDb(prisma, athleteId),
   ]);
 
   const travelWindows = (ctx.travel ?? []).map((t: CoachContext['travel'][number]) => ({
@@ -299,7 +289,17 @@ async function buildPlanGenerationContext(
     travels: travelWindows,
   });
 
-  return { ctx, busySummary, goal, days, focus, goalId, travelResolved, planPhase };
+  return {
+    ctx,
+    busySummary,
+    goal,
+    activityStatus,
+    days,
+    focus,
+    goalId,
+    travelResolved,
+    planPhase,
+  };
 }
 
 /** The limits on an athlete's own request: how often, and how much of the coach. */
@@ -371,7 +371,7 @@ export function planFacts(input: {
 /** Reads the athlete and writes the coach's prompt: a second or more, before the first word. */
 export async function preparePlan(athleteId: string, parsed: PlanRequest, budgetWarning = false) {
   const start = startOfDay(parsed.startDate ?? new Date());
-  const { ctx, busySummary, goal, days, focus, goalId, travelResolved, planPhase } =
+  const { ctx, busySummary, goal, activityStatus, days, focus, goalId, travelResolved, planPhase } =
     await buildPlanGenerationContext(athleteId, parsed, start);
 
   const goalBlock =
@@ -385,7 +385,6 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
     effectiveTargetLoad: travelResolved.targetLoad,
     planPhase: planPhase ?? undefined,
     effectivePlanFocus: travelResolved.planFocus,
-    travelResolved,
   });
   const agendaBlock = buildAgendaBlock(busySummary);
   const knowledgeCues = {
@@ -421,6 +420,7 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
       ),
     ),
   ]);
+  const asked = askedRestrictions(focus, start, days);
   const prompt = buildPlanPrompt({
     days,
     start,
@@ -432,6 +432,16 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
     goalBlock,
     macroBlock,
     agendaBlock,
+    dayFrame: formatDayFrame({
+      start,
+      days,
+      restrictions: [...(ctx.travel ?? []), ...(ctx.constraints ?? []), ...asked],
+      availability: ctx.trainingAvailability,
+      activityStatus,
+      upcoming: ctx.upcomingPlanned ?? [],
+      races: ctx.races ?? [],
+      focus: focus ?? undefined,
+    }),
   });
 
   const lastDay = addDays(start, days);
@@ -440,6 +450,7 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
     days,
     goalId: goalId ?? null,
     prompt,
+    asked,
     budgetWarning,
     facts: planFacts({
       ctx,
@@ -551,7 +562,7 @@ export async function generatePlan(
   );
   void recordAiUsage(athleteId, feature, { ...usage, model: COACH_STRUCTURED_MODEL });
   progress.onWritten?.();
-  return finalizePlan(athleteId, output, prepared.start, prepared.days, prepared.goalId ?? null);
+  return finalizePlan(athleteId, output, prepared);
 }
 
 export async function POST(req: Request) {
@@ -617,12 +628,10 @@ export type PlanPayload = {
 async function finalizePlan(
   athleteId: string,
   rawOutput: unknown,
-  start: Date,
-  days: number,
-  goalId: string | null,
+  { start, days, goalId, asked }: PreparedPlan,
 ): Promise<PlanPayload> {
   {
-    const normalized = normalizeCoachPlanGeneration(rawOutput);
+    const normalized = normalizeCoachPlanGeneration(rawOutput, days);
     if (!normalized.ok) {
       console.error('[coach/plan] normalize failed', normalized.issues);
       throw new Error(
@@ -664,6 +673,7 @@ async function finalizePlan(
       proposals,
       goalId,
       planWindow: { start, days },
+      asked,
     });
     const gate = evaluatePlan(gateContext, proposals);
 

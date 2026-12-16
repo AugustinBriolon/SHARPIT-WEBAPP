@@ -40,6 +40,16 @@ vi.mock('@sharpit/server/lib/coach/context/coach-context', async (importOriginal
   formatCoachContext: () => 'mock coach context',
 }));
 
+vi.mock('@sharpit/server/lib/travel-context/service', () => ({
+  listRestrictionsOverlapping: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@sharpit/server/lib/health/activity-status-service', () => ({
+  getActivityStatusStoreDb: vi
+    .fn()
+    .mockResolvedValue({ status: 'active', retention: { kind: 'until_modified' } }),
+}));
+
 vi.mock('@sharpit/server/lib/queries/health-grounds', () => ({
   getHealthGrounds: vi.fn().mockResolvedValue([]),
 }));

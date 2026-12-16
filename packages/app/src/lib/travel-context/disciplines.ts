@@ -91,17 +91,3 @@ export function activityTypeToTravelDiscipline(type: ActivityType): TravelDiscip
       return null;
   }
 }
-
-export function formatAllowedDisciplinesPromptRule(
-  disciplines: readonly TravelDiscipline[],
-): string {
-  if (disciplines.length === 0) {
-    return '';
-  }
-  const labels = travelDisciplineLabels(disciplines).join(', ');
-  const onlyMobility = disciplines.every((d) => d === 'MOBILITY');
-  if (onlyMobility) {
-    return `SPORTS AUTORISÉS PENDANT LE VOYAGE : ${labels} uniquement. Aucune séance course / vélo / natation / renfo structuré.`;
-  }
-  return `SPORTS AUTORISÉS PENDANT LE VOYAGE : ${labels} uniquement. Ne propose aucun autre type de séance.`;
-}

@@ -1,5 +1,8 @@
 import { loadStrengthBestKg } from '@sharpit/server/lib/strength/exercise-history';
-import { addDays, min as minDate, max as maxDate } from 'date-fns';
+import { addDays, differenceInCalendarDays, min as minDate, max as maxDate } from 'date-fns';
+import { prisma } from '@sharpit/db/client';
+import { getActivityStatusStoreDb } from '@sharpit/server/lib/health/activity-status-service';
+import { listRestrictionsOverlapping } from '@sharpit/server/lib/travel-context/service';
 import { isSet } from '@sharpit/shared/value';
 import { getOrBuildAthleteSnapshot } from '@sharpit/server/lib/athlete-state/snapshot-service';
 import {
@@ -136,8 +139,18 @@ export async function buildGateContext(params: {
   goalId?: string | null;
   now?: Date;
   planWindow?: GateContext['planWindow'];
+  /** What the athlete ruled out in the request itself (« week-end libre »). */
+  asked?: NonNullable<GateContext['restrictions']>;
 }): Promise<{ context: GateContext; snapshot: AthleteSnapshot }> {
-  const { athleteId, trainingDayId, proposals, goalId, now = new Date(), planWindow } = params;
+  const {
+    athleteId,
+    trainingDayId,
+    proposals,
+    goalId,
+    now = new Date(),
+    planWindow,
+    asked = [],
+  } = params;
   const { proposalDates, windowStart, windowEnd } = gateWindowBounds(proposals, now);
 
   const [
@@ -151,6 +164,8 @@ export async function buildGateContext(params: {
     trainingZones,
     sourcePrefs,
     healthGrounds,
+    restrictions,
+    activityStatus,
   ] = await Promise.all([
     getOrBuildAthleteSnapshot(athleteId, trainingDayId),
     loadDailyTrainingStressEntries(athleteId, { refDate: now }),
@@ -162,6 +177,8 @@ export async function buildGateContext(params: {
     getTrainingZoneNotes(athleteId, now),
     loadResolvedSourcePrefs(athleteId),
     getHealthGrounds(athleteId),
+    listRestrictionsOverlapping(prisma, athleteId, windowStart, windowEnd),
+    getActivityStatusStoreDb(prisma, athleteId),
   ]);
 
   const calendarGate = googleCalendarGateFromPrefs(sourcePrefs);
@@ -172,9 +189,10 @@ export async function buildGateContext(params: {
 
   // null = no calendar connected (skip the rule); [] = connected with nothing busy.
   const busyBlocks = loadBusy
-    ? await getUpcomingBusy(
+    ? // Counted from now: a week that starts later is read to its own end.
+      await getUpcomingBusy(
         athleteId,
-        WINDOW_PADDING_DAYS + Math.max(1, proposalDates.length),
+        Math.max(1, differenceInCalendarDays(maxDate([now, ...proposalDates]), now) + 1),
       ).catch(() => [])
     : null;
 
@@ -201,6 +219,12 @@ export async function buildGateContext(params: {
     declaredSessionsPerWeek: availability.targetSessionsPerWeek,
     declaredWeekdays: availability.availableWeekdays,
     declaredWeek: availability,
+    restrictions: [...restrictions, ...asked],
+    activityStatus: {
+      status: activityStatus.status,
+      untilDate:
+        activityStatus.retention.kind === 'until_date' ? activityStatus.retention.untilDate : null,
+    },
   };
 
   return { context, snapshot };

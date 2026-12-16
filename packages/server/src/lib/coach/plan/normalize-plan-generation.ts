@@ -248,11 +248,14 @@ function sessionTypeAndIntensity(raw: Record<string, unknown>): {
   intensity: string;
 } | null {
   const type = asNullableString(raw.type);
-  const intensity = asNullableString(raw.intensity);
-  if (!type || !SESSION_TYPES.has(type) || !intensity || !INTENSITIES.has(intensity)) {
+  if (!type || !SESSION_TYPES.has(type)) {
     return null;
   }
-  return { type, intensity };
+  const written = asNullableString(raw.intensity);
+  // The scale is an endurance one: the coach writes « STRENGTH » for strength work, and every
+  // strength session of the week was dropped for it. Its exercises say how hard it is.
+  const intensity = type === 'STRENGTH' && !INTENSITIES.has(written ?? '') ? 'ENDURANCE' : written;
+  return intensity && INTENSITIES.has(intensity) ? { type, intensity } : null;
 }
 
 /** A malformed custom routine falls back to the library rather than sinking the session. */
@@ -261,13 +264,21 @@ function normalizeRoutines(raw: unknown) {
   return parsed.success && (parsed.data.warmup || parsed.data.cooldown) ? parsed.data : null;
 }
 
-function normalizeSession(raw: Record<string, unknown>) {
+/** The day a session is written for; null outside the days asked, which nothing then checked. */
+function dayOffsetWithin(value: unknown, days: number): number | null {
+  const offset = Math.round(Number(value ?? Number.NaN));
+  return offset >= 0 && offset < days ? offset : null;
+}
+
+function normalizeSession(raw: Record<string, unknown>, days: number) {
   const typed = sessionTypeAndIntensity(raw);
-  if (!typed) {
+  const dayOffset = dayOffsetWithin(raw.dayOffset, days);
+  if (!typed || dayOffset === null) {
+    console.warn('[coach/plan] session dropped', raw.type, raw.intensity, raw.dayOffset);
     return null;
   }
   return {
-    dayOffset: clampInt(raw.dayOffset, 0, 27, 0),
+    dayOffset,
     startTime: normalizePlanStartTime(raw.startTime),
     type: typed.type,
     intensity: typed.intensity,
@@ -289,14 +300,14 @@ export type NormalizeCoachPlanResult =
  * Turn raw structured-generation output into a Gate-ready CoachPlan.
  * Unknown strength enums → null (taxonomy fallback). Invalid sessions dropped.
  */
-export function normalizeCoachPlanGeneration(raw: unknown): NormalizeCoachPlanResult {
+export function normalizeCoachPlanGeneration(raw: unknown, days = 28): NormalizeCoachPlanResult {
   if (typeof raw !== 'object' || raw === null) {
     return { ok: false, issues: ['Réponse coach vide ou illisible.'] };
   }
   const root = raw as { summary?: unknown; sessions?: unknown };
   const sessionsRaw = Array.isArray(root.sessions) ? root.sessions : [];
   const sessions = sessionsRaw
-    .map((s) => normalizeSession((s ?? {}) as Record<string, unknown>))
+    .map((s) => normalizeSession((s ?? {}) as Record<string, unknown>, days))
     .filter((s): s is NonNullable<typeof s> => s !== null)
     .slice(0, 14);
 

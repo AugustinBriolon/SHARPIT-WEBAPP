@@ -16,6 +16,9 @@ import type { CoachStrengthPrescription } from '@sharpit/app/lib/planned-session
 import type { SerializedDecisionState } from '@sharpit/core/decision/adapters';
 import type { PhysicalHealthData, TrainingCapacity } from '@sharpit/app/athlete-state/today-state';
 import type { PracticedSportId } from '@sharpit/app/lib/practiced-sports';
+import type { ActivityStatusId } from '@sharpit/app/lib/health/activity-status';
+import type { TravelDiscipline } from '@sharpit/app/lib/travel-context/disciplines';
+import type { TravelTrainingConstraint } from '@sharpit/app/lib/travel-context/training-constraint';
 import type { TrainingAvailability } from '@sharpit/app/lib/training-availability/types';
 
 /** Minimal, deterministic input the Gate needs — built once at the API boundary, never fetched by the Gate itself. */
@@ -80,6 +83,23 @@ export type GateContext = {
    * day, the gap between two sessions, strength at the gym. Absent: `STRUCTURED_WEEK` is skipped.
    */
   readonly declaredWeek?: TrainingAvailability;
+  /** The windows the athlete declared over the proposals' days (ADR-199). Absent: none. */
+  readonly restrictions?: readonly GateRestriction[];
+  /** Sick, injured or paused, and until when; `untilDate` null: until the athlete changes it. */
+  readonly activityStatus?: {
+    readonly status: ActivityStatusId;
+    readonly untilDate: string | null;
+  };
+};
+
+/** A trip, a constraint or an injury the athlete declared over some days. */
+export type GateRestriction = {
+  readonly label?: string | null;
+  readonly locationLabel?: string | null;
+  readonly startDate: Date | string;
+  readonly endDate: Date | string;
+  readonly trainingConstraint: TravelTrainingConstraint;
+  readonly allowedDisciplines: readonly TravelDiscipline[];
 };
 
 export type GateExistingSession = {
@@ -135,6 +155,11 @@ export type RuleFinding = {
   readonly evidenceRefs: readonly string[];
   readonly requiredAssumption?: string;
   readonly saferAlternative?: GateProposal;
+  /**
+   * Set by a plan-level rule whose finding is about some sessions: it is then shown on them.
+   * A finding left on the plan alone reaches no screen.
+   */
+  readonly proposalIndexes?: readonly number[];
 };
 
 export type GateSessionResult = {
@@ -152,7 +177,12 @@ export type GateResult = {
 };
 
 /** One rule = one pure function. No I/O, no Date.now() — everything comes from GateContext. */
-export type PlanGateRule = (context: GateContext, proposal: GateProposal) => RuleFinding[];
+export type PlanGateRule = (
+  context: GateContext,
+  proposal: GateProposal,
+  /** The other proposals of the batch, for a rule that reads one against its neighbours. */
+  others?: readonly GateProposal[],
+) => RuleFinding[];
 
 /** A plan-level rule evaluates the whole batch of proposals together. */
 export type PlanLevelGateRule = (

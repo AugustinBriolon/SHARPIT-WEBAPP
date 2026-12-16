@@ -1,6 +1,6 @@
+import { travelDisciplineLabels } from '@sharpit/app/lib/travel-context/disciplines';
 import {
   clockMinutes,
-  weekdayLabel,
   type AvailabilitySport,
   type DayPlan,
   type TrainingAvailability,
@@ -35,18 +35,30 @@ function sportsOf(type: ActivityType): AvailabilitySport[] | null {
   }
 }
 
-function warning(ruleCode: string, rationale: string, evidence: string): RuleFinding {
-  return { ruleCode, severity: 'WARNING', rationale, evidenceRefs: ['declaredWeek', evidence] };
+/** Said on the sessions it is about, which is where the athlete can act on it. */
+function warning(
+  ruleCode: string,
+  rationale: string,
+  evidence: string,
+  proposalIndexes: readonly number[],
+): RuleFinding {
+  return {
+    ruleCode,
+    severity: 'WARNING',
+    rationale,
+    evidenceRefs: ['declaredWeek', evidence],
+    proposalIndexes,
+  };
 }
 
 type DayCheck = {
   readonly week: TrainingAvailability;
   readonly plan: DayPlan | undefined;
   readonly proposal: GateProposal;
-  readonly label: string;
+  readonly index: number;
 };
 
-function hoursFinding({ week, proposal, label }: DayCheck): RuleFinding | null {
+function hoursFinding({ week, proposal, index }: DayCheck): RuleFinding | null {
   const start = clockMinutes(proposal.startTime);
   if (start === null) {
     return null;
@@ -58,24 +70,26 @@ function hoursFinding({ week, proposal, label }: DayCheck): RuleFinding | null {
   return outside
     ? warning(
         'AVAILABILITY_HOURS',
-        `${label} : séance à ${proposal.startTime} hors des horaires déclarés.`,
+        `${proposal.startTime} est hors des horaires que tu as déclarés.`,
         'proposal.startTime',
+        [index],
       )
     : null;
 }
 
-function lengthFinding({ plan, proposal, label }: DayCheck): RuleFinding | null {
+function lengthFinding({ plan, proposal, index }: DayCheck): RuleFinding | null {
   const tooLong = plan?.length === 'short' && (proposal.durationMin ?? 0) >= LONG_SESSION_MIN;
   return tooLong
     ? warning(
         'AVAILABILITY_LONG_ON_SHORT_DAY',
-        `${label} : ${proposal.durationMin} min un jour gardé pour les séances courtes.`,
+        `${proposal.durationMin} min un jour que tu gardes pour les séances courtes.`,
         'proposal.durationMin',
+        [index],
       )
     : null;
 }
 
-function sportFinding({ plan, proposal, label }: DayCheck): RuleFinding | null {
+function sportFinding({ plan, proposal, index }: DayCheck): RuleFinding | null {
   const preferred = plan?.sports ?? [];
   const sports = sportsOf(proposal.type);
   if (preferred.length === 0 || !sports || sports.some((sport) => preferred.includes(sport))) {
@@ -83,19 +97,24 @@ function sportFinding({ plan, proposal, label }: DayCheck): RuleFinding | null {
   }
   return warning(
     'AVAILABILITY_SPORT_DAY',
-    `${label} : ce jour est plutôt pour ${preferred.join(', ')}.`,
+    `Tu gardes plutôt ce jour pour ${travelDisciplineLabels(preferred).join(', ')}.`,
     'proposal.type',
+    [index],
   );
 }
 
 /** Hours, day length and sports of one proposal against its day. */
-function dayFindings(week: TrainingAvailability, proposal: GateProposal): RuleFinding[] {
+function dayFindings(
+  week: TrainingAvailability,
+  proposal: GateProposal,
+  index: number,
+): RuleFinding[] {
   const day = sessionDate(proposal.date).getDay() as Weekday;
   const check: DayCheck = {
     week,
     plan: week.days?.[`${day}`],
     proposal,
-    label: `${weekdayLabel(day)} ${proposal.date}`,
+    index,
   };
   return [hoursFinding(check), lengthFinding(check), sportFinding(check)].filter(
     (finding): finding is RuleFinding => finding !== null,
@@ -108,26 +127,27 @@ function gapFindings(context: GateContext, proposals: readonly GateProposal[]): 
   if (gapMin === 0) {
     return [];
   }
-  const byDay = new Map<string, { start: number; end: number }[]>();
-  for (const proposal of proposals) {
+  const byDay = new Map<string, { start: number; end: number; index: number }[]>();
+  for (const [index, proposal] of proposals.entries()) {
     const start = clockMinutes(proposal.startTime);
     if (start === null) {
       continue;
     }
     const list = byDay.get(proposal.date) ?? [];
-    list.push({ start, end: start + (proposal.durationMin ?? 0) });
+    list.push({ start, end: start + (proposal.durationMin ?? 0), index });
     byDay.set(proposal.date, list);
   }
   const findings: RuleFinding[] = [];
-  for (const [date, sessions] of byDay) {
+  for (const sessions of byDay.values()) {
     const ordered = [...sessions].sort((a, b) => a.start - b.start);
     for (let index = 1; index < ordered.length; index++) {
       if (ordered[index].start - ordered[index - 1].end < gapMin) {
         findings.push(
           warning(
             'AVAILABILITY_GAP',
-            `${date} : deux séances à moins de ${gapMin / 60} h d'écart.`,
+            `Moins de ${gapMin / 60} h après la séance précédente du jour.`,
             'proposal.startTime',
+            [ordered[index].index],
           ),
         );
         break;
@@ -148,7 +168,7 @@ export const structuredWeekRule: PlanLevelGateRule = (context, proposals) => {
     return [];
   }
   return [
-    ...proposals.flatMap((proposal) => dayFindings(week, proposal)),
+    ...proposals.flatMap((proposal, index) => dayFindings(week, proposal, index)),
     ...gapFindings(context, proposals),
   ];
 };

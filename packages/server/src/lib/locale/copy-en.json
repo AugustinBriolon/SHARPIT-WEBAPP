@@ -2190,7 +2190,6 @@
   "Moins bien": "Worse",
   "Moins d'un échange restant sur 24 h": "Less than one exchange left over 24 h",
   "Moins de 2 dimensions de récupération": "Fewer than 2 recovery dimensions",
-  "Moins de 24h sépare cette séance {0} d'une autre séance clé (id {1}) — vérifie que la récupération est suffisante.": "Less than 24 h separates this {0} session from another key session (id {1}) — check that recovery is enough.",
   "Moins de 3 sorties vélo longues : vitesse estimée depuis ta FTP": "Fewer than 3 long rides: speed estimated from your FTP",
   "Moins favorable que le plan actuel selon les sorties Decision Engine.": "Less favourable than the current plan according to the Decision Engine outputs.",
   "Mon agenda": "My calendar",
@@ -4326,5 +4325,18 @@
   "vite et relâché, jamais à fond": "fast and relaxed, never all-out",
   "📅 Ta semaine est prête": "📅 Your week is ready",
   "{0} séance t’attend. Garde celles qui te vont, puis ajoute-les.": "{0} session is waiting. Keep it if it suits you, then add it.",
-  "{0} séances t’attendent. Garde celles qui te vont, puis ajoute-les.": "{0} sessions are waiting. Keep the ones that suit you, then add them."
+  "{0} séances t’attendent. Garde celles qui te vont, puis ajoute-les.": "{0} sessions are waiting. Keep the ones that suit you, then add them.",
+  "{0} : tu as déclaré ne pas t’entraîner ce jour-là.": "{0}: you said you won't train that day.",
+  "{0} : tu as déclaré seulement {1}.": "{0}: you said only {1}.",
+  "{0} : tu as déclaré un entraînement allégé, la séance passe en endurance.": "{0}: you said lighter training, so this session becomes easy endurance.",
+  "Ton statut du moment demande du repos ce jour-là.": "Your current status calls for rest that day.",
+  "Ton statut du moment exclut l’intensité : la séance passe en endurance.": "Your current status rules out intensity, so this session becomes easy endurance.",
+  "Une autre séance dure tombe à un jour d’écart ou moins.": "Another hard session falls within a day of this one.",
+  "{0} est hors des horaires que tu as déclarés.": "{0} is outside the hours you set.",
+  "{0} min un jour que tu gardes pour les séances courtes.": "{0} min on a day you keep for short sessions.",
+  "Tu gardes plutôt ce jour pour {0}.": "You usually keep this day for {0}.",
+  "Moins de {0} h après la séance précédente du jour.": "Less than {0} h after the day's previous session.",
+  "Tu n’as pas déclaré ce jour comme libre.": "You haven't marked this day as free.",
+  "Une séance tombe sur une période où tu as déclaré ne pas pouvoir la faire.": "One session falls in a period when you said you can't do it.",
+  "Musculation / renfo": "Strength"
 }

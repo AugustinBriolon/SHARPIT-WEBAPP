@@ -17,6 +17,13 @@ vi.mock('@sharpit/server/handlers/planned-sessions/handler', () => ({
   }),
 }));
 
+const trips = vi.hoisted(() => ({ listRestrictionsOverlapping: vi.fn() }));
+vi.mock('@sharpit/server/lib/travel-context/service', () => trips);
+vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
+vi.mock('@sharpit/server/lib/product-events/product-events', () => ({
+  recordProductEvent: vi.fn(),
+}));
+
 const squat = {
   sets: [{ exercise: 'Squat', intent: 'STRENGTH', pattern: 'SQUAT', sets: 4, reps: 6 }],
 };
@@ -66,6 +73,7 @@ describe('coach plan insert', () => {
   beforeEach(() => {
     created.bodies = [];
     created.fail = false;
+    trips.listRestrictionsOverlapping.mockResolvedValue([]);
   });
 
   it('stores a strength session with its prescription and a summary for description', async () => {
@@ -106,6 +114,33 @@ describe('coach plan insert', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ index: 1 });
     expect(created.bodies).toHaveLength(0);
+  });
+
+  it('refuses a ride on a trip declared without a bike, and the automatic week goes without it', async () => {
+    trips.listRestrictionsOverlapping.mockResolvedValue([
+      {
+        locationLabel: 'Angers',
+        startDate: new Date('2026-12-21T00:00:00.000Z'),
+        endDate: new Date('2026-12-27T00:00:00.000Z'),
+        trainingConstraint: 'FULL',
+        allowedDisciplines: ['RUN', 'STRENGTH', 'MOBILITY'],
+      },
+    ]);
+    const sessions = [
+      session({ date: '2026-12-22' }),
+      session({ date: '2026-12-23', type: 'SWIM', title: 'Nage' }),
+    ];
+
+    const refused = await insert({ sessions });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ indexes: [1] });
+    expect(created.bodies).toHaveLength(0);
+
+    const { insertGeneratedWeek } = await import('./handler');
+    const automatic = await insertGeneratedWeek('athlete-1', { sessions } as never, {
+      skipsForbidden: true,
+    });
+    expect(automatic).toEqual({ ids: ['s1'] });
   });
 
   it('rejects a malformed body', async () => {

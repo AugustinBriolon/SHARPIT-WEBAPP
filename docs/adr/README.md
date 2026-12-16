@@ -183,6 +183,7 @@
 | [ADR-196](./ADR-196-computed-readings-when-no-model-may-run.md)                            | Computed readings when no model may run: compliance for every athlete, strength on its sets, the weekly figures without the text                                                                                | Accepted                          |
 | [ADR-197](./ADR-197-admin-sets-revenue-against-every-cost.md)                              | /admin sets the revenue against every cost: AI by feature, tier and day, fixed bills, net Pro revenue, break-even                                                                                               | Accepted                          |
 | [ADR-198](./ADR-198-a-generation-says-where-it-is-and-a-food-entry-is-stored-once.md)      | A generated week's job says its real stage and what was read; a food entry sent twice under the app's id is stored once                                                                                         | Accepted                          |
+| [ADR-199](./ADR-199-what-the-athlete-declared-for-a-day-holds.md)                          | What the athlete declared for a day (trip, constraint, status, plain request) is enforced by the Gate, and told to the coach day by day                                                                         | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

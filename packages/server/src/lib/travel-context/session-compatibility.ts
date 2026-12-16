@@ -6,17 +6,10 @@ import {
   travelDisciplineLabels,
   type TravelDiscipline,
 } from '@sharpit/app/lib/travel-context/disciplines';
-import type { TravelTrainingConstraint } from '@sharpit/app/lib/travel-context/training-constraint';
+import type { GateRestriction } from '@sharpit/app/lib/plan-gate/types';
 
 /** A travel or temporary constraint window, reduced to what session validation reads. */
-export type TrainingRestriction = {
-  label?: string | null;
-  locationLabel?: string | null;
-  startDate: Date | string;
-  endDate: Date | string;
-  trainingConstraint: TravelTrainingConstraint;
-  allowedDisciplines: readonly TravelDiscipline[];
-};
+export type TrainingRestriction = GateRestriction;
 
 export type ProposedSession = {
   date: Date | string;
@@ -30,7 +23,7 @@ export type ProposedSession = {
  * an explicit sport list still means mobility, so it is read as `['MOBILITY']`.
  * `null` means the restriction does not narrow sports (FULL / REDUCED with no list).
  */
-function permittedDisciplines(
+export function permittedDisciplines(
   restriction: TrainingRestriction,
 ): readonly TravelDiscipline[] | null {
   if (restriction.allowedDisciplines.length > 0) {

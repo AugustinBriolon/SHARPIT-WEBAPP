@@ -6,6 +6,10 @@ import {
 } from '@sharpit/app/lib/planned-session/generated-session-payload';
 import { chooseKeySessions } from '@sharpit/app/lib/planned-session/key-sessions';
 import { claimFreeWeek, releaseFreeWeek } from '@sharpit/server/lib/access/free-week';
+import { prisma } from '@sharpit/db/client';
+import { parseStrengthPrescription } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
+import { findTravelSessionViolation } from '@sharpit/server/lib/travel-context/session-compatibility';
+import { listRestrictionsOverlapping } from '@sharpit/server/lib/travel-context/service';
 import { proRequiredBody, requirePro } from '@sharpit/server/lib/access/require-pro';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { createPlannedSessionFromBody } from '@sharpit/server/handlers/planned-sessions/handler';
@@ -51,14 +55,60 @@ function keySessionsOf(sessions: z.infer<typeof generatedSessionSchema>[]): Set<
 export type GeneratedWeekBody = z.infer<typeof insertBodySchema>;
 
 /**
+ * The sessions a declared trip, constraint or injury now forbids (ADR-199): the week may have been
+ * written before the athlete declared it, days before for the automatic one.
+ */
+async function forbiddenSessions(
+  athleteId: string,
+  sessions: GeneratedWeekBody['sessions'],
+): Promise<Set<number>> {
+  const days = sessions.map((session) => session.date).sort();
+  const windows = await listRestrictionsOverlapping(
+    prisma,
+    athleteId,
+    new Date(days[0]),
+    new Date(days[days.length - 1]),
+  );
+  return new Set(
+    sessions.flatMap((session, index) => {
+      const sets = parseStrengthPrescription(session.strengthPrescription)?.sets;
+      const violation = findTravelSessionViolation(windows, {
+        date: session.date,
+        type: session.type,
+        strengthIntents: sets?.map((set) => set.intent ?? null),
+      });
+      return violation ? [index] : [];
+    }),
+  );
+}
+
+/**
  * Writes a generated week into the plan. Every session is validated before the first is
  * written, so a refused week leaves the plan untouched and a retry never duplicates what went in.
- * Shared by the athlete's « Ajouter » and the plan horizon's automatic week.
+ * Shared by the athlete's « Ajouter » and the plan horizon's automatic week. A session a declared
+ * period forbids refuses the athlete's week, for them to see it; the automatic one goes without it.
  */
 export async function insertGeneratedWeek(
   athleteId: string,
-  body: GeneratedWeekBody,
+  asked: GeneratedWeekBody,
+  { skipsForbidden = false }: { skipsForbidden?: boolean } = {},
 ): Promise<{ ids: string[] } | { response: NextResponse }> {
+  const forbidden = await forbiddenSessions(athleteId, asked.sessions);
+  if (forbidden.size > 0 && !skipsForbidden) {
+    return {
+      response: NextResponse.json(
+        {
+          error: 'Une séance tombe sur une période où tu as déclaré ne pas pouvoir la faire.',
+          indexes: [...forbidden],
+        },
+        { status: 422 },
+      ),
+    };
+  }
+  const body = {
+    ...asked,
+    sessions: asked.sessions.filter((_, index) => !forbidden.has(index)),
+  };
   const goalId = body.goalId ?? null;
   const keys = keySessionsOf(body.sessions);
   const payloads = body.sessions.map((session, index) =>

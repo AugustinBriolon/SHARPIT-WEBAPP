@@ -84,21 +84,17 @@ export const availabilityMatchRule: PlanLevelGateRule = (
   const weekdays = context.declaredWeekdays;
   if (weekdays && weekdays.length > 0) {
     const allowed = new Set(weekdays);
-    const off = new Set<Weekday>();
-    for (const p of proposals) {
+    for (const [index, p] of proposals.entries()) {
       const day = sessionDate(p.date).getDay() as Weekday;
-      if (weeks.has(weekKey(sessionDate(p.date))) && !allowed.has(day)) {
-        off.add(day);
+      if (!allowed.has(day)) {
+        findings.push({
+          ruleCode: 'AVAILABILITY_WEEKDAY',
+          severity: 'WARNING',
+          rationale: 'Tu n’as pas déclaré ce jour comme libre.',
+          evidenceRefs: ['declaredWeekdays', 'proposal.date'],
+          proposalIndexes: [index],
+        });
       }
-    }
-    if (off.size > 0) {
-      const labels = [...off].map(weekdayLabel).filter(Boolean).join(', ');
-      findings.push({
-        ruleCode: 'AVAILABILITY_WEEKDAY',
-        severity: 'WARNING',
-        rationale: `Séance(s) un jour non déclaré : ${labels}.`,
-        evidenceRefs: ['declaredWeekdays', 'proposal.date'],
-      });
     }
   }
 

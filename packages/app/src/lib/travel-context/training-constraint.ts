@@ -1,10 +1,7 @@
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import type { MacroWeekDraft } from '@sharpit/app/lib/training/periodization';
 import type { TravelDiscipline } from '@sharpit/app/lib/travel-context/disciplines';
-import {
-  formatAllowedDisciplinesPromptRule,
-  travelDisciplineLabels,
-} from '@sharpit/app/lib/travel-context/disciplines';
+import { travelDisciplineLabels } from '@sharpit/app/lib/travel-context/disciplines';
 
 /** How much structured training is realistic during a travel window. */
 export type TravelTrainingConstraint = 'FULL' | 'REDUCED' | 'MOBILITY_ONLY' | 'NONE';
@@ -242,10 +239,19 @@ export function resolvePlanTargetUnderTravel(params: {
 } {
   const { startDate, days, travels } = params;
   const endDate = addDays(dayOnly(startDate), Math.max(0, days - 1));
-  const dominant = findDominantTravelMatch(startDate, endDate, travels);
   const minOverlap = Math.min(MIN_OVERLAP_DAYS_FOR_MACRO, days);
+  // Short windows are set aside first: one day without training used to win over the week-long
+  // trip beside it, then be dropped as too short, and the trip's sports were lost with it.
+  const dominant = findDominantTravelMatch(
+    startDate,
+    endDate,
+    travels.filter(
+      (travel) =>
+        overlappingCalendarDays(startDate, endDate, travel.startDate, travel.endDate) >= minOverlap,
+    ),
+  );
 
-  if (!dominant || dominant.overlapDays < minOverlap) {
+  if (!dominant) {
     return unconstrainedTravelResult(params);
   }
 
@@ -271,29 +277,4 @@ export function resolvePlanTargetUnderTravel(params: {
     constraint: strongest,
     allowedDisciplines,
   };
-}
-
-export function formatTravelConstraintPromptRule(
-  constraint: TravelTrainingConstraint | null,
-  allowedDisciplines: readonly TravelDiscipline[] = [],
-): string {
-  const disciplineRule = formatAllowedDisciplinesPromptRule(allowedDisciplines);
-  let constraintRule = '';
-  switch (constraint) {
-    case 'MOBILITY_ONLY':
-      constraintRule =
-        'CONTRAINTE VOYAGE MOBILITY_ONLY : ne propose AUCUNE séance d’endurance structurée (course, vélo, natation, renfo lourd). Uniquement mobilité, étirements, activation très courte. Respecte strictement la charge cible plafonnée.';
-      break;
-    case 'NONE':
-      constraintRule =
-        'CONTRAINTE VOYAGE NONE : ne propose aucune séance structurée. Repos / récupération passive uniquement.';
-      break;
-    case 'REDUCED':
-      constraintRule =
-        'CONTRAINTE VOYAGE REDUCED : volume et intensité réduits, séances courtes et faciles, pas de qualité haute.';
-      break;
-    default:
-      break;
-  }
-  return [constraintRule, disciplineRule].filter(Boolean).join('\n');
 }

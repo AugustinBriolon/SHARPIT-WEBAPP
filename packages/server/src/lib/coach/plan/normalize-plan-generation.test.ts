@@ -50,6 +50,34 @@ describe('normalizeCoachPlanGeneration', () => {
     expect(dropped.ok && dropped.plan.sessions[0]?.routines).toBeNull();
   });
 
+  it('keeps a strength session whose intensity the coach made up, and drops a day not asked for', () => {
+    const session = (overrides: object) => ({
+      dayOffset: 1,
+      type: 'RUN',
+      intensity: 'ENDURANCE',
+      title: 'x',
+      durationMin: 45,
+      load: 30,
+      rationale: 'x',
+      ...overrides,
+    });
+    const result = normalizeCoachPlanGeneration(
+      {
+        summary: 'x',
+        sessions: [
+          session({ type: 'STRENGTH', intensity: 'STRENGTH' }),
+          session({ dayOffset: 7 }),
+          session({ dayOffset: undefined }),
+          session({ dayOffset: 6 }),
+        ],
+      },
+      7,
+    );
+    expect(
+      result.ok && result.plan.sessions.map((s) => `${s.dayOffset} ${s.type}/${s.intensity}`),
+    ).toEqual(['1 STRENGTH/ENDURANCE', '6 RUN/ENDURANCE']);
+  });
+
   it('rounds floats and coerces invented strength enums to null', () => {
     const result = normalizeCoachPlanGeneration({
       summary: 'Semaine légère',

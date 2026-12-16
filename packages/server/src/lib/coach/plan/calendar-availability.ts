@@ -1,4 +1,4 @@
-import { addDays, format } from 'date-fns';
+import { addDays, differenceInCalendarDays, format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { getUpcomingBusy } from '@sharpit/server/lib/integrations/google/google-sync';
 
@@ -19,7 +19,10 @@ export async function buildBusySummary(
   days: number,
 ): Promise<string> {
   try {
-    const busy = await getUpcomingBusy(athleteId, days + 1);
+    // Read from now to the last day asked: a week that starts in five days had its last five said
+    // « libre » without having been read.
+    const ahead = differenceInCalendarDays(addDays(start, days), new Date());
+    const busy = await getUpcomingBusy(athleteId, Math.max(days, ahead) + 1);
     if (busy.length === 0) {
       return '';
     }

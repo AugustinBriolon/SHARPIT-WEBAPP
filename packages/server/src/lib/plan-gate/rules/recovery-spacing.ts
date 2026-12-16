@@ -1,3 +1,4 @@
+import { startOfDay } from 'date-fns';
 import type {
   GateContext,
   GateProposal,
@@ -8,42 +9,42 @@ import { isSet } from '@sharpit/shared/value';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 
 const HIGH_INTENSITY = PLAN_GATE_HIGH_INTENSITY;
-const MIN_SPACING_MS = 24 * 60 * 60 * 1000;
 
-/** Warns when a proposed high-intensity session lands within 24h of another key session. */
+function dayNumber(date: Date): number {
+  return Math.round(startOfDay(date).getTime() / 86_400_000);
+}
+
+/** Warns when a hard session stands on the same day as another, or the day before or after it. */
 export const recoverySpacingRule: PlanGateRule = (
   context: GateContext,
   proposal: GateProposal,
+  others: readonly GateProposal[] = [],
 ): RuleFinding[] => {
-  if (
-    proposal.intensity === undefined ||
-    proposal.intensity === null ||
-    !HIGH_INTENSITY.has(proposal.intensity)
-  ) {
+  const isHard = (intensity: GateProposal['intensity'] | undefined) =>
+    isSet(intensity) && HIGH_INTENSITY.has(intensity);
+  if (!isHard(proposal.intensity)) {
     return [];
   }
+  const day = dayNumber(new Date(`${proposal.date}T00:00:00`));
+  const replaced = new Set(others.map((other) => other.sessionId));
+  const hardDays = [
+    ...context.existingSessions
+      .filter((session) => session.id !== proposal.sessionId && !replaced.has(session.id))
+      .map((session) => ({ date: session.date, intensity: session.intensity })),
+    ...others.map((other) => ({
+      date: new Date(`${other.date}T00:00:00`),
+      intensity: other.intensity,
+    })),
+  ].filter((session) => isHard(session.intensity));
 
-  const proposedTime = new Date(`${proposal.date}T00:00:00`).getTime();
-
-  const nearbyExisting = context.existingSessions.find(
-    (s) =>
-      s.id !== proposal.sessionId &&
-      isSet(s.intensity) &&
-      HIGH_INTENSITY.has(s.intensity) &&
-      Math.abs(s.date.getTime() - proposedTime) < MIN_SPACING_MS &&
-      s.date.getTime() !== proposedTime,
-  );
-
-  if (nearbyExisting) {
-    return [
-      {
-        ruleCode: 'INSUFFICIENT_RECOVERY_SPACING',
-        severity: 'WARNING',
-        rationale: `Moins de 24h sépare cette séance ${proposal.intensity} d'une autre séance clé (id ${nearbyExisting.id}) — vérifie que la récupération est suffisante.`,
-        evidenceRefs: [`existingSessions[id=${nearbyExisting.id}]`],
-      },
-    ];
-  }
-
-  return [];
+  return hardDays.some((session) => Math.abs(dayNumber(session.date) - day) <= 1)
+    ? [
+        {
+          ruleCode: 'INSUFFICIENT_RECOVERY_SPACING',
+          severity: 'WARNING',
+          rationale: 'Une autre séance dure tombe à un jour d’écart ou moins.',
+          evidenceRefs: ['existingSessions', 'proposal.date'],
+        },
+      ]
+    : [];
 };
