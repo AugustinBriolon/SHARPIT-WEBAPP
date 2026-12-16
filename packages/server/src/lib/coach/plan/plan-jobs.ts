@@ -12,6 +12,9 @@ export type PlanJob<Plan = unknown> = {
   stage?: PlanJobStage;
   /** What the week is written from, once it has been read. */
   facts?: PlanFact[];
+  /** The days asked for, free ones included. */
+  startDate?: string;
+  days?: number;
   /** The sessions written so far, as the coach streams them. */
   drafts: unknown[];
   plan: Plan | null;
@@ -67,7 +70,9 @@ export async function createPlanJob(
 export async function updatePlanJob(
   athleteId: string,
   id: string,
-  patch: Partial<Pick<PlanJob, 'status' | 'stage' | 'facts' | 'drafts' | 'plan' | 'error'>>,
+  patch: Partial<
+    Pick<PlanJob, 'status' | 'stage' | 'facts' | 'startDate' | 'days' | 'drafts' | 'plan' | 'error'>
+  >,
 ): Promise<void> {
   if (!redis) {
     return;

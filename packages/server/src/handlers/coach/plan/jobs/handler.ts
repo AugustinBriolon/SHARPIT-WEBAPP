@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { addDays, format } from 'date-fns';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import {
   admitPlanRequest,
@@ -28,9 +29,14 @@ export const PLAN_READY_PATH = '/plan/generator';
 /** Drafts are written at most this often: Redis is not a stream. */
 const DRAFT_WRITE_INTERVAL_MS = 700;
 
-function draftSessions(partial: unknown): unknown[] {
+/** The sessions written so far, each on its day: the coach writes an offset, the app draws a week. */
+function draftSessions(partial: unknown, start: Date): unknown[] {
   const sessions = (partial as { sessions?: unknown })?.sessions;
-  return Array.isArray(sessions) ? sessions : [];
+  return (Array.isArray(sessions) ? sessions : []).map((session) =>
+    typeof session?.dayOffset === 'number'
+      ? { ...session, date: format(addDays(start, session.dayOffset), 'yyyy-MM-dd') }
+      : session,
+  );
 }
 
 /** A job's push is sent once, even when the generation's end is written twice. */
@@ -120,7 +126,12 @@ export async function POST(req: NextRequest) {
     let lastDraft = 0;
     try {
       const prepared = await preparePlan(athleteId, asked);
-      void write({ stage: 'thinking', facts: prepared.facts });
+      void write({
+        stage: 'thinking',
+        facts: prepared.facts,
+        startDate: format(prepared.start, 'yyyy-MM-dd'),
+        days: prepared.days,
+      });
       const plan = await generatePlan(athleteId, prepared, {
         onPartial: (partial) => {
           const now = Date.now();
@@ -128,7 +139,7 @@ export async function POST(req: NextRequest) {
             return;
           }
           lastDraft = now;
-          void write({ stage: 'writing', drafts: draftSessions(partial) });
+          void write({ stage: 'writing', drafts: draftSessions(partial, prepared.start) });
         },
         onWritten: () => void write({ stage: 'checking' }),
       });

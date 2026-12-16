@@ -192,12 +192,19 @@ export async function submitMorningWellnessCheckin(
 
   const timezone = await resolveAthleteTrainingDayTimeZone(athleteId);
   const now = new Date();
+  // Sent the day after (kept on the phone without a network), it still speaks of its own morning:
+  // the engine files an observation by its timestamp. Midday UTC falls on that day in every zone
+  // an athlete of ours lives in.
+  const timestamp =
+    trainingDayIdForNow({ timezone }, now) === trainingDayId
+      ? now
+      : new Date(`${trainingDayId}T12:00:00.000Z`);
   const result = await observationEngine.ingest(
     athleteId,
     {
       type: 'SUBJECTIVE',
       source: 'MANUAL',
-      timestamp: now,
+      timestamp,
       receivedAt: now,
       mood: payload.mood,
       energyLevel: payload.energyLevel,

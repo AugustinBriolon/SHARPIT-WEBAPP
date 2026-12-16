@@ -27,14 +27,19 @@ vi.mock('@sharpit/server/handlers/coach/plan/handler', () => ({
     plan: { goalId: 'goal-1' },
     budgetWarning: false,
   })),
-  preparePlan: vi.fn(async () => ({ prompt: 'p', facts: [{ kind: 'recovery', value: 71 }] })),
+  preparePlan: vi.fn(async () => ({
+    prompt: 'p',
+    days: 7,
+    start: new Date('2026-12-21T00:00:00'),
+    facts: [{ kind: 'recovery', value: 71 }],
+  })),
   generatePlan: vi.fn(
     async (
       _athleteId: string,
       _prepared: unknown,
       progress: { onPartial: (v: unknown) => void; onWritten: () => void },
     ) => {
-      progress.onPartial({ sessions: [{ title: 'Footing' }] });
+      progress.onPartial({ sessions: [{ title: 'Footing', dayOffset: 2 }] });
       progress.onWritten();
       return state.generation!();
     },
@@ -124,7 +129,12 @@ describe('background plan generation', () => {
       'checking',
       'ready',
     ]);
-    expect(state.updates[0]).toMatchObject({ facts: [{ kind: 'recovery', value: 71 }] });
+    expect(state.updates[0]).toMatchObject({
+      facts: [{ kind: 'recovery', value: 71 }],
+      startDate: '2026-12-21',
+      days: 7,
+    });
+    expect(state.updates[1]).toMatchObject({ drafts: [{ title: 'Footing', date: '2026-12-23' }] });
   });
 
   it('says a week is ready once, and not to an athlete who switched plan pushes off', async () => {

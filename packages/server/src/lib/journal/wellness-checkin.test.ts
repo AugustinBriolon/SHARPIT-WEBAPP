@@ -176,6 +176,23 @@ describe('wellness-checkin service', () => {
       expect(JSON.stringify(result)).not.toContain('perceivedSoreness');
     });
 
+    it('files a check-in sent the day after under the morning it is about', async () => {
+      vi.mocked(prisma.observation.findMany).mockResolvedValueOnce([]);
+      vi.mocked(observationEngine.ingest).mockResolvedValueOnce({
+        status: 'ACCEPTED',
+        observationId: 'obs-1',
+      } as never);
+      vi.mocked(onWellnessSubmitted).mockResolvedValueOnce(snapshotWithSubjectiveLimiter());
+
+      await submitMorningWellnessCheckin(ATHLETE_A, DAY, payload);
+
+      expect(observationEngine.ingest).toHaveBeenCalledWith(
+        ATHLETE_A,
+        expect.objectContaining({ timestamp: new Date(`${DAY}T12:00:00.000Z`) }),
+        expect.anything(),
+      );
+    });
+
     it('is idempotent on double submit — no second ingest, returns cached verdict', async () => {
       vi.mocked(prisma.observation.findMany).mockResolvedValueOnce([
         { data: { mood: 2, energyLevel: 2, perceivedSoreness: 6, stressLevel: 4 } },
