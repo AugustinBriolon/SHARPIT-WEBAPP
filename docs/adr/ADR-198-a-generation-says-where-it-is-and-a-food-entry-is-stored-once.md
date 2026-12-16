@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 **Author:** Augustin Briolon (with Claude Code)
-**Related:** [ADR-061](./ADR-061-food-log-in-app.md), [ADR-095](./ADR-095-the-plan-never-runs-out-mid-training-plan.md), iOS ADR-0070
+**Related:** [ADR-061](./ADR-061-the-food-log-lives-in-sharpit.md), [ADR-095](./ADR-095-the-plan-never-runs-out-mid-training-plan.md), iOS ADR-0070
 
 ---
 
