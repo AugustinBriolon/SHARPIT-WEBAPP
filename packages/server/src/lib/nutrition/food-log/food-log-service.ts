@@ -426,6 +426,7 @@ export async function resolveFoodLogEntryCreateData(
     ? await productEntryFields(athleteId, input.productId, input.grams)
     : quickEntryFields(input.quick!);
   return {
+    ...(input.id ? { id: input.id } : {}),
     athleteId,
     date: foodLogDayDate(input.trainingDayId),
     meal: input.meal,
@@ -435,11 +436,25 @@ export async function resolveFoodLogEntryCreateData(
   };
 }
 
+/** The entries already stored under the ids the app chose: what a request sent twice answers. */
+async function storedUnder(athleteId: string, inputs: FoodLogEntryCreateInput[]) {
+  const ids = inputs.flatMap((input) => input.id ?? []);
+  if (ids.length === 0) {
+    return [];
+  }
+  const entries = await prisma.foodLogEntry.findMany({ where: { athleteId, id: { in: ids } } });
+  return entries.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+
 export async function addFoodLogEntry(
   athleteId: string,
   input: FoodLogEntryCreateInput,
   diets: DeclaredDiets = NO_DIETS,
 ) {
+  const [stored] = await storedUnder(athleteId, [input]);
+  if (stored) {
+    return servedEntry(stored, diets);
+  }
   const entry = await prisma.foodLogEntry.create({
     data: await resolveFoodLogEntryCreateData(athleteId, input),
   });
@@ -456,13 +471,18 @@ export async function addFoodLogEntries(
   athleteId: string,
   inputs: FoodLogEntryCreateInput[],
   diets: DeclaredDiets = NO_DIETS,
-  group?: { label: string },
+  group?: { id?: string; label: string },
 ) {
+  // All or none were written the first time, so one found means the request already went through.
+  const stored = await storedUnder(athleteId, inputs);
+  if (stored.length > 0) {
+    return Promise.all(stored.map((entry) => servedEntry(entry, diets)));
+  }
   const rows = await Promise.all(
     inputs.map((input) => resolveFoodLogEntryCreateData(athleteId, input)),
   );
   // Named here so the group and its entries go out as one array of writes.
-  const groupId = group ? randomUUID() : null;
+  const groupId = group ? (group.id ?? randomUUID()) : null;
   const written = await prisma.$transaction([
     ...(group && groupId
       ? [prisma.foodLogGroup.create({ data: { id: groupId, athleteId, label: group.label } })]

@@ -25,6 +25,8 @@ export const foodLogSkippedMealSchema = z.object({
 /** A new entry: a known product (scanned, searched, own) or a quick add typed in by hand. */
 export const foodLogEntryCreateSchema = z
   .object({
+    /** Chosen by the app, so an entry sent twice (a lost answer, a replay) is stored once. */
+    id: z.uuid().optional(),
     trainingDayId,
     meal: z.enum(FOOD_MEALS),
     grams,
@@ -49,7 +51,7 @@ export const foodLogEntryCreateSchema = z
 export const foodLogEntryBatchCreateSchema = z.object({
   entries: z.array(foodLogEntryCreateSchema).min(1).max(30),
   /** Logs the entries as one named meal (ADR-134); absent, each food stands on its own. */
-  group: z.object({ label: z.string().trim().min(1).max(80) }).optional(),
+  group: z.object({ id: z.uuid().optional(), label: z.string().trim().min(1).max(80) }).optional(),
 });
 
 /** Any of the portion, the meal or the time; an explicit null clears the time (ADR-137). */

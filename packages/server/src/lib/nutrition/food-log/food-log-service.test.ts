@@ -196,6 +196,26 @@ describe('food log service', () => {
     );
   });
 
+  it('answers an entry sent twice under the same id without storing it again', async () => {
+    const { prisma, service } = await setup();
+    const id = '6f1d7a52-0c1e-4a7e-9a52-2f6a1a1f0a11';
+    vi.mocked(prisma.foodLogEntry.findMany).mockResolvedValue([storedEntry({ id })] as never);
+    const input = {
+      id,
+      trainingDayId: '2026-10-01',
+      meal: 'LUNCH' as const,
+      grams: 150,
+      productId: 'p-skyr',
+    };
+
+    expect(await service.addFoodLogEntry('athlete-1', input)).toMatchObject({ id });
+    expect(await service.addFoodLogEntries('athlete-1', [input])).toMatchObject([{ id }]);
+    expect(prisma.foodLogEntry.findMany).toHaveBeenCalledWith({
+      where: { athleteId: 'athlete-1', id: { in: [id] } },
+    });
+    expect(prisma.foodLogEntry.create).not.toHaveBeenCalled();
+  });
+
   it('logs several entries in one transaction, in order, and rebuilds the day once', async () => {
     const { prisma, service } = await setup();
     vi.mocked(prisma.foodProduct.findFirst).mockResolvedValue(SKYR as never);

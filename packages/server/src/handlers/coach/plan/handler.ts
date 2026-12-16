@@ -92,6 +92,7 @@ import {
   sanitizeCoachCopy,
 } from '@sharpit/app/lib/coach/sanitize-coach-copy';
 import { generatedSessionPayload } from '@sharpit/app/lib/planned-session/generated-session-payload';
+import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
 import { normalizeCoachPlanGeneration } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
 import {
   coachGenerationErrorDetails,
@@ -301,21 +302,15 @@ async function buildPlanGenerationContext(
   return { ctx, busySummary, goal, days, focus, goalId, travelResolved, planPhase };
 }
 
-async function preparePlanGeneration(
+/** The limits on an athlete's own request: how often, and how much of the coach. */
+async function withinPlanLimits(
   athleteId: string,
-  parsed: z.infer<typeof coachPlanRequestSchema>,
-  { gated = true }: { gated?: boolean } = {},
-) {
-  const start = startOfDay(parsed.startDate ?? new Date());
-  if (!gated) {
-    return buildPreparedPlan(athleteId, parsed, start, false);
-  }
-
+): Promise<{ ok: false; response: NextResponse } | { ok: true; budgetWarning: boolean }> {
   const rateLimit = await checkRateLimit(rateLimiters.coachPlan, athleteId, { failClosed: true });
   if (!rateLimit.ok) {
     const limited = rateLimitJsonResponse(rateLimit);
     return {
-      ok: false as const,
+      ok: false,
       response: NextResponse.json(limited.body, { status: limited.status }),
     };
   }
@@ -323,7 +318,7 @@ async function preparePlanGeneration(
   const budget = await ensureFreeAiBudget(athleteId);
   if (!budget.allowed) {
     return {
-      ok: false as const,
+      ok: false,
       response: NextResponse.json(aiBudgetResponseBody(budget.retryAfterSeconds!, budget.isPro), {
         status: 402,
         headers: { [RETRY_AFTER_HEADER]: String(budget.retryAfterSeconds) },
@@ -331,15 +326,51 @@ async function preparePlanGeneration(
     };
   }
 
-  return buildPreparedPlan(athleteId, parsed, start, budget.warning);
+  return { ok: true, budgetWarning: budget.warning };
 }
 
-async function buildPreparedPlan(
-  athleteId: string,
-  parsed: z.infer<typeof coachPlanRequestSchema>,
-  start: Date,
-  budgetWarning: boolean,
-) {
+/** What the coach has just read, for the athlete to see: only what is there, never a script. */
+export function planFacts(input: {
+  ctx: Pick<CoachContext, 'load' | 'health' | 'trainingZones'>;
+  busySummary: string | null;
+  goal: { title: string; targetDate: Date | null } | null;
+  travel: { label: string }[];
+  targetLoad: number | null;
+  start: Date;
+}): PlanFact[] {
+  const { ctx, goal } = input;
+  const facts: PlanFact[] = [];
+  if (ctx.load.weeklyLoad > 0) {
+    facts.push({ kind: 'load', value: Math.round(ctx.load.weeklyLoad) });
+  }
+  if (ctx.health.readinessToday !== null) {
+    facts.push({ kind: 'recovery', value: Math.round(ctx.health.readinessToday) });
+  }
+  const busyDays = input.busySummary?.split('\n').filter((line) => line.includes(' : occupé '));
+  if (busyDays?.length) {
+    facts.push({ kind: 'busy_days', value: busyDays.length });
+  }
+  for (const zone of ctx.trainingZones.filter((zone) => !zone.resolvedAt && zone.affectsTraining)) {
+    facts.push({ kind: 'zone', label: zone.title });
+  }
+  for (const trip of input.travel) {
+    facts.push({ kind: 'travel', label: trip.label });
+  }
+  if (goal) {
+    const days = goal.targetDate
+      ? Math.round((startOfDay(goal.targetDate).getTime() - input.start.getTime()) / 86400_000)
+      : undefined;
+    facts.push({ kind: 'goal', label: goal.title, value: days });
+  }
+  if (input.targetLoad !== null) {
+    facts.push({ kind: 'target_load', value: Math.round(input.targetLoad) });
+  }
+  return facts;
+}
+
+/** Reads the athlete and writes the coach's prompt: a second or more, before the first word. */
+export async function preparePlan(athleteId: string, parsed: PlanRequest, budgetWarning = false) {
+  const start = startOfDay(parsed.startDate ?? new Date());
   const { ctx, busySummary, goal, days, focus, goalId, travelResolved, planPhase } =
     await buildPlanGenerationContext(athleteId, parsed, start);
 
@@ -403,41 +434,54 @@ async function buildPreparedPlan(
     agendaBlock,
   });
 
+  const lastDay = addDays(start, days);
   return {
-    ok: true as const,
     start,
     days,
     goalId: goalId ?? null,
     prompt,
     budgetWarning,
+    facts: planFacts({
+      ctx,
+      busySummary,
+      goal,
+      travel: (ctx.travel ?? []).flatMap((trip: CoachContext['travel'][number]) => {
+        const label = trip.label ?? trip.locationLabel;
+        const isInWeek =
+          new Date(`${trip.startDate}T00:00:00`) < lastDay &&
+          new Date(`${trip.endDate}T00:00:00`) >= start;
+        return label && isInWeek ? [{ label }] : [];
+      }),
+      targetLoad: travelResolved.targetLoad,
+      start,
+    }),
   };
 }
 
-type PreparedPlan = Extract<Awaited<ReturnType<typeof preparePlanGeneration>>, { ok: true }>;
+export type PlanRequest = z.infer<typeof coachPlanRequestSchema>;
+export type PreparedPlan = Awaited<ReturnType<typeof preparePlan>>;
 
 /**
  * A week SharpIt starts on its own (the plan horizon): no request, no rate limit, no coach
  * budget — the athlete did not ask, so it must not cost them a question.
  */
-export async function prepareScheduledPlan(
+export function prepareScheduledPlan(
   athleteId: string,
-  parsed: z.infer<typeof coachPlanRequestSchema>,
+  parsed: PlanRequest,
 ): Promise<PreparedPlan> {
-  const prepared = await preparePlanGeneration(athleteId, parsed, { gated: false });
-  if (!prepared.ok) {
-    throw new Error('Scheduled plan preparation cannot be refused');
-  }
-  return prepared;
+  return preparePlan(athleteId, parsed);
 }
 
 /**
  * Everything checked before the coach is asked: configuration, the request, the AI consent,
- * Pro (or the onboarding preview, ADR-097), the rate limit and the AI budget. Shared by the streamed route and the background job.
+ * Pro (or the onboarding preview, ADR-097), the rate limit and the AI budget. Shared by the
+ * streamed route and the background job; nothing of the athlete's training is read here.
  */
-export async function preparePlanRequest(
+export async function admitPlanRequest(
   req: Request,
 ): Promise<
-  { ok: false; response: NextResponse } | { ok: true; athleteId: string; prepared: PreparedPlan }
+  | { ok: false; response: NextResponse }
+  | { ok: true; athleteId: string; plan: PlanRequest; budgetWarning: boolean }
 > {
   if (!isCoachConfigured()) {
     return {
@@ -473,18 +517,23 @@ export async function preparePlanRequest(
   if (proBlocked) {
     return { ok: false, response: proBlocked };
   }
-  const prepared = await preparePlanGeneration(athleteId, parsed.data);
-  if (!prepared.ok) {
-    return { ok: false, response: prepared.response };
+  const limits = await withinPlanLimits(athleteId);
+  if (!limits.ok) {
+    return limits;
   }
-  return { ok: true, athleteId, prepared };
+  return { ok: true, athleteId, plan: parsed.data, budgetWarning: limits.budgetWarning };
 }
 
 /** Asks the coach for the week, then dates it, runs the Gate and records the decisions. */
 export async function generatePlan(
   athleteId: string,
   prepared: PreparedPlan,
-  progress: { onPartial: (value: unknown) => void; onReasoning?: (delta: string) => void },
+  progress: {
+    onPartial: (value: unknown) => void;
+    onReasoning?: (delta: string) => void;
+    /** The week is written: it is now dated, checked by the Gate and recorded. */
+    onWritten?: () => void;
+  },
   feature: AiUsageFeature = 'coach',
 ): Promise<PlanPayload> {
   const { output, usage } = await withCoachTrace(
@@ -501,15 +550,17 @@ export async function generatePlan(
       }),
   );
   void recordAiUsage(athleteId, feature, { ...usage, model: COACH_STRUCTURED_MODEL });
+  progress.onWritten?.();
   return finalizePlan(athleteId, output, prepared.start, prepared.days, prepared.goalId ?? null);
 }
 
 export async function POST(req: Request) {
-  const request = await preparePlanRequest(req);
+  const request = await admitPlanRequest(req);
   if (!request.ok) {
     return request.response;
   }
-  const { athleteId, prepared } = request;
+  const { athleteId } = request;
+  const prepared = await preparePlan(athleteId, request.plan, request.budgetWarning);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

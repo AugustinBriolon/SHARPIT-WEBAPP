@@ -32,7 +32,11 @@ vi.mock('@sharpit/server/lib/coach/stream-structured-generation', () => ({
 
 vi.mock('@sharpit/server/lib/coach/context/coach-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sharpit/server/lib/coach/context/coach-context')>()),
-  buildCoachContext: vi.fn().mockResolvedValue({ trainingZones: [] }),
+  buildCoachContext: vi.fn().mockResolvedValue({
+    trainingZones: [],
+    load: { weeklyLoad: 0 },
+    health: { readinessToday: null },
+  }),
   formatCoachContext: () => 'mock coach context',
 }));
 
@@ -634,5 +638,48 @@ describe('planContextSections', () => {
     expect(today.has('decision')).toBe(true);
     expect(tomorrow.has('decision')).toBe(false);
     expect(tomorrow.has('healthGrounds') && tomorrow.has('physical')).toBe(true);
+  });
+});
+
+describe('planFacts', () => {
+  const start = new Date('2026-12-21T00:00:00');
+  const empty = {
+    ctx: { load: { weeklyLoad: 0 }, health: { readinessToday: null }, trainingZones: [] } as never,
+    busySummary: '',
+    goal: null,
+    travel: [],
+    targetLoad: null,
+    start,
+  };
+
+  it('says nothing of what the athlete does not have', async () => {
+    const { planFacts } = await import('./handler');
+    expect(planFacts(empty)).toEqual([]);
+  });
+
+  it('says what was read, with its value, and only the zones that still count', async () => {
+    const { planFacts } = await import('./handler');
+    const facts = planFacts({
+      ...empty,
+      ctx: {
+        load: { weeklyLoad: 411.6 },
+        health: { readinessToday: 71 },
+        trainingZones: [
+          { title: 'Genou gauche', resolvedAt: null, affectsTraining: true },
+          { title: 'Cheville', resolvedAt: new Date(), affectsTraining: true },
+        ],
+      } as never,
+      busySummary: '- lun. (dayOffset 0) : occupé 09:00–12:00\n- mar. : libre toute la journée',
+      goal: { title: 'Semi de Paris', targetDate: new Date('2027-03-07T00:00:00') },
+      targetLoad: 430,
+    });
+    expect(facts).toEqual([
+      { kind: 'load', value: 412 },
+      { kind: 'recovery', value: 71 },
+      { kind: 'busy_days', value: 1 },
+      { kind: 'zone', label: 'Genou gauche' },
+      { kind: 'goal', label: 'Semi de Paris', value: 76 },
+      { kind: 'target_load', value: 430 },
+    ]);
   });
 });

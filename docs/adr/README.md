@@ -182,6 +182,7 @@
 | [ADR-195](./ADR-195-sharpit-app-counts-visits-from-ai-assistants.md)                       | sharpit.app counts visits from AI assistants: a beacon on arrival, a count per day, assistant and page, nothing about the visitor                                                                               | Accepted                          |
 | [ADR-196](./ADR-196-computed-readings-when-no-model-may-run.md)                            | Computed readings when no model may run: compliance for every athlete, strength on its sets, the weekly figures without the text                                                                                | Accepted                          |
 | [ADR-197](./ADR-197-admin-sets-revenue-against-every-cost.md)                              | /admin sets the revenue against every cost: AI by feature, tier and day, fixed bills, net Pro revenue, break-even                                                                                               | Accepted                          |
+| [ADR-198](./ADR-198-a-generation-says-where-it-is-and-a-food-entry-is-stored-once.md)      | A generated week's job says its real stage and what was read; a food entry sent twice under the app's id is stored once                                                                                         | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

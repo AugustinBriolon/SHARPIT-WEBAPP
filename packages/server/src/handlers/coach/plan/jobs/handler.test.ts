@@ -21,18 +21,21 @@ vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
 }));
 
 vi.mock('@sharpit/server/handlers/coach/plan/handler', () => ({
-  preparePlanRequest: vi.fn(async () => ({
+  admitPlanRequest: vi.fn(async () => ({
     ok: true,
     athleteId: 'athlete-1',
-    prepared: { goalId: 'goal-1', prompt: 'p', start: new Date(), budgetWarning: false },
+    plan: { goalId: 'goal-1' },
+    budgetWarning: false,
   })),
+  preparePlan: vi.fn(async () => ({ prompt: 'p', facts: [{ kind: 'recovery', value: 71 }] })),
   generatePlan: vi.fn(
     async (
       _athleteId: string,
       _prepared: unknown,
-      progress: { onPartial: (v: unknown) => void },
+      progress: { onPartial: (v: unknown) => void; onWritten: () => void },
     ) => {
       progress.onPartial({ sessions: [{ title: 'Footing' }] });
+      progress.onWritten();
       return state.generation!();
     },
   ),
@@ -42,6 +45,8 @@ vi.mock('@sharpit/server/lib/coach/plan/plan-jobs', () => ({
   isPlanJobStoreConfigured: () => true,
   createPlanJob: vi.fn(async () => ({ id: 'job-1', status: 'running', drafts: [] })),
   updatePlanJob: vi.fn(async (_athleteId: string, _id: string, patch: Record<string, unknown>) => {
+    // The first draft is the slow one: it must still land before the week that follows it.
+    await new Promise((done) => setTimeout(done, patch.stage === 'writing' ? 20 : 0));
     state.updates.push(patch);
   }),
   getPlanJob: vi.fn(async (_athleteId: string, id: string) =>
@@ -105,6 +110,21 @@ describe('background plan generation', () => {
         },
       },
     });
+  });
+
+  it('says where it is and what it read, in order, the finished week last', async () => {
+    state.generation = async () => ({ sessions: [{ title: 'Footing' }] });
+    const { POST } = await import('./handler');
+    await POST(request());
+    await state.afterCallbacks[0]!();
+
+    expect(state.updates.map((update) => update.status ?? update.stage)).toEqual([
+      'thinking',
+      'writing',
+      'checking',
+      'ready',
+    ]);
+    expect(state.updates[0]).toMatchObject({ facts: [{ kind: 'recovery', value: 71 }] });
   });
 
   it('says a week is ready once, and not to an athlete who switched plan pushes off', async () => {

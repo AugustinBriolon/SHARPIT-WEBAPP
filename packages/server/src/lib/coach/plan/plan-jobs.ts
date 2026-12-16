@@ -8,6 +8,10 @@ import { redis } from '@sharpit/server/lib/redis';
 export type PlanJob<Plan = unknown> = {
   id: string;
   status: 'running' | 'ready' | 'failed';
+  /** Where a running generation really is: the app shows this, never a timed script. */
+  stage?: PlanJobStage;
+  /** What the week is written from, once it has been read. */
+  facts?: PlanFact[];
   /** The sessions written so far, as the coach streams them. */
   drafts: unknown[];
   plan: Plan | null;
@@ -15,6 +19,15 @@ export type PlanJob<Plan = unknown> = {
   goalId: string | null;
   startedAt: string;
   updatedAt: string;
+};
+
+export type PlanJobStage = 'reading' | 'thinking' | 'writing' | 'checking';
+
+/** One thing the coach read, as a code and its value: the app words it in its language. */
+export type PlanFact = {
+  kind: 'load' | 'recovery' | 'busy_days' | 'zone' | 'goal' | 'travel' | 'target_load';
+  value?: number;
+  label?: string;
 };
 
 const TTL_SECONDS = 60 * 60 * 24;
@@ -38,6 +51,7 @@ export async function createPlanJob(
   const job: PlanJob = {
     id: crypto.randomUUID(),
     status: 'running',
+    stage: 'reading',
     drafts: [],
     plan: null,
     error: null,
@@ -53,7 +67,7 @@ export async function createPlanJob(
 export async function updatePlanJob(
   athleteId: string,
   id: string,
-  patch: Partial<Pick<PlanJob, 'status' | 'drafts' | 'plan' | 'error'>>,
+  patch: Partial<Pick<PlanJob, 'status' | 'stage' | 'facts' | 'drafts' | 'plan' | 'error'>>,
 ): Promise<void> {
   if (!redis) {
     return;

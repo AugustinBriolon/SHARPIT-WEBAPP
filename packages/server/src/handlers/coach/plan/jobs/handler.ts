@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import {
+  admitPlanRequest,
   generatePlan,
-  preparePlanRequest,
+  preparePlan,
   type PlanPayload,
 } from '@sharpit/server/handlers/coach/plan/handler';
 import {
@@ -25,7 +26,7 @@ import { redis } from '@sharpit/server/lib/redis';
 export const PLAN_READY_PATH = '/plan/generator';
 
 /** Drafts are written at most this often: Redis is not a stream. */
-const DRAFT_WRITE_INTERVAL_MS = 1_500;
+const DRAFT_WRITE_INTERVAL_MS = 700;
 
 function draftSessions(partial: unknown): unknown[] {
   const sessions = (partial as { sessions?: unknown })?.sessions;
@@ -99,27 +100,39 @@ export async function POST(req: NextRequest) {
       { status: 503 },
     );
   }
-  const request = await preparePlanRequest(req);
+  const request = await admitPlanRequest(req);
   if (!request.ok) {
     return request.response;
   }
-  const { athleteId, prepared } = request;
-  const job = await createPlanJob(athleteId, prepared.goalId ?? null);
+  const { athleteId, plan: asked } = request;
+  const job = await createPlanJob(athleteId, asked.goalId ?? null);
 
   after(async () => {
-    let lastWrite = 0;
+    // One write at a time: each reads the job then stores it whole, so a draft landing late put a
+    // finished week back to « running », and the athlete waited for one that was ready.
+    let writes = Promise.resolve();
+    const write = (patch: Parameters<typeof updatePlanJob>[2]) => {
+      writes = writes
+        .then(() => updatePlanJob(athleteId, job.id, patch))
+        .catch((error) => console.error('[coach/plan/jobs] write', error));
+      return writes;
+    };
+    let lastDraft = 0;
     try {
+      const prepared = await preparePlan(athleteId, asked);
+      void write({ stage: 'thinking', facts: prepared.facts });
       const plan = await generatePlan(athleteId, prepared, {
         onPartial: (partial) => {
           const now = Date.now();
-          if (now - lastWrite < DRAFT_WRITE_INTERVAL_MS) {
+          if (now - lastDraft < DRAFT_WRITE_INTERVAL_MS) {
             return;
           }
-          lastWrite = now;
-          void updatePlanJob(athleteId, job.id, { drafts: draftSessions(partial) });
+          lastDraft = now;
+          void write({ stage: 'writing', drafts: draftSessions(partial) });
         },
+        onWritten: () => void write({ stage: 'checking' }),
       });
-      await updatePlanJob(athleteId, job.id, { status: 'ready', plan, drafts: plan.sessions });
+      await write({ status: 'ready', plan, drafts: plan.sessions });
       // A push that cannot go out never fails the week already stored.
       await tellAthleteTheWeekIsReady(athleteId, job.id, plan).catch((error) =>
         console.error('[coach/plan/jobs] push', error),
@@ -127,10 +140,7 @@ export async function POST(req: NextRequest) {
     } catch (error) {
       const details = coachGenerationErrorDetails(error);
       console.error('[coach/plan/jobs]', error, details ? { zod: details } : undefined);
-      await updatePlanJob(athleteId, job.id, {
-        status: 'failed',
-        error: planGenerationErrorMessage(error),
-      });
+      await write({ status: 'failed', error: planGenerationErrorMessage(error) });
     }
   });
 
