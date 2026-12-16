@@ -1,9 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { prisma } from '@sharpit/db/client';
 import { GUEST_ID_PREFIX, GUEST_TOKEN_PREFIX, guestIdForToken } from './guest-token';
-import { endGarminRegistration } from '@sharpit/server/lib/integrations/garmin/garmin-sync';
-import { revokeAllProviderAccess } from '@sharpit/server/lib/integrations/provider-revocation';
-import { eraseAthleteData } from '@sharpit/server/lib/privacy/account-deletion';
 import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
 import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
 
@@ -22,9 +19,15 @@ function isLive(createdAt: Date, now: Date): boolean {
 
 /**
  * A guest may have linked a source: each provider hears the access is over while the tokens
- * still work, then the rows go. Neither call throws.
+ * still work, then the rows go. Neither call throws. Imported here: every route loads this file.
  */
 async function eraseGuest(athleteId: string): Promise<void> {
+  const [{ revokeAllProviderAccess }, { endGarminRegistration }, { eraseAthleteData }] =
+    await Promise.all([
+      import('@sharpit/server/lib/integrations/provider-revocation'),
+      import('@sharpit/server/lib/integrations/garmin/garmin-sync'),
+      import('@sharpit/server/lib/privacy/account-deletion'),
+    ]);
   await revokeAllProviderAccess(athleteId);
   await endGarminRegistration(athleteId);
   await eraseAthleteData(athleteId);

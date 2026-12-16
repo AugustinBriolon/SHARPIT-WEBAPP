@@ -15,6 +15,7 @@
  *   - No interpretation of any value
  */
 
+import { computeTrainingDayId } from '../training/training-day';
 import type {
   RawObservation,
   Observation,
@@ -31,52 +32,6 @@ const DEFAULT_TIMEZONE = 'Europe/Paris';
 // ─────────────────────────────────────────────────────────────────────────────
 // Training-day assignment
 // ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Computes the training-day ID (YYYY-MM-DD in athlete's local timezone).
- *
- * A training day starts at `trainingDayStartHour` in the athlete's timezone.
- * An observation timestamped before that hour belongs to the PREVIOUS training day.
- *
- * Example with startHour = 0 (default — local midnight):
- *   2026-09-13 03:00 Europe/Paris → "2026-09-13"
- * Example with startHour = 4:
- *   2026-07-02 03:30 UTC+2 → "2026-07-01" (before 04:00 → prior training day)
- *   2026-07-02 04:30 UTC+2 → "2026-07-02" (after 04:00 → current training day)
- */
-function computeTrainingDayId(
-  anchorTimestamp: Date,
-  trainingDayStartHour: number,
-  timezone: string,
-): string {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hour12: false,
-  });
-
-  const parts = Object.fromEntries(
-    formatter.formatToParts(anchorTimestamp).map(({ type, value }) => [type, value]),
-  );
-
-  const localHour = parseInt(parts.hour, 10) % 24;
-
-  if (localHour < trainingDayStartHour) {
-    // Before the training day boundary → reformat the previous calendar day.
-    // We subtract 24h from the anchor and re-run the same formatter to stay in
-    // the athlete's timezone throughout (avoids timezone-contaminated Date constructor).
-    const prevDayAnchor = new Date(anchorTimestamp.getTime() - 24 * 60 * 60_000);
-    const prevParts = Object.fromEntries(
-      formatter.formatToParts(prevDayAnchor).map(({ type, value }) => [type, value]),
-    );
-    return `${prevParts.year}-${prevParts.month}-${prevParts.day}`;
-  }
-
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
 
 /**
  * Returns the timestamp to use for training-day assignment.
@@ -156,7 +111,7 @@ export function normalize(input: NormalizeInput): Observation {
   const timezone = config?.timezone ?? DEFAULT_TIMEZONE;
 
   const anchor = getTrainingDayAnchor(raw);
-  const trainingDayId = computeTrainingDayId(anchor, trainingDayStartHour, timezone);
+  const trainingDayId = computeTrainingDayId(anchor, { trainingDayStartHour, timezone });
   const quality = deriveQuality(raw);
 
   const meta: ObservationMeta = {

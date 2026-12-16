@@ -178,6 +178,18 @@ function analyzeSessionStream(
 export class PrismaSessionStreamProvider implements SessionStreamProvider {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async streamCachedAt(session: SessionObservation, athleteId: string): Promise<Date | null> {
+    const where = findSessionWhere(session);
+    if (!where) {
+      return null;
+    }
+    const activity = await this.prisma.activity.findFirst({
+      where: { ...where, athleteId, stream: { available: true } },
+      select: { stream: { select: { updatedAt: true } } },
+    });
+    return activity?.stream?.updatedAt ?? null;
+  }
+
   async getSessionStream(session: SessionObservation, ctx: ExtractionContext) {
     const where = findSessionWhere(session);
     if (!where) {

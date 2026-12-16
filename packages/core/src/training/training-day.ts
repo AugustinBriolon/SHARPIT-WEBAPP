@@ -10,18 +10,30 @@ export type TrainingDayOptions = {
   trainingDayStartHour?: number;
 };
 
-function formatPartsInTimezone(date: Date, timezone: string) {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hour12: false,
-  });
+/** One per time zone: building a formatter costs ten times what formatting with it does. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
+function formatterFor(timezone: string): Intl.DateTimeFormat {
+  let formatter = formatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hour12: false,
+    });
+    formatters.set(timezone, formatter);
+  }
+  return formatter;
+}
+
+function formatPartsInTimezone(date: Date, timezone: string) {
   return Object.fromEntries(
-    formatter.formatToParts(date).map(({ type, value }) => [type, value]),
+    formatterFor(timezone)
+      .formatToParts(date)
+      .map(({ type, value }) => [type, value]),
   ) as Record<string, string>;
 }
 

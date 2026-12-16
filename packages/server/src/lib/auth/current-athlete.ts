@@ -3,17 +3,16 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { auth, clerkClient } from '@clerk/nextjs/server';
 import { DEMO_CLERK_USER_ID, isDemoSession } from '@sharpit/app/lib/demo/demo-session';
-import { ensureDemoSeedFresh } from '@sharpit/server/lib/demo/seed-demo-data';
 import { prisma } from '@sharpit/db/client';
 import { recordProductEvent } from '@sharpit/server/lib/product-events/product-events';
 import { isDevClerkBypass } from '@sharpit/app/lib/dev/dev-auth';
-import {
-  eraseAthleteData,
-  restoreAthleteAccount,
-} from '@sharpit/server/lib/privacy/account-deletion';
 import { findGuestAthleteId } from '@sharpit/server/lib/auth/guest-athlete';
 import { guestTokenFromAuthorization } from '@sharpit/server/lib/auth/guest-token';
 import { isDueForPrivacyPurge } from '@sharpit/server/lib/privacy/consent';
+
+// Every route imports this file, so what only the demo or a deleted account needs is imported
+// where it is used: loaded up front, the demo's seed and the provider clients behind a deletion
+// weighed on the cold start of each of them.
 
 const DEACTIVATED_ACCOUNT_ERROR = 'Compte supprimé';
 
@@ -32,6 +31,7 @@ async function resolveDevBypassAthleteId(): Promise<string> {
 }
 
 async function resolveDemoAthleteId(): Promise<string> {
+  const { ensureDemoSeedFresh } = await import('@sharpit/server/lib/demo/seed-demo-data');
   // The first demo read after a reseed window blocks here so first paint has data.
   await ensureDemoSeedFresh(prisma);
   const demoAthlete = await prisma.athleteProfile.findUniqueOrThrow({
@@ -61,6 +61,7 @@ async function restartAfterDeletion(
   if (Date.now() - deleted.deletedAt.getTime() < DELETION_SETTLE_MS) {
     assertAthleteActive(deleted.deletedAt);
   }
+  const { eraseAthleteData } = await import('@sharpit/server/lib/privacy/account-deletion');
   await eraseAthleteData(deleted.id);
   return createAthleteProfile(userId);
 }
@@ -93,6 +94,7 @@ async function findOrCreateAthleteProfile(userId: string): Promise<string> {
     if (isDueForPrivacyPurge({ deletedAt: existing.deletedAt, now: new Date() })) {
       return restartAfterDeletion(userId, { id: existing.id, deletedAt: existing.deletedAt });
     }
+    const { restoreAthleteAccount } = await import('@sharpit/server/lib/privacy/account-deletion');
     // Signing back in during the 14-day grace period cancels the pending deletion
     await restoreAthleteAccount(existing.id);
     return existing.id;

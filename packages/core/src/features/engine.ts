@@ -83,6 +83,8 @@ export interface SessionStreamProvider {
     hrDriftPercent: number | null;
     paceVariabilityIndex: number | null;
   } | null>;
+  /** When the session's stream was last cached; null without one. Never reads the stream. */
+  streamCachedAt(session: SessionObservation, athleteId: string): Promise<Date | null>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -503,6 +505,12 @@ export class FeatureEngine {
       return false;
     }
 
+    // Computed after the stream was cached, the features already say all it holds: a session
+    // without a drift (no pulse, no pace) was read and analysed whole again on every read.
+    const cachedAt = await this.sessionStreamProvider.streamCachedAt(observation, athleteId);
+    if (!cachedAt || (existing.computedAt && cachedAt <= existing.computedAt)) {
+      return false;
+    }
     const ctx = await this.ctxProvider.getContext(athleteId, observation.trainingDayId);
     const stream = await this.sessionStreamProvider.getSessionStream(observation, ctx);
     return isSet(stream?.hrDriftPercent);
@@ -524,21 +532,17 @@ export class FeatureEngine {
     );
     let repaired = false;
 
-    for (const observation of sessionObs) {
-      if (observation.type !== 'SESSION') {
-        continue;
-      }
-
-      const existing = latestBySessionObsId.get(observation.id);
-      const shouldRecompute = await this.shouldRecomputeSessionFeatures(
-        athleteId,
-        observation,
-        existing,
-      );
-      if (!shouldRecompute) {
-        continue;
-      }
-
+    const sessions = sessionObs.filter((observation) => observation.type === 'SESSION');
+    const stale = await Promise.all(
+      sessions.map((observation) =>
+        this.shouldRecomputeSessionFeatures(
+          athleteId,
+          observation,
+          latestBySessionObsId.get(observation.id),
+        ),
+      ),
+    );
+    for (const observation of sessions.filter((_, index) => stale[index])) {
       await this.computeSessionFeatures(athleteId, observation);
       repaired = true;
     }

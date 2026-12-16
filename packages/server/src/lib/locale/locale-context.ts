@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { prisma } from '@sharpit/db/client';
 import { hasBearer } from '@sharpit/app/lib/hosts/api-host';
-import { englishDeep } from '@sharpit/server/lib/locale/translate-copy';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { startServerTiming, withServerTiming } from '@sharpit/server/lib/http/server-timing';
 import {
@@ -53,6 +52,8 @@ async function inEnglish<Res extends Response>(response: Res): Promise<Res> {
   if (!response.headers.get('content-type')?.includes('application/json')) {
     return response;
   }
+  // The catalog (330 KB, hundreds of patterns) is only loaded for an answer in English.
+  const { englishDeep } = await import('@sharpit/server/lib/locale/translate-copy');
   const body = englishDeep(await response.json());
   const headers = new Headers(response.headers);
   headers.delete('content-length');

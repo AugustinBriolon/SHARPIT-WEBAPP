@@ -86,7 +86,11 @@ describe('FeatureEngine integrity repair', () => {
     expect(repaired?.data.tssMethod).toBe('POWER_BASED');
   });
 
-  it('recomputes session features when stream can now supply hrDriftPercent', async () => {
+  it.each([
+    ['recomputes when the stream was cached after the features', '2026-07-05T09:00:00Z', -0.8],
+    ['leaves features computed from the cached stream alone', '2026-07-05T08:01:40Z', null],
+  ])('%s', async (_name, cachedAt, expectedDrift) => {
+    const streamCachedAt = new Date(cachedAt);
     const featureRepository = new InMemoryFeatureRepository();
     const observationRepository = new InMemoryObservationRepository();
     const session = makeSession({
@@ -116,6 +120,7 @@ describe('FeatureEngine integrity repair', () => {
           hrDriftPercent: -0.8,
           paceVariabilityIndex: null,
         }),
+        streamCachedAt: async () => streamCachedAt,
       },
     });
 
@@ -145,7 +150,7 @@ describe('FeatureEngine integrity repair', () => {
     });
 
     const result = await engine.getDayFeatures('athlete-1', '2026-07-05');
-    expect(result.sessions[0]?.hrDriftPercent).toBe(-0.8);
+    expect(result.sessions[0]?.hrDriftPercent).toBe(expectedDrift);
   });
 });
 
