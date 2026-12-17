@@ -188,6 +188,7 @@ describe('a day with several sessions, and a day to do more', () => {
       to: '3 × 8 min tempo',
     });
     expect(presentation?.evidence[0]).toMatchObject({ key: 'HRV_TREND', status: 'GOOD' });
+    expect(presentation?.shapes?.to.filter((step) => step.isWork)).toHaveLength(3);
   });
 
   it('adds nothing the day after hard work, nor the day before', async () => {

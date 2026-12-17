@@ -1,4 +1,5 @@
 import type { SessionIntensity } from '@prisma/client';
+import type { ShapeStep } from '@sharpit/app/lib/decision-memory/types';
 import { isSet } from '@sharpit/shared/value';
 import type {
   EndurancePrescription,
@@ -105,23 +106,37 @@ export function stepSeconds(
   return step.duration.meters / (thresholdSpeed(sport, thresholds) * share);
 }
 
-export function enduranceDose(input: {
+type DoseInput = {
   prescription: EndurancePrescription;
   intensity: SessionIntensity | null;
   thresholds?: Thresholds | null;
-}): EnduranceDose {
+};
+
+/** The session step after step, repeats unrolled. A step without a length has no width: left out. */
+export function sessionShape(input: DoseInput): ShapeStep[] {
   const { prescription, intensity, thresholds = null } = input;
   const { sport } = prescription;
-  const dose: EnduranceDose = { totalSec: 0, workSec: 0, stress: 0 };
-  for (const block of prescription.blocks) {
-    const times = block.kind === 'repeat' ? block.iterations : 1;
-    for (const step of block.kind === 'repeat' ? block.steps : [block.step]) {
-      const seconds = times * stepSeconds(step, sport, intensity, thresholds);
-      dose.totalSec += seconds;
-      dose.workSec += isWorkStep(step, sport, intensity) ? seconds : 0;
-      dose.stress +=
-        (seconds / 3600) * stepShare(step, sport, intensity) ** STRESS_EXPONENT[sport] * 100;
-    }
-  }
-  return dose;
+  const drawn = (step: EnduranceStep): ShapeStep => ({
+    seconds: Math.round(stepSeconds(step, sport, intensity, thresholds)),
+    cost: Number((stepShare(step, sport, intensity) ** STRESS_EXPONENT[sport]).toFixed(3)),
+    isWork: isWorkStep(step, sport, intensity),
+  });
+  return prescription.blocks
+    .flatMap((block) =>
+      block.kind === 'repeat'
+        ? Array.from({ length: block.iterations }, () => block.steps.map(drawn)).flat()
+        : [drawn(block.step)],
+    )
+    .filter((step) => step.seconds > 0);
+}
+
+export function enduranceDose(input: DoseInput): EnduranceDose {
+  return sessionShape(input).reduce<EnduranceDose>(
+    (dose, { seconds, cost, isWork }) => ({
+      totalSec: dose.totalSec + seconds,
+      workSec: dose.workSec + (isWork ? seconds : 0),
+      stress: dose.stress + (seconds / 3600) * cost * 100,
+    }),
+    { totalSec: 0, workSec: 0, stress: 0 },
+  );
 }

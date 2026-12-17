@@ -25,6 +25,7 @@ import {
   enduranceDose,
   isHardIntensity,
   isWorkStep,
+  sessionShape,
   type EnduranceDose,
 } from '@sharpit/app/lib/planned-session/endurance/session-dose';
 import {
@@ -45,7 +46,11 @@ import {
   parseStrengthPrescription,
   type StrengthPrescription,
 } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
-import type { MorningChangeRow, MorningLever } from '@sharpit/app/lib/decision-memory/types';
+import type {
+  MorningChangeRow,
+  MorningLever,
+  SessionShapes,
+} from '@sharpit/app/lib/decision-memory/types';
 import { adaptMorningSessionDescription } from '@sharpit/server/lib/morning-recalibration/adapt-session-description';
 
 /**
@@ -83,6 +88,8 @@ export type AdaptedSession = {
   strengthPrescription?: StrengthPrescription;
   /** Before and after, figure by figure; only what moves. */
   changes: MorningChangeRow[];
+  /** Undefined for strength, which has no steps in time. */
+  shapes?: SessionShapes;
   summary: string;
 };
 
@@ -113,10 +120,18 @@ function easedMinutes(durationMin: number): number {
 const row = (label: string, from: string | null, to: string | null): MorningChangeRow[] =>
   from !== to && (from || to) ? [{ label, from: from ?? '—', to: to ?? '—' }] : [];
 
-const minutesLabel = (minutes: number | null): string | null =>
-  isSet(minutes) ? `${Math.round(minutes)} min` : null;
-const loadLabel = (load: number | null): string | null =>
-  isSet(load) ? `${Math.round(load)}` : null;
+/** A figure that moves, with by how much: « 45 », « 53 », « +18 % ». */
+function figureRow(
+  label: string,
+  from: number | null,
+  to: number | null,
+  unit = '',
+): MorningChangeRow[] {
+  const worded = (value: number | null) => (isSet(value) ? `${Math.round(value)}${unit}` : null);
+  const share = from && isSet(to) ? Math.round((to / from - 1) * 100) : 0;
+  const delta = share === 0 ? {} : { delta: `${share > 0 ? '+' : '−'}${Math.abs(share)} %` };
+  return row(label, worded(from), worded(to)).map((moved) => ({ ...moved, ...delta }));
+}
 
 function summaryOf(parts: Array<string | null>): string {
   return parts.filter(Boolean).join(' · ');
@@ -285,9 +300,17 @@ function adaptEndurance(
         targetLabel(before, intensity, thresholds),
         targetLabel(moved.prescription, moved.intensity, thresholds),
       ),
-      ...row('Durée', minutesLabel(durationMin), minutesLabel(toDuration)),
-      ...row('Charge', loadLabel(session.load), loadLabel(load)),
+      ...figureRow('Durée', durationMin, toDuration, ' min'),
+      ...figureRow('Charge', session.load, load),
     ],
+    shapes: {
+      from: sessionShape({ prescription: before, intensity, thresholds }),
+      to: sessionShape({
+        prescription: moved.prescription,
+        intensity: moved.intensity,
+        thresholds,
+      }),
+    },
     summary: summaryOf([
       workAfter
         ? workBefore
@@ -343,12 +366,12 @@ function strengthRows(
 ): MorningChangeRow[] {
   const from = strengthVolume(before);
   const to = strengthVolume(after);
-  const kilos = (value: number) => (value > 0 ? `${Math.round(value)} kg` : null);
+  const kilos = (value: number) => (value > 0 ? value : null);
   return [
-    ...row('Séries', `${from.sets}`, `${to.sets}`),
-    ...row('Volume', kilos(from.tonnageKg), kilos(to.tonnageKg)),
-    ...row('Durée', minutesLabel(session.durationMin), minutesLabel(durationMin)),
-    ...row('Charge', loadLabel(session.load), loadLabel(load)),
+    ...figureRow('Séries', from.sets, to.sets),
+    ...figureRow('Volume', kilos(from.tonnageKg), kilos(to.tonnageKg), ' kg'),
+    ...figureRow('Durée', session.durationMin, durationMin, ' min'),
+    ...figureRow('Charge', session.load, load),
   ];
 }
 
@@ -395,8 +418,8 @@ function easeStrength(
       ...(stored && eased
         ? strengthRows(session, stored, eased, durationMin, load)
         : [
-            ...row('Durée', minutesLabel(session.durationMin), minutesLabel(durationMin)),
-            ...row('Charge', loadLabel(session.load), loadLabel(load)),
+            ...figureRow('Durée', session.durationMin, durationMin, ' min'),
+            ...figureRow('Charge', session.load, load),
           ]),
     ],
     summary: summaryOf([

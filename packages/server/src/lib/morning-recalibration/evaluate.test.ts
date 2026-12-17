@@ -104,8 +104,15 @@ describe('evaluateMorningSessionRecalibration — adding work', () => {
     expect(proposal.to.changes).toEqual([
       { label: 'Blocs', from: 'Aucun', to: '3 × 8 min tempo' },
       { label: 'Cible', from: '115–145 W', to: '161–171 W' },
-      { label: 'Charge', from: '45', to: '53' },
+      { label: 'Charge', from: '45', to: '53', delta: '+18 %' },
     ]);
+    const { from, to } = proposal.to.shapes!;
+    const area = (steps: typeof from) =>
+      steps.reduce((sum, step) => sum + step.seconds * step.cost, 0);
+    // The drawing says what the load says: its area grows by the same share.
+    expect(Math.round(45 * (area(to) / area(from)))).toBe(53);
+    expect(to.filter((step) => step.isWork).map((step) => step.seconds)).toEqual([480, 480, 480]);
+    expect(from.some((step) => step.isWork)).toBe(false);
     expect(proposal.to.description).not.toBe(proposal.to.fromDescription);
   });
 
@@ -184,7 +191,12 @@ describe('evaluateMorningSessionRecalibration — easing', () => {
     const proposal = evaluate(gym, 'RECOVER')!;
     expect(proposal.to.strengthPrescription?.sets.map((set) => set.sets)).toEqual([2, 2, 2]);
     expect(proposal.to.strengthPrescription?.sets[1]?.weightKg).toBe(18);
-    expect(proposal.to.changes).toContainEqual({ label: 'Séries', from: '6', to: '4' });
+    expect(proposal.to.changes).toContainEqual({
+      label: 'Séries',
+      from: '6',
+      to: '4',
+      delta: '−33 %',
+    });
   });
 
   it('eases the words of a strength session that has no sets', () => {

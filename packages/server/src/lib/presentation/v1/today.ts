@@ -1,4 +1,8 @@
-import type { BodySignal, MorningChangeRow } from '@sharpit/app/lib/decision-memory/types';
+import type {
+  BodySignal,
+  MorningChangeRow,
+  SessionShapes,
+} from '@sharpit/app/lib/decision-memory/types';
 import type { ActivityType } from '@prisma/client';
 import { presentStrengthPrescription } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
 import type { TravelConflictView } from '@sharpit/server/lib/travel-context/travel-conflict';
@@ -326,6 +330,7 @@ export type V1TodayMorningProposal = {
   checkInDone: boolean;
   decisionId: string;
   sessionId: string;
+  sessionType: string;
   direction: 'DOWN' | 'UP';
   changeSummary: string;
   why: string;
@@ -333,6 +338,8 @@ export type V1TodayMorningProposal = {
   changes?: readonly MorningChangeRow[];
   /** What the body says, against the athlete's own range. */
   evidence?: readonly BodySignal[];
+  /** An endurance session before and after, step by step. */
+  shapes?: SessionShapes;
   from: V1TodayMorningSide;
   to: V1TodayMorningSide;
 };
@@ -613,11 +620,13 @@ function projectMorningProposal(
     checkInDone,
     decisionId: recalibration.decisionId,
     sessionId: recalibration.sessionId,
+    sessionType: recalibration.sessionType,
     direction: recalibration.direction,
     changeSummary: recalibration.changeSummary,
     why: recalibration.why,
     changes: recalibration.changes ?? [],
     evidence: recalibration.evidence ?? [],
+    shapes: recalibration.shapes,
     from: {
       intensityLabel: label(recalibration.fromIntensity),
       durationMin: recalibration.fromDurationMin,

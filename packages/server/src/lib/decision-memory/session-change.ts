@@ -4,7 +4,11 @@
  * in place; the decision froze the before and the after when it was proposed.
  */
 
-import type { BodySignal, MorningChangeRow } from '@sharpit/app/lib/decision-memory/types';
+import type {
+  BodySignal,
+  MorningChangeRow,
+  SessionShapes,
+} from '@sharpit/app/lib/decision-memory/types';
 
 export type PlannedSessionChange = {
   readonly kind: 'MORNING_RECALIBRATION';
@@ -21,6 +25,8 @@ export type PlannedSessionChange = {
   readonly changes: readonly MorningChangeRow[];
   /** What the body said that morning, against the athlete's own range. */
   readonly evidence: readonly BodySignal[];
+  /** Step by step, before and after; absent for strength and on an older change. */
+  readonly shapes?: SessionShapes;
 };
 
 export type PlannedSessionChangeSide = {
@@ -44,6 +50,7 @@ type MorningRecalibrationSnapshot = {
   toDescription?: unknown;
   changes?: readonly MorningChangeRow[];
   evidence?: readonly BodySignal[];
+  shapes?: SessionShapes;
 };
 
 const text = (value: unknown): string | null =>
@@ -87,6 +94,7 @@ export function changeFromAcceptedAction(action: {
     },
     changes: mr.changes ?? [],
     evidence: mr.evidence ?? [],
+    shapes: mr.shapes,
   };
 }
 

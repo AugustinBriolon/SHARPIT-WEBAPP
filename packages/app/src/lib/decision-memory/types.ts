@@ -36,6 +36,26 @@ export type MorningChangeRow = {
   readonly label: string;
   readonly from: string;
   readonly to: string;
+  /** « +18 % », on a figure whose two sides compare. */
+  readonly delta?: string;
+};
+
+/**
+ * One step of a session as it is drawn: as wide as it lasts, as tall as a minute of it costs. The
+ * area of a whole session is then its training stress, so two versions drawn on the same axes
+ * differ by what their load differs.
+ */
+export type ShapeStep = {
+  readonly seconds: number;
+  readonly cost: number;
+  /** Tempo or above. */
+  readonly isWork: boolean;
+};
+
+/** An endurance session before and after a change, step by step. */
+export type SessionShapes = {
+  readonly from: readonly ShapeStep[];
+  readonly to: readonly ShapeStep[];
 };
 
 /** A figure the body gave, against the athlete's own range: the proof shown with a change. */
@@ -45,6 +65,17 @@ export type BodySignal = {
   readonly value: string;
   readonly reference: string;
   readonly status: 'GOOD' | 'LOW' | 'HIGH';
+  /** The measures behind the figure, oldest first; absent where there is nothing to draw. */
+  readonly days?: readonly SignalDay[];
+  /** The athlete's range in the unit of `days`; one side is absent where the range is open. */
+  readonly low?: number;
+  readonly high?: number;
+};
+
+export type SignalDay = {
+  /** `yyyy-MM-dd`. */
+  readonly day: string;
+  readonly value: number;
 };
 
 /** Frozen subset of AthleteSnapshot/DecisionState at recommendation time — embedded, never referenced. */
@@ -73,6 +104,8 @@ export type DecisionSnapshotContext = {
     readonly lever?: MorningLever;
     readonly changes?: readonly MorningChangeRow[];
     readonly evidence?: readonly BodySignal[];
+    /** Absent for strength, which has no steps in time. */
+    readonly shapes?: SessionShapes;
   };
 };
 

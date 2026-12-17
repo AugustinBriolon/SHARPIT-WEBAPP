@@ -38,6 +38,9 @@ proposals since July, read against the sessions stored and the activities done:
 5. **Too small to feel, not proposed**: under 10 % of stress, or under six minutes of added work.
 6. **One function** (`adaptSession`) writes the proposal and the accepted session. The proposal carries what
    moves and what the body says. A session edited since is not written over: the proposal is closed.
+   Both travel as figures as well as words, for a client to draw: each version's steps (`shapes`: seconds,
+   and the cost of a minute, so an area is a load), and the nights behind each measure with the athlete's
+   range (`days`, `low`, `high`).
 7. Every session left in the day is read; the one that moves the most load is proposed, easing first. A race
    is never changed.
 8. Changing the intensity by hand goes through the same rewrite, load included.

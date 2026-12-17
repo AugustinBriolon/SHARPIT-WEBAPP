@@ -1,4 +1,4 @@
-import type { BodySignal } from '@sharpit/app/lib/decision-memory/types';
+import type { BodySignal, SignalDay } from '@sharpit/app/lib/decision-memory/types';
 import { isSet } from '@sharpit/shared/value';
 
 /**
@@ -29,6 +29,8 @@ export type BodySignalsInput = {
 
 const RECENT_NIGHTS = 7;
 const BASELINE_NIGHTS = 28;
+/** Four weeks behind a figure: enough to see a drift, few enough to read on a phone. */
+const NIGHTS_SHOWN = 28;
 const MIN_RECENT = 4;
 const MIN_BASELINE = 14;
 const SHORT_NIGHT_MIN = 6 * 60;
@@ -53,19 +55,41 @@ function spreadOf(values: readonly number[]): Spread | null {
 
 const positive = (value: number | null): value is number => isSet(value) && value > 0;
 
-type Window = { recent: Night[]; baseline: Night[]; tonight: Night | null };
+type Window = {
+  recent: Night[];
+  baseline: Night[];
+  tonight: Night | null;
+  /** The seven nights ending `age` days ago. */
+  weekEnding: (age: number) => Night[];
+  /** The nights drawn with a signal, oldest first. */
+  shown: Night[];
+};
 
 function windowsOf(input: BodySignalsInput): Window {
   const today = dayIndex(input.today);
-  const aged = input.nights.map((night) => ({ night, age: today - dayIndex(night.day) }));
+  const aged = input.nights
+    .map((night) => ({ night, age: today - dayIndex(night.day) }))
+    .sort((a, b) => b.age - a.age);
   const between = (from: number, to: number) =>
     aged.filter(({ age }) => age >= from && age < to).map(({ night }) => night);
   return {
     recent: between(0, RECENT_NIGHTS),
     baseline: between(RECENT_NIGHTS, RECENT_NIGHTS + BASELINE_NIGHTS),
     tonight: between(0, 1)[0] ?? null,
+    weekEnding: (age) => between(age, age + RECENT_NIGHTS),
+    shown: between(0, NIGHTS_SHOWN),
   };
 }
+
+const measures = (
+  nights: readonly Night[],
+  read: (night: Night) => number | null,
+): { days: SignalDay[] } => ({
+  days: nights.flatMap((night) => {
+    const value = read(night);
+    return positive(value) ? [{ day: night.day, value: Math.round(value) }] : [];
+  }),
+});
 
 const logHrv = (nights: readonly Night[]): number[] =>
   nights
@@ -73,7 +97,19 @@ const logHrv = (nights: readonly Night[]): number[] =>
     .filter(positive)
     .map(Math.log);
 
-function hrvSignals({ recent, baseline, tonight }: Window): BodySignal[] {
+/** The seven-night mean as it stood each morning: the figure the range is for, not the nights. */
+function hrvTrendDays(today: string, weekEnding: Window['weekEnding']): SignalDay[] {
+  return Array.from({ length: NIGHTS_SHOWN }, (_, n) => NIGHTS_SHOWN - 1 - n).flatMap((age) => {
+    const week = spreadOf(logHrv(weekEnding(age)));
+    const day = new Date((dayIndex(today) - age) * DAY_MS).toISOString().slice(0, 10);
+    return week && week.count >= MIN_RECENT
+      ? [{ day, value: Math.round(Math.exp(week.mean)) }]
+      : [];
+  });
+}
+
+function hrvSignals(today: string, window: Window): BodySignal[] {
+  const { recent, baseline, tonight, weekEnding, shown } = window;
   const base = spreadOf(logHrv(baseline));
   if (!base || base.count < MIN_BASELINE) {
     return [];
@@ -89,6 +125,9 @@ function hrvSignals({ recent, baseline, tonight }: Window): BodySignal[] {
       value: `${ms(trend.mean)} ms`,
       reference: `${ms(base.mean - 0.5 * base.sd)} à ${ms(base.mean + 0.5 * base.sd)} ms`,
       status: Math.abs(gap) <= 0.5 * base.sd ? 'GOOD' : gap < 0 ? 'LOW' : 'HIGH',
+      days: hrvTrendDays(today, weekEnding),
+      low: ms(base.mean - 0.5 * base.sd),
+      high: ms(base.mean + 0.5 * base.sd),
     });
   }
   if (positive(tonight?.hrv ?? null)) {
@@ -99,12 +138,14 @@ function hrvSignals({ recent, baseline, tonight }: Window): BodySignal[] {
       value: `${Math.round(tonight!.hrv!)} ms`,
       reference: `${ms(base.mean - base.sd)} ms au moins`,
       status: log < base.mean - base.sd ? 'LOW' : 'GOOD',
+      ...measures(shown, (night) => night.hrv),
+      low: ms(base.mean - base.sd),
     });
   }
   return signals;
 }
 
-function restingHrSignal({ baseline, tonight }: Window): BodySignal[] {
+function restingHrSignal({ baseline, tonight, shown }: Window): BodySignal[] {
   const base = spreadOf(baseline.map((night) => night.restingHr).filter(positive));
   const value = tonight?.restingHr ?? null;
   if (!base || base.count < MIN_BASELINE || !positive(value)) {
@@ -118,6 +159,8 @@ function restingHrSignal({ baseline, tonight }: Window): BodySignal[] {
       value: `${Math.round(value)} bpm`,
       reference: `${ceiling} bpm au plus`,
       status: value > ceiling ? 'HIGH' : 'GOOD',
+      ...measures(shown, (night) => night.restingHr),
+      high: ceiling,
     },
   ];
 }
@@ -125,7 +168,7 @@ function restingHrSignal({ baseline, tonight }: Window): BodySignal[] {
 const clock = (minutes: number): string =>
   `${Math.floor(minutes / 60)} h ${`${Math.round(minutes % 60)}`.padStart(2, '0')}`;
 
-function sleepSignal({ tonight }: Window): BodySignal[] {
+function sleepSignal({ tonight, shown }: Window): BodySignal[] {
   const minutes = tonight?.sleepMinutes ?? null;
   return positive(minutes)
     ? [
@@ -135,6 +178,8 @@ function sleepSignal({ tonight }: Window): BodySignal[] {
           value: clock(minutes),
           reference: '6 h au moins',
           status: minutes < SHORT_NIGHT_MIN ? 'LOW' : 'GOOD',
+          ...measures(shown, (night) => night.sleepMinutes),
+          low: SHORT_NIGHT_MIN,
         },
       ]
     : [];
@@ -157,7 +202,7 @@ function fatigueSignal(level: string | null): BodySignal[] {
           key: 'FATIGUE',
           label: 'Fatigue d’entraînement',
           value: words.value,
-          reference: 'Basse',
+          reference: 'Basse au plus',
           status: words.high ? 'HIGH' : 'GOOD',
         },
       ]
@@ -175,8 +220,12 @@ function hardWorkSignal(input: BodySignalsInput): BodySignal {
     key: 'HARD_WORK',
     label: 'Séances dures, 7 jours',
     value: since === null ? 'Aucune' : `${ages.length}, il y a ${since} j`,
-    reference: '1 au plus, 2 j avant',
+    reference: '1 au plus, il y a 2 j',
     status: isTooMuch ? 'HIGH' : 'GOOD',
+    days: Array.from({ length: RECENT_NIGHTS }, (_, n) => RECENT_NIGHTS - 1 - n).map((age) => ({
+      day: new Date((today - age) * DAY_MS).toISOString().slice(0, 10),
+      value: ages.includes(age) ? 1 : 0,
+    })),
   };
 }
 
@@ -184,7 +233,7 @@ function hardWorkSignal(input: BodySignalsInput): BodySignal {
 export function readBodySignals(input: BodySignalsInput): BodySignal[] {
   const windows = windowsOf(input);
   return [
-    ...hrvSignals(windows),
+    ...hrvSignals(input.today, windows),
     ...restingHrSignal(windows),
     ...sleepSignal(windows),
     ...fatigueSignal(input.fatigueLevel),

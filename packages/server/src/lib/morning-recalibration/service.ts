@@ -17,6 +17,7 @@ import type {
   BodySignal,
   DecisionSnapshotContext,
   MorningChangeRow,
+  SessionShapes,
 } from '@sharpit/app/lib/decision-memory/types';
 import { adaptSession } from '@sharpit/server/lib/morning-recalibration/adapt-session';
 import {
@@ -54,6 +55,7 @@ export type MorningRecalibrationPresentation = {
   changes: readonly MorningChangeRow[];
   /** What the body says, against the athlete's own range. */
   evidence: readonly BodySignal[];
+  shapes?: SessionShapes;
 };
 
 export type EnsureMorningRecalibrationResult = {
@@ -130,6 +132,7 @@ function toPresentation(input: ToPresentationInput): MorningRecalibrationPresent
     toDescription: mr.toDescription ?? null,
     changes: mr.changes ?? [],
     evidence: mr.evidence ?? [],
+    shapes: mr.shapes,
   };
 }
 
@@ -257,6 +260,7 @@ function buildMorningRecalibrationSnapshotContext(
       sessionType,
       changes: to.changes,
       evidence: proposal.evidence,
+      shapes: to.shapes,
     },
   };
 }

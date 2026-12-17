@@ -42,6 +42,25 @@ describe('readBodySignals', () => {
     expect(supportsMoreWork(signals)).toBe(true);
   });
 
+  it('carries the measures it drew each figure from, ending on this morning', () => {
+    const signals = read({ hardDays: [dayBefore(5)], nights: nights(70, { hrv: 68 }) });
+    const of = (key: string) => signals.find((signal) => signal.key === key)!;
+
+    expect(of('HRV_TREND')).toMatchObject({ low: 67, high: 73 });
+    expect(of('HRV_TREND').days).toHaveLength(28);
+    expect(`${of('HRV_TREND').days!.at(-1)!.value} ms`).toBe(of('HRV_TREND').value);
+    expect(of('HRV_NIGHT').days!.at(-1)).toEqual({ day: TODAY, value: 68 });
+    expect(of('RESTING_HR').low).toBeUndefined();
+    expect(of('SLEEP')).toMatchObject({ low: 360 });
+    expect(of('HARD_WORK').days!.map(({ value }) => value)).toEqual([0, 1, 0, 0, 0, 0, 0]);
+    expect(of('FATIGUE').days).toBeUndefined();
+  });
+
+  it('leaves a night without a measure out of the drawing', () => {
+    const signals = read({ nights: nights(70).filter((night) => night.day !== dayBefore(3)) });
+    expect(signals.find(({ key }) => key === 'SLEEP')!.days).toHaveLength(27);
+  });
+
   it('reads a week of nights outside the range, below or above', () => {
     expect(status(read({ nights: nights(60) }), 'HRV_TREND')).toBe('LOW');
     expect(status(read({ nights: nights(85) }), 'HRV_TREND')).toBe('HIGH');
