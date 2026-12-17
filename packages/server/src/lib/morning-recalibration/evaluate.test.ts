@@ -1,185 +1,213 @@
 import { describe, expect, it } from 'vitest';
+import type { BodySignal } from '@sharpit/app/lib/decision-memory/types';
+import { impliedPrescription } from '@sharpit/app/lib/planned-session/endurance/session-rewrite';
 import { evaluateMorningSessionRecalibration } from '@sharpit/server/lib/morning-recalibration/evaluate';
 
-const baseSession = {
+const THRESHOLDS = {
+  ftpW: 200,
+  lthr: 170,
+  maxHr: 190,
+  runThresholdPaceSecPerKm: 300,
+  swimCssSecPer100m: 100,
+};
+
+const signal = (key: BodySignal['key'], status: BodySignal['status'] = 'GOOD'): BodySignal => ({
+  key,
+  label: key,
+  value: '1',
+  reference: '1',
+  status,
+});
+const GOOD = [signal('HRV_TREND'), signal('HRV_NIGHT'), signal('SLEEP'), signal('HARD_WORK')];
+
+const ride = {
   id: 'ps-1',
+  type: 'BIKE' as const,
+  intensity: 'ENDURANCE' as const,
+  durationMin: 75,
+  load: 45,
+  title: 'Vélo · Endurance',
+  description: null,
+  endurancePrescription: impliedPrescription('BIKE', 75, 'ENDURANCE'),
+  completed: false,
+  activityId: null,
+};
+const threshold = {
+  ...ride,
   type: 'RUN' as const,
   intensity: 'THRESHOLD' as const,
   durationMin: 60,
   load: 80,
-  title: 'Seuil',
-  description: null as string | null,
-  completed: false,
-  activityId: null,
+  title: 'Course · Seuil',
+  endurancePrescription: impliedPrescription('RUN', 60, 'THRESHOLD'),
+};
+const gym = {
+  ...ride,
+  type: 'STRENGTH' as const,
+  durationMin: 45,
+  load: 20,
+  title: 'Force',
+  endurancePrescription: null,
+  strengthPrescription: {
+    version: 1,
+    sets: [
+      {
+        exercise: 'Étirement pectoraux',
+        intent: 'MOBILITY',
+        sets: 2,
+        reps: 0,
+        durationSec: 30,
+        order: 0,
+      },
+      { exercise: 'Squat', intent: 'STRENGTH', sets: 3, reps: 10, weightKg: 20, order: 1 },
+      { exercise: 'Planche', intent: 'CORE', sets: 3, reps: 0, durationSec: 45, order: 2 },
+    ],
+  },
 };
 
-const strengthDescription =
-  'Travail en salle : 1. Mobilité bassin/sciatique. 2. Exercices lestés modérés. 3. Travail postural (pied en canard) via des fentes contrôlées.';
+type Session = Parameters<typeof evaluateMorningSessionRecalibration>[0]['session'];
 
-describe('evaluateMorningSessionRecalibration', () => {
-  it('stays silent while the night verdict is missing or insufficient', () => {
-    expect(
-      evaluateMorningSessionRecalibration({
-        session: baseSession,
-        decision: { overallVerdict: null, confidenceTier: null },
-      }),
-    ).toBeNull();
-    expect(
-      evaluateMorningSessionRecalibration({
-        session: baseSession,
-        decision: { overallVerdict: 'RECOVER', confidenceTier: 'INSUFFICIENT' },
-      }),
-    ).toBeNull();
+function evaluate(
+  session: Session,
+  verdict: string | null,
+  over: {
+    signals?: BodySignal[];
+    tier?: string;
+    capacity?: string;
+    mayRaise?: boolean;
+  } = {},
+) {
+  return evaluateMorningSessionRecalibration({
+    session,
+    decision: {
+      overallVerdict: verdict,
+      confidenceTier: over.tier ?? 'HIGH',
+      fatigueTrainingCapacity: over.capacity ?? 'FULL',
+    },
+    signals: over.signals ?? GOOD,
+    thresholds: THRESHOLDS,
+    mayRaise: over.mayRaise,
   });
+}
 
-  it('eases an endurance outing on a day to protect: recovery, a quarter shorter', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: { ...baseSession, type: 'SWIM', intensity: 'ENDURANCE', durationMin: 60, load: 50 },
-      decision: { overallVerdict: 'RECOVER', confidenceTier: 'HIGH' },
+describe('evaluateMorningSessionRecalibration — adding work', () => {
+  it('writes blocks with their target and a load computed from them', () => {
+    const proposal = evaluate(ride, 'TRAIN_HARD')!;
+    expect(proposal).toMatchObject({ direction: 'UP', lever: 'ADD_WORK', evidence: GOOD });
+    expect(proposal.to).toMatchObject({
+      intensity: 'TEMPO',
+      durationMin: 75,
+      load: 53,
+      title: 'Vélo · Tempo',
+      summary: '3 × 8 min tempo · charge 45 → 53',
     });
-    expect(proposal?.direction).toBe('DOWN');
-    expect(proposal?.toIntensity).toBe('RECOVERY');
-    expect(proposal?.toDurationMin).toBe(45);
-    expect(proposal?.toLoad).toBe(35);
+    expect(proposal.to.changes).toEqual([
+      { label: 'Blocs', from: 'Aucun', to: '3 × 8 min tempo' },
+      { label: 'Cible', from: '115–145 W', to: '161–171 W' },
+      { label: 'Charge', from: '45', to: '53' },
+    ]);
+    expect(proposal.to.description).not.toBe(proposal.to.fromDescription);
   });
 
-  it('never shortens an endurance outing under 20 minutes', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: { ...baseSession, intensity: 'ENDURANCE', durationMin: 20, load: 15 },
-      decision: { overallVerdict: 'CAUTION', confidenceTier: 'HIGH' },
+  it.each([
+    ['a signal out of range', { signals: [...GOOD, signal('RESTING_HR', 'HIGH')] }],
+    ['no HRV trend to read', { signals: [signal('SLEEP')] }],
+    ['a verdict the model is not sure of', { tier: 'LOW' }],
+    ['hard work the same day or the next', { mayRaise: false }],
+  ])('adds nothing with %s', (_, over) => {
+    expect(evaluate(ride, 'TRAIN_HARD', over)).toBeNull();
+  });
+
+  it('adds nothing on another verdict, nor to a session already hard', () => {
+    expect(evaluate(ride, 'TRAIN_SMART')).toBeNull();
+    expect(evaluate(threshold, 'TRAIN_HARD')).toBeNull();
+  });
+
+  it('adds nothing to an outing too short to hold blocks', () => {
+    const short = {
+      ...ride,
+      durationMin: 30,
+      endurancePrescription: impliedPrescription('BIKE', 30, 'ENDURANCE'),
+    };
+    expect(evaluate(short, 'TRAIN_HARD')).toBeNull();
+  });
+
+  it('gives a strength session one more set at the same load, mobility untouched', () => {
+    const proposal = evaluate(gym, 'TRAIN_HARD')!;
+    expect(proposal.to.intensity).toBe('ENDURANCE');
+    expect(proposal.to.strengthPrescription?.sets.map((set) => set.sets)).toEqual([2, 4, 4]);
+    expect(proposal.to.strengthPrescription?.sets[1]?.weightKg).toBe(20);
+    expect(proposal.to.summary).toBe('+1 série : Squat, Planche · charge 20 → 27');
+  });
+
+  it('has nothing to add to a session of mobility only', () => {
+    const mobility = {
+      ...gym,
+      strengthPrescription: { version: 1, sets: [gym.strengthPrescription.sets[0]] },
+    };
+    expect(evaluate(mobility, 'TRAIN_HARD')).toBeNull();
+  });
+});
+
+describe('evaluateMorningSessionRecalibration — easing', () => {
+  it('keeps the intensity and trims the work when one signal is back', () => {
+    const proposal = evaluate(threshold, 'TRAIN_EASY')!;
+    expect(proposal).toMatchObject({ direction: 'DOWN', lever: 'TRIM_WORK' });
+    expect(proposal.to).toMatchObject({ intensity: 'THRESHOLD', durationMin: 44 });
+    expect(proposal.to.load!).toBeLessThan(80 * 0.7);
+  });
+
+  it('takes the work out when HRV has been low for days', () => {
+    const signals = [signal('HRV_TREND', 'LOW')];
+    expect(evaluate(threshold, 'TRAIN_EASY', { signals })?.to.intensity).toBe('ENDURANCE');
+  });
+
+  it('takes the work out of a hard session and a quarter off an easy one on RECOVER', () => {
+    expect(evaluate(threshold, 'RECOVER')?.to).toMatchObject({
+      intensity: 'ENDURANCE',
+      durationMin: 45,
     });
-    expect(proposal?.toDurationMin).toBe(20);
-  });
-
-  it('leaves endurance alone on a day that does not call for protection', () => {
-    expect(
-      evaluateMorningSessionRecalibration({
-        session: { ...baseSession, intensity: 'ENDURANCE' },
-        decision: { overallVerdict: 'TRAIN_SMART', confidenceTier: 'HIGH' },
-      }),
-    ).toBeNull();
-  });
-
-  it('downgrades high intensity on RECOVER', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: baseSession,
-      decision: { overallVerdict: 'RECOVER', confidenceTier: 'HIGH' },
+    expect(evaluate(ride, 'CAUTION')?.to).toMatchObject({
+      intensity: 'RECOVERY',
+      durationMin: 55,
     });
-    expect(proposal?.direction).toBe('DOWN');
-    expect(proposal?.toIntensity).toBe('ENDURANCE');
-    expect(proposal?.toLoad).toBe(48);
-    expect(proposal?.changeSummary).toContain('Endurance');
   });
 
-  it('upgrades recovery session on TRAIN_HARD', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: { ...baseSession, intensity: 'RECOVERY', load: 20 },
-      decision: { overallVerdict: 'TRAIN_HARD', confidenceTier: 'HIGH' },
+  it('brings a day of rest only to half an hour of recovery', () => {
+    expect(evaluate(threshold, 'TRAIN_SMART', { capacity: 'REST_ONLY' })).toMatchObject({
+      lever: 'REST',
+      to: { intensity: 'RECOVERY', durationMin: 30 },
     });
-    expect(proposal?.direction).toBe('UP');
-    expect(proposal?.toIntensity).toBe('ENDURANCE');
   });
 
-  it('stays silent when already aligned', () => {
-    expect(
-      evaluateMorningSessionRecalibration({
-        session: { ...baseSession, intensity: 'ENDURANCE', load: 50 },
-        decision: { overallVerdict: 'TRAIN_SMART', confidenceTier: 'MEDIUM' },
-      }),
-    ).toBeNull();
+  it('cuts sets and loads of a strength session', () => {
+    const proposal = evaluate(gym, 'RECOVER')!;
+    expect(proposal.to.strengthPrescription?.sets.map((set) => set.sets)).toEqual([2, 2, 2]);
+    expect(proposal.to.strengthPrescription?.sets[1]?.weightKg).toBe(18);
+    expect(proposal.to.changes).toContainEqual({ label: 'Séries', from: '6', to: '4' });
   });
 
-  it('ignores completed sessions', () => {
-    expect(
-      evaluateMorningSessionRecalibration({
-        session: { ...baseSession, completed: true },
-        decision: { overallVerdict: 'RECOVER', confidenceTier: 'HIGH' },
-      }),
-    ).toBeNull();
+  it('eases the words of a strength session that has no sets', () => {
+    const prose = {
+      ...gym,
+      strengthPrescription: null,
+      description: '1. Mobilité. 2. Exercices lestés modérés.',
+    };
+    expect(evaluate(prose, 'RECOVER')?.to.description).toMatch(/version allégée/i);
   });
 
-  it('stays silent on insufficient confidence', () => {
-    expect(
-      evaluateMorningSessionRecalibration({
-        session: baseSession,
-        decision: { overallVerdict: 'RECOVER', confidenceTier: 'INSUFFICIENT' },
-      }),
-    ).toBeNull();
+  it('leaves an easy outing alone on an easy day, and a recovery on any', () => {
+    expect(evaluate(ride, 'TRAIN_EASY')).toBeNull();
+    expect(evaluate({ ...ride, intensity: 'RECOVERY' }, 'RECOVER')).toBeNull();
   });
+});
 
-  it('forces recovery on REST_ONLY capacity', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: baseSession,
-      decision: {
-        overallVerdict: 'TRAIN_SMART',
-        confidenceTier: 'HIGH',
-        fatigueTrainingCapacity: 'REST_ONLY',
-      },
-    });
-    expect(proposal?.direction).toBe('DOWN');
-    expect(proposal?.toIntensity).toBe('RECOVERY');
-    expect(proposal?.toDurationMin).toBe(30);
-    expect(proposal?.toLoad).toBe(25);
-  });
-
-  it('soft-upgrades recovery on TRAIN_SMART with HIGH confidence', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: { ...baseSession, intensity: 'RECOVERY', load: 20 },
-      decision: { overallVerdict: 'TRAIN_SMART', confidenceTier: 'HIGH' },
-    });
-    expect(proposal?.direction).toBe('UP');
-    expect(proposal?.toIntensity).toBe('ENDURANCE');
-  });
-
-  it('upgrades STRENGTH with strength wording and adapted structure', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: {
-        ...baseSession,
-        type: 'STRENGTH',
-        intensity: 'ENDURANCE',
-        title: 'Force & Mobilité',
-        load: 25,
-        description: strengthDescription,
-      },
-      decision: { overallVerdict: 'TRAIN_HARD', confidenceTier: 'HIGH' },
-    });
-    expect(proposal?.direction).toBe('UP');
-    expect(proposal?.toIntensity).toBe('TEMPO');
-    expect(proposal?.changeSummary).toContain('Léger');
-    expect(proposal?.changeSummary).toContain('Modéré');
-    expect(proposal?.why).not.toMatch(/tempo/i);
-    expect(proposal?.toDescription).toMatch(/progression légère/i);
-    expect(proposal?.fromDescription).toBe(strengthDescription);
-  });
-
-  it('eases STRENGTH on RECOVER by removing loaded work from structure', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: {
-        ...baseSession,
-        type: 'STRENGTH',
-        intensity: 'ENDURANCE',
-        title: 'Force & Mobilité',
-        load: 25,
-        description: strengthDescription,
-      },
-      decision: { overallVerdict: 'RECOVER', confidenceTier: 'HIGH' },
-    });
-    expect(proposal?.direction).toBe('DOWN');
-    expect(proposal?.toIntensity).toBe('RECOVERY');
-    expect(proposal?.changeSummary).toContain('déroulé adapté');
-    expect(proposal?.toDescription).toMatch(/sans charge lourde|légers \/ au poids du corps/i);
-    expect(proposal?.toDescription).not.toMatch(/Exercices lestés modérés/);
-    expect(proposal?.why).toMatch(/lesté|mobilité/i);
-  });
-
-  it('upgrades ENDURANCE run to TEMPO on TRAIN_HARD', () => {
-    const proposal = evaluateMorningSessionRecalibration({
-      session: { ...baseSession, intensity: 'ENDURANCE', load: 25 },
-      decision: { overallVerdict: 'TRAIN_HARD', confidenceTier: 'HIGH' },
-    });
-    expect(proposal?.direction).toBe('UP');
-    expect(proposal?.toIntensity).toBe('TEMPO');
-    expect(proposal?.why).toContain('tempo');
-    expect(proposal?.toDescription).toBeNull();
+describe('evaluateMorningSessionRecalibration — silence', () => {
+  it('says nothing without a verdict, of a done session or of a race', () => {
+    expect(evaluate(threshold, null)).toBeNull();
+    expect(evaluate(threshold, 'RECOVER', { tier: 'INSUFFICIENT' })).toBeNull();
+    expect(evaluate({ ...threshold, completed: true }, 'RECOVER')).toBeNull();
+    expect(evaluate({ ...threshold, intensity: 'RACE' }, 'RECOVER')).toBeNull();
+    expect(evaluate(null, 'RECOVER')).toBeNull();
   });
 });

@@ -28,6 +28,25 @@ export type {
   CoachingOutcomeStatus,
 };
 
+/** How a morning change moves a session (ADR-200). */
+export type MorningLever = 'ADD_WORK' | 'RAISE' | 'TRIM_WORK' | 'EASE' | 'REST';
+
+/** One figure of a session before and after a change. */
+export type MorningChangeRow = {
+  readonly label: string;
+  readonly from: string;
+  readonly to: string;
+};
+
+/** A figure the body gave, against the athlete's own range: the proof shown with a change. */
+export type BodySignal = {
+  readonly key: 'HRV_TREND' | 'HRV_NIGHT' | 'RESTING_HR' | 'SLEEP' | 'FATIGUE' | 'HARD_WORK';
+  readonly label: string;
+  readonly value: string;
+  readonly reference: string;
+  readonly status: 'GOOD' | 'LOW' | 'HIGH';
+};
+
 /** Frozen subset of AthleteSnapshot/DecisionState at recommendation time — embedded, never referenced. */
 export type DecisionSnapshotContext = {
   readonly confidence: number | null;
@@ -50,6 +69,10 @@ export type DecisionSnapshotContext = {
     readonly fromDescription?: string | null;
     readonly toDescription?: string | null;
     readonly sessionType?: string;
+    /** Absent on a decision made before ADR-200: its session is only relabelled. */
+    readonly lever?: MorningLever;
+    readonly changes?: readonly MorningChangeRow[];
+    readonly evidence?: readonly BodySignal[];
   };
 };
 

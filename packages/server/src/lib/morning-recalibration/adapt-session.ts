@@ -1,0 +1,432 @@
+import type { ActivityType, SessionIntensity } from '@prisma/client';
+import { isSet } from '@sharpit/shared/value';
+import {
+  isEnduranceMorningSport,
+  morningIntensityLabel,
+} from '@sharpit/app/lib/morning-recalibration/sport-intensity-labels';
+import { formatEndurancePrescriptionSummary } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
+import {
+  enduranceSportFromActivityType,
+  parseEndurancePrescription,
+  type EndurancePrescription,
+  type EnduranceStep,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
+import {
+  formatDurationLabel,
+  formatTargetLabel,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-preview';
+import {
+  intensityFromTarget,
+  resolveEnduranceTarget,
+  type AthleteThresholds,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import { coherentTitle } from '@sharpit/app/lib/planned-session/endurance/session-coherence';
+import {
+  enduranceDose,
+  isHardIntensity,
+  isWorkStep,
+  type EnduranceDose,
+} from '@sharpit/app/lib/planned-session/endurance/session-dose';
+import {
+  addWorkBlocks,
+  impliedPrescription,
+  rewriteEndurance,
+  trimWork,
+} from '@sharpit/app/lib/planned-session/endurance/session-rewrite';
+import {
+  addStrengthSets,
+  INTENSITY_SHORT,
+  renameIntensityInText,
+  easeStrengthSets,
+  strengthVolume,
+} from '@sharpit/app/lib/planned-session/intensity-retarget';
+import {
+  formatStrengthPrescriptionSummary,
+  parseStrengthPrescription,
+  type StrengthPrescription,
+} from '@sharpit/app/lib/planned-session/strength/strength-prescription';
+import type { MorningChangeRow, MorningLever } from '@sharpit/app/lib/decision-memory/types';
+import { adaptMorningSessionDescription } from '@sharpit/server/lib/morning-recalibration/adapt-session-description';
+
+/**
+ * What each lever does to a session, whatever its sport (ADR-200). The same function writes the
+ * proposal and the accepted session, so what the athlete reads is what they get.
+ *
+ * - ADD_WORK: an easy session gains blocks of tempo, or a set on its main exercises; same length.
+ * - RAISE: a recovery outing is done in endurance.
+ * - TRIM_WORK: a hard session keeps its intensity and loses 40 % of its work.
+ * - EASE: the work goes and the session is a quarter shorter.
+ * - REST: half an hour of recovery at most.
+ */
+
+export type SessionToAdapt = {
+  type: ActivityType;
+  intensity: SessionIntensity | null;
+  durationMin: number | null;
+  load: number | null;
+  title: string | null;
+  description: string | null;
+  endurancePrescription?: unknown;
+  strengthPrescription?: unknown;
+};
+
+export type AdaptedSession = {
+  intensity: SessionIntensity;
+  durationMin: number | null;
+  load: number | null;
+  title: string | null;
+  fromDescription: string | null;
+  description: string | null;
+  /** Undefined: leave the steps as they are. */
+  endurancePrescription?: EndurancePrescription;
+  /** Undefined: leave the sets as they are. */
+  strengthPrescription?: StrengthPrescription;
+  /** Before and after, figure by figure; only what moves. */
+  changes: MorningChangeRow[];
+  summary: string;
+};
+
+/** Bosquet 2007: volume comes down by 41 to 60 % with the intensity kept. */
+const TRIM_KEEP = 0.6;
+/** Nuuttila 2022: a quarter less volume and no hard work on a step down. */
+const EASE_DURATION = 0.75;
+const EASE_MIN_MINUTES = 20;
+const REST_MAX_MINUTES = 30;
+/** Under this much stress either way, the athlete would not feel the difference: no change. */
+const TANGIBLE_STRESS = 0.1;
+/** Work added to an easy session, in seconds, for it to be worth saying. */
+const TANGIBLE_WORK_SEC = 6 * 60;
+const MINUTES_PER_SET = 2;
+/** What is kept of a strength session's sets and loads. */
+const STRENGTH_KEEP = {
+  EASE: { sets: 2 / 3, load: 0.9 },
+  REST: { sets: 0.5, load: 0.6 },
+};
+
+const toFive = (minutes: number): number => Math.round(minutes / 5) * 5;
+const text = (value: string | null | undefined): string | null => value?.trim() || null;
+
+function easedMinutes(durationMin: number): number {
+  return Math.min(durationMin, Math.max(EASE_MIN_MINUTES, toFive(durationMin * EASE_DURATION)));
+}
+
+const row = (label: string, from: string | null, to: string | null): MorningChangeRow[] =>
+  from !== to && (from || to) ? [{ label, from: from ?? '—', to: to ?? '—' }] : [];
+
+const minutesLabel = (minutes: number | null): string | null =>
+  isSet(minutes) ? `${Math.round(minutes)} min` : null;
+const loadLabel = (load: number | null): string | null =>
+  isSet(load) ? `${Math.round(load)}` : null;
+
+function summaryOf(parts: Array<string | null>): string {
+  return parts.filter(Boolean).join(' · ');
+}
+
+const loadMove = (from: number | null, to: number | null): string | null =>
+  isSet(from) && isSet(to) && Math.round(from) !== Math.round(to)
+    ? `charge ${Math.round(from)} → ${Math.round(to)}`
+    : null;
+const durationMove = (from: number | null, to: number | null): string | null =>
+  isSet(from) && isSet(to) && from !== to ? `${from} → ${to} min` : null;
+
+// ─── Endurance ──────────────────────────────────────────────────────────────
+
+type Guided = { step: EnduranceStep; times: number };
+
+/** The steps that make the session: its work when it has some, else its longest easy part. */
+function mainSteps(
+  prescription: EndurancePrescription,
+  intensity: SessionIntensity | null,
+): Guided[] {
+  const all = prescription.blocks.flatMap((block): Guided[] =>
+    block.kind === 'step'
+      ? [{ step: block.step, times: 1 }]
+      : block.steps.map((step) => ({ step, times: block.iterations })),
+  );
+  const work = all.filter(({ step }) => isWorkStep(step, prescription.sport, intensity));
+  return work.length > 0 ? work : all.filter(({ step }) => step.kind === 'interval').slice(0, 1);
+}
+
+/** « 3 × 8 min tempo », or null for a session without work. */
+function workLabel(
+  prescription: EndurancePrescription,
+  intensity: SessionIntensity | null,
+): string | null {
+  const labels = mainSteps(prescription, intensity)
+    .filter(({ step }) => isWorkStep(step, prescription.sport, intensity))
+    .map(({ step, times }) => {
+      const held = intensityFromTarget(prescription.sport, step.target) ?? intensity;
+      const length = `${times > 1 ? `${times} × ` : ''}${formatDurationLabel(step.duration)}`;
+      return held ? `${length} ${INTENSITY_SHORT[held]}` : length;
+    });
+  return labels.length > 0 ? labels.join(' + ') : null;
+}
+
+function targetLabel(
+  prescription: EndurancePrescription,
+  intensity: SessionIntensity | null,
+  thresholds: AthleteThresholds,
+): string | null {
+  const [main] = mainSteps(prescription, intensity);
+  return main
+    ? formatTargetLabel(
+        resolveEnduranceTarget(main.step.target, thresholds, prescription.sport).resolved,
+      )
+    : null;
+}
+
+type EnduranceMove = { prescription: EndurancePrescription; intensity: SessionIntensity };
+
+function moveEndurance(
+  lever: MorningLever,
+  before: EndurancePrescription,
+  intensity: SessionIntensity,
+  durationMin: number,
+  thresholds: AthleteThresholds,
+): EnduranceMove | null {
+  const at = (to: SessionIntensity, minutes: number): EnduranceMove | null => {
+    const prescription = rewriteEndurance({
+      prescription: before,
+      durationMin: minutes,
+      from: intensity,
+      to,
+      thresholds,
+    });
+    return prescription ? { prescription, intensity: to } : null;
+  };
+  switch (lever) {
+    case 'ADD_WORK': {
+      const prescription = addWorkBlocks(before, 'TEMPO');
+      return prescription && { prescription, intensity: 'TEMPO' };
+    }
+    case 'RAISE':
+      return at('ENDURANCE', durationMin);
+    case 'TRIM_WORK': {
+      const prescription = trimWork(before, intensity, TRIM_KEEP);
+      return prescription && { prescription, intensity };
+    }
+    case 'EASE':
+      return at(isHardIntensity(intensity) ? 'ENDURANCE' : 'RECOVERY', easedMinutes(durationMin));
+    case 'REST':
+      return at('RECOVERY', Math.min(durationMin, REST_MAX_MINUTES));
+  }
+}
+
+function isTangible(lever: MorningLever, before: EnduranceDose, after: EnduranceDose): boolean {
+  const share = after.stress / before.stress - 1;
+  switch (lever) {
+    case 'ADD_WORK':
+      return after.workSec - before.workSec >= TANGIBLE_WORK_SEC && share > 0;
+    case 'RAISE':
+      return share >= TANGIBLE_STRESS;
+    default:
+      return share <= -TANGIBLE_STRESS;
+  }
+}
+
+function adaptEndurance(
+  session: SessionToAdapt & { intensity: SessionIntensity },
+  lever: MorningLever,
+  thresholds: AthleteThresholds,
+): AdaptedSession | null {
+  const sport = enduranceSportFromActivityType(session.type);
+  const stored = parseEndurancePrescription(session.endurancePrescription);
+  const { intensity } = session;
+  const durationMin =
+    session.durationMin ??
+    (stored &&
+      Math.round(enduranceDose({ prescription: stored, intensity, thresholds }).totalSec / 60));
+  if (!sport || !durationMin || (lever === 'EASE' && intensity === 'RECOVERY')) {
+    return null;
+  }
+  const before = stored ? { ...stored, sport } : impliedPrescription(sport, durationMin, intensity);
+  const moved = moveEndurance(lever, before, intensity, durationMin, thresholds);
+  if (!moved) {
+    return null;
+  }
+  const doseBefore = enduranceDose({ prescription: before, intensity, thresholds });
+  const doseAfter = enduranceDose({
+    prescription: moved.prescription,
+    intensity: moved.intensity,
+    thresholds,
+  });
+  if (doseBefore.stress <= 0 || !isTangible(lever, doseBefore, doseAfter)) {
+    return null;
+  }
+  const removedMin = (doseBefore.totalSec - doseAfter.totalSec) / 60;
+  const toDuration = {
+    ADD_WORK: durationMin,
+    RAISE: durationMin,
+    TRIM_WORK: Math.max(1, Math.round(durationMin - removedMin)),
+    EASE: easedMinutes(durationMin),
+    REST: Math.min(durationMin, REST_MAX_MINUTES),
+  }[lever];
+  const load = isSet(session.load)
+    ? Math.round(session.load * (doseAfter.stress / doseBefore.stress))
+    : null;
+  const workBefore = workLabel(before, intensity);
+  const workAfter = workLabel(moved.prescription, moved.intensity);
+  const label = (value: SessionIntensity) => morningIntensityLabel(session.type, value);
+  const title = renameIntensityInText(session.title, intensity, moved.intensity);
+  return {
+    intensity: moved.intensity,
+    durationMin: toDuration,
+    load,
+    title: title && coherentTitle(title, session.type, moved.intensity),
+    fromDescription: formatEndurancePrescriptionSummary(before),
+    description: formatEndurancePrescriptionSummary(moved.prescription),
+    endurancePrescription: moved.prescription,
+    changes: [
+      ...(workBefore || workAfter
+        ? row('Blocs', workBefore ?? 'Aucun', workAfter ?? 'Aucun')
+        : row('Intensité', label(intensity), label(moved.intensity))),
+      ...row(
+        'Cible',
+        targetLabel(before, intensity, thresholds),
+        targetLabel(moved.prescription, moved.intensity, thresholds),
+      ),
+      ...row('Durée', minutesLabel(durationMin), minutesLabel(toDuration)),
+      ...row('Charge', loadLabel(session.load), loadLabel(load)),
+    ],
+    summary: summaryOf([
+      workAfter
+        ? workBefore
+          ? `${workBefore} → ${workAfter}`
+          : workAfter
+        : `${label(intensity)} → ${label(moved.intensity)}`,
+      durationMove(durationMin, toDuration),
+      loadMove(session.load, load),
+    ]),
+  };
+}
+
+// ─── Strength ───────────────────────────────────────────────────────────────
+
+function easedIntensity(lever: MorningLever, intensity: SessionIntensity): SessionIntensity {
+  return lever === 'REST' || !isHardIntensity(intensity) ? 'RECOVERY' : 'ENDURANCE';
+}
+
+function raiseStrength(
+  session: SessionToAdapt & { intensity: SessionIntensity },
+  stored: StrengthPrescription,
+): AdaptedSession | null {
+  const raised = addStrengthSets(stored);
+  if (!raised) {
+    return null;
+  }
+  const before = strengthVolume(stored);
+  const after = strengthVolume(raised.prescription);
+  const added = after.sets - before.sets;
+  const durationMin = isSet(session.durationMin)
+    ? toFive(session.durationMin + added * MINUTES_PER_SET)
+    : null;
+  const load = isSet(session.load) ? Math.round(session.load * (after.sets / before.sets)) : null;
+  return {
+    intensity: session.intensity,
+    durationMin,
+    load,
+    title: session.title,
+    fromDescription: formatStrengthPrescriptionSummary(stored),
+    description: formatStrengthPrescriptionSummary(raised.prescription),
+    strengthPrescription: raised.prescription,
+    changes: strengthRows(session, stored, raised.prescription, durationMin, load),
+    summary: summaryOf([`+1 série : ${raised.exercises.join(', ')}`, loadMove(session.load, load)]),
+  };
+}
+
+function strengthRows(
+  session: SessionToAdapt,
+  before: StrengthPrescription,
+  after: StrengthPrescription,
+  durationMin: number | null,
+  load: number | null,
+): MorningChangeRow[] {
+  const from = strengthVolume(before);
+  const to = strengthVolume(after);
+  const kilos = (value: number) => (value > 0 ? `${Math.round(value)} kg` : null);
+  return [
+    ...row('Séries', `${from.sets}`, `${to.sets}`),
+    ...row('Volume', kilos(from.tonnageKg), kilos(to.tonnageKg)),
+    ...row('Durée', minutesLabel(session.durationMin), minutesLabel(durationMin)),
+    ...row('Charge', loadLabel(session.load), loadLabel(load)),
+  ];
+}
+
+function easeStrength(
+  session: SessionToAdapt & { intensity: SessionIntensity },
+  lever: MorningLever,
+  stored: StrengthPrescription | null,
+): AdaptedSession | null {
+  const intensity = easedIntensity(lever, session.intensity);
+  if (intensity === session.intensity) {
+    return null;
+  }
+  const eased =
+    stored && easeStrengthSets(stored, STRENGTH_KEEP[lever === 'REST' ? 'REST' : 'EASE']);
+  const before = stored ? strengthVolume(stored) : null;
+  const after = eased ? strengthVolume(eased) : null;
+  if (before && after && after.sets >= before.sets && after.tonnageKg >= before.tonnageKg) {
+    return null;
+  }
+  const ratio = before && after && before.sets > 0 ? after.sets / before.sets : 0.7;
+  const durationMin = !isSet(session.durationMin)
+    ? null
+    : lever === 'REST'
+      ? Math.min(session.durationMin, REST_MAX_MINUTES)
+      : easedMinutes(session.durationMin);
+  const load = isSet(session.load) ? Math.round(session.load * ratio) : null;
+  const label = (value: SessionIntensity) => morningIntensityLabel(session.type, value);
+  return {
+    intensity,
+    durationMin,
+    load,
+    title: session.title,
+    fromDescription: stored ? formatStrengthPrescriptionSummary(stored) : text(session.description),
+    description: eased
+      ? formatStrengthPrescriptionSummary(eased)
+      : adaptMorningSessionDescription({
+          type: session.type,
+          description: session.description,
+          direction: 'DOWN',
+        }),
+    ...(eased ? { strengthPrescription: eased } : {}),
+    changes: [
+      ...row('Intensité', label(session.intensity), label(intensity)),
+      ...(stored && eased
+        ? strengthRows(session, stored, eased, durationMin, load)
+        : [
+            ...row('Durée', minutesLabel(session.durationMin), minutesLabel(durationMin)),
+            ...row('Charge', loadLabel(session.load), loadLabel(load)),
+          ]),
+    ],
+    summary: summaryOf([
+      `${label(session.intensity)} → ${label(intensity)}`,
+      durationMove(session.durationMin, durationMin),
+      loadMove(session.load, load),
+    ]),
+  };
+}
+
+/**
+ * The session with a lever applied, or null when the lever has nothing real to move: no work to
+ * trim, no room for blocks, mobility only, or a difference too small to feel.
+ */
+export function adaptSession(
+  session: SessionToAdapt,
+  lever: MorningLever,
+  thresholds: AthleteThresholds,
+): AdaptedSession | null {
+  const { intensity } = session;
+  if (!intensity) {
+    return null;
+  }
+  const rated = { ...session, intensity };
+  if (isEnduranceMorningSport(session.type)) {
+    return adaptEndurance(rated, lever, thresholds);
+  }
+  const stored = parseStrengthPrescription(session.strengthPrescription);
+  if (lever === 'ADD_WORK' || lever === 'RAISE') {
+    return stored ? raiseStrength(rated, stored) : null;
+  }
+  return easeStrength(rated, lever, stored);
+}

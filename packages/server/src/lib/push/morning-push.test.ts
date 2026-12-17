@@ -403,6 +403,8 @@ describe('morning-push', () => {
       toLoad: 21,
       fromDescription: null,
       toDescription: null,
+      changes: [],
+      evidence: [],
     };
 
     const DIGIT_OR_HEALTH =

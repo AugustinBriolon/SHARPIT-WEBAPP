@@ -3,8 +3,7 @@
  * Presentation + Decision Memory only (Core frozen).
  */
 
-import { Prisma } from '@prisma/client';
-import { endOfDay, startOfDay } from 'date-fns';
+import type { PlannedSession, Prisma } from '@prisma/client';
 import type { GateProposal, GateSessionResult } from '@sharpit/app/lib/plan-gate/types';
 import { buildDecisionSnapshotContext } from '@sharpit/server/lib/decision-memory/build-snapshot-context';
 import {
@@ -14,17 +13,24 @@ import {
   findMorningRecalibrationDecision,
   recordDecisionAction,
 } from '@sharpit/server/lib/decision-memory/repository';
-import type { DecisionSnapshotContext } from '@sharpit/app/lib/decision-memory/types';
+import type {
+  BodySignal,
+  DecisionSnapshotContext,
+  MorningChangeRow,
+} from '@sharpit/app/lib/decision-memory/types';
+import { adaptSession } from '@sharpit/server/lib/morning-recalibration/adapt-session';
 import {
   evaluateMorningSessionRecalibration,
-  isStrengthLikeMorningSport,
   type MorningRecalibrationProposal,
 } from '@sharpit/server/lib/morning-recalibration/evaluate';
+import { loadMorning, type Morning } from '@sharpit/server/lib/morning-recalibration/load-morning';
+import { buildGateContext } from '@sharpit/server/lib/plan-gate/build-context';
+import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
+import { athleteThresholds } from '@sharpit/server/lib/planned-session/session-steps';
 import { getOrBuildAthleteSnapshot } from '@sharpit/server/lib/athlete-state/snapshot-service';
 import { hasMorningWellnessCheckin } from '@sharpit/server/lib/journal/wellness-checkin';
 import { prisma } from '@sharpit/db/client';
-import { updatePlannedSession } from '@sharpit/server/lib/queries';
-import { recalibratedStructure } from '@sharpit/server/lib/morning-recalibration/recalibrated-structure';
+import { getAthleteProfile, updatePlannedSession } from '@sharpit/server/lib/queries';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
 import { nightEvidenceReady } from '@sharpit/app/lib/today/rich/morning-orientation';
 
@@ -44,6 +50,10 @@ export type MorningRecalibrationPresentation = {
   toLoad: number | null;
   fromDescription: string | null;
   toDescription: string | null;
+  /** The session before and after, figure by figure. */
+  changes: readonly MorningChangeRow[];
+  /** What the body says, against the athlete's own range. */
+  evidence: readonly BodySignal[];
 };
 
 export type EnsureMorningRecalibrationResult = {
@@ -56,7 +66,6 @@ function toGateProposal(
   proposal: MorningRecalibrationProposal,
   session: {
     type: GateProposal['type'];
-    title: string | null;
     date: Date;
     goalId?: string | null;
   },
@@ -67,10 +76,10 @@ function toGateProposal(
     date: dayKeyFromDate(session.date),
     startTime: null,
     type: session.type,
-    intensity: proposal.toIntensity,
-    durationMin: proposal.toDurationMin,
-    load: proposal.toLoad,
-    title: session.title,
+    intensity: proposal.to.intensity,
+    durationMin: proposal.to.durationMin,
+    load: proposal.to.load,
+    title: proposal.to.title,
     rationale: proposal.why,
     goalId: session.goalId ?? null,
   };
@@ -85,7 +94,7 @@ function toGateResult(proposal: GateProposal, direction: 'DOWN' | 'UP'): GateSes
         ruleCode: direction === 'DOWN' ? 'MORNING_RECALIBRATION_DOWN' : 'MORNING_RECALIBRATION_UP',
         severity: 'REQUIRES_CONFIRMATION',
         rationale: proposal.rationale ?? 'Ajustement matin proposé',
-        evidenceRefs: ['decision.overallVerdict', 'wellness.checkin'],
+        evidenceRefs: ['decision.overallVerdict', 'wellness.checkin', 'morning.bodySignals'],
       },
     ],
     requiredAssumptions: [],
@@ -119,39 +128,16 @@ function toPresentation(input: ToPresentationInput): MorningRecalibrationPresent
     toLoad: mr.toLoad,
     fromDescription: mr.fromDescription ?? null,
     toDescription: mr.toDescription ?? null,
+    changes: mr.changes ?? [],
+    evidence: mr.evidence ?? [],
   };
 }
 
-/** Old STRENGTH proposals used endurance copy (“tempo”) and had no structure rewrite. */
-function isStaleSportProposal(
+/** A proposal still waiting from before ADR-200 only relabels its session: it is read again. */
+function isOutdatedProposal(
   mr: NonNullable<DecisionSnapshotContext['morningRecalibration']>,
-  sessionType: string | undefined,
 ): boolean {
-  if (!sessionType || !isStrengthLikeMorningSport(sessionType)) {
-    return false;
-  }
-  if (mr.fromDescription === undefined && mr.toDescription === undefined) {
-    return true;
-  }
-  if (/tempo/i.test(mr.why) || /tempo/i.test(mr.changeSummary)) {
-    return true;
-  }
-  return false;
-}
-
-async function loadPrimaryPlannedSession(athleteId: string, trainingDayId: string) {
-  const [y, m, d] = trainingDayId.split('-').map(Number);
-  const day = startOfDay(new Date(y, m - 1, d, 12, 0, 0));
-  const sessions = await prisma.plannedSession.findMany({
-    where: {
-      athleteId,
-      date: { gte: day, lte: endOfDay(day) },
-      completed: false,
-      activityId: null,
-    },
-    orderBy: [{ startTime: 'asc' }, { createdAt: 'asc' }],
-  });
-  return sessions[0] ?? null;
+  return mr.lever === undefined;
 }
 
 async function loadExistingSessionType(
@@ -187,7 +173,7 @@ async function resolveExistingPresentation(
   }
 
   const sessionType = await loadExistingSessionType(athleteId, sessionId);
-  if (existing.status === 'PRESENTED' && isStaleSportProposal(mr, sessionType)) {
+  if (existing.status === 'PRESENTED' && isOutdatedProposal(mr)) {
     await expireDecision(existing.id);
     return null;
   }
@@ -229,7 +215,7 @@ export async function getMorningRecalibrationPresentation(
   }
 
   const sessionType = await loadExistingSessionType(athleteId, sessionId);
-  if (existing.status === 'PRESENTED' && isStaleSportProposal(mr, sessionType)) {
+  if (existing.status === 'PRESENTED' && isOutdatedProposal(mr)) {
     return null;
   }
 
@@ -252,56 +238,97 @@ function buildMorningRecalibrationSnapshotContext(
   sessionType: string,
 ): DecisionSnapshotContext {
   const baseCtx = buildDecisionSnapshotContext(snapshot);
+  const { from, to } = proposal;
   return {
     ...baseCtx,
     morningRecalibration: {
       direction: proposal.direction,
-      changeSummary: proposal.changeSummary,
+      lever: proposal.lever,
+      changeSummary: to.summary,
       why: proposal.why,
-      fromIntensity: proposal.fromIntensity,
-      toIntensity: proposal.toIntensity,
-      fromDurationMin: proposal.fromDurationMin,
-      toDurationMin: proposal.toDurationMin,
-      fromLoad: proposal.fromLoad,
-      toLoad: proposal.toLoad,
-      fromDescription: proposal.fromDescription,
-      toDescription: proposal.toDescription,
+      fromIntensity: from.intensity,
+      toIntensity: to.intensity,
+      fromDurationMin: from.durationMin,
+      toDurationMin: to.durationMin,
+      fromLoad: from.load,
+      toLoad: to.load,
+      fromDescription: to.fromDescription,
+      toDescription: to.description,
       sessionType,
+      changes: to.changes,
+      evidence: proposal.evidence,
     },
   };
+}
+
+type MorningCandidate = { session: PlannedSession; proposal: MorningRecalibrationProposal };
+
+/** Share of its load a proposal moves: what decides between two sessions on the same day. */
+function loadMoved({ proposal: { from, to } }: MorningCandidate): number {
+  return Math.abs((from.load ?? 0) - (to.load ?? 0));
+}
+
+/**
+ * The change of the day, among every session left to do: one that protects comes before one that
+ * adds, and the one that moves the most load wins.
+ */
+function chooseChange(
+  morning: Morning,
+  snapshot: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>,
+): MorningCandidate | null {
+  const candidates = morning.sessions.flatMap((session): MorningCandidate[] => {
+    const proposal = evaluateMorningSessionRecalibration({
+      session,
+      decision: {
+        overallVerdict: snapshot.decision?.overallVerdict ?? null,
+        confidenceTier: snapshot.decision?.confidenceTier ?? null,
+        fatigueTrainingCapacity: snapshot.fatigue?.trainingCapacity ?? null,
+      },
+      signals: morning.signals,
+      thresholds: morning.thresholds,
+      mayRaise: morning.mayRaise(session),
+    });
+    return proposal ? [{ session, proposal }] : [];
+  });
+  const easing = candidates.filter(({ proposal }) => proposal.direction === 'DOWN');
+  const [best] = (easing.length > 0 ? easing : candidates).sort(
+    (a, b) => loadMoved(b) - loadMoved(a),
+  );
+  return best ?? null;
+}
+
+/** Work is only added when the plan's own rules take it: trips, status, zones to protect, load. */
+async function gateAllows(
+  athleteId: string,
+  trainingDayId: string,
+  proposal: GateProposal,
+): Promise<boolean> {
+  const { context } = await buildGateContext({
+    athleteId,
+    trainingDayId,
+    proposals: [proposal],
+    goalId: proposal.goalId,
+  });
+  return evaluatePlan(context, [proposal]).sessions.every(
+    (session) => session.status !== 'REJECTED',
+  );
 }
 
 async function createMorningRecalibrationDecision(
   athleteId: string,
   trainingDayId: string,
-  session: NonNullable<Awaited<ReturnType<typeof loadPrimaryPlannedSession>>>,
+  morning: Morning,
   snapshot: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>,
 ): Promise<EnsureMorningRecalibrationResult | null> {
-  const proposal = evaluateMorningSessionRecalibration({
-    session: {
-      id: session.id,
-      type: session.type,
-      intensity: session.intensity,
-      durationMin: session.durationMin,
-      load: session.load,
-      title: session.title,
-      description: session.description,
-      completed: session.completed,
-      activityId: session.activityId,
-    },
-    decision: {
-      overallVerdict: snapshot.decision?.overallVerdict ?? null,
-      confidenceTier: snapshot.decision?.confidenceTier ?? null,
-      fatigueTrainingCapacity: snapshot.fatigue?.trainingCapacity ?? null,
-    },
-  });
-
-  if (!proposal) {
+  const chosen = chooseChange(morning, snapshot);
+  if (!chosen) {
     return null;
   }
-
+  const { session, proposal } = chosen;
   const gateProposal = toGateProposal(proposal, session);
-  const gateResult = toGateResult(gateProposal, proposal.direction);
+  if (proposal.direction === 'UP' && !(await gateAllows(athleteId, trainingDayId, gateProposal))) {
+    return null;
+  }
   const snapshotContext = buildMorningRecalibrationSnapshotContext(
     snapshot,
     proposal,
@@ -312,7 +339,7 @@ async function createMorningRecalibrationDecision(
     trainingDayId,
     source: 'PLAN_ADAPTER',
     proposal: gateProposal,
-    gateResult,
+    gateResult: toGateResult(gateProposal, proposal.direction),
     snapshotContext,
     snapshotIdAtRecommendation: null,
   });
@@ -330,7 +357,7 @@ async function createMorningRecalibrationDecision(
 }
 
 /**
- * Idempotent: evaluate today's primary planned session and create a PRESENTED
+ * Idempotent: evaluate today's planned sessions and create a PRESENTED
  * decision when a meaningful adjustment exists and none is open/settled yet.
  * The night is enough: once sleep and recovery are read, a verdict that says « ease » comes
  * with its proposal; the check-in, when it arrives, refines it (refreshMorningRecalibrationAfterCheckIn).
@@ -348,20 +375,23 @@ export async function ensureMorningRecalibration(
     }
   }
 
-  const session = await loadPrimaryPlannedSession(athleteId, trainingDayId);
-  if (!session) {
-    return { presentation: null, created: false };
-  }
-
   const snapshot =
     options?.athleteSnapshot ?? (await getOrBuildAthleteSnapshot(athleteId, trainingDayId));
   if (!nightEvidenceReady(snapshot)) {
     return { presentation: null, created: false };
   }
+  const morning = await loadMorning(
+    athleteId,
+    trainingDayId,
+    snapshot.fatigue?.fatigueLevel ?? null,
+  );
+  if (!morning) {
+    return { presentation: null, created: false };
+  }
   const created = await createMorningRecalibrationDecision(
     athleteId,
     trainingDayId,
-    session,
+    morning,
     snapshot,
   );
   return created ?? { presentation: null, created: false };
@@ -412,47 +442,31 @@ export async function acceptMorningRecalibration(
     return validated;
   }
 
-  const { sessionId, intensity, durationMin, load } = validated.decision.proposal;
-  const mr = validated.decision.snapshotContext.morningRecalibration!;
-  const session = await prisma.plannedSession.findFirst({
-    where: { id: sessionId!, athleteId },
-    select: {
-      type: true,
-      title: true,
-      endurancePrescription: true,
-      strengthPrescription: true,
-      durationMin: true,
-      intensity: true,
-    },
-  });
-  const structure = recalibratedStructure({
-    type: session?.type ?? '',
-    title: session?.title ?? null,
-    endurancePrescription: session?.endurancePrescription ?? null,
-    strengthPrescription: session?.strengthPrescription ?? null,
-    durationMin: durationMin ?? session?.durationMin ?? null,
-    fromIntensity: session?.intensity ?? null,
-    intensity: intensity ?? session?.intensity ?? null,
-    toDescription: mr.toDescription,
-  });
+  const { sessionId } = validated.decision.proposal;
+  const { lever, why } = validated.decision.snapshotContext.morningRecalibration!;
+  const [session, profile] = await Promise.all([
+    prisma.plannedSession.findFirst({ where: { id: sessionId!, athleteId } }),
+    getAthleteProfile(athleteId),
+  ]);
+  // The session as it stands now, so an edit made since the proposal is not written over.
+  const adapted = session && lever && adaptSession(session, lever, athleteThresholds(profile));
+  if (!adapted) {
+    await expireDecision(decisionId);
+    return { ok: false, error: 'La séance a changé depuis cette proposition' };
+  }
 
   await updatePlannedSession(athleteId, sessionId!, {
-    intensity: intensity ?? undefined,
-    durationMin: durationMin ?? undefined,
-    load: load ?? undefined,
-    title: structure.title,
-    description: structure.description,
-    ...(structure.strengthPrescription
-      ? { strengthPrescription: structure.strengthPrescription as Prisma.InputJsonValue }
+    intensity: adapted.intensity,
+    durationMin: adapted.durationMin,
+    load: adapted.load,
+    title: adapted.title,
+    description: adapted.description,
+    ...(adapted.strengthPrescription
+      ? { strengthPrescription: adapted.strengthPrescription as Prisma.InputJsonValue }
       : {}),
-    ...(structure.endurancePrescription === undefined
-      ? {}
-      : {
-          endurancePrescription:
-            structure.endurancePrescription === null
-              ? Prisma.DbNull
-              : (structure.endurancePrescription as Prisma.InputJsonValue),
-        }),
+    ...(adapted.endurancePrescription
+      ? { endurancePrescription: adapted.endurancePrescription as Prisma.InputJsonValue }
+      : {}),
   });
 
   await recordDecisionAction(athleteId, {
@@ -460,7 +474,7 @@ export async function acceptMorningRecalibration(
     actionType: 'ACCEPTED',
     source: 'PLAN_REVIEW_UI',
     resultingPlannedSessionId: sessionId!,
-    rationale: mr.why,
+    rationale: why,
   });
 
   return { ok: true, sessionId: sessionId! };

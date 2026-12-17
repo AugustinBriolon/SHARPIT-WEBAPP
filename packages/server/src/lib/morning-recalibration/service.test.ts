@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@sharpit/db/client', () => ({
-  prisma: { plannedSession: { findMany: vi.fn(), findFirst: vi.fn() } },
+  prisma: {
+    plannedSession: { findMany: vi.fn(), findFirst: vi.fn() },
+    activity: { findMany: vi.fn().mockResolvedValue([]) },
+  },
 }));
 vi.mock('@sharpit/server/lib/decision-memory/repository', () => ({
   createCoachingDecision: vi.fn().mockResolvedValue({ id: 'decision-new' }),
@@ -25,6 +28,14 @@ vi.mock('@sharpit/app/lib/today/rich/morning-orientation', () => ({
 }));
 vi.mock('@sharpit/server/lib/queries', () => ({
   updatePlannedSession: vi.fn().mockResolvedValue({}),
+  getAthleteProfile: vi.fn().mockResolvedValue(null),
+  getHealthEntries: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('@sharpit/server/lib/plan-gate/build-context', () => ({
+  buildGateContext: vi.fn().mockResolvedValue({ context: {} }),
+}));
+vi.mock('@sharpit/server/lib/plan-gate/evaluate-plan', () => ({
+  evaluatePlan: vi.fn().mockReturnValue({ sessions: [], planLevelFindings: [] }),
 }));
 
 const swim = {
@@ -37,7 +48,7 @@ const swim = {
   description: null,
   completed: false,
   activityId: null,
-  date: new Date('2026-10-02T12:00:00'),
+  date: new Date('2026-10-02T00:00:00Z'),
   startTime: null,
   goalId: null,
 };
@@ -131,7 +142,99 @@ describe('morning recalibration service', () => {
   });
 });
 
+describe('a day with several sessions, and a day to do more', () => {
+  const nights = Array.from({ length: 35 }, (_, n) => ({
+    date: new Date(Date.parse('2026-10-02T00:00:00Z') - n * 86_400_000),
+    hrv: n < 7 ? 70 : n % 2 === 0 ? 64 : 76,
+    restingHr: n % 2 === 0 ? 46 : 48,
+    sleepMinutes: 450,
+  }));
+  const goodNight = {
+    decision: { overallVerdict: 'TRAIN_HARD', confidenceTier: 'HIGH' },
+    fatigue: { trainingCapacity: 'FULL', fatigueLevel: 'FRESH' },
+  };
+  const ride = { ...swim, id: 'ps-ride', type: 'BIKE', durationMin: 75, load: 45 };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { prisma, repo, snapshots, night } = await deps();
+    const queries = await import('@sharpit/server/lib/queries');
+    vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([ride] as never);
+    vi.mocked(repo.findMorningRecalibrationDecision).mockResolvedValue(null);
+    vi.mocked(snapshots.getOrBuildAthleteSnapshot).mockResolvedValue(goodNight as never);
+    vi.mocked(night.nightEvidenceReady).mockReturnValue(true);
+    vi.mocked(queries.getHealthEntries).mockResolvedValue(nights as never);
+  });
+
+  const ensure = async () =>
+    (await import('./service')).ensureMorningRecalibration('athlete-1', '2026-10-02');
+
+  it('eases the session that weighs the most', async () => {
+    const { prisma, snapshots } = await deps();
+    vi.mocked(snapshots.getOrBuildAthleteSnapshot).mockResolvedValue(recoverNight as never);
+    const light = { ...swim, load: 20 };
+    vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([light, ride] as never);
+
+    expect((await ensure()).presentation?.sessionId).toBe('ps-ride');
+  });
+
+  it('adds blocks and carries the figures that justify them', async () => {
+    const { presentation } = await ensure();
+
+    expect(presentation).toMatchObject({ direction: 'UP', toIntensity: 'TEMPO' });
+    expect(presentation?.changes[0]).toEqual({
+      label: 'Blocs',
+      from: 'Aucun',
+      to: '3 × 8 min tempo',
+    });
+    expect(presentation?.evidence[0]).toMatchObject({ key: 'HRV_TREND', status: 'GOOD' });
+  });
+
+  it('adds nothing the day after hard work, nor the day before', async () => {
+    const { prisma } = await deps();
+    for (const other of [
+      { date: new Date('2026-10-01T00:00:00Z'), completed: true },
+      { date: new Date('2026-10-03T00:00:00Z') },
+    ]) {
+      vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([
+        ride,
+        { ...ride, ...other, id: 'ps-hard', intensity: 'THRESHOLD' },
+      ] as never);
+      expect((await ensure()).presentation).toBeNull();
+    }
+  });
+
+  it('adds nothing the plan’s own rules refuse', async () => {
+    const { evaluatePlan } = await import('@sharpit/server/lib/plan-gate/evaluate-plan');
+    vi.mocked(evaluatePlan).mockReturnValueOnce({
+      sessions: [{ status: 'REJECTED' }],
+      planLevelFindings: [],
+    } as never);
+
+    expect((await ensure()).presentation).toBeNull();
+  });
+});
+
 describe('acceptMorningRecalibration', () => {
+  it('refuses a proposal its session no longer fits, and closes it', async () => {
+    const { prisma, repo } = await deps();
+    const { updatePlannedSession } = await import('@sharpit/server/lib/queries');
+    vi.mocked(updatePlannedSession).mockClear();
+    vi.mocked(repo.findCoachingDecisionById).mockResolvedValue({
+      status: 'PRESENTED',
+      proposal: { sessionId: 'ps-run' },
+      snapshotContext: { morningRecalibration: { lever: 'TRIM_WORK', why: 'x' } },
+    } as never);
+    vi.mocked(prisma.plannedSession.findFirst).mockResolvedValue(swim as never);
+
+    const { acceptMorningRecalibration } = await import('./service');
+    await expect(acceptMorningRecalibration('athlete-1', 'decision-1')).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(updatePlannedSession).not.toHaveBeenCalled();
+    expect(repo.expireDecision).toHaveBeenCalledWith('decision-1');
+  });
+
   it('writes the lightened length into the run’s steps, not only its duration', async () => {
     const { prisma, repo } = await deps();
     const { updatePlannedSession } = await import('@sharpit/server/lib/queries');
@@ -139,7 +242,7 @@ describe('acceptMorningRecalibration', () => {
       status: 'PRESENTED',
       proposal: { sessionId: 'ps-run', intensity: 'RECOVERY', durationMin: 60, load: 40 },
       snapshotContext: {
-        morningRecalibration: { toDescription: 'ancien déroulé', why: 'nuit courte' },
+        morningRecalibration: { lever: 'EASE', why: 'nuit courte' },
       },
     } as never);
     vi.mocked(prisma.plannedSession.findFirst).mockResolvedValue({

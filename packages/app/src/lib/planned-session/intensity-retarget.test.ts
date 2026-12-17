@@ -39,13 +39,13 @@ describe('retargetStrengthPrescription', () => {
     ],
   };
 
-  it('adds sets and load when a recovery circuit is pushed to endurance', () => {
+  it('adds sets, and a tenth of load at most, when a recovery circuit is pushed to endurance', () => {
     const pushed = retargetStrengthPrescription({
       prescription: circuit,
       from: 'RECOVERY',
       to: 'ENDURANCE',
     });
-    expect(pushed?.sets[0]).toMatchObject({ sets: 4, reps: 10, weightKg: 50 });
+    expect(pushed?.sets[0]).toMatchObject({ sets: 4, reps: 10, weightKg: 44 });
   });
 
   it('keeps a mobility hold as it is', () => {

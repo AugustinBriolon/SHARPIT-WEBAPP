@@ -40,6 +40,7 @@ for (const [french, english] of Object.entries(copyEn as Record<string, string>)
 templates.sort((a, b) => b.anchor.length - a.anchor.length);
 
 const SEGMENT = /( · | — |(?<=[.!?…])\s+)/;
+const ARROW = ' → ';
 const cache = new Map<string, string>();
 const CACHE_LIMIT = 20_000;
 
@@ -75,17 +76,27 @@ function isSlotValue(part: string): boolean {
   return part.length <= MAX_SLOT && !/[.!?…]\s/.test(part);
 }
 
+/** « Seuil → Endurance »: a before and an after no key holds together, each side on its own. */
+function bothSides(text: string, depth: number): string {
+  return text
+    .split(ARROW)
+    .map((side, _, sides) => (sides.length > 1 ? (whole(side, depth) ?? side) : side))
+    .join(ARROW);
+}
+
 function translate(text: string, depth: number): string {
   const found = whole(text, depth);
   if (found !== undefined) {
     return found;
   }
   if (!SEGMENT.test(text)) {
-    return text;
+    return bothSides(text, depth);
   }
   return text
     .split(SEGMENT)
-    .map((piece) => (SEGMENT.test(piece) ? piece : (whole(piece, depth) ?? piece)))
+    .map((piece) =>
+      SEGMENT.test(piece) ? piece : (whole(piece, depth) ?? bothSides(piece, depth)),
+    )
     .join('');
 }
 

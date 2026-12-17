@@ -1,3 +1,4 @@
+import type { BodySignal, MorningChangeRow } from '@sharpit/app/lib/decision-memory/types';
 import type { ProductInsight } from '@sharpit/core/product-insight/types';
 import type { ActivityType } from '@prisma/client';
 import type {
@@ -326,6 +327,10 @@ export type TodayViewModel = {
       toLoad: number | null;
       fromDescription: string | null;
       toDescription: string | null;
+      /** The session before and after, figure by figure (ADR-200). */
+      changes?: readonly MorningChangeRow[];
+      /** What the body says, against the athlete's own range. */
+      evidence?: readonly BodySignal[];
     } | null;
   };
 

@@ -10,6 +10,7 @@ import { isForwardAdvicePhase } from '@sharpit/app/lib/daily-phase/resolve';
 import type { DailyPhase } from '@sharpit/app/lib/daily-phase/types';
 import { morningIntensityLabel } from '@sharpit/app/lib/morning-recalibration/sport-intensity-labels';
 import type { ActivityType } from '@prisma/client';
+import type { BodySignal, MorningChangeRow } from '@sharpit/app/lib/decision-memory/types';
 
 export type MorningOrientationPhase = 'EVIDENCE_PENDING' | 'ORIENTATION_READY' | 'POST_CHOICE';
 
@@ -40,6 +41,8 @@ export type MorningRecalibrationInput = {
   toLoad: number | null;
   fromDescription: string | null;
   toDescription: string | null;
+  changes?: readonly MorningChangeRow[];
+  evidence?: readonly BodySignal[];
 };
 
 export type MorningConfirmProposal = {

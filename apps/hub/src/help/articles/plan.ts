@@ -93,7 +93,17 @@ Ces contrôles s’appliquent à la semaine préparée par le coach, aux ajustem
       body: `
 ### Quand elle apparaît
 
-Sous le verdict, dans le Résumé, quand ta nuit et tes mesures du matin justifient de changer la séance prévue. Elle montre ce qui change, pourquoi, et le plan d’origine à côté.
+Sous le verdict, dans le Résumé, quand ta nuit et tes mesures du matin justifient de changer la séance prévue. Elle montre ce qui change, chiffre par chiffre, et les mesures qui le justifient, chacune face à ton propre repère.
+
+### Ce qu’elle change
+
+| Ton corps | La séance |
+| --- | --- |
+| Tout est dans ton repère, et ta dernière séance dure a au moins deux jours | Des blocs au tempo entrent dans ta sortie facile, sans l’allonger. En renfo, une série de plus sur trois exercices |
+| Un signal est en retrait | Une séance dure garde son intensité, avec environ 40 % de travail en moins |
+| Tu n’as pas récupéré, ou ta VFC est basse depuis plusieurs jours | Le travail dur sort de la séance, plus courte d’un quart |
+
+La charge affichée est calculée sur les étapes de la séance. Si la différence est trop petite, rien n’est proposé. Pour augmenter une séance, SharpIt a besoin de ta VFC des dernières semaines. Une course n’est jamais modifiée.
 
 ### Avec ou sans check-in
 

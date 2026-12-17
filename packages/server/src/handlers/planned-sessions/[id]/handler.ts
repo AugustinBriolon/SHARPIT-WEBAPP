@@ -8,6 +8,7 @@ import {
 } from '@sharpit/server/lib/integrations/google/google-sync';
 import {
   deletePlannedSession,
+  getAthleteProfile,
   getPlannedSessionById,
   isOwnGoalOrNone,
   updatePlannedSession,
@@ -22,6 +23,8 @@ import {
 } from '@sharpit/server/lib/decision-memory/repository';
 import { enduranceSportFromActivityType } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
+import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import { athleteThresholds } from '@sharpit/server/lib/planned-session/session-steps';
 import { recalibratedStructure } from '@sharpit/server/lib/morning-recalibration/recalibrated-structure';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -212,8 +215,11 @@ async function applyPlannedSessionPatch(
 ) {
   const patchedSport = parsed.endurancePrescription?.sport;
   const effectiveSport = enduranceSportFromActivityType(parsed.type ?? existing.type);
+  const thresholds = athleteThresholds(
+    parsed.intensity ? await getAthleteProfile(athleteId) : null,
+  );
   return updatePlannedSession(athleteId, id, {
-    ...intensityFollowUp(parsed, existing),
+    ...intensityFollowUp(parsed, existing, thresholds),
     ...(parsed as Parameters<typeof updatePlannedSession>[2]),
     ...(patchedSport && !effectiveSport ? { endurancePrescription: Prisma.DbNull } : {}),
   });
@@ -227,6 +233,7 @@ async function applyPlannedSessionPatch(
 function intensityFollowUp(
   parsed: UpdatePlannedSessionInput,
   existing: NonNullable<Awaited<ReturnType<typeof getPlannedSessionById>>>,
+  thresholds: AthleteThresholds,
 ): Prisma.PlannedSessionUncheckedUpdateInput {
   const changesSport = parsed.type !== undefined && parsed.type !== existing.type;
   if (!parsed.intensity || parsed.intensity === existing.intensity || changesSport) {
@@ -241,8 +248,11 @@ function intensityFollowUp(
     fromIntensity: existing.intensity,
     intensity: parsed.intensity,
     toDescription: existing.description,
+    load: existing.load,
+    thresholds,
   });
   return {
+    ...(structure.load === undefined ? {} : { load: structure.load }),
     ...(structure.title === undefined ? {} : { title: structure.title }),
     ...(structure.description === undefined ? {} : { description: structure.description }),
     ...(structure.strengthPrescription

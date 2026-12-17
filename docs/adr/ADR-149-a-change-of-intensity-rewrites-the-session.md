@@ -1,6 +1,6 @@
 # ADR-149: A change of intensity rewrites the session, not only its label
 
-**Status:** Accepted
+**Status:** Accepted, amended by [ADR-200](./ADR-200-a-morning-change-takes-proof-and-rewrites-the-work.md) (blocks instead of a whole outing retargeted; loads go up 10 % at most)
 **Date:** 2026-11-24
 **Author:** Augustin Briolon (with Claude Code)
 **Related:** extends [ADR-017](./ADR-017-endurance-prescription-authoring.md) (the steps are the session); [ADR-121](./ADR-121-a-strength-set-is-shaped-as-it-is-done.md) (set shape)

@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 vi.mock('@sharpit/server/lib/queries', () => ({
   isOwnGoalOrNone: vi.fn().mockResolvedValue(true),
   getPlannedSessionById: vi.fn(),
+  getAthleteProfile: vi.fn().mockResolvedValue(null),
   updatePlannedSession: vi.fn(),
   deletePlannedSession: vi.fn(),
 }));

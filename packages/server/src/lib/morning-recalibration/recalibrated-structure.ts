@@ -5,9 +5,20 @@ import {
   parseEndurancePrescription,
   singleStepPrescription,
   type EndurancePrescription,
+  type EnduranceSport,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
-import { rescaleEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-rescale';
-import { defaultTargetForIntensity } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import {
+  defaultTargetForIntensity,
+  type AthleteThresholds,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import {
+  enduranceDose,
+  isHardIntensity,
+} from '@sharpit/app/lib/planned-session/endurance/session-dose';
+import {
+  impliedPrescription,
+  rewriteEndurance,
+} from '@sharpit/app/lib/planned-session/endurance/session-rewrite';
 import { coherentTitle } from '@sharpit/app/lib/planned-session/endurance/session-coherence';
 import {
   renameIntensityInText,
@@ -24,6 +35,8 @@ export type RecalibratedStructure = {
   /** Undefined: leave the sets. */
   strengthPrescription?: StrengthPrescription;
   description?: string;
+  /** The load the rewritten steps ask, scaled from the one it had. Undefined: leave it. */
+  load?: number;
   /** Undefined: leave the title — it names no intensity, or the intensity did not move. */
   title?: string;
 };
@@ -34,9 +47,9 @@ export type RecalibratedStructure = {
  *
  * The steps are the session (ADR-017): a run lightened from 80 to 60 minutes whose steps still
  * add up to 80 is not lightened at all, on the screen nor on the watch. So the steps follow the
- * new length and intensity, and the description is written again from them. Steps that cannot
- * be stretched (repeats, distances) are dropped, and the session reads as derived from its
- * length, as an unstructured one does. A strength session's sets and loads follow the
+ * new length and intensity, and the description is written again from them: an easy outing moved
+ * to tempo holds tempo blocks, a hard one made easy loses them (ADR-200). Steps that cannot
+ * follow are dropped, and the session reads as derived from its length. A strength session's sets and loads follow the
  * intensity. A title or free text naming the old intensity names the new one.
  */
 export function recalibratedStructure(input: {
@@ -48,6 +61,9 @@ export function recalibratedStructure(input: {
   intensity: SessionIntensity | null;
   title?: string | null;
   toDescription: string | null | undefined;
+  /** Given, it follows the rewritten steps. */
+  load?: number | null;
+  thresholds?: AthleteThresholds | null;
 }): RecalibratedStructure {
   const renamedTitle = coherentEnduranceTitle(
     renameIntensityInText(input.title ?? null, input.fromIntensity ?? null, input.intensity),
@@ -72,6 +88,23 @@ function coherentEnduranceTitle(
     : title;
 }
 
+/**
+ * An easy session with no steps, pushed to a hard one, is read as the steps it stands for: blocks
+ * need somewhere to go. Any other is left to be derived from its length.
+ */
+function impliedSteps(
+  sport: EnduranceSport,
+  input: Parameters<typeof recalibratedStructure>[0],
+): EndurancePrescription | null {
+  const { durationMin, fromIntensity, intensity } = input;
+  return durationMin &&
+    fromIntensity &&
+    !isHardIntensity(fromIntensity) &&
+    isHardIntensity(intensity)
+    ? impliedPrescription(sport, durationMin, fromIntensity)
+    : null;
+}
+
 function structureFor(input: Parameters<typeof recalibratedStructure>[0]): RecalibratedStructure {
   const prose =
     renameIntensityInText(
@@ -83,20 +116,24 @@ function structureFor(input: Parameters<typeof recalibratedStructure>[0]): Recal
   if (!sport) {
     return strengthStructure(input, prose);
   }
-  const stored = parseEndurancePrescription(input.endurancePrescription);
+  const stored =
+    parseEndurancePrescription(input.endurancePrescription) ?? impliedSteps(sport, input);
   if (!stored || input.durationMin === null || input.durationMin <= 0) {
     return { description: prose };
   }
 
-  const rescaled = rescaleEndurancePrescription({
+  const rewritten = rewriteEndurance({
     prescription: { ...stored, sport },
     durationMin: input.durationMin,
-    intensity: input.intensity,
+    from: input.fromIntensity ?? null,
+    to: input.intensity,
+    thresholds: input.thresholds,
   });
-  if (rescaled) {
+  if (rewritten) {
     return {
-      endurancePrescription: rescaled,
-      description: formatEndurancePrescriptionSummary(rescaled),
+      endurancePrescription: rewritten,
+      description: formatEndurancePrescriptionSummary(rewritten),
+      ...scaledLoad(input, { ...stored, sport }, rewritten),
     };
   }
 
@@ -106,6 +143,17 @@ function structureFor(input: Parameters<typeof recalibratedStructure>[0]): Recal
     target: defaultTargetForIntensity(sport, input.intensity).target,
   });
   return { endurancePrescription: null, description: formatEndurancePrescriptionSummary(derived) };
+}
+
+function scaledLoad(
+  input: Parameters<typeof recalibratedStructure>[0],
+  before: EndurancePrescription,
+  after: EndurancePrescription,
+): Pick<RecalibratedStructure, 'load'> {
+  const { load, thresholds, fromIntensity = null, intensity } = input;
+  const from = enduranceDose({ prescription: before, intensity: fromIntensity, thresholds }).stress;
+  const to = enduranceDose({ prescription: after, intensity, thresholds }).stress;
+  return load && from > 0 ? { load: Math.round(load * (to / from)) } : {};
 }
 
 function strengthStructure(

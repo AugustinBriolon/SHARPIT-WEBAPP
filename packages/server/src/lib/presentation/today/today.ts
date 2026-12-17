@@ -894,6 +894,8 @@ function mapPresentedRecalibration(
     toLoad: recalibration.toLoad,
     fromDescription: recalibration.fromDescription,
     toDescription: recalibration.toDescription,
+    changes: recalibration.changes ?? [],
+    evidence: recalibration.evidence ?? [],
   };
 }
 

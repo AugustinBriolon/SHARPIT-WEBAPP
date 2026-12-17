@@ -1,32 +1,31 @@
 /**
- * Morning session recalibration — Presentation-layer V1.1.
+ * Which change, if any, today's session deserves (ADR-200). Never auto-applied.
  *
- * Once sleep and recovery are read (the check-in refines it), propose a bidirectional
- * adjustment of today's planned session. Never auto-applies.
- * Sport-aware: endurance ladder vs strength-like effort language + structure rewrite.
- * Reads DecisionState / session only — no new Core engine.
+ * Easing follows the day's verdict, and how far it goes follows the body: one signal back trims
+ * the work, a body that has not recovered takes it out. Raising takes proof: a verdict to train
+ * hard, and every signal read in the athlete's own range.
  */
 
-import type { ActivityType, SessionIntensity } from '@prisma/client';
+import type { SessionIntensity } from '@prisma/client';
 import { isSet } from '@sharpit/shared/value';
-import { adaptMorningSessionDescription } from '@sharpit/server/lib/morning-recalibration/adapt-session-description';
+import type { BodySignal, MorningLever } from '@sharpit/app/lib/decision-memory/types';
 import {
   isEnduranceMorningSport,
   isStrengthLikeMorningSport,
-  morningIntensityLabel,
 } from '@sharpit/app/lib/morning-recalibration/sport-intensity-labels';
-import { intensityOrder } from '@sharpit/app/lib/planned-session/sessions';
+import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import { isHardIntensity } from '@sharpit/app/lib/planned-session/endurance/session-dose';
+import {
+  adaptSession,
+  type AdaptedSession,
+  type SessionToAdapt,
+} from '@sharpit/server/lib/morning-recalibration/adapt-session';
+import { supportsMoreWork } from '@sharpit/server/lib/morning-recalibration/body-signals';
 
 export type MorningRecalibrationDirection = 'DOWN' | 'UP';
 
-export type MorningRecalibrationSessionInput = {
+export type MorningRecalibrationSessionInput = SessionToAdapt & {
   id: string;
-  type: ActivityType;
-  intensity: SessionIntensity | null;
-  durationMin: number | null;
-  load: number | null;
-  title: string | null;
-  description: string | null;
   completed: boolean;
   activityId: string | null;
 };
@@ -40,449 +39,137 @@ export type MorningRecalibrationDecisionInput = {
 export type MorningRecalibrationProposal = {
   sessionId: string;
   direction: MorningRecalibrationDirection;
-  fromIntensity: SessionIntensity | null;
-  toIntensity: SessionIntensity | null;
-  fromDurationMin: number | null;
-  toDurationMin: number | null;
-  fromLoad: number | null;
-  toLoad: number | null;
-  fromDescription: string | null;
-  toDescription: string | null;
-  changeSummary: string;
+  lever: MorningLever;
+  from: MorningRecalibrationSessionInput & { intensity: SessionIntensity };
+  to: AdaptedSession;
   why: string;
+  evidence: readonly BodySignal[];
 };
 
-const HIGH_INTENSITY = new Set<SessionIntensity>(['THRESHOLD', 'VO2MAX', 'RACE']);
 const PROTECT_VERDICTS = new Set(['RECOVER', 'CAUTION']);
-const PUSH_VERDICTS = new Set(['TRAIN_HARD']);
-const SMART_VERDICTS = new Set(['TRAIN_SMART']);
 
-/** All planned sports can receive a morning proposal — wording differs by family. */
-export function isMorningRecalibrationEligibleSport(type: ActivityType): boolean {
-  return isEnduranceMorningSport(type) || isStrengthLikeMorningSport(type);
-}
+type Choice = { direction: MorningRecalibrationDirection; lever: MorningLever; why: string };
 
-function stepIntensity(current: SessionIntensity, delta: -1 | 1): SessionIntensity | null {
-  const idx = intensityOrder.indexOf(current);
-  if (idx < 0) {
-    return null;
-  }
-  const next = intensityOrder[idx + delta];
-  return next ?? null;
-}
+const down = (lever: MorningLever, why: string): Choice => ({ direction: 'DOWN', lever, why });
+const up = (lever: MorningLever, why: string): Choice => ({ direction: 'UP', lever, why });
 
-type ChangeSummaryInput = {
-  type: ActivityType;
-  from: SessionIntensity | null;
-  to: SessionIntensity | null;
-  fromLoad: number | null;
-  toLoad: number | null;
-  fromDuration: number | null;
-  toDuration: number | null;
-  structureChanged: boolean;
-};
+const isLow = (signals: readonly BodySignal[], key: BodySignal['key']): boolean =>
+  signals.some((signal) => signal.key === key && signal.status === 'LOW');
 
-function summarizeIntensityChange(
-  type: ActivityType,
-  from: SessionIntensity,
-  to: SessionIntensity,
-): string {
-  const fromLabel = morningIntensityLabel(type, from) ?? from;
-  const toLabel = morningIntensityLabel(type, to) ?? to;
-  return `${fromLabel} → ${toLabel}`;
-}
-
-function summarizeLoadChange(fromLoad: number | null, toLoad: number | null): string | null {
-  if (
-    fromLoad === undefined ||
-    fromLoad === null ||
-    toLoad === undefined ||
-    toLoad === null ||
-    fromLoad === toLoad
-  ) {
-    return null;
-  }
-  return `charge ${Math.round(fromLoad)} → ${Math.round(toLoad)}`;
-}
-
-function summarizeDurationChange(
-  fromDuration: number | null,
-  toDuration: number | null,
-): string | null {
-  if (
-    fromDuration === undefined ||
-    fromDuration === null ||
-    toDuration === undefined ||
-    toDuration === null ||
-    fromDuration === toDuration
-  ) {
-    return null;
-  }
-  return `${fromDuration} → ${toDuration} min`;
-}
-
-function summarizeChange(input: ChangeSummaryInput): string {
-  const parts: string[] = [];
-  if (input.from && input.to && input.from !== input.to) {
-    parts.push(summarizeIntensityChange(input.type, input.from, input.to));
-  }
-  const loadPart = summarizeLoadChange(input.fromLoad, input.toLoad);
-  if (loadPart) {
-    parts.push(loadPart);
-  }
-  const durationPart = summarizeDurationChange(input.fromDuration, input.toDuration);
-  if (durationPart) {
-    parts.push(durationPart);
-  }
-  if (input.structureChanged) {
-    parts.push('déroulé adapté');
-  }
-  return parts.join(' · ') || 'Ajustement de séance';
-}
-
-type ProposalDraft = Omit<
-  MorningRecalibrationProposal,
-  'fromDescription' | 'toDescription' | 'changeSummary'
->;
-
-type WithDescriptionsInput = {
-  type: ActivityType;
-  direction: MorningRecalibrationDirection;
-  fromDescription: string | null;
-  base: ProposalDraft;
-  changeSummary: Omit<ChangeSummaryInput, 'type' | 'structureChanged'>;
-};
-
-function withDescriptions(input: WithDescriptionsInput): MorningRecalibrationProposal {
-  const toDescription = adaptMorningSessionDescription({
-    type: input.type,
-    description: input.fromDescription,
-    direction: input.direction,
-  });
-  const structureChanged =
-    isStrengthLikeMorningSport(input.type) &&
-    (toDescription ?? '') !== (input.fromDescription?.trim() || '');
-
-  return {
-    ...input.base,
-    fromDescription: input.fromDescription?.trim() || null,
-    toDescription,
-    changeSummary: summarizeChange({
-      type: input.type,
-      structureChanged,
-      ...input.changeSummary,
-    }),
-  };
-}
-
-type BuildProposalInput = {
-  session: MorningRecalibrationSessionInput;
-  direction: MorningRecalibrationDirection;
-  toIntensity: SessionIntensity;
-  toDuration: number | null;
-  toLoad: number | null;
-  why: string;
-};
-
-function buildProposal(input: BuildProposalInput): MorningRecalibrationProposal {
-  const { session, direction, toIntensity, toDuration, toLoad, why } = input;
-  return withDescriptions({
-    type: session.type,
-    direction,
-    fromDescription: session.description,
-    base: {
-      sessionId: session.id,
-      direction,
-      fromIntensity: session.intensity,
-      toIntensity,
-      fromDurationMin: session.durationMin,
-      toDurationMin: toDuration,
-      fromLoad: session.load,
-      toLoad,
-      why,
-    },
-    changeSummary: {
-      from: session.intensity,
-      to: toIntensity,
-      fromLoad: session.load,
-      toLoad,
-      fromDuration: session.durationMin,
-      toDuration,
-    },
-  });
-}
-
-function hasEligibleSession(
-  session: MorningRecalibrationSessionInput | null,
-): session is MorningRecalibrationSessionInput {
-  if (!session || session.completed || session.activityId) {
-    return false;
-  }
-  return isMorningRecalibrationEligibleSport(session.type) && isSet(session.intensity);
-}
-
-function hasEligibleDecision(
-  decision: MorningRecalibrationDecisionInput | null,
-): decision is MorningRecalibrationDecisionInput & {
-  overallVerdict: string;
-  confidenceTier: string;
-} {
-  return Boolean(decision?.overallVerdict && decision.confidenceTier !== 'INSUFFICIENT');
-}
-
-function isEligibleForRecalibration(input: {
-  session: MorningRecalibrationSessionInput | null;
-  decision: MorningRecalibrationDecisionInput | null;
-}): input is {
-  session: MorningRecalibrationSessionInput;
-  decision: MorningRecalibrationDecisionInput & {
-    overallVerdict: string;
-    confidenceTier: string;
-  };
-} {
-  return hasEligibleSession(input.session) && hasEligibleDecision(input.decision);
-}
-
-function protectWhy(strengthLike: boolean, verdict: string, _capacity: string | null): string {
-  const protectVerdict = verdict === 'RECOVER' || verdict === 'CAUTION';
-  if (strengthLike && protectVerdict) {
-    return 'Alléger les charges et prioriser le contrôle du mouvement.';
-  }
-  if (strengthLike) {
-    return 'Capacité légère uniquement. Pas de travail exigeant aujourd’hui.';
-  }
-  if (protectVerdict) {
-    return 'Baisser l’intensité protège le risque blessure sans abandonner le plan.';
-  }
-  return 'Capacité légère uniquement. La haute intensité n’est pas cohérente aujourd’hui.';
-}
-
-function buildRestOnlyProposal(
-  session: MorningRecalibrationSessionInput,
-  capacity: string | null,
-): MorningRecalibrationProposal | null {
-  if (capacity !== 'REST_ONLY' || session.intensity === 'RECOVERY') {
-    return null;
-  }
-  const strengthLike = isStrengthLikeMorningSport(session.type);
-  const toDuration = isSet(session.durationMin)
-    ? Math.min(session.durationMin, strengthLike ? 35 : 30)
-    : session.durationMin;
-  const toLoad = isSet(session.load)
-    ? Math.min(Math.round(session.load * 0.35), strengthLike ? 18 : 25)
-    : null;
-  return buildProposal({
-    session,
-    direction: 'DOWN',
-    toIntensity: 'RECOVERY',
-    toDuration,
-    toLoad,
-    why: strengthLike
-      ? 'Capacité du jour limitée au repos. Garder mobilité / technique légère, pas de charges.'
-      : 'Capacité du jour limitée au repos. La séance prévue est trop exigeante.',
-  });
-}
-
-function buildHighIntensityDowngrade(
-  session: MorningRecalibrationSessionInput,
-  verdict: string,
-  capacity: string | null,
-): MorningRecalibrationProposal | null {
-  const { intensity, load } = session;
-  if (!intensity || !HIGH_INTENSITY.has(intensity)) {
-    return null;
-  }
-  if (capacity !== 'LIGHT_ONLY' && !PROTECT_VERDICTS.has(verdict)) {
-    return null;
-  }
-  const toLoad = isSet(load) ? Math.round(load * 0.6) : null;
-  return buildProposal({
-    session,
-    direction: 'DOWN',
-    toIntensity: 'ENDURANCE',
-    toDuration: session.durationMin,
-    toLoad,
-    why: protectWhy(isStrengthLikeMorningSport(session.type), verdict, capacity),
-  });
-}
-
-function buildTempoDowngrade(
-  session: MorningRecalibrationSessionInput,
-  verdict: string,
-): MorningRecalibrationProposal | null {
-  if (!PROTECT_VERDICTS.has(verdict) || session.intensity !== 'TEMPO') {
-    return null;
-  }
-  const toIntensity = stepIntensity(session.intensity!, -1);
-  if (!toIntensity) {
-    return null;
-  }
-  const toLoad = isSet(session.load) ? Math.round(session.load * 0.75) : null;
-  const strengthLike = isStrengthLikeMorningSport(session.type);
-  return buildProposal({
-    session,
-    direction: 'DOWN',
-    toIntensity,
-    toDuration: session.durationMin,
-    toLoad,
-    why: strengthLike
-      ? 'Sommeil / récup / ressenti orientent vers la prudence. Un cran plus léger, sans exercices lourds.'
-      : 'Sommeil / récup / ressenti orientent vers la prudence. Un cran en dessous conserve l’objectif.',
-  });
-}
-
-function buildStrengthEnduranceDowngrade(
-  session: MorningRecalibrationSessionInput,
-  verdict: string,
-): MorningRecalibrationProposal | null {
-  if (
-    !isStrengthLikeMorningSport(session.type) ||
-    !PROTECT_VERDICTS.has(verdict) ||
-    session.intensity !== 'ENDURANCE'
-  ) {
-    return null;
-  }
-  const toLoad = isSet(session.load) ? Math.round(session.load * 0.7) : null;
-  return buildProposal({
-    session,
-    direction: 'DOWN',
-    toIntensity: 'RECOVERY',
-    toDuration: session.durationMin,
-    toLoad,
-    why: 'Prudence du matin. Garder mobilité et posture, retirer le travail lesté.',
-  });
-}
-
-/** An endurance outing on a day to protect: kept, a quarter shorter, at recovery pace. */
-function buildEnduranceDowngrade(
-  session: MorningRecalibrationSessionInput,
-  verdict: string,
-): MorningRecalibrationProposal | null {
-  if (
-    isStrengthLikeMorningSport(session.type) ||
-    !PROTECT_VERDICTS.has(verdict) ||
-    session.intensity !== 'ENDURANCE'
-  ) {
-    return null;
-  }
-  const toDuration = isSet(session.durationMin)
-    ? Math.max(20, Math.round((session.durationMin * 0.75) / 5) * 5)
-    : session.durationMin;
-  const toLoad = isSet(session.load) ? Math.round(session.load * 0.7) : null;
-  return buildProposal({
-    session,
-    direction: 'DOWN',
-    toIntensity: 'RECOVERY',
-    toDuration,
-    toLoad,
-    why: 'Garder la sortie, un quart plus courte et en récupération, pour récupérer sans perdre le fil.',
-  });
-}
-
-function buildRecoveryUpgrade(
-  session: MorningRecalibrationSessionInput,
-  verdict: string,
-): MorningRecalibrationProposal | null {
-  if (!PUSH_VERDICTS.has(verdict) || session.intensity !== 'RECOVERY') {
-    return null;
-  }
-  const strengthLike = isStrengthLikeMorningSport(session.type);
-  const toLoad = isSet(session.load) ? Math.round(session.load * 1.15) : null;
-  return buildProposal({
-    session,
-    direction: 'UP',
-    toIntensity: 'ENDURANCE',
-    toDuration: session.durationMin,
-    toLoad,
-    why: strengthLike
-      ? 'État du matin solide. Tu peux viser un travail léger un cran au-dessus de la pure récupération.'
-      : 'État du matin excellent. Tu peux viser un cran au-dessus de la récupération prévue.',
-  });
-}
-
-function buildEnduranceUpgrade(
-  session: MorningRecalibrationSessionInput,
-  verdict: string,
-): MorningRecalibrationProposal | null {
-  if (!PUSH_VERDICTS.has(verdict) || session.intensity !== 'ENDURANCE') {
-    return null;
-  }
-  const strengthLike = isStrengthLikeMorningSport(session.type);
-  const toLoad = isSet(session.load) ? Math.round(session.load * 1.12) : null;
-  return buildProposal({
-    session,
-    direction: 'UP',
-    toIntensity: 'TEMPO',
-    toDuration: session.durationMin,
-    toLoad,
-    why: strengthLike
-      ? 'Sommeil et ressenti solides. Un cran en modéré reste cadré ; progression de charge seulement si la technique est propre.'
-      : 'Sommeil et ressenti solides. Un tempo léger reste cadré par l’objectif long terme.',
-  });
-}
-
-function buildSmartRecoveryUpgrade(
+function easingFor(
   session: MorningRecalibrationSessionInput,
   decision: MorningRecalibrationDecisionInput,
-): MorningRecalibrationProposal | null {
+  signals: readonly BodySignal[],
+): Choice | null {
+  const { overallVerdict: verdict, fatigueTrainingCapacity: capacity } = decision;
+  const isStrength = isStrengthLikeMorningSport(session.type);
+  const isHard = isHardIntensity(session.intensity);
+  if (capacity === 'REST_ONLY') {
+    return down(
+      'REST',
+      isStrength
+        ? 'Capacité du jour limitée au repos. Garder mobilité / technique légère, pas de charges.'
+        : 'Capacité du jour limitée au repos. La séance prévue est trop exigeante.',
+    );
+  }
+  if (PROTECT_VERDICTS.has(verdict ?? '') || (isHard && capacity === 'LIGHT_ONLY')) {
+    return down(
+      'EASE',
+      isStrength
+        ? 'Ton corps n’a pas récupéré. Moins de séries et des charges plus légères gardent le geste sans ajouter de fatigue.'
+        : isHard
+          ? 'Ton corps n’a pas récupéré. Le travail dur sort de la séance, la sortie reste, facile et plus courte.'
+          : 'Garder la sortie, un quart plus courte et en récupération, pour récupérer sans perdre le fil.',
+    );
+  }
+  if (verdict === 'TRAIN_EASY' && isHard) {
+    return isLow(signals, 'HRV_TREND')
+      ? down(
+          'EASE',
+          'Ta VFC est sous ta plage depuis plusieurs jours. Le travail dur attendra qu’elle remonte.',
+        )
+      : down(
+          'TRIM_WORK',
+          'Un signal est en retrait. La séance garde son intensité, avec moins de travail.',
+        );
+  }
+  return null;
+}
+
+function raiseFor(
+  session: MorningRecalibrationSessionInput,
+  decision: MorningRecalibrationDecisionInput,
+  signals: readonly BodySignal[],
+): Choice | null {
   if (
-    !SMART_VERDICTS.has(decision.overallVerdict ?? '') ||
-    session.intensity !== 'RECOVERY' ||
-    decision.confidenceTier !== 'HIGH'
+    decision.overallVerdict !== 'TRAIN_HARD' ||
+    decision.confidenceTier === 'LOW' ||
+    isHardIntensity(session.intensity) ||
+    !supportsMoreWork(signals)
   ) {
     return null;
   }
-  const strengthLike = isStrengthLikeMorningSport(session.type);
-  return buildProposal({
-    session,
-    direction: 'UP',
-    toIntensity: 'ENDURANCE',
-    toDuration: session.durationMin,
-    toLoad: session.load,
-    why: strengthLike
-      ? 'État fiable et séance très légère. Un passage en travail léger reste prudent.'
-      : 'État fiable et séance très légère. Un passage en endurance reste prudent.',
-  });
+  if (isStrengthLikeMorningSport(session.type)) {
+    return up(
+      'ADD_WORK',
+      'Tous tes signaux sont dans ta plage. Une série de plus sur les exercices principaux, à la même charge.',
+    );
+  }
+  return session.intensity === 'RECOVERY'
+    ? up(
+        'RAISE',
+        'Tous tes signaux sont dans ta plage. Ta récupération peut devenir une sortie en endurance.',
+      )
+    : up(
+        'ADD_WORK',
+        'Tous tes signaux sont dans ta plage. Des blocs au tempo entrent dans ta sortie, sans l’allonger.',
+      );
 }
 
-function resolveMorningProposal(
-  session: MorningRecalibrationSessionInput,
-  decision: MorningRecalibrationDecisionInput & {
-    overallVerdict: string;
-    confidenceTier: string;
-  },
-): MorningRecalibrationProposal | null {
-  const verdict = decision.overallVerdict;
-  const capacity = decision.fatigueTrainingCapacity ?? null;
-
+/** A race is not a session to rewrite on its morning. */
+function isAdaptable(
+  session: MorningRecalibrationSessionInput | null,
+): session is MorningRecalibrationSessionInput & { intensity: SessionIntensity } {
   return (
-    buildRestOnlyProposal(session, capacity) ??
-    buildHighIntensityDowngrade(session, verdict, capacity) ??
-    buildTempoDowngrade(session, verdict) ??
-    buildStrengthEnduranceDowngrade(session, verdict) ??
-    buildEnduranceDowngrade(session, verdict) ??
-    buildRecoveryUpgrade(session, verdict) ??
-    buildEnduranceUpgrade(session, verdict) ??
-    buildSmartRecoveryUpgrade(session, decision)
+    isSet(session) &&
+    !session.completed &&
+    !session.activityId &&
+    isSet(session.intensity) &&
+    session.intensity !== 'RACE' &&
+    (isEnduranceMorningSport(session.type) || isStrengthLikeMorningSport(session.type))
   );
 }
 
-/**
- * Pure evaluator — returns null when silence is the correct product answer.
- */
+/** Pure evaluator — null when the session is best left as planned. */
 export function evaluateMorningSessionRecalibration(input: {
   session: MorningRecalibrationSessionInput | null;
   decision: MorningRecalibrationDecisionInput | null;
+  signals: readonly BodySignal[];
+  thresholds: AthleteThresholds;
+  /** False when the day or the next already holds hard work, or a rule of the plan forbids it. */
+  mayRaise?: boolean;
 }): MorningRecalibrationProposal | null {
-  if (!isEligibleForRecalibration(input)) {
+  const { session, decision, signals, thresholds, mayRaise = true } = input;
+  if (
+    !isAdaptable(session) ||
+    !decision?.overallVerdict ||
+    decision.confidenceTier === 'INSUFFICIENT'
+  ) {
     return null;
   }
-
-  return resolveMorningProposal(input.session, input.decision);
+  const choice =
+    easingFor(session, decision, signals) ??
+    (mayRaise ? raiseFor(session, decision, signals) : null);
+  const to = choice && adaptSession(session, choice.lever, thresholds);
+  return to
+    ? {
+        sessionId: session.id,
+        direction: choice.direction,
+        lever: choice.lever,
+        from: session,
+        to,
+        why: choice.why,
+        evidence: signals,
+      }
+    : null;
 }
-
-export {
-  isEnduranceMorningSport,
-  isStrengthLikeMorningSport,
-  morningIntensityLabel,
-} from '@sharpit/app/lib/morning-recalibration/sport-intensity-labels';

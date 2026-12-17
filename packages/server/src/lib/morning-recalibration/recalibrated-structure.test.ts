@@ -47,7 +47,7 @@ describe('recalibratedStructure', () => {
     expect(structure.endurancePrescription?.blocks).toHaveLength(3);
   });
 
-  it('drops steps it cannot stretch and describes the session derived from its length', () => {
+  it('takes the repeats out of a hard session made easy, and fills its length', () => {
     const structure = recalibratedStructure({
       type: 'RUN',
       endurancePrescription: {
@@ -70,8 +70,24 @@ describe('recalibratedStructure', () => {
       intensity: 'ENDURANCE',
       toDescription: null,
     });
-    expect(structure.endurancePrescription).toBeNull();
+    expect(structure.endurancePrescription?.blocks).toHaveLength(1);
     expect(structure.description).toBe('45 min endurance');
+  });
+
+  it('puts tempo blocks in an easy run moved to tempo, with the load they ask', () => {
+    const structure = recalibratedStructure({
+      type: 'RUN',
+      endurancePrescription: EASY_RUN,
+      durationMin: 80,
+      fromIntensity: 'ENDURANCE',
+      intensity: 'TEMPO',
+      toDescription: null,
+      load: 60,
+    });
+    expect(structure.description).toBe(
+      '15 min échauffement · 22 min endurance · 3× (9 min tempo + 2 min récup) · 10 min retour au calme',
+    );
+    expect(structure.load).toBeGreaterThan(60);
   });
 
   it('keeps a strength session’s adapted prose and touches no steps', () => {
@@ -154,6 +170,6 @@ describe('recalibratedStructure', () => {
       intensity: 'ENDURANCE',
       toDescription: 'Version un cran plus exigeante',
     });
-    expect(structure.strengthPrescription?.sets[0]).toMatchObject({ sets: 4, weightKg: 50 });
+    expect(structure.strengthPrescription?.sets[0]).toMatchObject({ sets: 4, weightKg: 44 });
   });
 });

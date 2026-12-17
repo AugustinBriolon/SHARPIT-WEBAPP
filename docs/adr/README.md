@@ -184,6 +184,7 @@
 | [ADR-197](./ADR-197-admin-sets-revenue-against-every-cost.md)                              | /admin sets the revenue against every cost: AI by feature, tier and day, fixed bills, net Pro revenue, break-even                                                                                               | Accepted                          |
 | [ADR-198](./ADR-198-a-generation-says-where-it-is-and-a-food-entry-is-stored-once.md)      | A generated week's job says its real stage and what was read; a food entry sent twice under the app's id is stored once                                                                                         | Accepted                          |
 | [ADR-199](./ADR-199-what-the-athlete-declared-for-a-day-holds.md)                          | What the athlete declared for a day (trip, constraint, status, plain request) is enforced by the Gate, and told to the coach day by day                                                                         | Accepted                          |
+| [ADR-200](./ADR-200-a-morning-change-takes-proof-and-rewrites-the-work.md)                 | A morning change takes proof from the body to add work, writes real blocks with a computed load, and shows what moves and why                                                                                   | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
