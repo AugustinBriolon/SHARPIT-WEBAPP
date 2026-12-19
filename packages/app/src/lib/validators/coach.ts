@@ -1,10 +1,7 @@
 import { coachSessionRoutinesSchema } from '@sharpit/app/lib/planned-session/routines/session-routines';
 import { z } from 'zod';
 import { coachQuestionsSchema } from '@sharpit/app/lib/coach/chat/cards/coach-cards';
-import {
-  coachEndurancePrescriptionGenerationSchema,
-  coachEndurancePrescriptionSchema,
-} from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
+import { coachEndurancePrescriptionSchema } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
 import { coachStrengthPrescriptionSchema } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
 
 const planSessionTypeSchema = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH']);
@@ -234,25 +231,6 @@ const adaptQuestionsField = coachQuestionsSchema.shape.questions
   .describe(
     "1 ou 2 questions à réponses en boutons, seulement s'il manque une information qui change les ajustements (temps disponible cette semaine, jour pris, état d'une douleur). changes vide dans ce cas. null sinon.",
   );
-
-/** Schéma permissif pour la génération IA (accepte les décimales). */
-export const adaptPlanGenerationSchema = z.object({
-  summary: z.string().describe('Synthèse des ajustements proposés et de leur logique.'),
-  questions: adaptQuestionsField,
-  changes: z
-    .array(
-      z.object({
-        ...adaptChangeBase,
-        endurancePrescription: coachEndurancePrescriptionGenerationSchema
-          .nullable()
-          .optional()
-          .describe(
-            'Pour ADD/MODIFY RUN ou BIKE structurée : déroulé en étapes et groupes répétés. null/omit = ne pas changer (MODIFY) ou séance sans structure.',
-          ),
-      }),
-    )
-    .max(20),
-});
 
 export const adaptPlanSchema = z.object({
   summary: z.string().describe('Synthèse des ajustements proposés et de leur logique.'),

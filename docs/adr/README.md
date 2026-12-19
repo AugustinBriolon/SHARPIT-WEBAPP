@@ -194,6 +194,7 @@
 | [ADR-207](./ADR-207-the-coach-knows-every-sport-and-every-level.md)                        | A knowledge base by level (novice to elite) and by sport, step races, and 3,072 workflows tested in CI                                                                                                          | Accepted                          |
 | [ADR-208](./ADR-208-bricks-second-sessions-and-public-holidays.md)                         | Triathlon bricks, second sessions for advanced and elite athletes, and French public holidays, in the engine and the Gate                                                                                       | Accepted                          |
 | [ADR-209](./ADR-209-a-week-does-not-wait-on-a-rebuilt-reading-or-the-calendar.md)          | A generation reads the snapshot as stored and gives the calendar 500 ms, the last answer kept a day                                                                                                             | Accepted                          |
+| [ADR-210](./ADR-210-adjusting-the-plan-is-the-engine-s-week-minus-the-plan.md)             | « Ajuster le planning » is the engine's week minus the plan in place: no model, no questions, Gate kept                                                                                                         | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

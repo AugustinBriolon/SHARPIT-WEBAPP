@@ -42,8 +42,13 @@ vi.mock('@sharpit/server/lib/rate-limit', () => ({
   rateLimiters: { coachAdapt: {} },
 }));
 
-vi.mock('@sharpit/server/lib/coach/stream-structured-generation', () => ({
-  runStructuredCoachStream: vi.fn(),
+vi.mock('@sharpit/server/lib/coach/plan/week-engine/adjust-week', () => ({
+  ADJUSTMENT_DAYS: 7,
+  adjustWeek: vi.fn(),
+}));
+
+vi.mock('@sharpit/server/handlers/coach/plan/handler', () => ({
+  preparePlan: vi.fn().mockResolvedValue({ engine: { input: {} } }),
 }));
 
 vi.mock('@sharpit/server/lib/coach/context/coach-context', () => ({
@@ -155,8 +160,7 @@ describe('POST /api/coach/adapt', () => {
   }
 
   it('answers without calling the model when nothing is planned in the window', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     const { getPlannedSessionsForCoach } = await import('@sharpit/server/lib/queries');
     vi.mocked(getPlannedSessionsForCoach).mockResolvedValue([] as never);
 
@@ -168,166 +172,7 @@ describe('POST /api/coach/adapt', () => {
 
     expect(body.changes).toHaveLength(0);
     expect(body.summary).toMatch(/rien à réadapter/i);
-    // The whole point: no generation is paid for when there is nothing to adapt.
-    expect(runStructuredCoachStream).not.toHaveBeenCalled();
-  });
-
-  it('carries the near-limit warning header when the budget check flags one', async () => {
-    const { ensureFreeAiBudget } = await import('@sharpit/server/lib/access/ai-budget');
-    const { getPlannedSessionsForCoach } = await import('@sharpit/server/lib/queries');
-    vi.mocked(getPlannedSessionsForCoach).mockResolvedValue([] as never);
-    vi.mocked(ensureFreeAiBudget).mockResolvedValueOnce({
-      allowed: true,
-      isPro: false,
-      warning: true,
-      retryAfterSeconds: null,
-    });
-
-    const { POST } = await importRoute();
-    const response = await POST(
-      new Request('http://localhost/api/coach/adapt', { method: 'POST', body: JSON.stringify({}) }),
-    );
-
-    expect(response.headers.get('X-Ai-Budget-Warning')).toBe('1');
-  });
-
-  it('answers 402 with a Retry-After header once the budget is exhausted', async () => {
-    const { ensureFreeAiBudget } = await import('@sharpit/server/lib/access/ai-budget');
-    vi.mocked(ensureFreeAiBudget).mockResolvedValueOnce({
-      allowed: false,
-      isPro: false,
-      warning: false,
-      retryAfterSeconds: 5_400,
-    });
-
-    const { POST } = await importRoute();
-    const response = await POST(
-      new Request('http://localhost/api/coach/adapt', { method: 'POST', body: JSON.stringify({}) }),
-    );
-    const body = await response.json();
-
-    expect(response.status).toBe(402);
-    expect(response.headers.get('Retry-After')).toBe('5400');
-    expect(body.retryAfterSeconds).toBe(5_400);
-  });
-
-  it('tells the coach which upcoming sessions are key, and to protect them', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
-    const { getPlannedSessionsForCoach } = await import('@sharpit/server/lib/queries');
-    vi.mocked(getPlannedSessionsForCoach).mockResolvedValue([
-      {
-        id: 'key-1',
-        date: new Date('2026-07-21T00:00:00Z'),
-        type: 'RUN',
-        intensity: 'THRESHOLD',
-        durationMin: 50,
-        load: 70,
-        title: 'Seuil',
-        completed: false,
-        isKey: true,
-        brickGroupId: null,
-      },
-    ] as never);
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: { summary: 'Rien à changer', changes: [] },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
-    } as never);
-
-    const { POST } = await importRoute();
-    await consumeCoachProgressStream<AdaptPayload, unknown>(
-      await POST(
-        new Request('http://localhost/api/coach/adapt', {
-          method: 'POST',
-          body: JSON.stringify({}),
-        }),
-      ),
-    );
-
-    const call = vi.mocked(runStructuredCoachStream).mock.calls.at(-1)?.[0];
-    expect(call?.prompt).toContain('id=key-1');
-    expect(call?.prompt).toMatch(/id=key-1 .*\[clé\]/);
-    expect(call?.system).toContain("sacrifie d'abord les séances non clés");
-  });
-
-  it('asks its questions first, with no changes, when an answer it lacks decides them', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
-    await givenUpcomingSession();
-    const questions = [
-      { question: 'Combien de temps as-tu cette semaine ?', choices: ['Moins de 4 h', '4 à 6 h'] },
-    ];
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Avant de réorganiser, il me faut ton temps disponible.',
-        questions,
-        changes: [],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
-    } as never);
-
-    const { POST } = await importRoute();
-    const body = await consumeCoachProgressStream<AdaptPayload, unknown>(
-      await POST(
-        new Request('http://localhost/api/coach/adapt', {
-          method: 'POST',
-          body: JSON.stringify({ focus: 'J’ai raté ma sortie longue.' }),
-        }),
-      ),
-    );
-
-    expect(body.questions).toEqual(questions);
-    expect(body.changes).toEqual([]);
-    const call = vi.mocked(runStructuredCoachStream).mock.calls.at(-1)?.[0];
-    expect(call?.system).toContain('questions :');
-  });
-
-  it('proposes with the answers and never asks twice', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
-    await givenUpcomingSession();
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Semaine allégée.',
-        questions: [{ question: 'Encore une ?', choices: ['Oui', 'Non'] }],
-        changes: [
-          {
-            action: 'REMOVE',
-            sessionId: 'existing-1',
-            date: null,
-            type: null,
-            intensity: null,
-            title: null,
-            description: null,
-            durationMin: null,
-            load: null,
-            reason: 'Moins de 4 h cette semaine',
-          },
-        ],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
-    } as never);
-
-    const { POST } = await importRoute();
-    const body = await consumeCoachProgressStream<AdaptPayload, unknown>(
-      await POST(
-        new Request('http://localhost/api/coach/adapt', {
-          method: 'POST',
-          body: JSON.stringify({
-            focus: 'J’ai raté ma sortie longue.',
-            answers: [
-              { question: 'Combien de temps as-tu cette semaine ?', answer: 'Moins de 4 h' },
-            ],
-          }),
-        }),
-      ),
-    );
-
-    expect(body.questions).toBeUndefined();
-    expect(body.changes).toHaveLength(1);
-    const call = vi.mocked(runStructuredCoachStream).mock.calls.at(-1)?.[0];
-    expect(call?.prompt).toMatch(/Combien de temps as-tu cette semaine \?\S* → \S*Moins de 4 h/);
-    expect(call?.prompt).toContain('ne repose aucune question');
+    expect(adjustWeek).not.toHaveBeenCalled();
   });
 
   it('refuses more than two answers', async () => {
@@ -342,32 +187,75 @@ describe('POST /api/coach/adapt', () => {
     expect(response.status).toBe(400);
   });
 
+  it('hands the engine the sessions still to do, bricks marked, and what the athlete said', async () => {
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
+    const { preparePlan } = await import('@sharpit/server/handlers/coach/plan/handler');
+    const { getPlannedSessionsForCoach } = await import('@sharpit/server/lib/queries');
+    const session = (id: string, extra: object) => ({
+      id,
+      date: new Date('2026-07-20T00:00:00Z'),
+      type: 'RUN',
+      intensity: 'ENDURANCE',
+      durationMin: 45,
+      load: 40,
+      title: 'Footing',
+      completed: false,
+      brickGroupId: null,
+      ...extra,
+    });
+    vi.mocked(getPlannedSessionsForCoach).mockResolvedValue([
+      session('todo', {}),
+      session('done', { completed: true }),
+      session('leg', { brickGroupId: 'brick-1' }),
+    ] as never);
+    vi.mocked(adjustWeek).mockReturnValue({ summary: 'Rien', changes: [] } as never);
+
+    const { POST } = await importRoute();
+    await consumeCoachProgressStream<AdaptPayload, unknown>(
+      await POST(
+        new Request('http://localhost/api/coach/adapt', {
+          method: 'POST',
+          body: JSON.stringify({
+            days: 14,
+            focus: 'semaine plus légère',
+            answers: [{ question: 'Combien de temps ?', answer: 'Moins de 4 h' }],
+          }),
+        }),
+      ),
+    );
+
+    expect(vi.mocked(preparePlan).mock.calls.at(-1)?.[1]).toMatchObject({
+      days: 7,
+      focus: 'semaine plus légère. Moins de 4 h',
+    });
+    expect(vi.mocked(adjustWeek).mock.calls.at(-1)?.[1]).toEqual([
+      expect.objectContaining({ id: 'todo', brick: false }),
+      expect.objectContaining({ id: 'leg', brick: true }),
+    ]);
+  });
+
   it('does not gate REMOVE changes — they pass through with no gate entry', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     const { getOrBuildAthleteSnapshot } =
       await import('@sharpit/server/lib/athlete-state/snapshot-service');
     await givenUpcomingSession();
 
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Suppression d’une séance en trop',
-        changes: [
-          {
-            action: 'REMOVE',
-            sessionId: 'existing-1',
-            date: null,
-            type: null,
-            intensity: null,
-            title: null,
-            description: null,
-            durationMin: null,
-            load: null,
-            reason: 'Fatigue élevée cette semaine',
-          },
-        ],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+    vi.mocked(adjustWeek).mockReturnValue({
+      summary: 'Suppression d’une séance en trop',
+      changes: [
+        {
+          action: 'REMOVE',
+          sessionId: 'existing-1',
+          date: null,
+          type: null,
+          intensity: null,
+          title: null,
+          description: null,
+          durationMin: null,
+          load: null,
+          reason: 'Fatigue élevée cette semaine',
+        },
+      ],
     } as never);
 
     vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
@@ -391,32 +279,28 @@ describe('POST /api/coach/adapt', () => {
   });
 
   it('offers an ADD change the Gate rejects as its lighter version when a pain limits capacity', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     const { getOrBuildAthleteSnapshot } =
       await import('@sharpit/server/lib/athlete-state/snapshot-service');
     await givenUpcomingSession();
 
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Ajout d’une séance de seuil',
-        changes: [
-          {
-            action: 'ADD',
-            sessionId: null,
-            // A day still to come: a past date is rejected whatever the intensity.
-            date: new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10),
-            type: 'BIKE',
-            intensity: 'THRESHOLD',
-            title: 'Seuil vélo',
-            description: null,
-            durationMin: 60,
-            load: 75,
-            reason: 'Combler le trou de la semaine',
-          },
-        ],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+    vi.mocked(adjustWeek).mockReturnValue({
+      summary: 'Ajout d’une séance de seuil',
+      changes: [
+        {
+          action: 'ADD',
+          sessionId: null,
+          // A day still to come: a past date is rejected whatever the intensity.
+          date: new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10),
+          type: 'BIKE',
+          intensity: 'THRESHOLD',
+          title: 'Seuil vélo',
+          description: null,
+          durationMin: 60,
+          load: 75,
+          reason: 'Combler le trou de la semaine',
+        },
+      ],
     } as never);
 
     vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
@@ -459,8 +343,7 @@ describe('POST /api/coach/adapt', () => {
   });
 
   it('resolves a MODIFY proposal by merging the change onto the existing session for date-dependent rules', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     const { getOrBuildAthleteSnapshot } =
       await import('@sharpit/server/lib/athlete-state/snapshot-service');
     const { getPlannedSessionsForCoach } = await import('@sharpit/server/lib/queries');
@@ -479,25 +362,22 @@ describe('POST /api/coach/adapt', () => {
       },
     ] as never);
 
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Allègement de la charge',
-        changes: [
-          {
-            action: 'MODIFY',
-            sessionId: 'existing-1',
-            date: null,
-            type: null,
-            intensity: null,
-            title: null,
-            description: null,
-            durationMin: null,
-            load: 15,
-            reason: 'Fatigue accrue après la dernière séance',
-          },
-        ],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+    vi.mocked(adjustWeek).mockReturnValue({
+      summary: 'Allègement de la charge',
+      changes: [
+        {
+          action: 'MODIFY',
+          sessionId: 'existing-1',
+          date: null,
+          type: null,
+          intensity: null,
+          title: null,
+          description: null,
+          durationMin: null,
+          load: 15,
+          reason: 'Fatigue accrue après la dernière séance',
+        },
+      ],
     } as never);
 
     vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
@@ -526,45 +406,41 @@ describe('POST /api/coach/adapt', () => {
   it('carries an authored endurance structure onto the gated proposal', async () => {
     // Ahead of now: a change dated in the past is rejected, and a rejected change is not shown.
     const inThreeDays = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     const { getOrBuildAthleteSnapshot } =
       await import('@sharpit/server/lib/athlete-state/snapshot-service');
     const { createCoachingDecision } =
       await import('@sharpit/server/lib/decision-memory/repository');
     await givenUpcomingSession();
 
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Structurer la séance de seuil',
-        changes: [
-          {
-            action: 'ADD',
-            sessionId: null,
-            date: inThreeDays,
-            type: 'RUN',
-            intensity: 'THRESHOLD',
-            title: '5×5 min seuil',
-            description: null,
-            durationMin: 60,
-            load: 70,
-            reason: 'Bloc qualité de la semaine',
-            endurancePrescription: {
-              blocks: [
-                { steps: [{ kind: 'warmup', minutes: 15 }] },
-                {
-                  times: 5,
-                  steps: [
-                    { kind: 'interval', minutes: 5, effort: 'THRESHOLD' },
-                    { kind: 'recovery', minutes: 2 },
-                  ],
-                },
-              ],
-            },
+    vi.mocked(adjustWeek).mockReturnValue({
+      summary: 'Structurer la séance de seuil',
+      changes: [
+        {
+          action: 'ADD',
+          sessionId: null,
+          date: inThreeDays,
+          type: 'RUN',
+          intensity: 'THRESHOLD',
+          title: '5×5 min seuil',
+          description: null,
+          durationMin: 60,
+          load: 70,
+          reason: 'Bloc qualité de la semaine',
+          endurancePrescription: {
+            blocks: [
+              { steps: [{ kind: 'warmup', minutes: 15 }] },
+              {
+                times: 5,
+                steps: [
+                  { kind: 'interval', minutes: 5, effort: 'THRESHOLD' },
+                  { kind: 'recovery', minutes: 2 },
+                ],
+              },
+            ],
           },
-        ],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+        },
+      ],
     } as never);
 
     vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
@@ -592,32 +468,28 @@ describe('POST /api/coach/adapt', () => {
   });
 
   it('persists a CoachingDecision even for a REJECTED proposal, preserving the exact gate result', async () => {
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     const { getOrBuildAthleteSnapshot } =
       await import('@sharpit/server/lib/athlete-state/snapshot-service');
     const { createCoachingDecision } =
       await import('@sharpit/server/lib/decision-memory/repository');
 
-    vi.mocked(runStructuredCoachStream).mockResolvedValue({
-      output: {
-        summary: 'Ajout',
-        changes: [
-          {
-            action: 'ADD',
-            sessionId: null,
-            date: '2026-07-20',
-            type: 'RUN',
-            intensity: 'VO2MAX',
-            title: 'VO2max',
-            description: null,
-            durationMin: 40,
-            load: 65,
-            reason: 'Test',
-          },
-        ],
-      },
-      usage: { inputTokens: 10, outputTokens: 10, totalTokens: 20 },
+    vi.mocked(adjustWeek).mockReturnValue({
+      summary: 'Ajout',
+      changes: [
+        {
+          action: 'ADD',
+          sessionId: null,
+          date: '2026-07-20',
+          type: 'RUN',
+          intensity: 'VO2MAX',
+          title: 'VO2max',
+          description: null,
+          durationMin: 40,
+          load: 65,
+          reason: 'Test',
+        },
+      ],
     } as never);
 
     vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
@@ -656,8 +528,7 @@ describe('POST /api/coach/adapt · Pro (ADR-097)', () => {
 
   it('refuses a Free athlete before the coach', async () => {
     const { requirePro } = await import('@sharpit/server/lib/access/require-pro');
-    const { runStructuredCoachStream } =
-      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { adjustWeek } = await import('@sharpit/server/lib/coach/plan/week-engine/adjust-week');
     vi.mocked(requirePro).mockResolvedValueOnce(
       NextResponse.json({ error: 'pro_required' }, { status: 403 }),
     );
@@ -669,17 +540,6 @@ describe('POST /api/coach/adapt · Pro (ADR-097)', () => {
 
     expect(response.status).toBe(403);
     expect(requirePro).toHaveBeenCalledWith(expect.any(String));
-    expect(runStructuredCoachStream).not.toHaveBeenCalled();
-  });
-});
-
-describe('adaptQuestionsToAsk', () => {
-  it('asks only before any answer, and never an ambiguous card', async () => {
-    const { adaptQuestionsToAsk } = await importRoute();
-    const one = { question: 'Combien de temps ?', choices: ['Peu', 'Beaucoup'] };
-    expect(adaptQuestionsToAsk([one], false)).toEqual([one]);
-    expect(adaptQuestionsToAsk([one], true)).toBeNull();
-    expect(adaptQuestionsToAsk(null, false)).toBeNull();
-    expect(adaptQuestionsToAsk([{ ...one, choices: ['Peu', 'peu'] }], false)).toBeNull();
+    expect(adjustWeek).not.toHaveBeenCalled();
   });
 });
