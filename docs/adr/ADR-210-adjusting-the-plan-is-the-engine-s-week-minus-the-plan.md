@@ -54,3 +54,12 @@ Removed with the model path: `stream-structured-generation.ts`, `normalize-coach
   reading over is the next step if the wait ever matters.
 - A choice the athlete cannot see is no longer asked; free words the engine does not read
   (« je ne peux pas mardi ») are read only through the restrictions `askedRestrictions` finds.
+
+## Amendment (2026-12-19, first use in prod)
+
+Tapped right after a generation, the adjustment moved the strength session from Tuesday to
+Wednesday: the generated week started on Monday, the adjustment from today, and the engine lays the
+days out from its start. An easy or strength session the engine only puts on another day now stays
+where it is when that day holds none of the engine's other sessions and the Gate still takes it there
+(`staysPut`); a hard session still moves. On 500 drawn athletes with every easy session shifted a day,
+80 % were moved back before, 26 % after (a day taken, or refused by the Gate).

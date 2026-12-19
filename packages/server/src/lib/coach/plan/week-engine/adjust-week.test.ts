@@ -94,3 +94,24 @@ describe('adjustWeek', () => {
     expect(adjustWeek(input, planned).summary).toMatch(/tient toujours|still holds/u);
   });
 });
+
+describe('adjustWeek after a week built from another start', () => {
+  it('leaves an easy or strength session on its day when only the day differs', () => {
+    let moves = 0;
+    let kept = 0;
+    for (let seed = 1; seed <= 500; seed += 1) {
+      const { input, planned } = planted(drawWeek(seed).input);
+      // The same week, every easy session one day later: what another start can give.
+      const shifted = planned.map((s) =>
+        s.intensity === 'ENDURANCE' || s.intensity === 'RECOVERY' || s.type === 'STRENGTH'
+          ? { ...s, date: format(addDays(new Date(`${s.date}T12:00:00`), 1), 'yyyy-MM-dd') }
+          : s,
+      );
+      const { changes } = adjustWeek(input, shifted);
+      moves += changes.filter((c) => c.action === 'MODIFY' && c.date).length;
+      kept += shifted.length;
+    }
+    // Measured: 80 % moved before the rule, 26 % after (a day taken or refused by the Gate).
+    expect(moves / kept).toBeLessThan(0.3);
+  });
+});

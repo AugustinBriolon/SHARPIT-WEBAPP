@@ -1,6 +1,8 @@
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { AdaptPlan } from '@sharpit/app/lib/validators/coach';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
+import type { GateProposal } from '@sharpit/app/lib/plan-gate/types';
+import { evaluateForConstruction } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { buildWeek, type EngineSession, type WeekEngineInput } from './week-engine';
 
 /**
@@ -110,13 +112,58 @@ export function inputWithoutPending(
   };
 }
 
+function proposalAt(session: EngineSession, date: string): GateProposal {
+  return {
+    sessionId: null,
+    action: 'ADD',
+    date,
+    startTime: null,
+    type: session.type,
+    intensity: session.intensity,
+    durationMin: session.durationMin,
+    load: session.load,
+    title: session.title,
+    strengthPrescription: session.strengthPrescription ?? null,
+    endurancePrescription: session.endurancePrescription ?? null,
+    rationale: session.rationale,
+  };
+}
+
+/**
+ * An easy or strength session the engine only puts on another day stays where the athlete has it,
+ * if its day is still free of the engine's other sessions and the Gate still takes it there: a
+ * week rebuilt from another start shuffles days, and a coach does not move a session for nothing.
+ */
+function staysPut(
+  input: WeekEngineInput,
+  session: PlannedForAdjustment,
+  twin: { session: EngineSession; date: string },
+  others: readonly { session: EngineSession; date: string }[],
+): boolean {
+  if (isHard(session.intensity) || isHard(twin.session.intensity)) {
+    return false;
+  }
+  if (!sameSession(session, twin.session) || others.some((o) => o.date === session.date)) {
+    return false;
+  }
+  const result = evaluateForConstruction(
+    { ...input.gate, planWindow: { start: input.start, days: input.days } },
+    [...others.map((o) => proposalAt(o.session, o.date)), proposalAt(twin.session, session.date)],
+  );
+  return (
+    result.sessions.every((s) => s.status !== 'REJECTED') &&
+    !result.planLevelFindings.some((f) => f.ruleCode === 'WEEKLY_LOAD_EXCEEDED')
+  );
+}
+
 /** The changes that turn the plan in place into the week the engine writes today. */
 export function adjustWeek(
   input: WeekEngineInput,
   planned: readonly PlannedForAdjustment[],
 ): Pick<AdaptPlan, 'summary' | 'changes'> {
   const copy = COPY[input.locale] ?? COPY.fr;
-  const week = buildWeek(inputWithoutPending(input, planned));
+  const pendingInput = inputWithoutPending(input, planned);
+  const week = buildWeek(pendingInput);
   // A brick the engine writes is two linked legs: the adjustment cannot link them, so it adds none.
   const built = week.sessions
     .filter((session) => !session.brick)
@@ -152,6 +199,10 @@ export function adjustWeek(
     }
     leftBuilt.delete(twin);
     leftPlanned.delete(session);
+    const others = built.filter((b) => b !== twin);
+    if (staysPut(pendingInput, session, twin, others)) {
+      continue;
+    }
     changes.push({
       action: 'MODIFY',
       sessionId: session.id,
