@@ -8,6 +8,13 @@ import {
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
 import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
 import { clockMinutes } from '@sharpit/app/lib/training-availability/types';
+import {
+  athleteLevel,
+  chronicLoad,
+  LEVEL_RULES,
+  type AthleteLevel,
+  type LevelRules,
+} from './coach-knowledge';
 import type { EngineProfile } from './week-engine';
 
 /**
@@ -77,6 +84,13 @@ export function readFocus(focus: string | null | undefined): FocusAsk {
 export type Preferences = {
   focus: FocusAsk;
   zones: SensitiveZone[];
+  /** Novice to elite, from the load the athlete carries, and what that level is coached at. */
+  level: AthleteLevel;
+  rules: LevelRules;
+  /** Mobility or stretching only: every session is range work, never loaded strength. */
+  mobilityOnly: boolean;
+  /** Strength only: the sessions rotate legs, upper body and whole body. */
+  strengthOnly: boolean;
   /** The Gate's reading of the athlete's conditions: limited or worse holds no intensity. */
   capacity: 'FULL' | 'REDUCED' | 'LIMITED' | 'UNABLE';
   /** Fifty and over: a little less load, and hard sessions three days apart. */
@@ -171,9 +185,22 @@ export function readPreferences(input: {
     (raceSports.includes(sport) && raceSports.length < 3 ? 4 : 1) *
     (focus.more.has(sport) ? 3 : 1) *
     (sportZoneConflicts(sport, zones).length > 0 ? 0.2 : 1);
+  const level = athleteLevel({
+    chronicWeeklyLoad: chronicLoad(gate.dailyTrainingStress, start),
+    hasThresholds: gate.athleteProfile?.hasThresholds ?? false,
+    wantedIntensity: gate.declaredWeek?.intensity,
+  });
+  const practiced = gate.practicedSports as readonly string[];
+  const noEndurance = !['run', 'bike', 'swim', 'triathlon'].some((sport) =>
+    practiced.includes(sport),
+  );
   return {
     focus,
     zones,
+    level,
+    rules: LEVEL_RULES[level],
+    mobilityOnly: practiced.length > 0 && noEndurance && !practiced.includes('strength'),
+    strengthOnly: practiced.length > 0 && noEndurance && practiced.includes('strength'),
     capacity,
     masters: age !== null && age >= 50,
     goalPhase: daysToGo !== null && daysToGo >= 0 ? phaseToRace(daysToGo) : null,

@@ -66,6 +66,22 @@ const REP_SHAPES: Record<EnduranceType, Partial<Record<Effort, RepShape>>> = {
   },
 };
 
+/** How a level bends the reference repeats: shorter ones for a novice, more of them for an elite. */
+export type RepTuning = { repScale: number; extraReps: number };
+const REFERENCE: RepTuning = { repScale: 1, extraReps: 0 };
+
+function shapeFor(type: EnduranceType, effort: Effort, tune: RepTuning): RepShape | undefined {
+  const shape = REP_SHAPES[type][effort];
+  return (
+    shape && {
+      ...shape,
+      rep: Math.max(1, Math.round(shape.rep * tune.repScale)),
+      recovery: Math.max(1, Math.round(shape.recovery * tune.repScale)),
+      maxReps: shape.maxReps + tune.extraReps,
+    }
+  );
+}
+
 const isSwim = (type: EnduranceType) => type === 'SWIM';
 
 function step(
@@ -84,6 +100,16 @@ function step(
   };
 }
 
+const SWIM_DRILLS: EngineBlock = {
+  times: 4,
+  steps: [
+    { kind: 'interval', minutes: 1, effort: 'ENDURANCE', stroke: 'drill' },
+    { kind: 'rest', minutes: 0.5 },
+  ],
+};
+const drillMinutes = (block: EngineBlock) =>
+  (block.times ?? 1) * block.steps.reduce((sum, entry) => sum + entry.minutes, 0);
+
 /** A continuous outing: warm-up, the work at one effort, cool-down. */
 function steadySession(type: EnduranceType, minutes: number, effort: Effort): EnginePrescription {
   if (minutes < 30) {
@@ -91,10 +117,14 @@ function steadySession(type: EnduranceType, minutes: number, effort: Effort): En
   }
   const warmup = minutes >= 75 ? 15 : 10;
   const cooldown = 5;
+  // A swim opens on technique: four drills of a minute before the main set (ADR-207).
+  const drills = isSwim(type) && minutes >= 40 ? SWIM_DRILLS : null;
+  const main = minutes - warmup - cooldown - (drills ? drillMinutes(drills) : 0);
   return {
     blocks: [
       { steps: [step(type, 'warmup', warmup, 'RECOVERY')] },
-      { steps: [step(type, 'interval', minutes - warmup - cooldown, effort)] },
+      ...(drills ? [drills] : []),
+      { steps: [step(type, 'interval', main, effort)] },
       { steps: [step(type, 'cooldown', cooldown, 'RECOVERY')] },
     ],
   };
@@ -143,27 +173,13 @@ export function enduranceSession(
   type: EnduranceType,
   minutes: number,
   intensity: Effort,
+  tune: RepTuning = REFERENCE,
 ): EnginePrescription {
-  const shape = REP_SHAPES[type][intensity];
+  const shape = shapeFor(type, intensity, tune);
   return shape
     ? repeatSession(type, minutes, intensity, shape)
     : steadySession(type, minutes, intensity);
 }
-
-/**
- * Minutes of work a hard session should hold, floor and ceiling, for a trained athlete (four weeks
- * at 150 load a week or more) and a lighter one (ADR-205). Below the floor the session does not
- * train what it names; above the ceiling it costs more than a week can absorb.
- */
-export const QUALITY_DOSE: Record<
-  'TEMPO' | 'THRESHOLD' | 'VO2MAX',
-  { trained: [number, number]; light: [number, number] }
-> = {
-  TEMPO: { trained: [30, 60], light: [20, 45] },
-  THRESHOLD: { trained: [24, 50], light: [16, 40] },
-  VO2MAX: { trained: [15, 30], light: [10, 24] },
-};
-export const TRAINED_WEEKLY_LOAD = 150;
 
 /** The most of a week's endurance time the long session takes: less as the week holds more. */
 export function longShareCap(enduranceSessions: number): number {
@@ -176,8 +192,9 @@ export function minutesForWork(
   intensity: Effort,
   work: number,
   round: 'ceil' | 'floor' = 'ceil',
+  tune: RepTuning = REFERENCE,
 ): number | null {
-  const shape = REP_SHAPES[type][intensity];
+  const shape = shapeFor(type, intensity, tune);
   if (!shape) {
     return null;
   }
@@ -235,12 +252,57 @@ const set = (
   notes: null,
 });
 
+export type StrengthFocus = 'full' | 'lower' | 'upper';
+export type MobilityFocus = 'hips' | 'spine';
+
 /**
  * The blocks of `strength-session-template` in order — activation, targeted work, loaded
- * strength, core, stretching — with exercises from the movement taxonomy. At the gym for an
- * athlete who has lifted loads before, at home otherwise.
+ * strength, core, stretching — with exercises from the movement taxonomy, at the gym or at home.
+ * Three sessions a coach rotates (ADR-207): the whole body for an endurance athlete, then the legs
+ * and the upper body apart, so two sessions of a week are never the same one.
  */
-export function strengthSession(atGym: boolean): EngineStrengthSet[] {
+export function strengthSession(
+  atGym: boolean,
+  focus: StrengthFocus = 'full',
+): EngineStrengthSet[] {
+  if (focus === 'upper') {
+    return [
+      set('Rotation thoracique', 'MOBILITY', null, [1, 10]),
+      set('Étirement chat et vache', 'MOBILITY', null, [1, 10]),
+      set('Tirage face', 'STRENGTH', 'HORIZONTAL_PULL', [3, 15]),
+      atGym
+        ? set('Développé militaire', 'STRENGTH', 'VERTICAL_PUSH', [3, 8])
+        : set('Pompe piquée', 'STRENGTH', 'VERTICAL_PUSH', [3, 8]),
+      atGym
+        ? set('Rowing haltère', 'STRENGTH', 'HORIZONTAL_PULL', [4, 8])
+        : set('Tirage australien', 'STRENGTH', 'HORIZONTAL_PULL', [4, 8]),
+      set('Pompe', 'STRENGTH', 'HORIZONTAL_PUSH', [3, 12]),
+      set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
+      set('Pallof press', 'CORE', 'CORE_ANTI_ROTATION', [3, 10]),
+      set('Planche', 'CORE', 'CORE_ANTI_EXTENSION', [3, 0, 45]),
+      set("Étirement posture de l'enfant", 'MOBILITY', null, [1, 0, 60]),
+      set('Étirement des obliques', 'MOBILITY', null, [1, 0, 60]),
+    ];
+  }
+  if (focus === 'lower') {
+    return [
+      set('Cercles de hanche', 'MOBILITY', null, [1, 10]),
+      set('Balancement des jambes avant et arrière', 'MOBILITY', null, [1, 10]),
+      set('Monster walk', 'STRENGTH', 'HIP_ABDUCTION', [3, 15]),
+      set('Exercice de mollet debout', 'STRENGTH', 'CALF_RAISE', [3, 15]),
+      atGym
+        ? set('Soulevé de terre roumain', 'STRENGTH', 'HINGE', [4, 8])
+        : set('Glute Bridge', 'STRENGTH', 'HIP_EXTENSION', [4, 15]),
+      set('Montée sur banc', 'STRENGTH', 'SQUAT_UNILATERAL', [3, 10]),
+      atGym
+        ? set('Squat gobelet', 'STRENGTH', 'SQUAT', [4, 8])
+        : set('Squat', 'STRENGTH', 'SQUAT', [4, 15]),
+      set('Fente', 'STRENGTH', 'SQUAT_UNILATERAL', [3, 10]),
+      set('Planche latérale', 'CORE', 'CORE_ANTI_LATERAL', [3, 0, 40]),
+      set('Étirement des ischio-jambiers', 'MOBILITY', null, [1, 0, 60]),
+      set('Étirement fessier', 'MOBILITY', null, [1, 0, 60]),
+    ];
+  }
   return [
     set('Cercles de hanche', 'MOBILITY', null, [1, 10]),
     set('Balancement des jambes avant et arrière', 'MOBILITY', null, [1, 10]),
@@ -262,6 +324,47 @@ export function strengthSession(atGym: boolean): EngineStrengthSet[] {
   ];
 }
 
+/** The movements a longer session adds, by focus, placed before the stretches. */
+export function withExtraExercises(
+  sets: EngineStrengthSet[],
+  focus: StrengthFocus,
+  atGym: boolean,
+  count: number,
+): EngineStrengthSet[] {
+  if (count <= 0) {
+    return sets;
+  }
+  const extras: Record<StrengthFocus, EngineStrengthSet[]> = {
+    full: [
+      set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
+      atGym
+        ? set('Hip thrust', 'STRENGTH', 'HIP_EXTENSION', [3, 10])
+        : set('Glute Bridge', 'STRENGTH', 'HIP_EXTENSION', [3, 15]),
+    ],
+    lower: [
+      set('Chaise', 'STRENGTH', 'SQUAT', [3, 0, 45]),
+      set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
+    ],
+    upper: [
+      atGym
+        ? set('Traction assistée', 'STRENGTH', 'VERTICAL_PULL', [3, 6])
+        : set('Planche avec élévation de bras', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
+      set('Crunch bicyclette', 'CORE', 'CORE_ROTATION', [3, 15]),
+    ],
+  };
+  const stretches = sets.slice(-2);
+  return [...sets.slice(0, -2), ...extras[focus].slice(0, count), ...stretches];
+}
+
+/** A level's sets on the loaded exercises: one fewer for a novice. */
+export function withLevelSets(sets: EngineStrengthSet[], delta: number): EngineStrengthSet[] {
+  return delta === 0
+    ? sets
+    : sets.map((entry) =>
+        entry.intent === 'STRENGTH' ? { ...entry, sets: Math.max(2, entry.sets + delta) } : entry,
+      );
+}
+
 /** Work that leaves a sore limb out: what replaces an exercise loading a protected zone. */
 export function zoneSafeSets(): EngineStrengthSet[] {
   return [
@@ -273,8 +376,20 @@ export function zoneSafeSets(): EngineStrengthSet[] {
   ];
 }
 
-/** Range work held long enough to count as mobility, not as a warm-up. */
-export function mobilitySession(): EngineStrengthSet[] {
+/** Range work held long enough to count as mobility, not as a warm-up: hips and legs, or the spine. */
+export function mobilitySession(focus: MobilityFocus = 'hips'): EngineStrengthSet[] {
+  if (focus === 'spine') {
+    return [
+      set('Étirement chat et vache', 'MOBILITY', null, [1, 10]),
+      set('Rotation thoracique', 'MOBILITY', null, [2, 10]),
+      set("Étirement posture de l'enfant", 'MOBILITY', null, [2, 0, 60]),
+      set('Étirement des obliques', 'MOBILITY', null, [2, 0, 60]),
+      set('Flexion Buste Avant', 'MOBILITY', null, [2, 0, 60]),
+      set('Étirement fessier', 'MOBILITY', null, [2, 0, 60]),
+      set('Étirement 90/90', 'MOBILITY', null, [2, 0, 60]),
+      set('Étirement ischio debout', 'MOBILITY', null, [2, 0, 60]),
+    ];
+  }
   return [
     set('Étirement chat et vache', 'MOBILITY', null, [1, 10]),
     set('Étirement 90/90', 'MOBILITY', null, [2, 0, 60]),

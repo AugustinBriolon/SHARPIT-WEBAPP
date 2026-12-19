@@ -33,13 +33,16 @@ import {
   zoneSafeSets,
   minutesForWork,
   longShareCap,
-  QUALITY_DOSE,
-  TRAINED_WEEKLY_LOAD,
+  withExtraExercises,
+  withLevelSets,
+  type MobilityFocus,
+  type StrengthFocus,
   type Effort,
   type EnduranceType,
   type EnginePrescription,
   type EngineStrengthSet,
 } from './session-library';
+import { effortFor } from './coach-knowledge';
 import { sessionRationale, sessionTitle, weekSummary, type SessionRole } from './week-engine-copy';
 import {
   freeIntervals,
@@ -75,6 +78,11 @@ export type WeekEngineInput = {
   phase: PlanPhase | null;
   /** yyyy-MM-dd of each race. */
   races: readonly string[];
+  /**
+   * The races among `races` that are steps toward the season's goal (ADR-207): a B race takes a
+   * short taper and recovery days, a C race counts as the week's hard session.
+   */
+  stepRaces?: readonly { date: string; priority: 'B' | 'C' }[];
   /** Past planned sessions, for the sports the athlete keeps. */
   history: readonly EngineHistoryEntry[];
   locale: AthleteLocale;
@@ -152,6 +160,8 @@ type Slot = {
   best: boolean;
   /** The longest this session should run, for the race it prepares. */
   cap?: number | null;
+  /** Which strength or mobility session of the rotation this is. */
+  focus?: StrengthFocus | MobilityFocus;
 };
 
 /** The engine's input with the athlete's settings read once. */
@@ -322,6 +332,7 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
   const declared = gate.declaredWeekdays ?? [];
   const races = new Set(input.races);
   const taken = new Set(gate.existingSessions.map((session) => dayKey(session.date)));
+  const steps = stepRaceDays(input);
   // A hard session already planned keeps the days beside it easy, as a proposed one would.
   const nearHard = new Set(
     gate.existingSessions
@@ -378,6 +389,7 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
     const reduced =
       eve ||
       morningAfter ||
+      steps.easy.has(day) ||
       morning !== 'free' ||
       windows.some((window) => window.trainingConstraint === 'REDUCED');
     result.push({
@@ -386,7 +398,12 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
       weekday,
       usable,
       reduced,
-      hardOk: !reduced && status === 'free' && !gate.medicalClearanceOwed && !nearHard.has(day),
+      hardOk:
+        !reduced &&
+        status === 'free' &&
+        !gate.medicalClearanceOwed &&
+        !nearHard.has(day) &&
+        !steps.noHard.has(day),
       length: plan?.length ?? null,
       prefers: plan?.sports ?? [],
       free,
@@ -406,6 +423,36 @@ function stressBetween(gate: GateContext, from: Date, to: Date) {
     const time = entry.date.getTime();
     return time >= low && time < high;
   });
+}
+
+/**
+ * The days a step race shapes (ADR-207, Mujika & Padilla's short taper). A B race: the two days
+ * before are short and easy, the three after hold no intensity and the first of them is short. A
+ * C race is a hard session of its own: the days beside it hold no other.
+ */
+function stepRaceDays(input: WeekEngineInput): { easy: Set<string>; noHard: Set<string> } {
+  const easy = new Set<string>();
+  const noHard = new Set<string>();
+  for (const race of input.stepRaces ?? []) {
+    const date = new Date(`${race.date}T00:00:00`);
+    const at = (shift: number) => dayKey(addDays(date, shift));
+    if (race.priority === 'B') {
+      [-2, -1, 1].forEach((shift) => easy.add(at(shift)));
+      [-2, -1, 1, 2, 3].forEach((shift) => noHard.add(at(shift)));
+    } else {
+      [-1, 1].forEach((shift) => noHard.add(at(shift)));
+    }
+  }
+  return { easy, noHard };
+}
+
+/** Step races inside the window, by priority. */
+function stepRacesIn(input: WeekEngineInput, priority: 'B' | 'C'): number {
+  const from = dayKey(input.start);
+  const to = dayKey(addDays(input.start, input.days));
+  return (input.stepRaces ?? []).filter(
+    (race) => race.priority === priority && race.date >= from && race.date < to,
+  ).length;
 }
 
 /** How today's reading lets today train: freely, easy and short, or mobility only. */
@@ -433,7 +480,12 @@ function isLight(input: Engine): boolean {
  * An explicit target is theirs and stays whole.
  */
 function loadModulation(input: Engine): number {
-  return (input.prefs.masters ? 0.9 : 1) * (input.prefs.focus.lighter ? 0.8 : 1);
+  return (
+    (input.prefs.masters ? 0.9 : 1) *
+    (input.prefs.focus.lighter ? 0.8 : 1) *
+    // A B race week carries its short taper and its recovery: three quarters of the load.
+    (stepRacesIn(input, 'B') > 0 ? 0.75 : 1)
+  );
 }
 
 /** The week's full load: asked, else the plan's, else the history's within what it tolerates. */
@@ -477,7 +529,9 @@ function hardCount(input: Engine, sessions: number, light: boolean, hardAlready:
   if (input.prefs.capacity === 'REDUCED') {
     hard = Math.min(hard, 1);
   }
-  return Math.max(0, Math.min(hard, MAX_HARD_PER_WEEK - hardAlready));
+  const most = Math.min(MAX_HARD_PER_WEEK, input.prefs.rules.maxHard);
+  // A C race is one of the week's hard sessions.
+  return Math.max(0, Math.min(hard, most - hardAlready - stepRacesIn(input, 'C')));
 }
 
 /**
@@ -831,7 +885,9 @@ function placeSlots(
       role: 'hard',
       type,
       // Without a threshold for the sport, hard means felt: tempo, not a zone the app can't set.
-      intensity: prefs.measured(type) ? hardEfforts[index % hardEfforts.length] : 'TEMPO',
+      intensity: prefs.measured(type)
+        ? effortFor(prefs.level, hardEfforts[index % hardEfforts.length] as 'TEMPO')
+        : 'TEMPO',
       best: type === book.best,
     });
   });
@@ -868,7 +924,58 @@ function placeSlots(
       cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : null,
     });
   }
-  return slots.sort((a, b) => a.day.offset - b.day.offset);
+  return rotated(
+    prefs,
+    slots.sort((a, b) => a.day.offset - b.day.offset),
+  ).map((slot) => (isEndurance(slot.type) ? { ...slot, cap: levelCap(prefs, slot) } : slot));
+}
+
+/** The longest a session runs for this athlete: the race's cap, a pain's, and the level's. */
+function levelCap(prefs: Preferences, slot: Slot): number {
+  const type = slot.type as EnduranceType;
+  const role =
+    slot.role === 'long' || slot.role === 'hard' || slot.role === 'recovery' ? slot.role : 'easy';
+  const [min, max] = BOUNDS[type][role];
+  const byLevel = Math.max(min, Math.round((max * prefs.rules.lengthScale) / 5) * 5);
+  return Math.min(
+    slot.cap ?? Infinity,
+    byLevel,
+    type === 'RUN' ? prefs.rules.longRunMax : Infinity,
+    zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : Infinity,
+  );
+}
+
+/**
+ * Which session of the rotation each strength or mobility day holds (ADR-207). An endurance
+ * athlete alternates the whole body and the upper body; a strength athlete rotates legs, upper
+ * body and whole body, so no two days running train the same muscles; mobility alternates the
+ * hips and the spine. An athlete of mobility alone gets range work on every day.
+ */
+function rotated(prefs: Preferences, slots: Slot[]): Slot[] {
+  const strength: StrengthFocus[] = prefs.strengthOnly
+    ? ['lower', 'upper', 'full']
+    : ['full', 'upper'];
+  const mobility: MobilityFocus[] = ['hips', 'spine'];
+  let strengthIndex = 0;
+  let mobilityIndex = 0;
+  return slots.map((slot) => {
+    // Range work for an athlete of mobility alone, and on a day kept short and easy: no lifting
+    // on the eve of a race.
+    const lifts = slot.role === 'strength' && !prefs.mobilityOnly && !slot.day.reduced;
+    const role = slot.role === 'strength' && !lifts ? 'mobility' : slot.role;
+    if (role === 'strength') {
+      return { ...slot, focus: strength[strengthIndex++ % strength.length] };
+    }
+    if (role === 'mobility') {
+      return {
+        ...slot,
+        role,
+        intensity: 'RECOVERY',
+        focus: mobility[mobilityIndex++ % mobility.length],
+      };
+    }
+    return slot;
+  });
 }
 
 // ── Sizing ────────────────────────────────────────────────────────────────────
@@ -879,21 +986,22 @@ function boundsOf(slot: Slot): [number, number] {
   const role =
     slot.role === 'long' || slot.role === 'hard' || slot.role === 'recovery' ? slot.role : 'easy';
   const [min, max] = BOUNDS[slot.type as EnduranceType][role];
+  // The slot's cap already holds the level's ceiling, which an elite's passes the reference.
+  const top = slot.cap ?? max;
   const dayMax = Math.min(
-    max,
-    slot.cap ?? max,
-    slot.day.maxMinutes ?? max,
-    slot.day.reduced ? REDUCED_DAY_MAX : max,
-    slot.day.length === 'short' ? SHORT_DAY_MAX : max,
+    top,
+    slot.day.maxMinutes ?? top,
+    slot.day.reduced ? REDUCED_DAY_MAX : top,
+    slot.day.length === 'short' ? SHORT_DAY_MAX : top,
   );
-  return [Math.min(min, dayMax), Math.min(max, dayMax)];
+  return [Math.min(min, dayMax), dayMax];
 }
 
 function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: string): Built {
   const type = slot.type as EnduranceType;
   const pool = type === 'SWIM' ? input.prefs.poolLengthM : null;
   const prescription = {
-    ...enduranceSession(type, minutes, slot.intensity),
+    ...enduranceSession(type, minutes, slot.intensity, input.prefs.rules),
     ...(pool ? { poolLengthM: pool } : {}),
   };
   return {
@@ -930,12 +1038,16 @@ function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: 
  * The strength session for this athlete: at the gym when they said so (or have lifted loads),
  * at home otherwise; an exercise loading a protected zone gives way to one that leaves it out.
  */
-function athleteStrength(input: Engine): EngineStrengthSet[] {
+function athleteStrength(input: Engine, focus: StrengthFocus): EngineStrengthSet[] {
   const { venue, zones } = input.prefs;
   const atGym = venue
     ? venue === 'gym' || venue === 'both'
     : Object.keys(input.gate.strengthBestKg ?? {}).length > 0;
-  const sets = strengthSession(atGym);
+  const { rules } = input.prefs;
+  const sets = withLevelSets(
+    withExtraExercises(strengthSession(atGym, focus), focus, atGym, rules.strengthExtras),
+    rules.strengthSets,
+  );
   const loads = (set: EngineStrengthSet) =>
     exerciseZoneConflict(exerciseLoadProfile(set), zones) !== null;
   if (zones.length === 0) {
@@ -946,7 +1058,11 @@ function athleteStrength(input: Engine): EngineStrengthSet[] {
 }
 
 function strengthBuilt(input: Engine, slot: Slot, role: 'strength' | 'mobility'): Built {
-  const sets = role === 'mobility' ? mobilitySession() : athleteStrength(input);
+  const { focus } = slot;
+  const mobilityFocus: MobilityFocus = focus === 'spine' ? 'spine' : 'hips';
+  const strengthFocus: StrengthFocus = focus === 'lower' || focus === 'upper' ? focus : 'full';
+  const sets =
+    role === 'mobility' ? mobilitySession(mobilityFocus) : athleteStrength(input, strengthFocus);
   const minutes = strengthMinutes(sets);
   return {
     slot,
@@ -962,6 +1078,7 @@ function strengthBuilt(input: Engine, slot: Slot, role: 'strength' | 'mobility')
         role,
         intensity: 'ENDURANCE',
         repeats: null,
+        focus: role === 'mobility' ? mobilityFocus : strengthFocus,
       }),
       durationMin: minutes,
       load: role === 'mobility' ? Math.round(strengthLoad(minutes) / 2) : strengthLoad(minutes),
@@ -977,8 +1094,10 @@ function strengthBuilt(input: Engine, slot: Slot, role: 'strength' | 'mobility')
 }
 
 /** Minutes that make a session carry `want` load, inside its bounds. */
-function minutesFor(slot: Slot, want: number): number {
-  const probe = prescriptionLoad(enduranceSession(slot.type as EnduranceType, 60, slot.intensity));
+function minutesFor(input: Engine, slot: Slot, want: number): number {
+  const probe = prescriptionLoad(
+    enduranceSession(slot.type as EnduranceType, 60, slot.intensity, input.prefs.rules),
+  );
   const [min, max] = boundsOf(slot);
   return Math.min(max, Math.max(min, round5((60 * want) / Math.max(1, probe))));
 }
@@ -996,7 +1115,9 @@ function sizeSessions(input: Engine, slots: readonly Slot[], target: number): Bu
   const weight = moving.reduce((sum, slot) => sum + ROLE_WEIGHT[slot.role], 0) || 1;
   const capped = (slot: Slot, want: number) => Math.min(want, (ROLE_CAP[slot.role] ?? 1) * target);
   let wants = moving.map((slot) => capped(slot, (budget * ROLE_WEIGHT[slot.role]) / weight));
-  let built = moving.map((slot, i) => enduranceBuilt(input, slot, minutesFor(slot, wants[i])));
+  let built = moving.map((slot, i) =>
+    enduranceBuilt(input, slot, minutesFor(input, slot, wants[i])),
+  );
   for (let pass = 0; pass < 3; pass += 1) {
     const total = built.reduce((sum, b) => sum + b.session.load, 0);
     const free = built.filter((b) => {
@@ -1012,7 +1133,9 @@ function sizeSessions(input: Engine, slots: readonly Slot[], target: number): Bu
       free.includes(b) ? capped(b.slot, b.session.load * factor) : wants[i],
     );
     built = moving.map((slot, i) =>
-      free.includes(built[i]) ? enduranceBuilt(input, slot, minutesFor(slot, wants[i])) : built[i],
+      free.includes(built[i])
+        ? enduranceBuilt(input, slot, minutesFor(input, slot, wants[i]))
+        : built[i],
     );
   }
   built = withQualityDose(input, built);
@@ -1041,23 +1164,22 @@ function workOf(b: Built): number {
  * threshold for a trained runner, not two (ADR-205) — as far as the day's time allows.
  */
 function withQualityDose(input: Engine, built: Built[]): Built[] {
-  const recent = stressBetween(input.gate, addDays(input.start, -28), input.start);
-  const trained = recent.reduce((sum, e) => sum + (e.load ?? 0), 0) / 4 >= TRAINED_WEEKLY_LOAD;
+  const { rules } = input.prefs;
   return built.map((b) => {
-    const dose = QUALITY_DOSE[b.slot.intensity as keyof typeof QUALITY_DOSE];
+    const dose = rules.dose[b.slot.intensity as keyof typeof rules.dose];
     if (b.role !== 'hard' || !dose) {
       return b;
     }
-    const [floor, ceiling] = trained ? dose.trained : dose.light;
+    const [floor, ceiling] = dose;
     const type = b.slot.type as EnduranceType;
     const [min, max] = boundsOf(b.slot);
     const work = workOf(b);
     // Up to the floor when short of it, down to the ceiling when past it; the day's time decides.
     const wanted =
       work < floor
-        ? minutesForWork(type, b.slot.intensity, floor)
+        ? minutesForWork(type, b.slot.intensity, floor, 'ceil', rules)
         : work > ceiling
-          ? minutesForWork(type, b.slot.intensity, ceiling, 'floor')
+          ? minutesForWork(type, b.slot.intensity, ceiling, 'floor', rules)
           : null;
     if (!wanted) {
       return b;
@@ -1074,7 +1196,7 @@ function withQualityDose(input: Engine, built: Built[]): Built[] {
  * shortest hard session becomes easy volume — one real session beats two short ones.
  */
 function polarized(input: Engine, built: Built[]): Built[] {
-  let week = built;
+  let week = trimmedToFloors(input, built);
   for (;;) {
     const total = week.reduce((sum, b) => sum + b.session.durationMin, 0);
     const work = week.reduce((sum, b) => sum + workOf(b), 0);
@@ -1091,6 +1213,32 @@ function polarized(input: Engine, built: Built[]): Built[] {
     );
     week = week.map((b) => (b === shortest ? easy : b));
   }
+}
+
+/**
+ * Before a quality session is given up for 80/20, each is brought down to the least work that
+ * still trains its effort (ADR-207): two real sessions at their floor beat one at its ceiling.
+ */
+function trimmedToFloors(input: Engine, built: Built[]): Built[] {
+  const total = built.reduce((sum, b) => sum + b.session.durationMin, 0);
+  const work = built.reduce((sum, b) => sum + workOf(b), 0);
+  if (total < 120 || work <= total * intensityShare(input)) {
+    return built;
+  }
+  const { rules } = input.prefs;
+  return built.map((b) => {
+    const dose = rules.dose[b.slot.intensity as keyof typeof rules.dose];
+    if (b.role !== 'hard' || !dose || workOf(b) <= dose[0]) {
+      return b;
+    }
+    const type = b.slot.type as EnduranceType;
+    const wanted = minutesForWork(type, b.slot.intensity, dose[0], 'ceil', rules);
+    const [min] = boundsOf(b.slot);
+    // The session keeps its length: the work shrinks, the easy running around it grows.
+    const minutes = Math.max(min, wanted ?? b.session.durationMin);
+    const trimmed = enduranceBuilt(input, b.slot, Math.ceil(minutes / 5) * 5, b.session.rationale);
+    return workOf(trimmed) < workOf(b) ? trimmed : b;
+  });
 }
 
 /** The share of endurance time hard work may take: a fifth, a quarter for « intensive ». */

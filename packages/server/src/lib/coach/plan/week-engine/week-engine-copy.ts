@@ -27,8 +27,16 @@ const SPORT: Record<AthleteLocale, Record<ActivityType, string>> = {
 const TEXT = {
   fr: {
     long: 'Sortie longue',
+    longSwim: 'Séance longue',
     strength: 'Renfo · Force et prévention',
     mobility: 'Mobilité · Amplitude',
+    focus: {
+      full: 'Renfo · Force et prévention',
+      lower: 'Renfo · Bas du corps',
+      upper: 'Renfo · Haut du corps et gainage',
+      hips: 'Mobilité · Hanches et jambes',
+      spine: 'Mobilité · Dos et épaules',
+    } as Record<string, string>,
     hard: (what: string, best: boolean) =>
       best
         ? `Séance clé : ${what}, dans le sport où tu tiens le mieux tes séances.`
@@ -51,8 +59,16 @@ const TEXT = {
   },
   en: {
     long: 'Long outing',
+    longSwim: 'Long session',
     strength: 'Strength · Power and prehab',
     mobility: 'Mobility · Range',
+    focus: {
+      full: 'Strength · Power and prehab',
+      lower: 'Strength · Lower body',
+      upper: 'Strength · Upper body and core',
+      hips: 'Mobility · Hips and legs',
+      spine: 'Mobility · Back and shoulders',
+    } as Record<string, string>,
     hard: (what: string, best: boolean) =>
       best
         ? `Key session: ${what}, in the sport where you keep your sessions best.`
@@ -81,17 +97,19 @@ export function sessionTitle(input: {
   role: SessionRole;
   intensity: SessionIntensity;
   repeats: string | null;
+  /** Which strength or mobility session of the rotation this is. */
+  focus?: string;
 }): string {
   const text = TEXT[input.locale];
   if (input.role === 'strength') {
-    return text.strength;
+    return text.focus[input.focus ?? 'full'] ?? text.strength;
   }
   if (input.role === 'mobility') {
-    return text.mobility;
+    return text.focus[input.focus ?? 'hips'] ?? text.mobility;
   }
   const sport = SPORT[input.locale][input.type];
   if (input.role === 'long') {
-    return `${sport} · ${text.long}`;
+    return `${sport} · ${input.type === 'SWIM' ? text.longSwim : text.long}`;
   }
   const effort = intensityLabelsIn[input.locale][input.intensity];
   return `${sport} · ${effort}${input.repeats ? ` ${input.repeats}` : ''}`;

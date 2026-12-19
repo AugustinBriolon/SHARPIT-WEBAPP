@@ -191,6 +191,7 @@
 | [ADR-204](./ADR-204-the-engine-builds-with-the-rejecting-rules-only.md)                    | The engine builds with the rejecting rules only and is measured cold: ×25 p50, ×39 p95, output identical                                                                                                        | Accepted                          |
 | [ADR-205](./ADR-205-the-week-passes-an-expert-coach-audit.md)                              | Every generated week passes a 17-check expert coach audit (health, 80/20, dose, long, placement, season), held in CI                                                                                            | Accepted                          |
 | [ADR-206](./ADR-206-a-generated-week-is-ready-in-well-under-a-second.md)                   | A generated week logs where its time goes and is ready in 0.6 s (from 3.6–6.1 s): bounded load history, no serial reads                                                                                         | Accepted                          |
+| [ADR-207](./ADR-207-the-coach-knows-every-sport-and-every-level.md)                        | A knowledge base by level (novice to elite) and by sport, step races, and 3,072 workflows tested in CI                                                                                                          | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

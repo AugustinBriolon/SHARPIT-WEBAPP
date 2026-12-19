@@ -204,6 +204,12 @@ export async function readAthleteForWeek(
       targetLoad: request.targetLoad,
       phase: planPhaseOf(request.phase),
       races: races.map((race) => dayKey(race.date)),
+      // B and C races are steps toward the goal: a short taper, or the week's hard session.
+      stepRaces: races.flatMap((race) =>
+        race.priority === 'B' || race.priority === 'C'
+          ? [{ date: dayKey(race.date), priority: race.priority }]
+          : [],
+      ),
       history: history.map((session) => ({
         date: format(session.date, 'yyyy-MM-dd'),
         type: session.type,

@@ -9,13 +9,9 @@ import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { permittedDisciplines } from '@sharpit/server/lib/travel-context/session-compatibility';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 import { trainingLoadAt } from '@sharpit/server/lib/plan-gate/week-key';
+import { athleteLevel, LEVEL_RULES, type AthleteLevel } from './coach-knowledge';
 import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
-import {
-  longShareCap,
-  QUALITY_DOSE,
-  TRAINED_WEEKLY_LOAD,
-  type EnginePrescription,
-} from './session-library';
+import { longShareCap, type EnginePrescription } from './session-library';
 import {
   intensityShare,
   PAIN_SESSION_MAX,
@@ -63,6 +59,15 @@ export function workMinutes(prescription: EnginePrescription | undefined): numbe
           .reduce((inner, step) => inner + step.minutes, 0),
     0,
   );
+}
+
+/** The athlete's level as the engine reads it (`coach-knowledge`). */
+export function levelOf(input: WeekEngineInput): AthleteLevel {
+  return athleteLevel({
+    chronicWeeklyLoad: chronicWeeklyLoad(input),
+    hasThresholds: input.gate.athleteProfile?.hasThresholds ?? false,
+    wantedIntensity: input.gate.declaredWeek?.intensity,
+  });
 }
 
 /** Weekly load the athlete carried over the four weeks before the start. */
@@ -164,16 +169,16 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
     principle:
       'A hard session carries enough work to train, and not more than the athlete can take.',
     judge: ({ input, week }) => {
-      const trained = chronicWeeklyLoad(input) >= TRAINED_WEEKLY_LOAD;
+      const { dose } = LEVEL_RULES[levelOf(input)];
       const hard = week.sessions.filter((s) => HARD(s.intensity) && s.endurancePrescription);
       return verdict(
         hard.length > 0,
         hard.every((s) => {
-          const band = QUALITY_DOSE[s.intensity as keyof typeof QUALITY_DOSE];
+          const band = dose[s.intensity as keyof typeof dose];
           if (!band) {
             return true;
           }
-          const [floor, ceiling] = trained ? band.trained : band.light;
+          const [floor, ceiling] = band;
           const work = workMinutes(s.endurancePrescription);
           // A short slot can only hold so much: the floor binds when the session had the time.
           return work <= ceiling && (work >= floor || s.durationMin <= floor + 30);

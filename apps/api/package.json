@@ -44,7 +44,8 @@
     "bench:plan:time": "tsx scripts/bench/time-plan-generation.ts",
     "bench:plan:speed": "tsx scripts/bench/engine-speed.ts",
     "bench:plan:oracle": "tsx scripts/bench/gate-oracle.ts",
-    "bench:plan:coach": "tsx scripts/bench/coach-audit.ts"
+    "bench:plan:coach": "tsx scripts/bench/coach-audit.ts",
+    "bench:plan:workflows": "tsx scripts/bench/workflow-matrix.ts"
   },
   "dependencies": {
     "@clerk/mcp-tools": "^1.0.0",
