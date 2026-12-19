@@ -137,9 +137,10 @@ function repeatSession(
   effort: Effort,
   shape: RepShape,
 ): EnginePrescription {
-  const warmup = minutes >= 50 ? 15 : 10;
-  const cooldown = 10;
-  const main = Math.max(0, minutes - warmup - cooldown);
+  // Under half an hour the warm-up and cool-down shrink with the session, never to nothing.
+  const warmup = minutes >= 50 ? 15 : Math.min(10, Math.round(minutes * 0.4));
+  const cooldown = Math.min(10, Math.round(minutes * 0.2));
+  const main = Math.max(1, minutes - warmup - cooldown);
   const reps = Math.min(shape.maxReps, Math.floor(main / (shape.rep + shape.recovery)));
   if (reps < 2) {
     // Too short for two repeats: one continuous block at the effort, never an easy outing
@@ -228,8 +229,13 @@ export function prescriptionMinutes(prescription: EnginePrescription): number {
 
 /** Repeats split by hard steps, read back for a title: « 4 × 8 min ». Null for a steady one. */
 export function repeatLabel(prescription: EnginePrescription): string | null {
-  const repeat = prescription.blocks.find((block) => (block.times ?? 1) > 1);
-  const work = repeat?.steps.find((entry) => entry.kind === 'interval');
+  // The repeats of the work, not a swim's technique drills.
+  const isWork = (entry: EngineStep) =>
+    entry.kind === 'interval' && entry.effort !== 'ENDURANCE' && entry.effort !== 'RECOVERY';
+  const repeat = prescription.blocks.find(
+    (block) => (block.times ?? 1) > 1 && block.steps.some(isWork),
+  );
+  const work = repeat?.steps.find(isWork);
   return repeat && work ? `${repeat.times} × ${work.minutes} min` : null;
 }
 

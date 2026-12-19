@@ -34,6 +34,7 @@ export const SPORT_PROFILES: Record<string, PracticedSportId[]> = {
   'run+strength': ['run', 'strength'],
   'strength-only': ['strength'],
   'mobility-only': ['mobility', 'stretching'],
+  swimrun: ['run', 'swim'],
 };
 
 /** Weekly load each level trains at, and the sessions a week it asks for. */
@@ -133,6 +134,24 @@ export const SITUATIONS: Record<string, Situation> = {
     },
   },
   'no-thresholds': { gate: { athleteProfile: { hasThresholds: false } } },
+  'nine-sessions': { gate: { declaredSessionsPerWeek: 9 } },
+  'holiday-on-a-short-day': {
+    gate: {
+      publicHolidays: [key(2)],
+      declaredWeek: {
+        version: 1,
+        targetSessionsPerWeek: null,
+        availableWeekdays: [],
+        days: {
+          '1': { length: 'short' },
+          '2': { length: 'short' },
+          '3': { length: 'short' },
+          '4': { length: 'short' },
+          '5': { length: 'short' },
+        },
+      },
+    },
+  },
 };
 
 export type Workflow = {
@@ -220,6 +239,7 @@ const TYPES: Record<string, string[]> = {
   'run+strength': ['RUN'],
   'strength-only': [],
   'mobility-only': [],
+  swimrun: ['RUN', 'SWIM'],
 };
 
 /** What a coach expects of a workflow's week; each returns the reason it fails, or null. */
@@ -310,6 +330,68 @@ export const EXPECTATIONS: Record<string, (j: Judged) => string | null> = {
       ? null
       : 'under two quality sessions';
   },
+  'two sessions a day only for those who can take them': ({ workflow, week }) => {
+    const byDay = new Map<number, EngineWeek['sessions']>();
+    for (const s of week.sessions) {
+      byDay.set(s.dayOffset, [...(byDay.get(s.dayOffset) ?? []), s]);
+    }
+    const doubles = [...byDay.values()].filter((day) => day.length > 1);
+    if (doubles.some((day) => day.length > 2)) {
+      return 'three sessions on a day';
+    }
+    if (doubles.some((day) => day.filter((s) => HARD(s.intensity)).length > 1)) {
+      return 'two hard sessions on a day';
+    }
+    // The same sport twice is a runner's double: the second one is a recovery outing.
+    if (
+      doubles.some(
+        (day) => !day[0].brick && day[0].type === day[1].type && day[1].intensity !== 'RECOVERY',
+      )
+    ) {
+      return 'the same sport twice on a day, neither easy';
+    }
+    const plain = doubles.filter((day) => !day[0].brick);
+    const allowed = workflow.level === 'advanced' || workflow.level === 'elite';
+    return plain.length === 0 || allowed ? null : `a double for a ${workflow.level}`;
+  },
+  'more sessions than days become doubles': ({ workflow, week }) => {
+    const able =
+      ['advanced', 'elite'].includes(workflow.level) && TYPES[workflow.sports].length > 0;
+    const open = ['BASE', 'BUILD', 'PEAK', null].includes(workflow.phase);
+    if (workflow.situation !== 'nine-sessions' || !able || !open) {
+      return null;
+    }
+    return week.sessions.length >= 8 ? null : `${week.sessions.length} sessions for nine asked`;
+  },
+  'a triathlete runs off the bike': ({ workflow, week }) => {
+    const bricks = new Set(week.sessions.flatMap((s) => (s.brick ? [s.brick] : [])));
+    if (workflow.sports !== 'triathlete') {
+      return bricks.size === 0 ? null : 'a brick outside triathlon';
+    }
+    // An intermediate's small week holds a brick only when its load has room for one.
+    const due =
+      workflow.situation === 'plain' &&
+      (workflow.level === 'advanced' || workflow.level === 'elite') &&
+      (workflow.phase === 'BUILD' || workflow.phase === 'PEAK');
+    if (!due) {
+      return null;
+    }
+    const legs = week.sessions.filter((s) => s.brick);
+    const ordered = legs.length === 2 && legs[0].type === 'BIKE' && legs[1].type === 'RUN';
+    return ordered && legs[0].dayOffset === legs[1].dayOffset ? null : 'no bike-run brick';
+  },
+  'a holiday is not a working day': ({ workflow, gate }) => {
+    if (workflow.situation !== 'holiday-on-a-short-day') {
+      return null;
+    }
+    const holiday = key(2);
+    const flagged = gate.sessions.some(
+      (s) =>
+        s.proposal.date === holiday &&
+        s.findings.some((f) => f.ruleCode === 'AVAILABILITY_LONG_ON_SHORT_DAY'),
+    );
+    return flagged ? 'a holiday judged as a short day' : null;
+  },
   'a B race is tapered into and recovered from': ({ workflow, week }) => {
     if (workflow.situation !== 'b-race-thursday') {
       return null;
@@ -348,6 +430,7 @@ export function judge(workflow: Workflow): { failures: string[] } {
     rationale: s.rationale,
     strengthPrescription: s.strengthPrescription ?? null,
     endurancePrescription: s.endurancePrescription ?? null,
+    brick: s.brick ?? null,
   }));
   const gate = evaluatePlan(
     {

@@ -28,6 +28,9 @@ const TEXT = {
   fr: {
     long: 'Sortie longue',
     longSwim: 'Séance longue',
+    brickRun: 'Course · Enchaînement',
+    brickWhy: 'Courir juste après le vélo : la transition se travaille comme le reste.',
+    doubleWhy: 'Deuxième séance courte et facile : du volume sans fatigue de plus.',
     strength: 'Renfo · Force et prévention',
     mobility: 'Mobilité · Amplitude',
     focus: {
@@ -60,6 +63,9 @@ const TEXT = {
   en: {
     long: 'Long outing',
     longSwim: 'Long session',
+    brickRun: 'Run · Off the bike',
+    brickWhy: 'Running straight off the bike: the transition is trained like the rest.',
+    doubleWhy: 'A short, easy second session: volume without more fatigue.',
     strength: 'Strength · Power and prehab',
     mobility: 'Mobility · Range',
     focus: {
@@ -152,4 +158,14 @@ export function weekSummary(input: {
   const text = TEXT[input.locale];
   const head = input.phase ? text.phase[input.phase] : text.week;
   return text.summary(head, input.sessions, input.keys, input.load, input.light);
+}
+
+/** The words of the two sessions that are not a role of their own: a brick's run, a double. */
+export function extraCopy(locale: AthleteLocale): {
+  brickRun: string;
+  brickWhy: string;
+  doubleWhy: string;
+} {
+  const { brickRun, brickWhy, doubleWhy } = TEXT[locale];
+  return { brickRun, brickWhy, doubleWhy };
 }

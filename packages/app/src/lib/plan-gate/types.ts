@@ -85,6 +85,11 @@ export type GateContext = {
   readonly declaredWeek?: TrainingAvailability;
   /** The windows the athlete declared over the proposals' days (ADR-199). Absent: none. */
   readonly restrictions?: readonly GateRestriction[];
+  /**
+   * Public holidays over the window, yyyy-MM-dd (ADR-208): a day off work, so the hours, slots
+   * and « short day » the athlete declared for working days do not bind it. Absent: none.
+   */
+  readonly publicHolidays?: readonly string[];
   /** Sick, injured or paused, and until when; `untilDate` null: until the athlete changes it. */
   readonly activityStatus?: {
     readonly status: ActivityStatusId;
@@ -135,6 +140,11 @@ export type GateProposal = {
    * Gate rules may read it; Core engines do not.
    */
   readonly goalId?: string | null;
+  /**
+   * The brick this session is a leg of (ADR-208): legs sharing it are done back to back, so the
+   * gap between two sessions does not apply to them, and they are stored as one brick.
+   */
+  readonly brick?: string | null;
 };
 
 export type GateStatus = 'ACCEPTED' | 'WARNING' | 'REQUIRES_CONFIRMATION' | 'REJECTED';

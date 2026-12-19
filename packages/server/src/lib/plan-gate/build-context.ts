@@ -28,6 +28,7 @@ import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-spor
 import type { GateContext, GateProposal } from '@sharpit/app/lib/plan-gate/types';
 import { healthGroundsOweClearance } from '@sharpit/app/lib/health-grounds/catalog';
 import { getHealthGrounds } from '@sharpit/server/lib/queries/health-grounds';
+import { frenchPublicHolidaysBetween } from '@sharpit/app/lib/date/french-public-holidays';
 import { createSourceTimer } from '@sharpit/server/lib/coach/context/source-timer';
 import { GATE_LOAD_LOOKBACK_DAYS } from '@sharpit/server/lib/plan-gate/week-key';
 import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
@@ -280,6 +281,14 @@ export async function buildGateContext(params: {
     declaredWeekdays: availability.availableWeekdays,
     declaredWeek: availability,
     restrictions: [...restrictions, ...asked],
+    // France's holidays for an athlete who reads SharpIt in French; none known for the others.
+    publicHolidays:
+      athleteProfile?.locale === 'en'
+        ? []
+        : frenchPublicHolidaysBetween(
+            windowStart.toISOString().slice(0, 10),
+            windowEnd.toISOString().slice(0, 10),
+          ),
     activityStatus: {
       status: activityStatus.status,
       untilDate:

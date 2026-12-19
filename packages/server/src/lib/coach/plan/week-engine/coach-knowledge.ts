@@ -79,6 +79,10 @@ export type LevelRules = {
   strengthExtras: number;
   /** The longest run of the week, in minutes. */
   longRunMax: number;
+  /** Second sessions a week, when the athlete asks for more sessions than the week has days. */
+  maxDoubles: number;
+  /** Minutes run off the bike in a triathlete's brick; 0: no brick at this level. */
+  brickRunMin: number;
 };
 
 export const LEVEL_RULES: Record<AthleteLevel, LevelRules> = {
@@ -92,6 +96,8 @@ export const LEVEL_RULES: Record<AthleteLevel, LevelRules> = {
     strengthSets: -1,
     strengthExtras: 0,
     longRunMax: 60,
+    maxDoubles: 0,
+    brickRunMin: 0,
   },
   intermediate: {
     efforts: ['TEMPO', 'THRESHOLD'],
@@ -103,6 +109,8 @@ export const LEVEL_RULES: Record<AthleteLevel, LevelRules> = {
     strengthSets: 0,
     strengthExtras: 0,
     longRunMax: 120,
+    maxDoubles: 0,
+    brickRunMin: 15,
   },
   advanced: {
     efforts: ['TEMPO', 'THRESHOLD', 'VO2MAX'],
@@ -114,6 +122,8 @@ export const LEVEL_RULES: Record<AthleteLevel, LevelRules> = {
     strengthSets: 0,
     strengthExtras: 0,
     longRunMax: 150,
+    maxDoubles: 2,
+    brickRunMin: 20,
   },
   elite: {
     efforts: ['TEMPO', 'THRESHOLD', 'VO2MAX'],
@@ -125,6 +135,8 @@ export const LEVEL_RULES: Record<AthleteLevel, LevelRules> = {
     strengthSets: 0,
     strengthExtras: 2,
     longRunMax: 180,
+    maxDoubles: 3,
+    brickRunMin: 30,
   },
 };
 

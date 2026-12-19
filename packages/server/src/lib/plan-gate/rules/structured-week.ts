@@ -108,11 +108,15 @@ function dayFindings(
   week: TrainingAvailability,
   proposal: GateProposal,
   index: number,
+  holidays: readonly string[],
 ): RuleFinding[] {
   const day = sessionDate(proposal.date).getDay() as Weekday;
+  const plan = week.days?.[`${day}`];
   const check: DayCheck = {
     week,
-    plan: week.days?.[`${day}`],
+    // A public holiday is not the working day the athlete described (ADR-208): its sports stay,
+    // its « short » and its slots do not.
+    plan: holidays.includes(proposal.date) && plan ? { sports: plan.sports } : plan,
     proposal,
     index,
   };
@@ -127,21 +131,32 @@ function gapFindings(context: GateContext, proposals: readonly GateProposal[]): 
   if (gapMin === 0) {
     return [];
   }
-  const byDay = new Map<string, { start: number; end: number; index: number }[]>();
+  const byDay = new Map<
+    string,
+    { start: number; end: number; index: number; brick: string | null }[]
+  >();
   for (const [index, proposal] of proposals.entries()) {
     const start = clockMinutes(proposal.startTime);
     if (start === null) {
       continue;
     }
     const list = byDay.get(proposal.date) ?? [];
-    list.push({ start, end: start + (proposal.durationMin ?? 0), index });
+    list.push({
+      start,
+      end: start + (proposal.durationMin ?? 0),
+      index,
+      brick: proposal.brick ?? null,
+    });
     byDay.set(proposal.date, list);
   }
   const findings: RuleFinding[] = [];
   for (const sessions of byDay.values()) {
     const ordered = [...sessions].sort((a, b) => a.start - b.start);
     for (let index = 1; index < ordered.length; index++) {
-      if (ordered[index].start - ordered[index - 1].end < gapMin) {
+      // The legs of a brick are done back to back: the gap is between sessions, not inside one.
+      const sameBrick =
+        ordered[index].brick !== null && ordered[index].brick === ordered[index - 1].brick;
+      if (!sameBrick && ordered[index].start - ordered[index - 1].end < gapMin) {
         findings.push(
           warning(
             'AVAILABILITY_GAP',
@@ -168,7 +183,9 @@ export const structuredWeekRule: PlanLevelGateRule = (context, proposals) => {
     return [];
   }
   return [
-    ...proposals.flatMap((proposal, index) => dayFindings(week, proposal, index)),
+    ...proposals.flatMap((proposal, index) =>
+      dayFindings(week, proposal, index, context.publicHolidays ?? []),
+    ),
     ...gapFindings(context, proposals),
   ];
 };

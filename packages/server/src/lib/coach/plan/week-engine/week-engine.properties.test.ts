@@ -130,16 +130,24 @@ describe(`every generated week (${WEEKS} drawn athletes)`, () => {
     ).toEqual([]);
   });
 
-  it('never plans a past day, a race day, a planned day, or two sessions on one day', () => {
+  it('never plans a past day, a race day, a planned day, or more than a brick or a double on one day', () => {
     expect(
       counterexamples(({ drawn, proposals }) => {
         const { gate, races } = drawn.input;
         const today = format(gate.now, 'yyyy-MM-dd');
         const planned = new Set(gate.existingSessions.map((s) => format(s.date, 'yyyy-MM-dd')));
         const dates = proposals.map((p) => p.date);
+        // Two sessions on a day are a brick's legs or a hard-day double: never three, never
+        // two hard ones (ADR-208).
+        const byDay = new Map<string, typeof proposals>();
+        for (const p of proposals) {
+          byDay.set(p.date, [...(byDay.get(p.date) ?? []), p]);
+        }
+        const days = [...byDay.values()];
         return (
-          new Set(dates).size === dates.length &&
-          dates.every((d) => d >= today && !races.includes(d) && !planned.has(d))
+          days.every(
+            (day) => day.length <= 2 && day.filter((p) => HARD(p.intensity)).length <= 1,
+          ) && dates.every((d) => d >= today && !races.includes(d) && !planned.has(d))
         );
       }),
     ).toEqual([]);

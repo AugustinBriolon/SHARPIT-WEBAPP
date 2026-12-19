@@ -292,6 +292,12 @@ async function finalizePlan(
   week: EngineWeek,
   { start, goalId, engine }: PreparedPlan,
 ): Promise<PlanPayload> {
+  // The stored shape has no brick field: the legs are found again by their day and sport.
+  const brickOf = new Map(
+    week.sessions.flatMap((s) =>
+      s.brick ? [[s.dayOffset * 10 + (s.type === 'RUN' ? 1 : 0), s.brick] as const] : [],
+    ),
+  );
   // The engine's sessions in the stored shape: it writes the steps, the server the prose.
   const output: CoachPlan = {
     summary: week.summary,
@@ -319,6 +325,8 @@ async function finalizePlan(
     endurancePrescription: s.endurancePrescription ?? null,
     rationale: s.rationale ?? null,
     goalId: goalId ?? null,
+    // Kept on the recorded decision: the insert reads it there to store the legs as one brick.
+    brick: brickOf.get(s.dayOffset * 10 + (s.type === 'RUN' ? 1 : 0)) ?? null,
   }));
 
   // The reading the week was built on (ADR-202): the athlete is read once.

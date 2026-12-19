@@ -237,9 +237,15 @@ type Interval = { start: number; end: number };
 const DEFAULT_DAY: Interval = { start: 6 * 60, end: 21 * 60 };
 
 /** The free stretches of a day: its slots, or its hours, less the athlete's calendar. */
-export function freeIntervals(gate: GateContext, date: string, weekday: number): Interval[] | null {
+export function freeIntervals(
+  gate: GateContext,
+  date: string,
+  weekday: number,
+  holiday = false,
+): Interval[] | null {
   const week = gate.declaredWeek;
-  const slots = week?.days?.[`${weekday}` as '0']?.slots ?? [];
+  // On a public holiday the slots of a working day do not apply; the hours and the calendar do.
+  const slots = holiday ? [] : (week?.days?.[`${weekday}` as '0']?.slots ?? []);
   const earliest = clockMinutes(week?.earliestStart);
   const latest = clockMinutes(week?.latestEnd);
   const busy = (gate.busyBlocks ?? [])

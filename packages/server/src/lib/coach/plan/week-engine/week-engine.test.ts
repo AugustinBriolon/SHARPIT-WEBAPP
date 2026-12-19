@@ -97,9 +97,8 @@ describe('buildWeek', () => {
 
   it('keeps to the declared days', () => {
     const week = buildWeek(input({}, { declaredWeekdays: [1, 3, 6], declaredSessionsPerWeek: 3 }));
-    expect(week.sessions.map((s) => addDays(START, s.dayOffset).getDay()).sort()).toEqual([
-      1, 3, 6,
-    ]);
+    const days = new Set(week.sessions.map((s) => addDays(START, s.dayOffset).getDay()));
+    expect([...days].sort()).toEqual([1, 3, 6]);
   });
 
   it('leaves a trip without a bike free of rides, and a closed day empty', () => {

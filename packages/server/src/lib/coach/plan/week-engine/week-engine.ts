@@ -43,7 +43,13 @@ import {
   type EngineStrengthSet,
 } from './session-library';
 import { effortFor } from './coach-knowledge';
-import { sessionRationale, sessionTitle, weekSummary, type SessionRole } from './week-engine-copy';
+import {
+  extraCopy,
+  sessionRationale,
+  sessionTitle,
+  weekSummary,
+  type SessionRole,
+} from './week-engine-copy';
 import {
   freeIntervals,
   longestFree,
@@ -126,6 +132,8 @@ export type EngineSession = {
   rationale: string;
   endurancePrescription?: EnginePrescription;
   strengthPrescription?: { sets: EngineStrengthSet[] };
+  /** The brick this session is a leg of: the legs of one share it. */
+  brick?: string;
 };
 
 export type EngineWeek = {
@@ -162,6 +170,12 @@ type Slot = {
   cap?: number | null;
   /** Which strength or mobility session of the rotation this is. */
   focus?: StrengthFocus | MobilityFocus;
+  /** The shortest this session runs: the reference floor, scaled down for a lighter level. */
+  floor?: number;
+  /** The brick this slot is a leg of; the run leg starts as the ride ends. */
+  brick?: string;
+  /** What this slot is beside the day's first session: a brick's run, or a second session. */
+  extra?: 'brick-run' | 'double';
 };
 
 /** The engine's input with the athlete's settings read once. */
@@ -209,6 +223,7 @@ const BOUNDS: Record<
 /** No single session carries more of the week than this. */
 const ROLE_CAP: Partial<Record<SessionRole, number>> = { long: 0.32, hard: 0.22 };
 const SHORT_DAY_MAX = 60;
+const HARD_SESSION_MIN = 40;
 /** The longest session in a sport that loads an active pain (ADR-205). */
 export const PAIN_SESSION_MAX = 75;
 /** About the least an endurance session at its shortest carries. */
@@ -362,9 +377,13 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
     const morning = day === gate.trainingDayId ? morningOf(gate) : 'free';
     const base: Usable[] =
       morning === 'rest' ? ['MOBILITY'] : [...endurance, ...strength, 'MOBILITY'];
-    const free = freeIntervals(gate, day, weekday);
+    // A public holiday keeps the day's sports, not its « short » nor its working-day slots.
+    const holiday = (gate.publicHolidays ?? []).includes(day);
+    const free = freeIntervals(gate, day, weekday, holiday);
     const maxMinutes = longestFree(free);
-    const plan = gate.declaredWeek?.days?.[`${weekday}` as '0'];
+    const declaredDay = gate.declaredWeek?.days?.[`${weekday}` as '0'];
+    const plan: typeof declaredDay =
+      holiday && declaredDay ? { sports: declaredDay.sports } : declaredDay;
     // A day kept for some sports takes only those (the Gate says so on the session otherwise).
     const kept = plan?.sports?.length ? plan.sports : null;
     const usable = new Set(
@@ -399,6 +418,8 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
       usable,
       reduced,
       hardOk:
+        // A hard session needs its warm-up and its work: forty minutes of the day, at least.
+        (maxMinutes === null || maxMinutes >= HARD_SESSION_MIN) &&
         !reduced &&
         status === 'free' &&
         !gate.medicalClearanceOwed &&
@@ -415,7 +436,15 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
 
 // ── Dose ──────────────────────────────────────────────────────────────────────
 
-type Dose = { target: number; sessions: number; hard: number; strength: number; light: boolean };
+type Dose = {
+  target: number;
+  sessions: number;
+  hard: number;
+  strength: number;
+  light: boolean;
+  /** Second sessions of a day, when more sessions are asked than the week has days. */
+  doubles: number;
+};
 
 function stressBetween(gate: GateContext, from: Date, to: Date) {
   const [low, high] = [from.getTime(), to.getTime()];
@@ -584,11 +613,16 @@ function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose
   const wanted = declared ?? Math.max(3, Math.round(Math.max(trainedDays, keptLately) / 4));
   // Undeclared, a session must carry its share: a small budget makes fewer, not shorter, ones.
   const affordable = declared ? Infinity : Math.max(2, Math.floor(full / MIN_SESSION_LOAD));
-  const sessions = Math.min(
-    openCount,
-    affordable,
-    Math.max(0, Math.round(Math.min(10, Math.max(1, wanted)) * share) - inWindow.length),
+  const asked = Math.max(
+    0,
+    Math.round(Math.min(10, Math.max(1, wanted)) * share) - inWindow.length,
   );
+  const sessions = Math.min(openCount, affordable, asked);
+  // More sessions declared than days to train: a level that can take them gets second sessions.
+  const doubles =
+    declared && declared > 7 && hasEndurance && !light && sessions === openCount
+      ? Math.min(asked - sessions, input.prefs.rules.maxDoubles)
+      : 0;
   const hardAlready = inWindow.filter(
     (session) => session.intensity && PLAN_GATE_HIGH_INTENSITY.has(session.intensity),
   ).length;
@@ -598,6 +632,7 @@ function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose
     hard: hasEndurance ? hardCount(input, sessions, light, hardAlready) : 0,
     strength: strengthCount(input, sessions, light, hasEndurance),
     light,
+    doubles,
   };
 }
 
@@ -924,10 +959,102 @@ function placeSlots(
       cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : null,
     });
   }
-  return rotated(
-    prefs,
-    slots.sort((a, b) => a.day.offset - b.day.offset),
-  ).map((slot) => (isEndurance(slot.type) ? { ...slot, cap: levelCap(prefs, slot) } : slot));
+  slots.push(...brickRun(input, slots, endurance));
+  slots.push(...doubles(input, slots, dose.doubles, endurance, deficit));
+  // By day, the day's first session before its brick run or its second session.
+  const ordered = slots.sort(
+    (a, b) => a.day.offset - b.day.offset || Number(!!a.extra) - Number(!!b.extra),
+  );
+  return rotated(prefs, ordered).map((slot) =>
+    isEndurance(slot.type)
+      ? { ...slot, cap: levelCap(prefs, slot), floor: levelFloor(prefs, slot) }
+      : slot,
+  );
+}
+
+/**
+ * A triathlete's brick (ADR-208): in the build and peak phases, a short easy run straight off the
+ * long ride — the one thing a triathlon asks that no single session trains. Not for a novice, a
+ * sore running zone, a reduced capacity or a day kept short.
+ */
+function brickRun(input: Engine, slots: Slot[], endurance: readonly EnduranceType[]): Slot[] {
+  const { prefs } = input;
+  const ride = slots.find((slot) => slot.role === 'long' && slot.type === 'BIKE');
+  const due =
+    (input.gate.practicedSports as readonly string[]).includes('triathlon') &&
+    (input.phase === 'BUILD' || input.phase === 'PEAK') &&
+    prefs.rules.brickRunMin > 0 &&
+    prefs.capacity === 'FULL' &&
+    endurance.includes('RUN') &&
+    !zoneLoaded(prefs, 'RUN');
+  if (!ride || !due || ride.day.reduced || !ride.day.usable.has('RUN')) {
+    return [];
+  }
+  ride.brick = `brick-${ride.day.offset}`;
+  return [
+    {
+      day: ride.day,
+      role: 'easy',
+      type: 'RUN',
+      intensity: 'ENDURANCE',
+      best: false,
+      cap: prefs.rules.brickRunMin,
+      brick: ride.brick,
+      extra: 'brick-run',
+    },
+  ];
+}
+
+/**
+ * Second sessions (ADR-208): short and easy, on the hard days first — hard days hard, easy days
+ * easy — then on the strength days. In another sport when the athlete has one, the same otherwise.
+ */
+function doubles(
+  input: Engine,
+  slots: readonly Slot[],
+  count: number,
+  endurance: readonly EnduranceType[],
+  deficit: (type: EnduranceType) => number,
+): Slot[] {
+  const order: SessionRole[] = ['hard', 'strength', 'easy'];
+  const hosts = slots
+    .filter((slot) => order.includes(slot.role) && !slot.day.reduced && !slot.brick)
+    .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.day.offset - b.day.offset);
+  const added: Slot[] = [];
+  for (const host of hosts) {
+    if (added.length >= count) {
+      break;
+    }
+    const fit = endurance.filter(
+      (type) => host.day.usable.has(type) && !zoneLoaded(input.prefs, type),
+    );
+    const [type] = [...fit].sort(
+      (a, b) => Number(a === host.type) - Number(b === host.type) || deficit(b) - deficit(a),
+    );
+    if (type) {
+      added.push({
+        day: host.day,
+        role: 'recovery',
+        type,
+        intensity: 'RECOVERY',
+        best: false,
+        extra: 'double',
+      });
+    }
+  }
+  return added;
+}
+
+/**
+ * The shortest a session runs for this athlete: a lighter level's long ride is not ninety minutes.
+ * Without it a small week could not hold its sessions and lost them one by one (ADR-208).
+ */
+function levelFloor(prefs: Preferences, slot: Slot): number {
+  const role =
+    slot.role === 'long' || slot.role === 'hard' || slot.role === 'recovery' ? slot.role : 'easy';
+  const [min] = BOUNDS[slot.type as EnduranceType][role];
+  const scaled = Math.round((min * Math.min(1, prefs.rules.lengthScale)) / 5) * 5;
+  return Math.max(15, Math.min(scaled, slot.cap ?? scaled));
 }
 
 /** The longest a session runs for this athlete: the race's cap, a pain's, and the level's. */
@@ -985,7 +1112,8 @@ type Built = { slot: Slot; role: SessionRole; session: EngineSession };
 function boundsOf(slot: Slot): [number, number] {
   const role =
     slot.role === 'long' || slot.role === 'hard' || slot.role === 'recovery' ? slot.role : 'easy';
-  const [min, max] = BOUNDS[slot.type as EnduranceType][role];
+  const [reference, max] = BOUNDS[slot.type as EnduranceType][role];
+  const min = slot.floor ?? reference;
   // The slot's cap already holds the level's ceiling, which an elite's passes the reference.
   const top = slot.cap ?? max;
   const dayMax = Math.min(
@@ -1012,17 +1140,22 @@ function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: 
       startTime: null,
       type,
       intensity: slot.intensity,
-      title: sessionTitle({
-        locale: input.locale,
-        type,
-        role: slot.role,
-        intensity: slot.intensity,
-        repeats: repeatLabel(prescription),
-      }),
+      title:
+        slot.extra === 'brick-run'
+          ? extraCopy(input.locale).brickRun
+          : sessionTitle({
+              locale: input.locale,
+              type,
+              role: slot.role,
+              intensity: slot.intensity,
+              repeats: repeatLabel(prescription),
+            }),
       durationMin: minutes,
       load: prescriptionLoad(prescription),
+      ...(slot.brick ? { brick: slot.brick } : {}),
       rationale:
         rationale ??
+        extraRationale(input, slot) ??
         sessionRationale({
           locale: input.locale,
           role: slot.role,
@@ -1032,6 +1165,14 @@ function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: 
       endurancePrescription: prescription,
     },
   };
+}
+
+function extraRationale(input: Engine, slot: Slot): string | undefined {
+  const copy = extraCopy(input.locale);
+  if (slot.extra === 'brick-run') {
+    return copy.brickWhy;
+  }
+  return slot.extra === 'double' ? copy.doubleWhy : undefined;
 }
 
 /**
@@ -1141,7 +1282,11 @@ function sizeSessions(input: Engine, slots: readonly Slot[], target: number): Bu
   built = withQualityDose(input, built);
   built = polarized(input, built);
   built = withALongOne(input, built);
-  return [...built, ...fixed].sort((a, b) => a.session.dayOffset - b.session.dayOffset);
+  // By day, the day's first session before its brick run or its second session.
+  return [...built, ...fixed].sort(
+    (a, b) =>
+      a.session.dayOffset - b.session.dayOffset || Number(!!a.slot.extra) - Number(!!b.slot.extra),
+  );
 }
 
 /** Work above endurance in a built session's steps, in minutes. */
@@ -1310,6 +1455,7 @@ function proposalOf(input: Engine, session: EngineSession): GateProposal {
     strengthPrescription: session.strengthPrescription ?? null,
     endurancePrescription: session.endurancePrescription ?? null,
     rationale: session.rationale,
+    brick: session.brick ?? null,
   };
 }
 
@@ -1352,7 +1498,13 @@ function withoutEasiest(built: Built[]): Built[] {
   if (built.length <= 2) {
     return built;
   }
-  const role = GIVES_WAY.find((candidate) => built.some((b) => b.role === candidate));
+  // Easy volume first; then a second hard session before the strength or the long one: a week
+  // keeps one quality session, its long one and its strength as long as it can.
+  const spare = (['recovery', 'easy', 'mobility'] as SessionRole[]).find((candidate) =>
+    built.some((b) => b.role === candidate),
+  );
+  const secondHard = built.filter((b) => b.role === 'hard').length > 1 ? 'hard' : undefined;
+  const role = spare ?? secondHard ?? GIVES_WAY.find((c) => built.some((b) => b.role === c));
   const index = built.map((b) => b.role).lastIndexOf(role!);
   return built.filter((_, i) => i !== index);
 }
@@ -1390,7 +1542,7 @@ function relabelRecoveries(input: Engine, built: Built[]): Built[] {
       .map((b) => b.session.dayOffset),
   );
   return built.map((b) =>
-    b.role === 'recovery' && !hardDays.has(b.session.dayOffset - 1)
+    b.role === 'recovery' && !b.slot.extra && !hardDays.has(b.session.dayOffset - 1)
       ? {
           ...b,
           role: 'easy',
@@ -1409,18 +1561,65 @@ function relabelRecoveries(input: Engine, built: Built[]): Built[] {
 }
 
 function settleWithGate(input: Engine, sized: Built[]): Built[] {
-  return relabelRecoveries(input, gatedWeek(input, sized)).map((b) => ({
-    ...b,
-    session: {
-      ...b.session,
-      startTime: startTimeFor(
-        b.slot.day.free,
-        b.session.durationMin,
-        PLAN_GATE_HIGH_INTENSITY.has(b.session.intensity),
-        input.prefs.bedtimeMin,
-      ),
-    },
-  }));
+  // A leg that found no room leaves, so the bricks are made whole again after the times.
+  return wholeBricks(timed(input, wholeBricks(relabelRecoveries(input, gatedWeek(input, sized)))));
+}
+
+/** A brick whose other leg left is a session like another. */
+function wholeBricks(built: Built[]): Built[] {
+  return built.flatMap((b) => {
+    const { brick } = b.session;
+    if (!brick || built.filter((other) => other.session.brick === brick).length > 1) {
+      return [b];
+    }
+    // The run off the bike has no meaning without its ride; the ride stands alone.
+    if (b.slot.extra === 'brick-run') {
+      return [];
+    }
+    const session = { ...b.session };
+    delete session.brick;
+    return [{ ...b, session }];
+  });
+}
+
+const HOURS_BETWEEN_SESSIONS = 4;
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clockOf = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/**
+ * Start times, a day at a time: the first session in the day's first free stretch that holds it;
+ * a brick's run as its ride ends; a second session after the declared gap (four hours unsaid),
+ * and not at all when the day has no room left for it.
+ */
+function timed(input: Engine, built: Built[]): Built[] {
+  const gap = (input.gate.declaredWeek?.minHoursBetweenSessions ?? HOURS_BETWEEN_SESSIONS) * 60;
+  const firstEnd = new Map<number, number | null>();
+  return built.flatMap((b) => {
+    const { free } = b.slot.day;
+    const hard = PLAN_GATE_HIGH_INTENSITY.has(b.session.intensity);
+    const at = (startTime: string | null) => [{ ...b, session: { ...b.session, startTime } }];
+    if (!b.slot.extra) {
+      const start = startTimeFor(free, b.session.durationMin, hard, input.prefs.bedtimeMin);
+      firstEnd.set(b.session.dayOffset, start ? minutesOf(start) + b.session.durationMin : null);
+      return at(start);
+    }
+    const end = firstEnd.get(b.session.dayOffset) ?? null;
+    if (end === null) {
+      return at(null);
+    }
+    if (b.slot.extra === 'brick-run') {
+      // The run starts as the ride ends, in the same free stretch, or there is no brick.
+      const fits = (free ?? []).some(
+        (slot) => end >= slot.start && end + b.session.durationMin <= slot.end,
+      );
+      return fits ? at(clockOf(end)) : [];
+    }
+    const room = (free ?? []).find(
+      (slot) => slot.end - Math.max(slot.start, end + gap) >= b.session.durationMin,
+    );
+    return room ? at(clockOf(Math.max(room.start, end + gap))) : [];
+  });
 }
 
 function gatedWeek(input: Engine, sized: Built[]): Built[] {

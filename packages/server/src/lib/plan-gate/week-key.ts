@@ -104,9 +104,15 @@ export function weeklyCounts(
   const byWeek = new Map<string, number>();
   const add = (date: Date) => byWeek.set(weekKeyOf(date), (byWeek.get(weekKeyOf(date)) ?? 0) + 1);
   const modifiedIds = new Set(proposals.map((p) => p.sessionId).filter(Boolean));
+  // A brick is one session to the athlete: its legs count once.
+  const bricks = new Set<string>();
   for (const p of proposals) {
-    if (counts(p)) {
+    const counted = p.brick ? bricks.has(p.brick) : false;
+    if (counts(p) && !counted) {
       add(new Date(`${p.date}T00:00:00`));
+    }
+    if (p.brick) {
+      bricks.add(p.brick);
     }
   }
   for (const s of context.existingSessions) {

@@ -83,6 +83,51 @@ async function forbiddenSessions(
 }
 
 /**
+ * Stores the legs of a generated brick as one brick (ADR-208). The brick is read on the recorded
+ * decisions, not on what the client sent back: an app that knows nothing of bricks still gets
+ * them. Best effort: a week whose bricks could not be linked is still a week added.
+ */
+async function linkBricks(
+  athleteId: string,
+  created: { id: string; decisionId: string | null }[],
+): Promise<void> {
+  const decisionIds = created.flatMap((entry) => (entry.decisionId ? [entry.decisionId] : []));
+  if (decisionIds.length === 0) {
+    return;
+  }
+  try {
+    const decisions = await prisma.coachingDecision.findMany({
+      where: { athleteId, id: { in: decisionIds } },
+      select: { id: true, proposal: true },
+    });
+    const legs = new Map<string, string[]>();
+    for (const entry of created) {
+      const proposal = decisions.find((decision) => decision.id === entry.decisionId)?.proposal;
+      const brick = (proposal as { brick?: unknown } | null)?.brick;
+      if (typeof brick === 'string') {
+        legs.set(brick, [...(legs.get(brick) ?? []), entry.id]);
+      }
+    }
+    for (const ids of legs.values()) {
+      if (ids.length < 2) {
+        continue;
+      }
+      const brickGroupId = crypto.randomUUID();
+      await prisma.$transaction(
+        ids.map((id, brickOrder) =>
+          prisma.plannedSession.update({
+            where: { id, athleteId },
+            data: { brickGroupId, brickOrder },
+          }),
+        ),
+      );
+    }
+  } catch (error) {
+    console.error('[coach/plan/insert] bricks', error);
+  }
+}
+
+/**
  * Writes a generated week into the plan. Every session is validated before the first is
  * written, so a refused week leaves the plan untouched and a retry never duplicates what went in.
  * Shared by the athlete's « Ajouter » and the plan horizon's automatic week. A session a declared
@@ -144,6 +189,10 @@ export async function insertGeneratedWeek(
     }
     ids.push(created.session.id);
   }
+  await linkBricks(
+    athleteId,
+    payloads.map((payload, index) => ({ id: ids[index], decisionId: payload.decisionId ?? null })),
+  );
   await recordProductEvent(athleteId, 'plan_week_added', { sessions: ids.length });
   return { ids };
 }
