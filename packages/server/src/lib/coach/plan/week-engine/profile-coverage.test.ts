@@ -2,7 +2,11 @@ import { addDays, format } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import { sensitiveZonesFrom } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
-import { baseContext, decisionState } from '@sharpit/server/lib/plan-gate/test-fixtures';
+import {
+  baseContext,
+  decisionState,
+  physicalHealthData,
+} from '@sharpit/server/lib/plan-gate/test-fixtures';
 import {
   buildWeek,
   type EngineProfile,
@@ -486,5 +490,38 @@ describe('the words of a week with no key session', () => {
     });
     expect(hard(sessions)).toHaveLength(0);
     expect(sessions.some((s) => s.rationale.includes('séances clés'))).toBe(false);
+  });
+});
+
+describe('a declared zone and the snapshot’s copy of it (ADR-212, prod 2026-12-19)', () => {
+  it('reads the athlete’s own 0/10 over an inferred 0.2 on the same knee', () => {
+    const declared = [{ ...knee[0], side: 'LEFT', severity: 0, functionalImpact: 'NONE' }];
+    const sessions = week({
+      gate: {
+        practicedSports: ['run'],
+        declaredSessionsPerWeek: 4,
+        trainingZones: declared,
+        physicalHealth: physicalHealthData({
+          aggregateTrainingCapacity: 'REDUCED',
+          conditions: [
+            {
+              conditionId: 'knee',
+              type: 'PAIN',
+              label: 'Douleur Genou',
+              bodyRegion: 'Genou',
+              side: 'LEFT',
+              status: 'ACTIVE',
+              severity: 0.2,
+              functionalCapacity: 'REDUCED',
+              affectsTraining: true,
+              confidence: 0.95,
+            },
+          ] as never,
+        }),
+      },
+    });
+    const hardRuns = hard(ofType(sessions, 'RUN'));
+    expect(hardRuns).toHaveLength(1);
+    expect(['TEMPO', 'THRESHOLD']).toContain(hardRuns[0].intensity);
   });
 });

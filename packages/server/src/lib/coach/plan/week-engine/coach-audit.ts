@@ -10,6 +10,7 @@ import { permittedDisciplines } from '@sharpit/server/lib/travel-context/session
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 import { trainingLoadAt } from '@sharpit/server/lib/plan-gate/week-key';
 import { athleteLevel, LEVEL_RULES, type AthleteLevel } from './coach-knowledge';
+import { zoneConditionsOf } from './week-preferences';
 import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
 import { longShareCap, type EnginePrescription } from './session-library';
 import {
@@ -84,12 +85,7 @@ export function chronicWeeklyLoad(input: WeekEngineInput): number {
 
 /** The regions an active pain or injury limits, from the declared zones and the snapshot. */
 function zoneConditions(input: WeekEngineInput): ZoneCondition[] {
-  return [
-    ...(input.gate.trainingZones ?? []),
-    ...(input.gate.physicalHealth?.conditions ?? []).filter(
-      (condition) => condition.status !== 'RESOLVED' && condition.functionalCapacity !== 'FULL',
-    ),
-  ];
+  return zoneConditionsOf(input.gate);
 }
 
 /** Zones coming back (ADR-068): loaded by steps, up to threshold. */

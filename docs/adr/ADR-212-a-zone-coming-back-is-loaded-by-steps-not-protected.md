@@ -42,3 +42,13 @@ The same week told each easy run it was there « pour assimiler les séances cl�
 - The athlete's next week can hold a threshold run. The Gate's ramp warning (+10 % a week on a zone
   coming back) still applies.
 - A pain that comes back is set above 0 by the athlete and the zone is protected again at once.
+
+## Amendment (2026-12-19, the next week in prod)
+
+The next week still held no hard session. The engine read the knee twice: the athlete's note (0/10,
+no impact → `progressive`) and the snapshot's copy of it (severity inferred at 0.2, capacity
+REDUCED, no functional impact → `protect`), and the protected copy won. A declared zone is now the
+athlete's own word on that zone: a snapshot condition with the same name, or the same region on the
+same side, is left out (`zoneConditionsOf`, shared by the engine and the coach audit). Undeclared
+snapshot pains still count. The test reproduces the prod case and fails before the change; matrix
+4,320/4,320, properties 23/23 on 10,000 athletes, audit 99.8 % replay and 99.3 % drawn, unchanged.
