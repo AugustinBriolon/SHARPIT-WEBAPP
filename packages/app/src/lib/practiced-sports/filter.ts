@@ -27,13 +27,14 @@ const ENDURANCE_ACTIVITY: {
 ];
 
 /** Coach plan / adapt / chat proposal types (schema enum). */
-export type CoachActivityType = 'RUN' | 'BIKE' | 'SWIM' | 'STRENGTH';
+export type CoachActivityType = 'RUN' | 'BIKE' | 'SWIM' | 'STRENGTH' | 'HIKE';
 
 const COACH_TYPE_LABELS: Record<CoachActivityType, string> = {
   RUN: 'Course',
   BIKE: 'Vélo',
   SWIM: 'Natation',
   STRENGTH: 'Renfo',
+  HIKE: 'Randonnée',
 };
 
 /** Effective endurance activity types implied by practiced sports (triathlon expands). */
@@ -104,6 +105,9 @@ export function coachActivityTypesForPracticed(
   );
   if (types.length > 0 || hasComplementaryCoachStrength(sports)) {
     types.push('STRENGTH');
+  }
+  if (sports.includes('hike')) {
+    types.push('HIKE');
   }
   return types;
 }

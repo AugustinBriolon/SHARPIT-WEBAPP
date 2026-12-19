@@ -232,3 +232,46 @@ describe('a public holiday', () => {
     expect(codes([key(2)])).not.toContain('AVAILABILITY_LONG_ON_SHORT_DAY');
   });
 });
+
+describe('a hiker’s week (ADR-211)', () => {
+  const runner = (more: Partial<GateContext> = {}, extra: Partial<WeekEngineInput> = {}) =>
+    input(
+      {
+        practicedSports: ['run', 'hike'],
+        declaredSessionsPerWeek: 4,
+        dailyTrainingStress: stress(220),
+        ...more,
+      },
+      extra,
+    );
+
+  it('holds one easy hike on a free weekend day, accepted by the full Gate', () => {
+    const engine = runner();
+    const hikes = buildWeek(engine).sessions.filter((s) => s.type === 'HIKE');
+    expect(hikes).toHaveLength(1);
+    const [hike] = hikes;
+    expect(hike.intensity).toBe('ENDURANCE');
+    expect([0, 6]).toContain(addDays(START, hike.dayOffset).getDay());
+    expect(hike.durationMin).toBeGreaterThanOrEqual(60);
+    const result = evaluatePlan(engine.gate, proposals(engine));
+    expect(result.sessions.every((s) => s.status !== 'REJECTED')).toBe(true);
+  });
+
+  it('holds none for an athlete who does not hike', () => {
+    const engine = runner({ practicedSports: ['run'] });
+    expect(buildWeek(engine).sessions.some((s) => s.type === 'HIKE')).toBe(false);
+  });
+
+  it('holds none in a taper week', () => {
+    const engine = runner({}, { phase: 'TAPER' });
+    expect(buildWeek(engine).sessions.some((s) => s.type === 'HIKE')).toBe(false);
+  });
+
+  it('never takes a session’s place', () => {
+    const without = buildWeek(runner({ practicedSports: ['run'] })).sessions;
+    const withHike = buildWeek(runner()).sessions.filter((s) => s.type !== 'HIKE');
+    expect(withHike.map((s) => `${s.dayOffset} ${s.type} ${s.intensity}`)).toEqual(
+      without.map((s) => `${s.dayOffset} ${s.type} ${s.intensity}`),
+    );
+  });
+});

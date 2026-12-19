@@ -100,7 +100,7 @@ describe('athleteProfileSchema', () => {
   it('refuses unknown practiced sport ids', () => {
     expect(() =>
       athleteProfileSchema.parse({
-        practicedSports: { version: 1, sports: ['hike'] },
+        practicedSports: { version: 1, sports: ['kayak'] },
       }),
     ).toThrow();
   });

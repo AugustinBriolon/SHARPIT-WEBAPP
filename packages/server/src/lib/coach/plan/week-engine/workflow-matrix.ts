@@ -35,6 +35,7 @@ export const SPORT_PROFILES: Record<string, PracticedSportId[]> = {
   'strength-only': ['strength'],
   'mobility-only': ['mobility', 'stretching'],
   swimrun: ['run', 'swim'],
+  'run+hike': ['run', 'hike'],
 };
 
 /** Weekly load each level trains at, and the sessions a week it asks for. */
@@ -240,10 +241,23 @@ const TYPES: Record<string, string[]> = {
   'strength-only': [],
   'mobility-only': [],
   swimrun: ['RUN', 'SWIM'],
+  'run+hike': ['RUN', 'HIKE'],
 };
 
 /** What a coach expects of a workflow's week; each returns the reason it fails, or null. */
 export const EXPECTATIONS: Record<string, (j: Judged) => string | null> = {
+  'a hike is easy, one a week, never before a race': ({ workflow, week }) => {
+    const hikes = week.sessions.filter((s) => s.type === 'HIKE');
+    if (hikes.length > 1) {
+      return `${hikes.length} hikes`;
+    }
+    if (hikes.some((s) => s.intensity !== 'ENDURANCE')) {
+      return 'a hard hike';
+    }
+    return hikes.length > 0 && (workflow.phase === 'TAPER' || workflow.phase === 'RACE')
+      ? `a hike in ${workflow.phase}`
+      : null;
+  },
   'builds a week': ({ workflow, week }) => {
     const wantsEmpty = SITUATIONS[workflow.situation].empty === true;
     if (wantsEmpty) {

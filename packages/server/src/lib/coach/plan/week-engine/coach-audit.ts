@@ -155,7 +155,9 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
     principle:
       'Most of the time easy: with two quality sessions or more, work above endurance is at most a fifth of endurance time (a quarter for an athlete who asked for « intensive »).',
     judge: ({ input, week }) => {
-      const total = minutes(endurance(week));
+      // A hike is easy time on the feet: it counts on the easy side (ADR-211).
+      const total =
+        minutes(endurance(week)) + minutes(week.sessions.filter((s) => s.type === 'HIKE'));
       const work = endurance(week).reduce(
         (sum, s) => sum + workMinutes(s.endurancePrescription),
         0,

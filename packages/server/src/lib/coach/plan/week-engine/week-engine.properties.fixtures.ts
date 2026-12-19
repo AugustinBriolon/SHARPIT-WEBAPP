@@ -27,7 +27,7 @@ function random(seed: number) {
   return { int, pick, chance, subset };
 }
 
-const SPORTS = ['run', 'bike', 'swim', 'triathlon', 'strength', 'mobility'] as const;
+const SPORTS = ['run', 'bike', 'swim', 'triathlon', 'strength', 'mobility', 'hike'] as const;
 const DISCIPLINES = ['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'MOBILITY'] as const;
 const PHASES: PlanPhase[] = ['BASE', 'BUILD', 'PEAK', 'TAPER', 'RACE'];
 const VERDICTS = ['TRAIN_HARD', 'TRAIN_SMART', 'TRAIN_EASY', 'CAUTION', 'RECOVER'];

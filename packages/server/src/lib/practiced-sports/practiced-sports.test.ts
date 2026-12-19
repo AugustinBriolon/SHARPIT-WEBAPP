@@ -77,7 +77,7 @@ describe('normalizeAthletePracticedSports — existing users', () => {
   it('keeps a valid stored selection and drops unknown ids', () => {
     const normalized = normalizeAthletePracticedSports({
       version: 1,
-      sports: ['run', 'strength', 'hike', 'autre'],
+      sports: ['run', 'strength', 'kayak', 'autre'],
     });
     expect(normalized.sports).toEqual(['run', 'strength']);
   });

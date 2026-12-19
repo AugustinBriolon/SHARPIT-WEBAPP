@@ -4,7 +4,7 @@ import { coachQuestionsSchema } from '@sharpit/app/lib/coach/chat/cards/coach-ca
 import { coachEndurancePrescriptionSchema } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
 import { coachStrengthPrescriptionSchema } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
 
-const planSessionTypeSchema = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH']);
+const planSessionTypeSchema = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'HIKE']);
 const planIntensitySchema = z.enum([
   'RECOVERY',
   'ENDURANCE',
@@ -200,7 +200,7 @@ const adaptChangeBase = {
     .nullable()
     .describe('ID de la séance existante (pour MODIFY/REMOVE), null pour ADD.'),
   date: z.string().nullable().describe('Date yyyy-MM-dd (requise pour ADD).'),
-  type: z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH']).nullable(),
+  type: z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'HIKE']).nullable(),
   intensity: z.enum(['RECOVERY', 'ENDURANCE', 'TEMPO', 'THRESHOLD', 'VO2MAX', 'RACE']).nullable(),
   title: z.string().nullable(),
   description: z.string().nullable(),

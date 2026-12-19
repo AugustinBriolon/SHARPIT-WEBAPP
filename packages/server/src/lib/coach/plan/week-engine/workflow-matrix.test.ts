@@ -9,8 +9,8 @@ import { allWorkflows, judge } from './workflow-matrix';
 describe('every coaching workflow', () => {
   const workflows = allWorkflows();
 
-  it('covers nine sport profiles, four levels, six phases and eighteen situations', () => {
-    expect(workflows).toHaveLength(9 * 4 * 6 * 18);
+  it('covers ten sport profiles, four levels, six phases and eighteen situations', () => {
+    expect(workflows).toHaveLength(10 * 4 * 6 * 18);
   });
 
   it('passes every expectation on every workflow', () => {

@@ -4,7 +4,7 @@
  */
 
 export const CORE_PRACTICED_SPORTS = ['run', 'bike', 'swim', 'triathlon'] as const;
-export const COMPLEMENTARY_PRACTICED_SPORTS = ['strength', 'mobility', 'stretching'] as const;
+export const COMPLEMENTARY_PRACTICED_SPORTS = ['strength', 'mobility', 'stretching', 'hike'] as const;
 
 export const PRACTICED_SPORTS = [
   ...CORE_PRACTICED_SPORTS,
@@ -41,6 +41,7 @@ export const PRACTICED_SPORT_LABELS: Record<PracticedSportId, string> = {
   strength: 'Musculation',
   mobility: 'Mobilité',
   stretching: 'Étirements',
+  hike: 'Randonnée',
 };
 
 const CORE_SET = new Set<string>(CORE_PRACTICED_SPORTS);

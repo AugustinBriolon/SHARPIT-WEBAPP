@@ -42,7 +42,7 @@ import {
   type EnginePrescription,
   type EngineStrengthSet,
 } from './session-library';
-import { effortFor } from './coach-knowledge';
+import { effortFor, type AthleteLevel } from './coach-knowledge';
 import {
   extraCopy,
   sessionRationale,
@@ -124,7 +124,7 @@ export type EngineSession = {
   dayOffset: number;
   /** HH:mm inside the athlete's slot and outside their calendar, or null with neither. */
   startTime: string | null;
-  type: EnduranceType | 'STRENGTH';
+  type: EnduranceType | 'STRENGTH' | 'HIKE';
   intensity: SessionIntensity;
   title: string;
   durationMin: number;
@@ -150,6 +150,8 @@ type Day = {
   date: string;
   weekday: number;
   usable: Set<Usable>;
+  /** No trip narrows the day's sports and no declared plan keeps it for some: a hike may go. */
+  anySport: boolean;
   hardOk: boolean;
   /** Short and easy only: a reduced window, or the day before a race. */
   reduced: boolean;
@@ -291,8 +293,21 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
   const days = openDays(input, endurance);
   const plan = weekDose(input, days.length, endurance.length > 0);
   const slots = placeSlots(input, days, plan, endurance);
-  const sized = sizeSessions(input, slots, plan.target);
-  const sessions = settleWithGate(input, sized);
+  // The hike's load is set aside first: it comes on top of a week sized without it.
+  const hike = hikeOf(input, days, slots);
+  const plain = () => settleWithGate(input, sizeSessions(input, slots, plan.target));
+  const hiked = hike
+    ? withAHike(
+        input,
+        hike,
+        settleWithGate(
+          input,
+          sizeSessions(input, slots, plan.target - hikeLoad(hike.minutes), hike.minutes),
+        ),
+      )
+    : null;
+  // A hike the Gate would not take leaves the week as it is without one: its load is not lost.
+  const sessions = hiked?.some((b) => b.session.type === 'HIKE') ? hiked : plain();
   const keys = sessions.filter((s) => s.role === 'hard' || s.role === 'long').length;
   return {
     summary: weekSummary({
@@ -416,6 +431,7 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
       date: day,
       weekday,
       usable,
+      anySport: !permitted && !kept,
       reduced,
       hardOk:
         // A hard session needs its warm-up and its work: forty minutes of the day, at least.
@@ -1247,7 +1263,13 @@ function minutesFor(input: Engine, slot: Slot, want: number): number {
  * Shares the endurance budget by role, then spreads what the bounds refused over the sessions
  * still free to move, three times at most.
  */
-function sizeSessions(input: Engine, slots: readonly Slot[], target: number): Built[] {
+/** `easyMinutes`: easy time the week holds beside these sessions (a hike), for 80/20. */
+function sizeSessions(
+  input: Engine,
+  slots: readonly Slot[],
+  target: number,
+  easyMinutes = 0,
+): Built[] {
   const fixed = slots
     .filter((slot) => slot.role === 'strength' || slot.role === 'mobility')
     .map((slot) => strengthBuilt(input, slot, slot.role as 'strength' | 'mobility'));
@@ -1280,7 +1302,7 @@ function sizeSessions(input: Engine, slots: readonly Slot[], target: number): Bu
     );
   }
   built = withQualityDose(input, built);
-  built = polarized(input, built);
+  built = polarized(input, built, easyMinutes);
   built = withALongOne(input, built);
   // By day, the day's first session before its brick run or its second session.
   return [...built, ...fixed].sort(
@@ -1340,10 +1362,10 @@ function withQualityDose(input: Engine, built: Built[]): Built[] {
  * Most of the time easy: when the hard work passes a fifth of the week's endurance time, the
  * shortest hard session becomes easy volume — one real session beats two short ones.
  */
-function polarized(input: Engine, built: Built[]): Built[] {
+function polarized(input: Engine, built: Built[], easyMinutes: number): Built[] {
   let week = trimmedToFloors(input, built);
   for (;;) {
-    const total = week.reduce((sum, b) => sum + b.session.durationMin, 0);
+    const total = week.reduce((sum, b) => sum + b.session.durationMin, easyMinutes);
     const work = week.reduce((sum, b) => sum + workOf(b), 0);
     const hard = week.filter((b) => b.role === 'hard').sort((a, b) => workOf(a) - workOf(b));
     // The week keeps one quality session whatever its volume; « intensive » allows a quarter.
@@ -1437,6 +1459,108 @@ function withALongOne(input: Engine, built: Built[]): Built[] {
       ? enduranceBuilt(input, b.slot, minutes, b.session.rationale)
       : b;
   });
+}
+
+// ── Hike ──────────────────────────────────────────────────────────────────────
+
+/** The hike's length by level: time on the feet grows with the engine it rests on. */
+const HIKE_MINUTES: Record<AthleteLevel, number> = {
+  novice: 90,
+  intermediate: 120,
+  advanced: 150,
+  elite: 180,
+};
+const HIKE_MIN = 60;
+/** The planned load of a hike a minute, as Plan estimates it (`PLANNED_LOAD_FACTOR`). */
+const HIKE_LOAD_PER_MIN = 0.8;
+const WEEKEND = new Set([0, 6]);
+
+/**
+ * A hiker's week holds one easy hike (ADR-211): on a weekend day with no endurance session (a
+ * strength one may stay at a level that takes two sessions a day), else a free day that is not short, on a day no trip or declared plan
+ * narrows, and only in a week that keeps two days without a session; never in a taper or race week, with
+ * a pain on the legs, or when the athlete's conditions hold back training. It comes after the week
+ * is settled; its load is set aside before the other sessions are sized, and the Gate still takes
+ * it or it is shortened step by step down to an hour: the hike never displaces a session.
+ */
+type HikePlan = { day: Day; minutes: number };
+
+/** The hike's day and length, read from the slots before the week is sized, or null. */
+function hikeOf(input: Engine, open: readonly Day[], slots: readonly Slot[]): HikePlan | null {
+  const { prefs } = input;
+  const practiced = input.gate.practicedSports as readonly string[];
+  if (
+    !practiced.includes('hike') ||
+    (input.phase !== null && LIGHT_PHASES.has(input.phase)) ||
+    prefs.capacity !== 'FULL' ||
+    zoneLoaded(prefs, 'RUN')
+  ) {
+    return null;
+  }
+  // A day with no endurance session: strength or mobility beside a hike is fine.
+  const moving = new Set(slots.filter((s) => isEndurance(s.type)).map((s) => s.day.offset));
+  const taken = new Set(slots.map((s) => s.day.offset));
+  const free = open.filter(
+    (day) => day.anySport && !moving.has(day.offset) && !day.reduced && day.length !== 'short',
+  );
+  // Beside a strength session it is a second session of the day: only for a level that takes them.
+  const sharing = prefs.rules.maxDoubles > 0;
+  const day =
+    free.find((d) => WEEKEND.has(d.weekday) && !taken.has(d.offset)) ??
+    (sharing ? free.find((d) => WEEKEND.has(d.weekday)) : undefined) ??
+    free.find((d) => !taken.has(d.offset));
+  if (!day) {
+    return null;
+  }
+  const room = Math.min(longestFree(day.free) ?? Infinity, day.maxMinutes ?? Infinity);
+  const minutes = round5(Math.min(HIKE_MINUTES[prefs.level], room));
+  return minutes >= HIKE_MIN ? { day, minutes } : null;
+}
+
+const hikeLoad = (minutes: number) => Math.round(minutes * HIKE_LOAD_PER_MIN);
+
+/** The hike on its day, the longest the Gate takes, down to an hour; never in a session's place. */
+function withAHike(input: Engine, hike: HikePlan | null, built: Built[]): Built[] {
+  if (!hike) {
+    return built;
+  }
+  const { day } = hike;
+  // The week keeps two days without a session: a hike is not a seventh training day.
+  const busy = new Set([...built.map((b) => b.session.dayOffset), day.offset]);
+  if (busy.size > input.days - 2) {
+    return built;
+  }
+  const copy = extraCopy(input.locale);
+  for (const minutes of [hike.minutes, hike.minutes * 0.75, hike.minutes * 0.5, HIKE_MIN].map(
+    round5,
+  )) {
+    if (minutes < HIKE_MIN) {
+      break;
+    }
+    const session: Built = {
+      slot: { day, role: 'easy', type: 'HIKE', intensity: 'ENDURANCE', best: false },
+      role: 'easy',
+      session: {
+        dayOffset: day.offset,
+        startTime: startTimeFor(day.free, minutes, false, input.prefs.bedtimeMin),
+        type: 'HIKE',
+        intensity: 'ENDURANCE',
+        title: copy.hike,
+        durationMin: minutes,
+        load: hikeLoad(minutes),
+        rationale: copy.hikeWhy,
+      },
+    };
+    const week = [...built, session];
+    const result = evaluate(input, week);
+    const accepted =
+      result.sessions.every((s) => s.status !== 'REJECTED') &&
+      !result.planLevelFindings.some((f) => f.ruleCode === 'WEEKLY_LOAD_EXCEEDED');
+    if (accepted) {
+      return week.sort((a, b) => a.session.dayOffset - b.session.dayOffset);
+    }
+  }
+  return built;
 }
 
 // ── Gate ──────────────────────────────────────────────────────────────────────

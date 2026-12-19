@@ -29,6 +29,8 @@ const TEXT = {
     long: 'Sortie longue',
     longSwim: 'Séance longue',
     brickRun: 'Course · Enchaînement',
+    hike: 'Randonnée',
+    hikeWhy: 'Sortie longue à pied, facile : du temps en mouvement sans coût de récupération.',
     brickWhy: 'Courir juste après le vélo : la transition se travaille comme le reste.',
     doubleWhy: 'Deuxième séance courte et facile : du volume sans fatigue de plus.',
     strength: 'Renfo · Force et prévention',
@@ -64,6 +66,8 @@ const TEXT = {
     long: 'Long outing',
     longSwim: 'Long session',
     brickRun: 'Run · Off the bike',
+    hike: 'Hike',
+    hikeWhy: 'A long, easy outing on foot: time on your feet at no recovery cost.',
     brickWhy: 'Running straight off the bike: the transition is trained like the rest.',
     doubleWhy: 'A short, easy second session: volume without more fatigue.',
     strength: 'Strength · Power and prehab',
@@ -165,7 +169,9 @@ export function extraCopy(locale: AthleteLocale): {
   brickRun: string;
   brickWhy: string;
   doubleWhy: string;
+  hike: string;
+  hikeWhy: string;
 } {
-  const { brickRun, brickWhy, doubleWhy } = TEXT[locale];
-  return { brickRun, brickWhy, doubleWhy };
+  const { brickRun, brickWhy, doubleWhy, hike, hikeWhy } = TEXT[locale];
+  return { brickRun, brickWhy, doubleWhy, hike, hikeWhy };
 }
