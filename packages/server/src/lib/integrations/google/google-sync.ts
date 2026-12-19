@@ -360,10 +360,16 @@ export async function pushSessionToGoogle(session: PlannedSession): Promise<Push
     ? await updateEvent(token, account.targetCalendarId, session.googleEventId, input)
     : await createEvent(token, account.targetCalendarId, input);
 
-  await prisma.plannedSession.update({
+  // updateMany: the session may have been deleted while Google answered (a week regenerated, an
+  // adjustment applied); its event would then be an orphan in the athlete's calendar.
+  const { count } = await prisma.plannedSession.updateMany({
     where: { id: session.id },
     data: { googleEventId: event.id, startTime },
   });
+  if (count === 0) {
+    await deleteEvent(token, account.targetCalendarId, event.id).catch(() => undefined);
+    return { synced: false, reason: 'session_gone' };
+  }
 
   return {
     synced: true,
@@ -432,7 +438,8 @@ export interface GooglePullResult {
  *    - événement supprimé → délie la séance (googleEventId = null)
  */
 async function unlinkGoogleSession(sessionId: string): Promise<void> {
-  await prisma.plannedSession.update({
+  // A session deleted since it was read has nothing left to unlink.
+  await prisma.plannedSession.updateMany({
     where: { id: sessionId },
     data: { googleEventId: null },
   });
@@ -497,11 +504,12 @@ async function applyGoogleEventToSession(input: {
   if (!patch) {
     return 'unchanged';
   }
-  await prisma.plannedSession.update({
+  // A session deleted since it was read is skipped, not a failed sync.
+  const { count } = await prisma.plannedSession.updateMany({
     where: { id: input.session.id },
     data: patch,
   });
-  return 'updated';
+  return count > 0 ? 'updated' : 'unchanged';
 }
 
 async function pullGoogleUpdatesOntoSessions(input: {
