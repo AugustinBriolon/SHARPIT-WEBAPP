@@ -1,8 +1,21 @@
 import type { FoodProduct } from '@prisma/client';
 import { normalizeFoodText } from '@sharpit/app/lib/nutrition/food-log/food-search-ranking';
 import { prisma } from '@sharpit/db/client';
+import { describeCoachChatError } from '@sharpit/server/lib/coach/chat/coach-chat-outcome';
 import { customHealth } from './food-log-service';
 import { menuItemPer100g, searchMenuItemFacts } from './menu-item-facts';
+
+/** Web searches one describe request may pay for; further chain foods keep the model's estimate. */
+export const MENU_SEARCHES_PER_DESCRIBE = 2;
+
+/**
+ * A request's allowance of menu web searches: each call takes one, and says whether one was left.
+ * Without it one description of 8 dishes × 8 chain foods was 64 paid searches.
+ */
+export function menuSearchAllowance(searches: number): () => boolean {
+  let left = searches;
+  return () => left-- > 0;
+}
 
 /**
  * A chain's menu item in one country (ADR-179): the one already read for any athlete, else
@@ -16,6 +29,8 @@ export async function findMenuItem(input: {
   country: string;
   /** Weighs the serving when the chain's page does not. */
   fallbackGrams: number;
+  /** Asked only when the item is not stored yet: false keeps the estimate, without a search. */
+  takeSearch: () => boolean;
 }): Promise<FoodProduct | null> {
   const known = await prisma.foodProduct.findMany({
     where: {
@@ -33,8 +48,13 @@ export async function findMenuItem(input: {
     return cached;
   }
 
+  if (!input.takeSearch()) {
+    return null;
+  }
+
   const facts = await searchMenuItemFacts(input).catch((error: unknown) => {
-    console.error('[menu-item] search', error);
+    // Name and message only: a gateway error carries the request it failed on.
+    console.error('[menu-item] search', describeCoachChatError(error));
     return null;
   });
   if (!facts) {

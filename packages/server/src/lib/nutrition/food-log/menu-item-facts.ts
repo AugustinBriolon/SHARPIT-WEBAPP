@@ -59,6 +59,8 @@ export async function searchMenuItemFacts(input: {
     stopWhen: stepCountIs(4),
     // Measured 2026-12-04: `low` reads the page in 4–10 s; the default spent 20 s reasoning.
     reasoning: 'low',
+    // The chain and the item come from the athlete's meal: not sent to the tracing provider.
+    telemetry: { functionId: 'food-menu-search', recordInputs: false, recordOutputs: false },
     output: Output.object({ schema: menuItemFactsSchema }),
     system: MENU_SEARCH_SYSTEM,
     prompt: `Chain: ${input.brand}\nItem: ${input.name}\nCountry (ISO 3166-1): ${input.country}`,

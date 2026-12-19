@@ -5,6 +5,7 @@ import {
   checkRateLimits,
   isRateLimitBypassed,
   rateLimitHttpStatus,
+  rateLimitJsonResponse,
   rateLimitResponseBody,
 } from './rate-limit';
 
@@ -150,5 +151,28 @@ describe('rateLimitHttpStatus', () => {
   it('returns 429 for limited and 503 for unavailable', () => {
     expect(rateLimitHttpStatus('limited')).toBe(429);
     expect(rateLimitHttpStatus('unavailable')).toBe(503);
+  });
+});
+
+describe('rateLimitJsonResponse', () => {
+  const limited = { ok: false, cause: 'limited', retryAfterSeconds: 3600 } as const;
+  const unavailable = { ok: false, cause: 'unavailable', retryAfterSeconds: 60 } as const;
+
+  it('keeps the generic words unless the cap has its own', () => {
+    expect(rateLimitJsonResponse(limited)).toEqual({
+      body: rateLimitResponseBody(3600),
+      status: 429,
+    });
+    expect(rateLimitJsonResponse(limited, 'Plus de photos.')).toEqual({
+      body: { error: 'Plus de photos.', retryAfterSeconds: 3600 },
+      status: 429,
+    });
+  });
+
+  it('never dresses an unavailable limiter as a spent cap', () => {
+    expect(rateLimitJsonResponse(unavailable, 'Plus de photos.')).toEqual({
+      body: rateLimitResponseBody(60, 'unavailable'),
+      status: 503,
+    });
   });
 });

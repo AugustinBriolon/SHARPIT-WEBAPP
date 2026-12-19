@@ -33,6 +33,7 @@ import {
 import { requirePro } from '@sharpit/server/lib/access/require-pro';
 import { requireAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
 import {
+  checkRateLimit,
   checkRateLimits,
   rateLimitJsonResponse,
   rateLimiters,
@@ -74,6 +75,7 @@ import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
 import { createCodeBlockFilter } from '@sharpit/server/lib/coach/chat/coach-answer-text';
 import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coach-chat-generation';
+import { hasPhoto } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 import { readCoachChatHistory } from '@sharpit/server/lib/coach/chat/coach-chat-history';
 import { getConversation, saveConversationMessages } from '@sharpit/server/lib/coach/conversations';
 import { inboxSafeHistory } from '@sharpit/server/lib/coach/chat/coach-inbox-history';
@@ -128,15 +130,22 @@ function historyErrorResponse(reason: keyof typeof HISTORY_ERRORS): Response {
   return NextResponse.json({ error }, { status });
 }
 
+/** What the athlete reads once the day's photos are spent: the question still goes without one. */
+export const COACH_PHOTO_CAP_COPY =
+  "Tu as atteint la limite de photos pour aujourd'hui. Pose ta question sans photo.";
+
 type BudgetWarning = Awaited<ReturnType<typeof ensureFreeAiBudget>>['warning'];
 
 /**
  * Consent, Pro (ADR-097), rate limit and AI budget, answered in that order before any model work. The three
  * reads run at once: sequential, they cost ~840 ms of the athlete's wait. A refused consent still
  * spends one rate-limit token, which is harmless: without consent there is no coach to spam.
+ * The daily photo cap is read last and only for a turn that carries one, so a turn refused for
+ * another reason never spends a photo.
  */
 async function guardCoachChat(
   athleteId: string,
+  withPhoto: boolean,
 ): Promise<{ blocked: Response } | { budgetWarning: BudgetWarning }> {
   const [aiBlocked, proBlocked, rateLimit, budget] = await Promise.all([
     requireAiProcessingConsent(athleteId),
@@ -163,6 +172,15 @@ async function guardCoachChat(
         headers: { [RETRY_AFTER_HEADER]: String(budget.retryAfterSeconds) },
       }),
     };
+  }
+  if (withPhoto) {
+    const photoLimit = await checkRateLimit(rateLimiters.coachPhoto, athleteId, {
+      failClosed: true,
+    });
+    if (!photoLimit.ok) {
+      const limited = rateLimitJsonResponse(photoLimit, COACH_PHOTO_CAP_COPY);
+      return { blocked: NextResponse.json(limited.body, { status: limited.status }) };
+    }
   }
   return { budgetWarning: budget.warning };
 }
@@ -511,8 +529,9 @@ export async function POST(req: Request) {
   }
 
   const question = lastUserText(messages);
+  const withPhoto = hasPhoto(messages);
   if (isPromptOverride(question)) {
-    const guard = await guardCoachChat(athleteId);
+    const guard = await guardCoachChat(athleteId, withPhoto);
     if ('blocked' in guard) {
       return guard.blocked;
     }
@@ -525,6 +544,7 @@ export async function POST(req: Request) {
       lastUserText: question,
       discussKind: lastCoachDiscussMetadata(messages)?.discussKind ?? null,
       isPlanningThread: isPlanningThread(messages),
+      hasPhoto: withPhoto,
     }),
   );
 
@@ -532,7 +552,7 @@ export async function POST(req: Request) {
   // reaches the model before the guard has passed, but neither waits on the other.
   const prompt = buildCoachSystemPrompt(athleteId, discuss.loadBlock, scope, timing);
   prompt.catch(() => undefined);
-  const guard = await guardCoachChat(athleteId);
+  const guard = await guardCoachChat(athleteId, withPhoto);
   timing.mark('guard');
   if ('blocked' in guard) {
     return guard.blocked;
@@ -541,6 +561,8 @@ export async function POST(req: Request) {
   timing.mark('prompt');
   timing.note('promptChars', system.length);
   timing.note('messages', messages.length);
+  // 1 on a photo turn: filters the logs for their latency and empty-answer rate.
+  timing.note('photo', withPhoto ? 1 : 0);
   console.info('[coach-chat] scope', { intent: scope.intent, tools: scope.tools?.length ?? 'all' });
   return withCoachTrace({ traceName: 'coach-chat', athleteId, tags: ['chat', scope.intent] }, () =>
     streamCoachReply(

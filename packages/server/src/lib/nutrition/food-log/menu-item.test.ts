@@ -14,7 +14,12 @@ vi.mock('./menu-item-facts', async (importOriginal) => ({
 }));
 vi.mock('@sharpit/server/lib/ai/usage', () => ({ recordAiUsage: vi.fn() }));
 
-import { findMenuItem, wholeServingsGrams } from './menu-item';
+import {
+  findMenuItem,
+  MENU_SEARCHES_PER_DESCRIBE,
+  menuSearchAllowance,
+  wholeServingsGrams,
+} from './menu-item';
 
 const asked = {
   athleteId: 'ath-1',
@@ -22,6 +27,7 @@ const asked = {
   name: 'big mac',
   country: 'FR',
   fallbackGrams: 220,
+  takeSearch: () => true,
 };
 const facts = {
   found: true,
@@ -82,10 +88,40 @@ describe('findMenuItem', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('stores nothing when the search fails', async () => {
-    searchMenuItemFacts.mockRejectedValue(new Error('timeout'));
+  it('stores nothing when the search fails, and logs no more than its name and message', async () => {
+    const failure = Object.assign(new Error('timeout'), { requestBodyValues: 'SECRET-BODY' });
+    searchMenuItemFacts.mockRejectedValue(failure);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(findMenuItem(asked)).resolves.toBeNull();
+    expect(logged.mock.calls[0]?.[1]).toMatchObject({ name: 'Error', message: 'timeout' });
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('SECRET-BODY');
+    logged.mockRestore();
+  });
+
+  it('searches no further once the request has spent its searches, yet still reads stored items', async () => {
+    searchMenuItemFacts.mockResolvedValue(facts);
+    const takeSearch = menuSearchAllowance(MENU_SEARCHES_PER_DESCRIBE);
+    const items = ['big mac', 'mcchicken', 'filet-o-fish', 'cbo'];
+
+    const found = await Promise.all(
+      items.map((name) => findMenuItem({ ...asked, name, takeSearch })),
+    );
+
+    expect(MENU_SEARCHES_PER_DESCRIBE).toBe(2);
+    expect(searchMenuItemFacts).toHaveBeenCalledTimes(2);
+    expect(found.slice(2)).toEqual([null, null]);
+
+    const known = { id: 'm1', name: 'Big Mac' };
+    findMany.mockResolvedValue([known]);
+    await expect(findMenuItem({ ...asked, takeSearch })).resolves.toBe(known);
+  });
+
+  it('never searches with an allowance of zero', async () => {
+    await expect(
+      findMenuItem({ ...asked, takeSearch: menuSearchAllowance(0) }),
+    ).resolves.toBeNull();
+    expect(searchMenuItemFacts).not.toHaveBeenCalled();
   });
 });
 

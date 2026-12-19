@@ -254,13 +254,28 @@ export function classifyCoachIntent(input: {
   discussKind?: string | null;
   /** The conversation already proposed calendar changes: a follow-up stays in planning. */
   isPlanningThread?: boolean;
+  /**
+   * The question carries a photo: « ajoute ce repas », « sur ma montre » speak of the picture, not
+   * of the calendar. A planning word then opens no agenda read, and keeps a scope with the tool
+   * the photo may call for (`logFoods`, `createPlannedSession`).
+   */
+  hasPhoto?: boolean;
 }): CoachIntent {
   const text = normalizeCoachText(input.lastUserText);
-  const byWords = KEYWORDS.find(([, stems]) => stems.some((stem) => text.includes(stem)))?.[0];
-  if (byWords === 'planning' || input.isPlanningThread) {
+  const matches = ([, stems]: (typeof KEYWORDS)[number]) =>
+    stems.some((stem) => text.includes(stem));
+  const byWords = KEYWORDS.find(matches)?.[0];
+  const byScreen = input.discussKind ? DISCUSS_INTENTS[input.discussKind] : undefined;
+  if (input.isPlanningThread || byScreen === 'planning') {
     return 'planning';
   }
-  const byScreen = input.discussKind ? DISCUSS_INTENTS[input.discussKind] : undefined;
+  if (byWords === 'planning' && input.hasPhoto) {
+    const speaksOfFood = KEYWORDS.some((group) => group[0] === 'nutrition' && matches(group));
+    return speaksOfFood || byScreen === 'nutrition' ? 'nutrition' : 'general';
+  }
+  if (byWords === 'planning') {
+    return 'planning';
+  }
   return byScreen ?? byWords ?? 'general';
 }
 

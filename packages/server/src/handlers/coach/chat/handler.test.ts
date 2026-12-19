@@ -39,7 +39,7 @@ vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
 vi.mock('@sharpit/server/lib/rate-limit', () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ ok: true }),
   rateLimitJsonResponse: vi.fn(),
-  rateLimiters: { coachChat: {}, coachChatBurst: {} },
+  rateLimiters: { coachChat: {}, coachChatBurst: {}, coachPhoto: {} },
   checkRateLimits: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
@@ -536,6 +536,81 @@ describe('POST /api/coach/chat · guard', () => {
 
     const { POST } = await importRoute();
     expect((await POST(chatRequest())).status).toBe(403);
+  });
+});
+
+describe('POST /api/coach/chat · daily photo cap (ADR-215)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const photoRequest = () =>
+    new Request('http://localhost/api/coach/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        messages: [
+          {
+            id: 'm-1',
+            role: 'user',
+            parts: [
+              { type: 'file', mediaType: 'image/jpeg', url: 'data:image/jpeg;base64,AAAA' },
+              { type: 'text', text: 'Mon assiette' },
+            ],
+          },
+        ],
+      }),
+    });
+
+  it('refuses a photo turn over the cap with 429 and its own words, before any model call', async () => {
+    const { checkRateLimit, rateLimitJsonResponse, rateLimiters } =
+      await import('@sharpit/server/lib/rate-limit');
+    const { streamText } = await import('ai');
+    vi.mocked(checkRateLimit).mockResolvedValueOnce({
+      ok: false,
+      cause: 'limited',
+      retryAfterSeconds: 3600,
+    });
+    vi.mocked(rateLimitJsonResponse).mockImplementationOnce((_result, limitedError) => ({
+      body: { error: limitedError ?? 'generic', retryAfterSeconds: 3600 },
+      status: 429,
+    }));
+
+    const { POST, COACH_PHOTO_CAP_COPY } = await importRoute();
+    const response = await POST(photoRequest());
+
+    expect(checkRateLimit).toHaveBeenCalledWith(rateLimiters.coachPhoto, 'athlete-1', {
+      failClosed: true,
+    });
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toBe(COACH_PHOTO_CAP_COPY);
+    expect(COACH_PHOTO_CAP_COPY).toBe(
+      "Tu as atteint la limite de photos pour aujourd'hui. Pose ta question sans photo.",
+    );
+    expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it('never reads the photo cap for a turn of words alone', async () => {
+    const { checkRateLimit } = await import('@sharpit/server/lib/rate-limit');
+    const { POST } = await importRoute();
+    expect((await POST(chatRequest())).status).toBe(200);
+    expect(checkRateLimit).not.toHaveBeenCalled();
+  });
+
+  it('spends no photo when the turn is refused for another reason', async () => {
+    const { checkRateLimit, checkRateLimits, rateLimitJsonResponse } =
+      await import('@sharpit/server/lib/rate-limit');
+    vi.mocked(checkRateLimits).mockResolvedValueOnce({
+      ok: false,
+      cause: 'limited',
+      retryAfterSeconds: 5,
+    });
+    vi.mocked(rateLimitJsonResponse).mockReturnValueOnce({
+      body: { error: 'x', retryAfterSeconds: 5 },
+      status: 429,
+    });
+    const { POST } = await importRoute();
+    expect((await POST(photoRequest())).status).toBe(429);
+    expect(checkRateLimit).not.toHaveBeenCalled();
   });
 });
 

@@ -29,12 +29,14 @@ export type ResolvedDescribedFood = {
 /**
  * Link each LLM food line to a known product when its table name is a confident match:
  * already eaten → own foods → Ciqual → Open Food Facts. No inventing of custom foods.
- * A food of a named chain is first read on that chain's menu in `country` (ADR-179).
+ * A food of a named chain is first read on that chain's menu in `country` (ADR-179);
+ * `takeMenuSearch` is the request's allowance of web searches for menus not stored yet.
  */
 export async function resolveDescribedFoods(
   athleteId: string,
   items: FoodDescribeItem[],
   country: string,
+  takeMenuSearch: () => boolean,
 ): Promise<ResolvedDescribedFood[]> {
   return Promise.all(
     items.map(async (item) => {
@@ -45,6 +47,7 @@ export async function resolveDescribedFoods(
             name: item.name,
             country,
             fallbackGrams: item.grams,
+            takeSearch: takeMenuSearch,
           })
         : null;
       if (menuItem) {

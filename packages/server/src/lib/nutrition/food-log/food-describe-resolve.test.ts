@@ -38,6 +38,8 @@ import {
   resolveDescribedName,
 } from './food-describe-resolve';
 
+const takeMenuSearch = () => true;
+
 function product(id: string, name: string, brand: string | null = null) {
   return {
     id,
@@ -140,13 +142,13 @@ describe('resolveDescribedFoods', () => {
   };
 
   it('keeps the LLM item when nothing matches', async () => {
-    await expect(resolveDescribedFoods('ath-1', [item], 'FR')).resolves.toEqual([
+    await expect(resolveDescribedFoods('ath-1', [item], 'FR', takeMenuSearch)).resolves.toEqual([
       { item, product: null, match: null },
     ]);
   });
 
   it('searches the catalogs with the French table name, not the name shown', async () => {
-    await resolveDescribedFoods('ath-1', [item], 'FR');
+    await resolveDescribedFoods('ath-1', [item], 'FR', takeMenuSearch);
     expect(searchCiqualFoods).toHaveBeenCalledWith('plat du jour', 5);
     expect(searchOwnFoods).toHaveBeenCalledWith('ath-1', 'plat du jour');
   });
@@ -157,7 +159,7 @@ describe('resolveDescribedFoods', () => {
     searchCiqualFoods.mockReturnValue([raw]);
     cacheGenericFoods.mockResolvedValue([raw]);
 
-    await expect(resolveDescribedFoods('ath-1', [rice], 'FR')).resolves.toEqual([
+    await expect(resolveDescribedFoods('ath-1', [rice], 'FR', takeMenuSearch)).resolves.toEqual([
       { item: rice, product: null, match: null },
     ]);
   });
@@ -167,7 +169,7 @@ describe('resolveDescribedFoods', () => {
     const bigMac = { ...product('m1', 'Big Mac', "McDonald's"), source: 'MENU', servingGrams: 232 };
     findMenuItem.mockResolvedValue(bigMac);
 
-    await expect(resolveDescribedFoods('ath-1', [burgers], 'US')).resolves.toEqual([
+    await expect(resolveDescribedFoods('ath-1', [burgers], 'US', takeMenuSearch)).resolves.toEqual([
       { item: { ...burgers, grams: 464 }, product: bigMac, match: 'menu' },
     ]);
     expect(findMenuItem).toHaveBeenCalledWith({
@@ -176,6 +178,7 @@ describe('resolveDescribedFoods', () => {
       name: 'Big Mac',
       country: 'US',
       fallbackGrams: 430,
+      takeSearch: takeMenuSearch,
     });
     expect(searchCiqualFoods).not.toHaveBeenCalled();
   });
@@ -184,14 +187,14 @@ describe('resolveDescribedFoods', () => {
     findMenuItem.mockResolvedValue(null);
     const bagel = { ...item, brand: 'Bagelstein' };
 
-    await expect(resolveDescribedFoods('ath-1', [bagel], 'FR')).resolves.toEqual([
+    await expect(resolveDescribedFoods('ath-1', [bagel], 'FR', takeMenuSearch)).resolves.toEqual([
       { item: bagel, product: null, match: null },
     ]);
     expect(searchCiqualFoods).toHaveBeenCalled();
   });
 
   it('never searches a menu for a food with no chain', async () => {
-    await resolveDescribedFoods('ath-1', [item], 'FR');
+    await resolveDescribedFoods('ath-1', [item], 'FR', takeMenuSearch);
     expect(findMenuItem).not.toHaveBeenCalled();
   });
 
@@ -202,7 +205,7 @@ describe('resolveDescribedFoods', () => {
     searchCiqualFoods.mockReturnValue([raw, cooked]);
     cacheGenericFoods.mockResolvedValue([raw, cooked]);
 
-    const [resolved] = await resolveDescribedFoods('ath-1', [rice], 'FR');
+    const [resolved] = await resolveDescribedFoods('ath-1', [rice], 'FR', takeMenuSearch);
     expect(resolved).toMatchObject({ product: { id: 'c2' }, match: 'generic' });
   });
 });

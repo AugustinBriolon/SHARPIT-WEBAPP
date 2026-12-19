@@ -6,7 +6,10 @@ import {
   resolveFoodLogEntryCreateData,
   recomputeFoodLogDay,
 } from '@sharpit/server/lib/nutrition/food-log/food-log-service';
-import { resolveDescribedName } from '@sharpit/server/lib/nutrition/food-log/food-describe-resolve';
+import {
+  isPlausibleMatch,
+  resolveDescribedName,
+} from '@sharpit/server/lib/nutrition/food-log/food-describe-resolve';
 import type { FoodLogEntryCreateInput } from '@sharpit/app/lib/validators/food-log';
 import { logFoodsInputSchema, type LogFoodsInput } from './coach-tools-food-log';
 
@@ -95,7 +98,10 @@ export async function executeLogFoodsTool(
   const prepared: PreparedItem[] = [];
   for (const item of rounded) {
     const { grams } = item;
-    const linked = await resolveDescribedName(athleteId, item.name);
+    // Same gate as « Décrire un repas »: words alone link « riz » to raw rice.
+    const linked = await resolveDescribedName(athleteId, item.name, (product) =>
+      isPlausibleMatch(item.kcalPer100g, product.kcalPer100g),
+    );
     if (linked) {
       prepared.push({
         summary: {

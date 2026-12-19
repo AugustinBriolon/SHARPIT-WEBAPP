@@ -41,15 +41,40 @@ describe('withoutPhotoBytes', () => {
     expect(stored[1]).toBe(thread[1]);
   });
 
-  it('never lets a byte of any photo through, whatever the thread', () => {
+  it('drops a file that is not a picture and keeps a marker for any casing of image', () => {
+    const [stored] = withoutPhotoBytes([
+      user('u1', photo('AAAA', 'application/pdf'), photo('AAAA', 'Image/JPEG'), text('Mon bilan')),
+    ]) as [{ parts: unknown[] }];
+    expect(stored.parts).toEqual([COACH_PHOTO_MARKER, text('Mon bilan')]);
+  });
+
+  it('never lets a byte of any file through, whatever the thread', () => {
     const secret = 'c2VjcmV0LXBob3RvLWJ5dGVz';
+    const mediaTypes = [
+      'image/jpeg',
+      'image/png',
+      'Image/jpeg',
+      'IMAGE/PNG',
+      'application/pdf',
+      'audio/mpeg',
+      'video/mp4',
+      'text/plain',
+    ];
+    const anyFile = () => photo(secret, mediaTypes[Math.floor(Math.random() * mediaTypes.length)]);
     for (let run = 0; run < 2_000; run += 1) {
       const thread = Array.from({ length: 1 + Math.floor(Math.random() * 8) }, (_, index) =>
         Math.random() < 0.5
-          ? user(`u${index}`, ...(Math.random() < 0.7 ? [photo(secret)] : []), text(`q${index}`))
+          ? user(
+              `u${index}`,
+              ...(Math.random() < 0.7 ? [anyFile()] : []),
+              ...(Math.random() < 0.3 ? [anyFile()] : []),
+              text(`q${index}`),
+            )
           : coach(`a${index}`, `r${index}`),
       );
-      expect(JSON.stringify(withoutPhotoBytes(thread))).not.toContain(secret);
+      const stored = JSON.stringify(withoutPhotoBytes(thread));
+      expect(stored).not.toContain(secret);
+      expect(stored).not.toContain('"type":"file"');
       expect(JSON.stringify(sanitizeConversationMessages(thread))).not.toContain(secret);
     }
   });
@@ -91,6 +116,18 @@ describe('photosAreAcceptable', () => {
       ),
     ).toBe(false);
   });
+
+  it('refuses any file that is not an accepted photo, whatever it calls itself', () => {
+    const file = (mediaType: unknown, url: unknown = `data:${String(mediaType)};base64,AAAA`) =>
+      user('u1', { type: 'file', mediaType, url }, text('Regarde'));
+    for (const mediaType of ['application/pdf', 'audio/mpeg', 'video/mp4', 'Image/jpeg', '']) {
+      expect(photosAreAcceptable(file(mediaType)), mediaType).toBe(false);
+    }
+    expect(photosAreAcceptable(file(undefined))).toBe(false);
+    expect(photosAreAcceptable(file('image/jpeg', 'data:image/png;base64,AAAA'))).toBe(false);
+    // A PDF beside a good photo refuses the whole question.
+    expect(photosAreAcceptable(user('u1', photo(), photo('AAAA', 'application/pdf')))).toBe(false);
+  });
 });
 
 describe('readCoachChatHistory · photos', () => {
@@ -113,6 +150,20 @@ describe('readCoachChatHistory · photos', () => {
       none,
     );
     expect(history).toEqual({ ok: false, reason: 'too-large' });
+  });
+
+  it('refuses a question that carries a file other than a photo', async () => {
+    const pdf = photo('AAAA', 'application/pdf');
+    expect(await readCoachChatHistory({ messages: [user('u1', pdf, text('x'))] }, none)).toEqual({
+      ok: false,
+      reason: 'too-large',
+    });
+    expect(
+      await readCoachChatHistory(
+        { conversationId: 'c1', message: user('u1', pdf) },
+        async () => [],
+      ),
+    ).toEqual({ ok: false, reason: 'too-large' });
   });
 
   it('adds the photo question to a stored thread that kept only markers', async () => {

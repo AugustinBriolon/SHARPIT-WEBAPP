@@ -8,7 +8,7 @@ import {
 
 const classify = (
   lastUserText: string,
-  extra: { discussKind?: string; isPlanningThread?: boolean } = {},
+  extra: { discussKind?: string; isPlanningThread?: boolean; hasPhoto?: boolean } = {},
 ) => classifyCoachIntent({ lastUserText, ...extra });
 
 describe('classifyCoachIntent', () => {
@@ -16,6 +16,29 @@ describe('classifyCoachIntent', () => {
     expect(classify('Tu peux déplacer ma séance de demain à jeudi ?')).toBe('planning');
     expect(classify('planifie ma semaine prochaine')).toBe('planning');
     expect(classify('Ajoute un footing samedi')).toBe('planning');
+  });
+
+  it('never reads a planning word on a photo turn, outside a planning thread', () => {
+    expect(classify('Ajoute ce repas')).toBe('planning');
+    expect(classify('Ajoute ce repas', { hasPhoto: true })).toBe('nutrition');
+    expect(classify("C'est quoi sur ma montre ?", { hasPhoto: true })).toBe('general');
+    expect(classify('Ajoute ça', { hasPhoto: true, discussKind: 'nutrition' })).toBe('nutrition');
+    expect(classify('Et celle-ci ?', { hasPhoto: true, isPlanningThread: true })).toBe('planning');
+    expect(classify('Ajoute ces séances', { hasPhoto: true, discussKind: 'planning' })).toBe(
+      'planning',
+    );
+  });
+
+  it('keeps every tool when a photo turn has a planning word and words of another scope', () => {
+    for (const question of [
+      "Ajoute-le à mon journal, c'est bon pour ma récup ?",
+      'Ajoute ces séances à mon calendrier, en gardant un jour de repos',
+    ]) {
+      expect(classify(question)).toBe('planning');
+      expect(classify(question, { hasPhoto: true })).toBe('general');
+      expect(coachRequestScope('general').tools).toBeNull();
+    }
+    expect(coachRequestScope('nutrition').tools).toContain('logFoods');
   });
 
   it('reads nutrition, recovery and session questions', () => {

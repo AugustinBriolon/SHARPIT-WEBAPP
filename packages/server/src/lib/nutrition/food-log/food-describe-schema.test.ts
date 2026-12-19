@@ -4,8 +4,10 @@ import {
   countryCode,
   foodDescribeRequestSchema,
   foodDescribeResultSchema,
+  MEAL_PHOTO_PREFIX,
   portionFromPer100g,
 } from './food-describe-schema';
+import { COACH_PHOTO_LIMITS } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 
 describe('foodDescribeRequestSchema', () => {
   it('rejects a description too short to name a food', () => {
@@ -21,6 +23,53 @@ describe('foodDescribeRequestSchema', () => {
       description: 'Faux-filet 300 g, frites et brocolis',
     });
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe('foodDescribeRequestSchema · photo', () => {
+  const photo = `${MEAL_PHOTO_PREFIX}AAAA`;
+
+  it('accepts a photo alone, and a photo with words', () => {
+    expect(foodDescribeRequestSchema.safeParse({ photo }).success).toBe(true);
+    expect(foodDescribeRequestSchema.parse({ photo, description: ' la moitié ' })).toEqual({
+      photo,
+      description: 'la moitié',
+    });
+  });
+
+  it('drops words too short to name a food beside a photo, and refuses them alone', () => {
+    expect(foodDescribeRequestSchema.parse({ photo, description: 'ab' }).description).toBe(
+      undefined,
+    );
+    expect(foodDescribeRequestSchema.safeParse({ description: ' ab ' }).success).toBe(false);
+    expect(foodDescribeRequestSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('refuses anything that is not a small inline JPEG', () => {
+    const tooLarge = MEAL_PHOTO_PREFIX + 'A'.repeat(COACH_PHOTO_LIMITS.characters);
+    for (const refused of [
+      'data:image/png;base64,AAAA',
+      'data:Image/JPEG;base64,AAAA',
+      'https://example.com/meal.jpg',
+      'AAAA',
+      // Not base64: the AI SDK would read such a payload as an address to download.
+      `${MEAL_PHOTO_PREFIX}https://attacker.example/huge.jpg`,
+      `${MEAL_PHOTO_PREFIX}http://169.254.169.254/latest/meta-data/`,
+      MEAL_PHOTO_PREFIX,
+      `${MEAL_PHOTO_PREFIX}AAAA\n`,
+      tooLarge,
+    ]) {
+      expect(foodDescribeRequestSchema.safeParse({ photo: refused }).success).toBe(false);
+      // A refused photo is not rescued by a description.
+      expect(
+        foodDescribeRequestSchema.safeParse({ photo: refused, description: 'pizza' }).success,
+      ).toBe(false);
+    }
+    expect(
+      foodDescribeRequestSchema.safeParse({
+        photo: tooLarge.slice(0, COACH_PHOTO_LIMITS.characters),
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -57,8 +106,8 @@ describe('foodDescribeResultSchema', () => {
     fatPer100g: 7,
   };
 
-  it('requires at least one dish, and a food in each', () => {
-    expect(foodDescribeResultSchema.safeParse({ dishes: [] }).success).toBe(false);
+  it('accepts no dish at all (a photo without food), and requires a food in each dish', () => {
+    expect(foodDescribeResultSchema.safeParse({ dishes: [] }).success).toBe(true);
     expect(
       foodDescribeResultSchema.safeParse({ dishes: [{ name: 'Lasagnes', items: [] }] }).success,
     ).toBe(false);

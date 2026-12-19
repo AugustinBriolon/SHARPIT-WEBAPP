@@ -10,7 +10,10 @@ const coachToolExecutionCreate = vi.hoisted(() => vi.fn());
 const foodLogEntryCreate = vi.hoisted(() => vi.fn());
 const transaction = vi.hoisted(() => vi.fn());
 
-vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe-resolve', () => ({
+vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe-resolve', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@sharpit/server/lib/nutrition/food-log/food-describe-resolve')
+  >()),
   resolveDescribedName,
 }));
 vi.mock('@sharpit/server/lib/nutrition/food-log/food-log-service', () => ({
@@ -82,6 +85,36 @@ describe('executeLogFoodsTool', () => {
       coachToolExecutionCreate.mockResolvedValue({});
       foodLogEntryCreate.mockResolvedValue({});
       return fn(tx);
+    });
+  });
+
+  it('keeps the estimate when the catalogue food cannot be the one estimated', async () => {
+    // The real resolver filters candidates through `accepts` before picking one.
+    const candidates = [
+      { id: 'raw-rice', name: 'Riz blanc', kcalPer100g: 352 },
+      { id: 'cooked-rice', name: 'Riz blanc cuit', kcalPer100g: 145 },
+    ];
+    resolveDescribedName.mockImplementation(
+      async (_athleteId: string, _name: string, accepts: (product: unknown) => boolean) => {
+        const product = candidates.find(accepts);
+        return product ? { product, match: 'generic' } : null;
+      },
+    );
+    const rice = { ...baseItem, name: 'Riz blanc', kcalPer100g: 140 };
+    const cream = { ...baseItem, name: 'Crème', kcalPer100g: 700 };
+
+    const result = await executeLogFoodsTool(
+      'ath-1',
+      { date: '2026-10-08', meal: 'LUNCH', items: [rice, cream] },
+      { toolCallId: 'call-plausible' },
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      items: [
+        { name: 'Riz blanc cuit', matched: true },
+        { name: 'Crème', matched: false },
+      ],
     });
   });
 

@@ -47,6 +47,11 @@ export const rateLimiters = {
    * that otherwise burn the token budget without changing answer quality.
    */
   coachChatBurst: limiter(4, '20 s', 'coach-chat-burst'),
+  /**
+   * Photos joined to a coach question, a day (ADR-215). Checked only on a turn that carries one:
+   * an image costs more than words and the dollar budget is read before the turn, not during.
+   */
+  coachPhoto: limiter(20, '24 h', 'coach-photo'),
   coachPlan: limiter(10, '1 h', 'coach-plan'),
   coachAdapt: limiter(10, '1 h', 'coach-adapt'),
   coachReview: limiter(5, '1 h', 'coach-review'),
@@ -61,6 +66,10 @@ export const rateLimiters = {
   nutritionReading: limiter(10, '1 h', 'nutrition-reading'),
   /** Free-text meal → foods (LLM): a handful of tries per hour is real use. */
   foodDescribe: limiter(20, '1 h', 'food-describe'),
+  /** Double taps and client retries of a describe: each one is a paid model call. */
+  foodDescribeBurst: limiter(3, '20 s', 'food-describe-burst'),
+  /** Meal photos read by the model, a day (ADR-215): the describe route has no dollar budget. */
+  foodPhoto: limiter(20, '24 h', 'food-photo'),
 
   /** Journal taps are debounced on every client: a minute's worth is far above real use. */
   dayJournal: limiter(60, '1 m', 'day-journal'),
@@ -204,10 +213,18 @@ export function rateLimitHttpStatus(cause: RateLimitCause): 429 | 503 {
   return cause === 'unavailable' ? 503 : 429;
 }
 
-/** Convenience for route handlers after `checkRateLimit`. */
-export function rateLimitJsonResponse(result: Extract<RateLimitResult, { ok: false }>) {
+/**
+ * Convenience for route handlers after `checkRateLimit`. `limitedError` replaces the generic
+ * « trop de messages » for a cap that has its own words (a daily photo cap); an unavailable
+ * limiter keeps its own message and 503.
+ */
+export function rateLimitJsonResponse(
+  result: Extract<RateLimitResult, { ok: false }>,
+  limitedError?: string,
+) {
+  const body = rateLimitResponseBody(result.retryAfterSeconds, result.cause);
   return {
-    body: rateLimitResponseBody(result.retryAfterSeconds, result.cause),
+    body: limitedError && result.cause === 'limited' ? { ...body, error: limitedError } : body,
     status: rateLimitHttpStatus(result.cause),
   };
 }

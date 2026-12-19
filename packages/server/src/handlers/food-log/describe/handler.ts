@@ -9,6 +9,11 @@ import {
 } from '@sharpit/server/lib/nutrition/food-log/food-describe';
 import { resolveDescribedFoods } from '@sharpit/server/lib/nutrition/food-log/food-describe-resolve';
 import {
+  MENU_SEARCHES_PER_DESCRIBE,
+  menuSearchAllowance,
+} from '@sharpit/server/lib/nutrition/food-log/menu-item';
+import { describeCoachChatError } from '@sharpit/server/lib/coach/chat/coach-chat-outcome';
+import {
   countryCode,
   foodDescribeRequestSchema,
   portionFromPer100g,
@@ -18,14 +23,20 @@ import { servedProduct } from '@sharpit/server/lib/nutrition/food-log/food-log-s
 import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
 import {
   checkRateLimit,
+  checkRateLimits,
   rateLimitJsonResponse,
   rateLimiters,
 } from '@sharpit/server/lib/rate-limit';
 import type { FoodProduct } from '@prisma/client';
 
+/** What the athlete reads once the day's meal photos are spent: words still work. */
+export const FOOD_PHOTO_CAP_COPY =
+  "Tu as atteint la limite de photos pour aujourd'hui. Décris ton repas en quelques mots.";
+
 /**
- * `POST /api/v1/food-log/describe` — Pro: free-text meal → its dishes, each one's foods matched
- * to known products when the name is confident (eaten → own → Ciqual → OFF), else estimated.
+ * `POST /api/v1/food-log/describe` — Pro: a meal in words, in a photo, or both → its dishes, each
+ * one's foods matched to known products when the name is confident (eaten → own → Ciqual → OFF),
+ * else estimated. The photo is read for this request and never stored (ADR-215).
  */
 export async function POST(request: NextRequest) {
   let athleteId: string;
@@ -35,38 +46,63 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
   }
 
-  const limited = await checkRateLimit(rateLimiters.foodDescribe, athleteId, { failClosed: true });
+  // Independent reads, started together; refusals are still answered in the same order.
+  const [limited, isPro, hasConsent, body] = await Promise.all([
+    checkRateLimits([rateLimiters.foodDescribeBurst, rateLimiters.foodDescribe], athleteId, {
+      failClosed: true,
+    }),
+    isProAthlete(athleteId),
+    athleteHasAiProcessingConsent(athleteId),
+    request.json().catch(() => null),
+  ]);
   if (!limited.ok) {
-    const { body, status } = rateLimitJsonResponse(limited);
-    return NextResponse.json(body, { status });
+    const { body: error, status } = rateLimitJsonResponse(limited);
+    return NextResponse.json(error, { status });
   }
 
-  if (!(await isProAthlete(athleteId))) {
+  if (!isPro) {
     return NextResponse.json(
       { error: 'Décrire un repas est réservé à SharpIt Pro.' },
       { status: 403 },
     );
   }
 
-  if (!(await athleteHasAiProcessingConsent(athleteId))) {
+  if (!hasConsent) {
     return NextResponse.json(
       { error: 'Active le traitement IA dans Confidentialité pour décrire un repas.' },
       { status: 403 },
     );
   }
 
-  const parsed = foodDescribeRequestSchema.safeParse(await request.json().catch(() => null));
+  const parsed = foodDescribeRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { error: 'Décris ton repas en quelques mots (plats et quantités).' },
       { status: 400 },
     );
   }
+  const { description, photo } = parsed.data;
+
+  // Read last, and only for a photo: a request refused above never spends one.
+  if (photo) {
+    const photoLimit = await checkRateLimit(rateLimiters.foodPhoto, athleteId, {
+      failClosed: true,
+    });
+    if (!photoLimit.ok) {
+      const { body: error, status } = rateLimitJsonResponse(photoLimit, FOOD_PHOTO_CAP_COPY);
+      return NextResponse.json(error, { status });
+    }
+  }
+
+  // A chain is only searched when the athlete's words name it: a photo alone pays for none.
+  const takeMenuSearch = menuSearchAllowance(description ? MENU_SEARCHES_PER_DESCRIBE : 0);
 
   try {
     const result = await describeMealFromText({
       athleteId,
-      description: parsed.data.description,
+      description,
+      photo,
+      abortSignal: request.signal,
     });
     // Where the athlete says they ate, else where their phone is set, else France.
     const country = result.country ?? countryCode(parsed.data.country) ?? 'FR';
@@ -74,7 +110,7 @@ export async function POST(request: NextRequest) {
       Promise.all(
         result.dishes.map(async (dish) => ({
           name: dish.name,
-          resolved: await resolveDescribedFoods(athleteId, dish.items, country),
+          resolved: await resolveDescribedFoods(athleteId, dish.items, country, takeMenuSearch),
         })),
       ),
       loadDeclaredDiet(athleteId),
@@ -94,7 +130,8 @@ export async function POST(request: NextRequest) {
     if (error instanceof FoodDescribeUnavailableError) {
       return NextResponse.json({ error: error.message }, { status: 503 });
     }
-    console.error('[api/v1/food-log/describe]', error);
+    // Name and message only: a gateway error carries the request body, the photo with it.
+    console.error('[api/v1/food-log/describe]', describeCoachChatError(error));
     return NextResponse.json(
       { error: 'Impossible de décrire ce repas. Réessaie dans un instant.' },
       { status: 500 },

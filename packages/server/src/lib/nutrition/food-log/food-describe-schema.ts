@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COACH_PHOTO_LIMITS } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 
 /** One food line the model extracts from a free-text meal description. Values are per 100 g. */
 export const foodDescribeItemSchema = z.object({
@@ -22,7 +23,8 @@ export const foodDescribeDishSchema = z.object({
 });
 
 export const foodDescribeResultSchema = z.object({
-  dishes: z.array(foodDescribeDishSchema).min(1).max(8),
+  /** Empty when a photo shows no food: the model must be able to say so (answered 422). */
+  dishes: z.array(foodDescribeDishSchema).max(8),
   /** ISO 3166-1 alpha-2 country the athlete says they ate in; null when they name no place. */
   country: z.string().trim().nullish(),
 });
@@ -31,11 +33,31 @@ export type FoodDescribeItem = z.infer<typeof foodDescribeItemSchema>;
 export type FoodDescribeDish = z.infer<typeof foodDescribeDishSchema>;
 export type FoodDescribeResult = z.infer<typeof foodDescribeResultSchema>;
 
-export const foodDescribeRequestSchema = z.object({
-  description: z.string().trim().min(3).max(2_000),
-  /** The device's region: the country a chain's menu is read in (ADR-179). */
-  country: z.string().trim().optional(),
-});
+/** How a meal photo travels: the app encodes JPEG, inline, as the coach's photos are (ADR-215). */
+export const MEAL_PHOTO_PREFIX = 'data:image/jpeg;base64,';
+
+/**
+ * The whole data URL: strict base64 after the prefix. Anything else (a URL, an empty payload) could
+ * be read by the AI SDK as a remote address to download.
+ */
+const MEAL_PHOTO_PATTERN = new RegExp(`^${MEAL_PHOTO_PREFIX}[A-Za-z0-9+/]+={0,2}$`);
+
+const MIN_DESCRIPTION_CHARACTERS = 3;
+
+export const foodDescribeRequestSchema = z
+  .object({
+    description: z.string().trim().max(2_000).optional(),
+    photo: z.string().max(COACH_PHOTO_LIMITS.characters).regex(MEAL_PHOTO_PATTERN).optional(),
+    /** The device's region: the country a chain's menu is read in (ADR-179). */
+    country: z.string().trim().optional(),
+  })
+  // Words too short to name a food are no description: beside a photo they are dropped.
+  .transform(({ description, ...rest }) => ({
+    ...rest,
+    description:
+      description && description.length >= MIN_DESCRIPTION_CHARACTERS ? description : undefined,
+  }))
+  .refine((body) => body.description !== undefined || body.photo !== undefined);
 
 /** A two-letter country code in upper case, or null for anything else. */
 export function countryCode(value: string | null | undefined): string | null {

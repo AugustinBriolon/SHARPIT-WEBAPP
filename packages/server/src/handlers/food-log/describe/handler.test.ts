@@ -5,6 +5,7 @@ const getCurrentAthleteId = vi.fn();
 const isProAthlete = vi.fn();
 const athleteHasAiProcessingConsent = vi.fn();
 const checkRateLimit = vi.fn();
+const checkRateLimits = vi.fn();
 const describeMealFromText = vi.fn();
 const resolveDescribedFoods = vi.fn();
 const loadDeclaredDiet = vi.fn();
@@ -13,19 +14,30 @@ const servedProduct = vi.fn((product: object) => ({ ...product, served: true }))
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({ getCurrentAthleteId }));
 vi.mock('@sharpit/server/lib/access/is-pro-athlete', () => ({ isProAthlete }));
 vi.mock('@sharpit/server/lib/privacy/consent-store', () => ({ athleteHasAiProcessingConsent }));
+const rateLimiters = vi.hoisted(() => ({
+  foodDescribe: { name: 'hour' },
+  foodDescribeBurst: { name: 'burst' },
+  foodPhoto: { name: 'photo' },
+}));
 vi.mock('@sharpit/server/lib/rate-limit', () => ({
   checkRateLimit,
-  rateLimiters: { foodDescribe: {} },
-  rateLimitJsonResponse: (result: { retryAfterSeconds: number }) => ({
-    body: { error: 'Trop de requêtes', retryAfterSeconds: result.retryAfterSeconds },
+  checkRateLimits,
+  rateLimiters,
+  rateLimitJsonResponse: (result: { retryAfterSeconds: number }, limitedError?: string) => ({
+    body: {
+      error: limitedError ?? 'Trop de requêtes',
+      retryAfterSeconds: result.retryAfterSeconds,
+    },
     status: 429,
   }),
 }));
+class FoodDescribeEmptyError extends Error {}
 vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe', () => ({
   describeMealFromText,
-  FoodDescribeEmptyError: class FoodDescribeEmptyError extends Error {},
+  FoodDescribeEmptyError,
   FoodDescribeUnavailableError: class FoodDescribeUnavailableError extends Error {},
 }));
+vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe-resolve', () => ({
   resolveDescribedFoods,
 }));
@@ -43,6 +55,7 @@ describe('POST /api/v1/food-log/describe', () => {
     isProAthlete.mockResolvedValue(true);
     athleteHasAiProcessingConsent.mockResolvedValue(true);
     checkRateLimit.mockResolvedValue({ ok: true });
+    checkRateLimits.mockResolvedValue({ ok: true });
     loadDeclaredDiet.mockResolvedValue({ vegetarian: false, vegan: false });
   });
 
@@ -113,7 +126,7 @@ describe('POST /api/v1/food-log/describe', () => {
         body: JSON.stringify({ description: 'Un Big Mac', country: sent }),
       }),
     );
-    expect(resolveDescribedFoods).toHaveBeenCalledWith('ath-1', [], expected);
+    expect(resolveDescribedFoods).toHaveBeenCalledWith('ath-1', [], expected, expect.any(Function));
   });
 
   it('answers each dish with its own foods, and the same foods flat', async () => {
@@ -200,6 +213,138 @@ describe('POST /api/v1/food-log/describe', () => {
       fat: 0.8,
       match: 'generic',
       product: { id: 'c1', served: true },
+    });
+  });
+
+  const photo = 'data:image/jpeg;base64,AAAA';
+  const describeRequest = (body: unknown, signal?: AbortSignal) =>
+    new NextRequest('http://localhost/api/v1/food-log/describe', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal,
+    });
+  /** The allowance the handler gave the resolver, drained: how many web searches it holds. */
+  const menuSearchesAllowed = () => {
+    const take = resolveDescribedFoods.mock.calls[0]?.[3] as () => boolean;
+    let searches = 0;
+    while (take() && searches < 100) {
+      searches += 1;
+    }
+    return searches;
+  };
+
+  describe('photo (ADR-215)', () => {
+    beforeEach(() => {
+      describeMealFromText.mockResolvedValue({ dishes: [{ name: 'A', items: [] }] });
+      resolveDescribedFoods.mockResolvedValue([]);
+    });
+
+    it('reads a photo alone, with the request signal, and pays for no menu search', async () => {
+      const controller = new AbortController();
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }, controller.signal));
+
+      expect(response.status).toBe(200);
+      const sent = describeMealFromText.mock.calls[0]?.[0];
+      expect(sent).toMatchObject({ athleteId: 'ath-1', description: undefined, photo });
+      expect(sent.abortSignal).toBeInstanceOf(AbortSignal);
+      expect(checkRateLimit).toHaveBeenCalledWith(rateLimiters.foodPhoto, 'ath-1', {
+        failClosed: true,
+      });
+      expect(menuSearchesAllowed()).toBe(0);
+    });
+
+    it('allows two menu searches for the whole request once words name the meal', async () => {
+      describeMealFromText.mockResolvedValue({
+        dishes: [
+          { name: 'A', items: [] },
+          { name: 'B', items: [] },
+        ],
+      });
+      const { POST } = await import('./handler');
+      await POST(describeRequest({ photo, description: 'Deux Big Mac chez McDo' }));
+
+      // One allowance shared by every dish, not two each.
+      const [first, second] = resolveDescribedFoods.mock.calls;
+      expect(first?.[3]).toBe(second?.[3]);
+      expect(menuSearchesAllowed()).toBe(2);
+    });
+
+    it("answers 429 with its own words once the day's photos are spent", async () => {
+      checkRateLimit.mockResolvedValue({ ok: false, cause: 'limited', retryAfterSeconds: 3600 });
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }));
+
+      expect(response.status).toBe(429);
+      expect((await response.json()).error).toBe(
+        "Tu as atteint la limite de photos pour aujourd'hui. Décris ton repas en quelques mots.",
+      );
+      expect(describeMealFromText).not.toHaveBeenCalled();
+    });
+
+    it('never reads the photo cap for words alone, nor for a request refused earlier', async () => {
+      const { POST } = await import('./handler');
+      await POST(describeRequest({ description: 'Steak frites' }));
+      isProAthlete.mockResolvedValue(false);
+      await POST(describeRequest({ photo }));
+      await POST(describeRequest({ photo: 'data:image/png;base64,AAAA' }));
+      expect(checkRateLimit).not.toHaveBeenCalled();
+    });
+
+    it("answers 422 with the model's words when the photo shows no meal", async () => {
+      describeMealFromText.mockRejectedValue(new FoodDescribeEmptyError('Pas de repas.'));
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }));
+      expect(response.status).toBe(422);
+      await expect(response.json()).resolves.toEqual({ error: 'Pas de repas.' });
+    });
+  });
+
+  describe('guards', () => {
+    it('checks the burst and hourly limits for every describe, and answers their refusal', async () => {
+      checkRateLimits.mockResolvedValue({ ok: false, cause: 'limited', retryAfterSeconds: 12 });
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ description: 'Steak frites' }));
+
+      expect(checkRateLimits).toHaveBeenCalledWith(
+        [rateLimiters.foodDescribeBurst, rateLimiters.foodDescribe],
+        'ath-1',
+        { failClosed: true },
+      );
+      expect(response.status).toBe(429);
+      expect(describeMealFromText).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 before any other read', async () => {
+      getCurrentAthleteId.mockRejectedValue(new Error('no session'));
+      const { POST } = await import('./handler');
+      expect((await POST(describeRequest({ photo }))).status).toBe(401);
+      expect(checkRateLimits).not.toHaveBeenCalled();
+      expect(isProAthlete).not.toHaveBeenCalled();
+    });
+
+    it('refuses a body with neither words nor a photo', async () => {
+      const { POST } = await import('./handler');
+      expect((await POST(describeRequest({ description: 'ab' }))).status).toBe(400);
+      expect((await POST(describeRequest({}))).status).toBe(400);
+    });
+
+    it('logs the name and message of a failure, never the error itself', async () => {
+      const failure = Object.assign(new Error('gateway refused'), {
+        requestBodyValues: { photo },
+      });
+      describeMealFromText.mockRejectedValue(failure);
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }));
+
+      expect(response.status).toBe(500);
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('AAAA');
+      expect(logged.mock.calls[0]?.[1]).toMatchObject({
+        name: 'Error',
+        message: 'gateway refused',
+      });
+      logged.mockRestore();
     });
   });
 });
