@@ -193,6 +193,7 @@
 | [ADR-206](./ADR-206-a-generated-week-is-ready-in-well-under-a-second.md)                   | A generated week logs where its time goes and is ready in 0.6 s (from 3.6–6.1 s): bounded load history, no serial reads                                                                                         | Accepted                          |
 | [ADR-207](./ADR-207-the-coach-knows-every-sport-and-every-level.md)                        | A knowledge base by level (novice to elite) and by sport, step races, and 3,072 workflows tested in CI                                                                                                          | Accepted                          |
 | [ADR-208](./ADR-208-bricks-second-sessions-and-public-holidays.md)                         | Triathlon bricks, second sessions for advanced and elite athletes, and French public holidays, in the engine and the Gate                                                                                       | Accepted                          |
+| [ADR-209](./ADR-209-a-week-does-not-wait-on-a-rebuilt-reading-or-the-calendar.md)          | A generation reads the snapshot as stored and gives the calendar 500 ms, the last answer kept a day                                                                                                             | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

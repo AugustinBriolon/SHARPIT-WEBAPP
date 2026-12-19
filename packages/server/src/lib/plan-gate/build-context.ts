@@ -5,6 +5,7 @@ import { getActivityStatusStoreDb } from '@sharpit/server/lib/health/activity-st
 import { listRestrictionsOverlapping } from '@sharpit/server/lib/travel-context/service';
 import { isSet } from '@sharpit/shared/value';
 import { getOrBuildAthleteSnapshot } from '@sharpit/server/lib/athlete-state/snapshot-service';
+import { getLatestAthleteSnapshot } from '@sharpit/server/infrastructure/athlete-state/snapshot-repository';
 import {
   getAthleteProfile,
   getGoalById,
@@ -17,10 +18,8 @@ import {
   shouldLoadCalendarBusyBlocks,
 } from '@sharpit/server/lib/cron/provider-sync-gates';
 import { isOAuthAccountConnected } from '@sharpit/server/lib/integrations/shared/connection-status';
-import {
-  getGoogleAccount,
-  getUpcomingBusy,
-} from '@sharpit/server/lib/integrations/google/google-sync';
+import { getGoogleAccount } from '@sharpit/server/lib/integrations/google/google-sync';
+import { CALENDAR_BUDGET_MS, upcomingBusyWithin } from '@sharpit/server/lib/plan-gate/busy-cache';
 import { loadResolvedSourcePrefs } from '@sharpit/server/lib/integrations/source-prefs-store';
 import { loadDailyTrainingStressEntries } from '@sharpit/server/lib/training/pmc/pmc-server';
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
@@ -150,17 +149,35 @@ function dayBefore(trainingDayId: string): string {
     .slice(0, 10);
 }
 
+/**
+ * A day's reading as it is stored, built only when there is none. The Gate reads the decision,
+ * the conditions and the fatigue; a stored reading is otherwise rebuilt for its phase narrative,
+ * which follows the clock and cost a generation two seconds for words it never reads (ADR-209).
+ */
+async function storedOrBuiltSnapshot(
+  athleteId: string,
+  trainingDayId: string,
+): Promise<AthleteSnapshot> {
+  const stored = await getLatestAthleteSnapshot({ athleteId, trainingDayId }).catch(() => null);
+  return stored ?? getOrBuildAthleteSnapshot(athleteId, trainingDayId);
+}
+
 /** Today's reading, or yesterday's when today's is low on confidence and yesterday's is not. */
 export async function restedSnapshot(
   athleteId: string,
   trainingDayId: string,
 ): Promise<AthleteSnapshot> {
-  const today = await getOrBuildAthleteSnapshot(athleteId, trainingDayId);
+  // Yesterday is read beside today, and only as stored: a past day is not rebuilt.
+  const [today, yesterday] = await Promise.all([
+    storedOrBuiltSnapshot(athleteId, trainingDayId),
+    getLatestAthleteSnapshot({ athleteId, trainingDayId: dayBefore(trainingDayId) }).catch(
+      () => null,
+    ),
+  ]);
   if (today.decision?.confidenceTier !== 'LOW') {
     return today;
   }
-  const yesterday = await getOrBuildAthleteSnapshot(athleteId, dayBefore(trainingDayId));
-  return yesterday.decision && yesterday.decision.confidenceTier !== 'LOW' ? yesterday : today;
+  return yesterday?.decision && yesterday.decision.confidenceTier !== 'LOW' ? yesterday : today;
 }
 
 export async function buildGateContext(params: {
@@ -207,9 +224,11 @@ export async function buildGateContext(params: {
       ? // Counted from now: a week that starts later is read to its own end.
         time(
           'busyBlocks',
-          getUpcomingBusy(
+          upcomingBusyWithin(
             athleteId,
             Math.max(1, differenceInCalendarDays(maxDate([now, ...proposalDates]), now) + 1),
+            // A week being built waits little on the calendar; a single check waits for it.
+            params.restedReading ? CALENDAR_BUDGET_MS : null,
           ),
         ).catch(() => [])
       : null;

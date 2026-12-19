@@ -16,6 +16,9 @@ import { decisionState } from '@sharpit/server/lib/plan-gate/test-fixtures';
 vi.mock('@sharpit/server/lib/athlete-state/snapshot-service', () => ({
   getOrBuildAthleteSnapshot: vi.fn(),
 }));
+vi.mock('@sharpit/server/infrastructure/athlete-state/snapshot-repository', () => ({
+  getLatestAthleteSnapshot: vi.fn(),
+}));
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const read = (file: string) => readFileSync(path.join(here, file), 'utf8');
@@ -24,12 +27,12 @@ describe('restedSnapshot, over its whole domain', () => {
   const TIERS = [null, 'HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT'] as const;
 
   it('reads yesterday exactly when today is low and yesterday is not (25 of 25 cases)', async () => {
-    const { getOrBuildAthleteSnapshot } =
-      await import('@sharpit/server/lib/athlete-state/snapshot-service');
+    const { getLatestAthleteSnapshot } =
+      await import('@sharpit/server/infrastructure/athlete-state/snapshot-repository');
     const { restedSnapshot } = await import('@sharpit/server/lib/plan-gate/build-context');
     for (const today of TIERS) {
       for (const yesterday of TIERS) {
-        vi.mocked(getOrBuildAthleteSnapshot).mockImplementation(async (_, day) => {
+        vi.mocked(getLatestAthleteSnapshot).mockImplementation(async ({ trainingDayId: day }) => {
           const tier = day === '2026-12-19' ? today : yesterday;
           return {
             snapshotId: day,
