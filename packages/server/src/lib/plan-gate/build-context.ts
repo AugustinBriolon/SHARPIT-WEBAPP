@@ -192,6 +192,33 @@ export async function buildGateContext(params: {
   const time = <T>(name: string, work: Promise<T>): Promise<T> =>
     params.timer ? params.timer.time(name, work) : work;
 
+  // The calendar waits only on its two settings, and strength bests on nothing: both run beside
+  // the other reads instead of after them (ADR-206: 221 ms of a 437 ms reading were serial).
+  const googleAccountRead = time('googleAccount', getGoogleAccount(athleteId));
+  const sourcePrefsRead = time('sourcePrefs', loadResolvedSourcePrefs(athleteId));
+  const busyRead = Promise.all([googleAccountRead, sourcePrefsRead]).then(([account, prefs]) => {
+    const loadBusy = shouldLoadCalendarBusyBlocks({
+      googleOAuthConnected: isOAuthAccountConnected(account),
+      calendarEnabled: googleCalendarGateFromPrefs(prefs).calendarEnabled,
+    });
+    // null = no calendar connected (skip the rule); [] = connected with nothing busy.
+    return loadBusy
+      ? // Counted from now: a week that starts later is read to its own end.
+        time(
+          'busyBlocks',
+          getUpcomingBusy(
+            athleteId,
+            Math.max(1, differenceInCalendarDays(maxDate([now, ...proposalDates]), now) + 1),
+          ),
+        ).catch(() => [])
+      : null;
+  });
+  const wantsStrengthBest =
+    proposals.length === 0 || proposals.some((proposal) => proposal.type === 'STRENGTH');
+  const strengthBestRead = wantsStrengthBest
+    ? time('strengthBest', loadStrengthBestKg(athleteId))
+    : Promise.resolve(undefined);
+
   const [
     snapshot,
     dailyTrainingStress,
@@ -199,12 +226,12 @@ export async function buildGateContext(params: {
     goal,
     trainingPlan,
     athleteProfile,
-    googleAccount,
     trainingZones,
-    sourcePrefs,
     healthGrounds,
     restrictions,
     activityStatus,
+    busyBlocks,
+    strengthBestKg,
   ] = await Promise.all([
     time(
       'snapshot',
@@ -223,31 +250,13 @@ export async function buildGateContext(params: {
     time('goal', goalId ? getGoalById(athleteId, goalId) : Promise.resolve(null)),
     time('trainingPlan', getActiveTrainingPlan(athleteId)),
     time('profile', getAthleteProfile(athleteId)),
-    time('googleAccount', getGoogleAccount(athleteId)),
     time('zones', getTrainingZoneNotes(athleteId, now)),
-    time('sourcePrefs', loadResolvedSourcePrefs(athleteId)),
     time('healthGrounds', getHealthGrounds(athleteId)),
     time('restrictions', listRestrictionsOverlapping(prisma, athleteId, windowStart, windowEnd)),
     time('activityStatus', getActivityStatusStoreDb(prisma, athleteId)),
+    busyRead,
+    strengthBestRead,
   ]);
-
-  const calendarGate = googleCalendarGateFromPrefs(sourcePrefs);
-  const loadBusy = shouldLoadCalendarBusyBlocks({
-    googleOAuthConnected: isOAuthAccountConnected(googleAccount),
-    calendarEnabled: calendarGate.calendarEnabled,
-  });
-
-  // null = no calendar connected (skip the rule); [] = connected with nothing busy.
-  const busyBlocks = loadBusy
-    ? // Counted from now: a week that starts later is read to its own end.
-      await time(
-        'busyBlocks',
-        getUpcomingBusy(
-          athleteId,
-          Math.max(1, differenceInCalendarDays(maxDate([now, ...proposalDates]), now) + 1),
-        ),
-      ).catch(() => [])
-    : null;
 
   const payload = buildGateContextPayload({
     trainingDayId,
@@ -263,10 +272,7 @@ export async function buildGateContext(params: {
   const availability = normalizeTrainingAvailability(athleteProfile?.trainingAvailability ?? null);
   const context: GateContext = {
     ...payload,
-    strengthBestKg:
-      proposals.length === 0 || proposals.some((proposal) => proposal.type === 'STRENGTH')
-        ? await time('strengthBest', loadStrengthBestKg(athleteId))
-        : undefined,
+    strengthBestKg,
     trainingZones,
     planWindow,
     medicalClearanceOwed: healthGroundsOweClearance(healthGrounds),
