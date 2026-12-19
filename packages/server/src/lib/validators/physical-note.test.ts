@@ -34,3 +34,18 @@ describe('physical note text limits', () => {
     expect(createCheckinSchema.safeParse({ comment }).success).toBe(false);
   });
 });
+
+describe('createCheckinSchema — said moment and session (ADR-214)', () => {
+  it('takes when the pain was felt and the session it is tied to', () => {
+    const parsed = createCheckinSchema.parse({
+      severity: 3,
+      moment: 'WAKING',
+      activityId: 'act_1',
+    });
+    expect(parsed).toMatchObject({ moment: 'WAKING', activityId: 'act_1' });
+  });
+
+  it('refuses a moment it does not know', () => {
+    expect(createCheckinSchema.safeParse({ severity: 3, moment: 'LUNCH' }).success).toBe(false);
+  });
+});

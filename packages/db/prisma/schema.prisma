@@ -1324,6 +1324,14 @@ model PhysicalNote {
   @@index([athleteId])
 }
 
+/// When a zone's pain was felt, as the athlete says it (ADR-214).
+enum PainMoment {
+  WAKING
+  DURING
+  AFTER
+  REST
+}
+
 model PhysicalCheckin {
   id     String       @id @default(cuid())
   noteId String
@@ -1336,6 +1344,12 @@ model PhysicalCheckin {
   functionalImpact FunctionalImpact?
   /// Set when this point records a status change (resolved, reopened…); null for a plain follow-up.
   status           PhysicalStatus?
+  /// When the pain was felt (ADR-214): the pain-monitoring model reads a morning after a session.
+  moment           PainMoment?
+  /// The session the athlete tied the reading to, done or planned. Plain ids: a deleted session
+  /// leaves the reading standing.
+  activityId       String?
+  plannedSessionId String?
 
   createdAt DateTime @default(now())
 

@@ -10,7 +10,11 @@
  * Pure: no I/O, no React.
  */
 
-import { zoneStrategy, type ZoneStrategy } from '@sharpit/app/lib/physical-health/zone-follow-up';
+import {
+  zoneStrategy,
+  type ZoneCheckin,
+  type ZoneStrategy,
+} from '@sharpit/app/lib/physical-health/zone-follow-up';
 
 /** Catalog body groups, as they appear in `src/data/exercises-catalog.json`. */
 export type CatalogBodyPart =
@@ -40,6 +44,9 @@ export type ZoneCondition = {
   functionalImpact?: string | null;
   /** A declared zone's closing date: what tells a recent relapse watch from a closed zone. */
   resolvedAt?: Date | string | null;
+  /** A declared zone's readings: the next-morning check and the said moments read them (ADR-214). */
+  checkins?: readonly ZoneCheckin[];
+  description?: string | null;
 };
 
 export type SensitiveZone = {
@@ -116,6 +123,10 @@ function symptomaticStrategy(condition: ZoneCondition, now: Date): ZoneStrategy 
       functionalImpact: condition.functionalImpact ?? null,
       affectsTraining: condition.affectsTraining !== false,
       resolvedAt: condition.resolvedAt ?? null,
+      checkins: condition.checkins,
+      bodyPart: condition.bodyPart ?? condition.bodyRegion ?? null,
+      title: condition.title ?? condition.label ?? null,
+      description: condition.description ?? null,
     },
     now,
   );

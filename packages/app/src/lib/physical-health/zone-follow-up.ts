@@ -22,12 +22,17 @@ import {
 /** What the plan does with a zone. */
 export type ZoneStrategy = 'protect' | 'progressive' | 'correct' | 'relapse_watch' | 'none';
 
+/** When a reading's pain was felt, as the athlete said it (ADR-214). */
+export type PainMoment = 'WAKING' | 'DURING' | 'AFTER' | 'REST';
+
 export type ZoneCheckin = {
   date: Date | string;
   severity: number | null;
   /** Set when the point records a status change; null or absent for a plain follow-up. */
   status?: string | null;
   functionalImpact?: string | null;
+  /** Absent on readings given before ADR-214: their moment is read from the clock. */
+  moment?: PainMoment | string | null;
 };
 
 export type FollowedZone = {
@@ -113,19 +118,57 @@ const OVERNIGHT_MAX_MS = 36 * 3600 * 1000;
 
 export type OvernightCheck = 'settled' | 'rose';
 
+/** A session's pain is read against its evening and the next morning from this far apart. */
+const MORNING_AFTER_MIN_MS = 4 * 3600 * 1000;
+
+function rated(checkins: readonly ZoneCheckin[] | undefined): ZoneCheckin[] {
+  return [...(checkins ?? [])]
+    .filter((checkin) => checkin.severity !== null && checkin.severity !== undefined)
+    .sort((a, b) => toTime(a.date) - toTime(b.date));
+}
+
+function settledOrRose(before: number, after: number): OvernightCheck | null {
+  if (after >= before + OVERNIGHT_RISE) {
+    return 'rose';
+  }
+  return after <= before && after <= OVERNIGHT_ACCEPTABLE_SEVERITY ? 'settled' : null;
+}
+
 /**
- * The next-morning check read from the last two readings (ADR-181): when the latest came 8 to 36
- * hours after the one before — a reading after a session, then the morning question — it says
- * whether the pain settled overnight (not above the evening's, and 5/10 at most) or rose (by 2 or
- * more). Null when the last two readings are not such a pair.
+ * The pain-monitoring model's own pair (ADR-214): the latest reading, said « au réveil », against
+ * the latest reading said during or after a session 4 to 36 hours before it.
+ */
+function morningAfterSession(readings: readonly ZoneCheckin[]): OvernightCheck | null {
+  const morning = readings[readings.length - 1];
+  if (!morning || morning.moment !== 'WAKING') {
+    return null;
+  }
+  const at = toTime(morning.date);
+  const session = [...readings]
+    .reverse()
+    .find(
+      (reading) =>
+        (reading.moment === 'DURING' || reading.moment === 'AFTER') &&
+        at - toTime(reading.date) >= MORNING_AFTER_MIN_MS &&
+        at - toTime(reading.date) <= OVERNIGHT_MAX_MS,
+    );
+  return session ? settledOrRose(session.severity ?? 0, morning.severity ?? 0) : null;
+}
+
+/**
+ * The next-morning check (ADR-181, ADR-214). When the athlete said when they felt it, the latest
+ * morning reading is read against the session before it. Readings without a moment keep the
+ * clock's rule: the last two, 8 to 36 hours apart.
  */
 export function overnightCheck(
   checkins: readonly ZoneCheckin[] | undefined,
 ): OvernightCheck | null {
-  const rated = [...(checkins ?? [])]
-    .filter((checkin) => checkin.severity !== null && checkin.severity !== undefined)
-    .sort((a, b) => toTime(a.date) - toTime(b.date));
-  const [evening, morning] = rated.slice(-2);
+  const readings = rated(checkins);
+  const [evening, morning] = readings.slice(-2);
+  if (morning?.moment || evening?.moment) {
+    // Said moments replace the clock: only a morning after a session is such a check.
+    return morningAfterSession(readings);
+  }
   if (!evening || !morning) {
     return null;
   }
@@ -133,12 +176,36 @@ export function overnightCheck(
   if (gap < OVERNIGHT_MIN_MS || gap > OVERNIGHT_MAX_MS) {
     return null;
   }
-  const before = evening.severity ?? 0;
-  const after = morning.severity ?? 0;
-  if (after >= before + OVERNIGHT_RISE) {
-    return 'rose';
+  return settledOrRose(evening.severity ?? 0, morning.severity ?? 0);
+}
+
+/** During a session the model accepts up to 5/10 (Silbernagel 2007); above, the zone is protected. */
+export const DURING_EFFORT_CEILING = 5;
+/** Pain at rest from this level marks an irritable zone (ADR-214): it is protected. */
+export const REST_PAIN_FLAG = 4;
+/** A said moment speaks for this long after it was given. */
+export const MOMENT_SIGNAL_HOURS = 72;
+
+/**
+ * The latest reading, when it was said during a session above the ceiling or at rest at the flag
+ * or above, in the last three days: the zone is protected whatever its other readings say.
+ */
+export function momentAlarm(
+  checkins: readonly ZoneCheckin[] | undefined,
+  now: Date,
+): 'during-effort' | 'at-rest' | null {
+  const latest = rated(checkins).at(-1);
+  if (!latest || now.getTime() - toTime(latest.date) > MOMENT_SIGNAL_HOURS * 3600 * 1000) {
+    return null;
   }
-  return after <= before && after <= OVERNIGHT_ACCEPTABLE_SEVERITY ? 'settled' : null;
+  const severity = latest.severity ?? 0;
+  if (latest.moment === 'DURING' && severity > DURING_EFFORT_CEILING) {
+    return 'during-effort';
+  }
+  if (latest.moment === 'REST' && severity >= REST_PAIN_FLAG) {
+    return 'at-rest';
+  }
+  return null;
 }
 
 function isLimiting(zone: FollowedZone): boolean {
@@ -163,9 +230,9 @@ function isLimiting(zone: FollowedZone): boolean {
  * 5/10, settled overnight (the model's amber band, loaded progressively). A pain that rose
  * overnight is protected whatever else is said.
  */
-function symptomaticStrategy(zone: FollowedZone): ZoneStrategy {
+function symptomaticStrategy(zone: FollowedZone, now: Date): ZoneStrategy {
   const overnight = overnightCheck(zone.checkins);
-  if (isLimiting(zone) || overnight === 'rose') {
+  if (isLimiting(zone) || overnight === 'rose' || momentAlarm(zone.checkins, now)) {
     return 'protect';
   }
   if (overnight === 'settled') {
@@ -196,7 +263,7 @@ export function zoneStrategy(zone: FollowedZone, now: Date): ZoneStrategy {
   if (CORRECTIVE_CATEGORIES.has(zone.category.toUpperCase())) {
     return 'correct';
   }
-  return symptomaticStrategy(zone);
+  return symptomaticStrategy(zone, now);
 }
 
 export const ZONE_STRATEGY_LABELS: Record<ZoneStrategy, string> = {

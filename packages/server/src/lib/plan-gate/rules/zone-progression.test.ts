@@ -52,11 +52,19 @@ describe('zoneReturnIntensityRule', () => {
   });
 
   it('watches a pain resolved three weeks ago, not one resolved three months ago', () => {
-    const recent = knee({ status: 'RESOLVED', resolvedAt: new Date('2026-06-24') });
-    const old = knee({ status: 'RESOLVED', resolvedAt: new Date('2026-04-01') });
+    const plainKnee = { title: 'Douleur genou' };
+    const recent = knee({ ...plainKnee, status: 'RESOLVED', resolvedAt: new Date('2026-06-24') });
+    const old = knee({ ...plainKnee, status: 'RESOLVED', resolvedAt: new Date('2026-04-01') });
     const vo2 = baseProposal({ type: 'RUN', intensity: 'VO2MAX' });
     expect(zoneReturnIntensityRule(withZones([recent]), vo2)).toHaveLength(1);
     expect(zoneReturnIntensityRule(withZones([old]), vo2)).toEqual([]);
+  });
+
+  // ADR-214: the Gate reads the zone's own words, so a tendon keeps its six-month watch (ADR-180).
+  it('still watches a tendinitis resolved three months ago', () => {
+    const tendon = knee({ status: 'RESOLVED', resolvedAt: new Date('2026-04-01') });
+    const vo2 = baseProposal({ type: 'RUN', intensity: 'VO2MAX' });
+    expect(zoneReturnIntensityRule(withZones([tendon]), vo2)).toHaveLength(1);
   });
 
   it('leaves a protected zone to the sensitive-zone rule', () => {

@@ -18,6 +18,8 @@ import {
   type AthleteSex,
   FunctionalImpact,
   type HrZoneMethod,
+  type ObservationContext,
+  type PainMoment,
   type PhysicalStatus,
   Prisma,
 } from '@prisma/client';
@@ -536,7 +538,14 @@ export async function deletePhysicalNote(athleteId: string, id: string) {
   if (!owned) {
     return null;
   }
-  return prisma.physicalNote.delete({ where: { id } });
+  // The engine's mirror goes with the zone (ADR-214): left behind, it kept shaping the plan.
+  const mirror = { legacyPhysicalNoteId: id, athleteId };
+  const [, , note] = await prisma.$transaction([
+    prisma.conditionObservation.deleteMany({ where: { condition: mirror } }),
+    prisma.condition.deleteMany({ where: mirror }),
+    prisma.physicalNote.delete({ where: { id } }),
+  ]);
+  return note;
 }
 
 function severityToFunctionalImpact(severity: number | null | undefined) {
@@ -558,17 +567,31 @@ function severityToFunctionalImpact(severity: number | null | undefined) {
   return 'STOPPED';
 }
 
+/** A reading as the check-in route takes it (ADR-214 adds when and which session). */
+type CheckinData = {
+  severity?: number | null;
+  comment?: string | null;
+  date?: Date;
+  functionalImpact?: FunctionalImpact | null;
+  moment?: PainMoment | null;
+  activityId?: string | null;
+  plannedSessionId?: string | null;
+};
+
+/** The engine's word for when a reading was taken. */
+const OBSERVATION_CONTEXT: Record<PainMoment, ObservationContext> = {
+  WAKING: 'MORNING_CHECKIN',
+  DURING: 'DURING_SESSION',
+  AFTER: 'AFTER_SESSION',
+  REST: 'MANUAL',
+};
+
 async function recordConditionObservationForCheckin(input: {
   athleteId: string;
   noteId: string;
   condition: NonNullable<Awaited<ReturnType<typeof prisma.condition.findFirst>>>;
   checkin: Awaited<ReturnType<typeof prisma.physicalCheckin.create>>;
-  data: {
-    severity?: number | null;
-    comment?: string | null;
-    date?: Date;
-    functionalImpact?: FunctionalImpact | null;
-  };
+  data: CheckinData;
 }) {
   const { athleteId, condition, checkin, data } = input;
   const observedAt = data.date ?? new Date();
@@ -579,9 +602,11 @@ async function recordConditionObservationForCheckin(input: {
       athleteId,
       conditionId: condition.id,
       observedAt,
-      context: 'MANUAL',
+      context: data.moment ? OBSERVATION_CONTEXT[data.moment] : 'MANUAL',
       source: 'ATHLETE',
       symptomPresent,
+      activityId: data.activityId ?? null,
+      plannedSessionId: data.plannedSessionId ?? null,
       severityReported: data.severity ?? null,
       functionalImpact: data.functionalImpact ?? severityToFunctionalImpact(data.severity),
       bodyRegion: condition.bodyRegion,
@@ -601,16 +626,29 @@ async function recordConditionObservationForCheckin(input: {
   });
 }
 
-export async function addPhysicalCheckin(
+/** The linked sessions kept only when they are the athlete's own: another id is dropped. */
+async function ownedSessionLinks(
   athleteId: string,
-  noteId: string,
-  data: {
-    severity?: number | null;
-    comment?: string | null;
-    date?: Date;
-    functionalImpact?: FunctionalImpact | null;
-  },
-) {
+  data: Pick<CheckinData, 'activityId' | 'plannedSessionId'>,
+): Promise<Pick<CheckinData, 'activityId' | 'plannedSessionId'>> {
+  const [activity, planned] = await Promise.all([
+    data.activityId
+      ? prisma.activity.findFirst({
+          where: { id: data.activityId, athleteId },
+          select: { id: true },
+        })
+      : null,
+    data.plannedSessionId
+      ? prisma.plannedSession.findFirst({
+          where: { id: data.plannedSessionId, athleteId },
+          select: { id: true },
+        })
+      : null,
+  ]);
+  return { activityId: activity?.id ?? null, plannedSessionId: planned?.id ?? null };
+}
+
+export async function addPhysicalCheckin(athleteId: string, noteId: string, input: CheckinData) {
   const note = await prisma.physicalNote.findFirst({
     where: { id: noteId, athleteId },
     select: { id: true, functionalImpact: true },
@@ -618,6 +656,7 @@ export async function addPhysicalCheckin(
   if (!note) {
     return null;
   }
+  const data = { ...input, ...(await ownedSessionLinks(athleteId, input)) };
 
   const checkin = await prisma.physicalCheckin.create({
     data: {
@@ -625,6 +664,9 @@ export async function addPhysicalCheckin(
       severity: data.severity ?? null,
       comment: data.comment ?? null,
       functionalImpact: data.functionalImpact ?? null,
+      moment: data.moment ?? null,
+      activityId: data.activityId ?? null,
+      plannedSessionId: data.plannedSessionId ?? null,
       ...(data.date ? { date: data.date } : {}),
     },
   });

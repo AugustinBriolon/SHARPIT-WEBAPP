@@ -26,6 +26,8 @@ import {
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import {
   FUNCTIONAL_IMPACT_LABELS,
+  momentAlarm,
+  overnightCheck,
   recurrenceCount,
   resolutionSuggested,
   statusChangeLabel,
@@ -42,6 +44,10 @@ export type ZoneNoteCheckin = {
   comment: string | null;
   functionalImpact: string | null;
   status: string | null;
+  /** ADR-214: when it was felt and the session it was tied to; absent on older readings. */
+  moment?: string | null;
+  activityId?: string | null;
+  plannedSessionId?: string | null;
 };
 
 export type ZoneNote = {
@@ -69,6 +75,19 @@ export type V1ZoneTimelineEntry = {
   severity: number | null;
   functionalImpact: string | null;
   comment: string | null;
+  /** WAKING, DURING, AFTER or REST; null when the athlete did not say. */
+  moment: string | null;
+  /** The session the reading was tied to, by its title (« Course · Seuil 40 min »). */
+  sessionTitle: string | null;
+};
+
+/** A session the athlete may tie a reading to: the last three days done, today's planned. */
+export type V1ZoneSession = {
+  id: string;
+  kind: 'activity' | 'planned';
+  title: string;
+  type: string;
+  date: string;
 };
 
 export type V1SensitiveZone = {
@@ -100,6 +119,10 @@ export type V1SensitiveZone = {
   upcomingSessionsLoading: number;
   /** Newest first. */
   timeline: V1ZoneTimelineEntry[];
+  /** Why the zone is protected when a reading's moment decided it (ADR-214); null otherwise. */
+  alarm: 'during-effort' | 'at-rest' | 'overnight-rise' | null;
+  /** The last morning read against the session before it: settled, rose, or not read. */
+  overnight: 'settled' | 'rose' | null;
 };
 
 export type V1SensitiveZones = {
@@ -107,6 +130,8 @@ export type V1SensitiveZones = {
   zones: V1SensitiveZone[];
   /** The body parts offered when declaring — each one checked against the plan. */
   bodyParts: string[];
+  /** The sessions a new reading may be tied to, newest first (ADR-214). */
+  recentSessions: V1ZoneSession[];
 };
 
 function chronological(checkins: readonly ZoneNoteCheckin[]): ZoneNoteCheckin[] {
@@ -117,7 +142,10 @@ function readingLabel(checkin: ZoneNoteCheckin): string {
   return checkin.severity === null ? 'Point de suivi' : `Douleur ${checkin.severity}/10`;
 }
 
-export function zoneTimeline(checkins: readonly ZoneNoteCheckin[]): V1ZoneTimelineEntry[] {
+export function zoneTimeline(
+  checkins: readonly ZoneNoteCheckin[],
+  sessionTitles: ReadonlyMap<string, string> = new Map(),
+): V1ZoneTimelineEntry[] {
   let previous: string | null = null;
   const entries = chronological(checkins).map((checkin) => {
     const isStatus = checkin.status !== null;
@@ -135,6 +163,11 @@ export function zoneTimeline(checkins: readonly ZoneNoteCheckin[]): V1ZoneTimeli
       severity: checkin.severity,
       functionalImpact: checkin.functionalImpact,
       comment: checkin.comment,
+      moment: checkin.moment ?? null,
+      sessionTitle:
+        sessionTitles.get(checkin.activityId ?? '') ??
+        sessionTitles.get(checkin.plannedSessionId ?? '') ??
+        null,
     };
   });
   return entries.reverse();
@@ -169,10 +202,22 @@ function upcomingLoad(note: ZoneNote, sessions: readonly AuditableSession[], now
   return countSessionsLoadingZone(auditUpcomingSessions({ sessions, zones, now }), note.title);
 }
 
+/** What a said moment decided, for the zone page to explain its strategy. */
+function zoneAlarm(note: ZoneNote, now: Date): V1SensitiveZone['alarm'] {
+  if (note.status === 'RESOLVED') {
+    return null;
+  }
+  return (
+    momentAlarm(note.checkins, now) ??
+    (overnightCheck(note.checkins) === 'rose' ? 'overnight-rise' : null)
+  );
+}
+
 export function projectSensitiveZone(
   note: ZoneNote,
   sessions: readonly AuditableSession[],
   now: Date,
+  sessionTitles: ReadonlyMap<string, string> = new Map(),
 ): V1SensitiveZone {
   const strategy = zoneStrategy(note, now);
   const words = zoneStrategyWords(note, now);
@@ -203,7 +248,9 @@ export function projectSensitiveZone(
     recurrenceCount: recurrenceCount(note.checkins),
     followUpQuestion: followUpQuestion(note, now),
     upcomingSessionsLoading: upcomingLoad(note, sessions, now),
-    timeline: zoneTimeline(note.checkins),
+    timeline: zoneTimeline(note.checkins, sessionTitles),
+    alarm: zoneAlarm(note, now),
+    overnight: overnightCheck(note.checkins),
   };
 }
 
@@ -211,12 +258,19 @@ export function projectSensitiveZones(input: {
   notes: readonly ZoneNote[];
   sessions: readonly AuditableSession[];
   now: Date;
+  /** Every session a reading points at, and the recent ones offered to tie a new reading to. */
+  linkedSessions?: readonly V1ZoneSession[];
+  recentSessions?: readonly V1ZoneSession[];
 }): V1SensitiveZones {
+  const titles = new Map(
+    [...(input.linkedSessions ?? []), ...(input.recentSessions ?? [])].map((s) => [s.id, s.title]),
+  );
   return {
     apiVersion: 1,
     zones: input.notes
-      .map((note) => projectSensitiveZone(note, input.sessions, input.now))
+      .map((note) => projectSensitiveZone(note, input.sessions, input.now, titles))
       .sort(byFollowUpOrder),
     bodyParts: [...COMMON_BODY_PARTS],
+    recentSessions: [...(input.recentSessions ?? [])],
   };
 }

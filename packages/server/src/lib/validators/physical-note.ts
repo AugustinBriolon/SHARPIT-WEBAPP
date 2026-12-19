@@ -1,4 +1,10 @@
-import { BodySide, FunctionalImpact, PhysicalCategory, PhysicalStatus } from '@prisma/client';
+import {
+  BodySide,
+  FunctionalImpact,
+  PainMoment,
+  PhysicalCategory,
+  PhysicalStatus,
+} from '@prisma/client';
 import { z } from 'zod';
 
 /**
@@ -50,6 +56,11 @@ export const createCheckinSchema = z.object({
    * Absent → derived from severity, as before.
    */
   functionalImpact: z.nativeEnum(FunctionalImpact).optional().nullable(),
+  /** When the pain was felt (ADR-214). Absent → unknown, read by the time between readings. */
+  moment: z.nativeEnum(PainMoment).optional().nullable(),
+  /** The session the reading is tied to, done or planned (ADR-214). */
+  activityId: z.string().min(1).max(64).optional().nullable(),
+  plannedSessionId: z.string().min(1).max(64).optional().nullable(),
 });
 
 export type CreatePhysicalNoteInput = z.infer<typeof createPhysicalNoteSchema>;

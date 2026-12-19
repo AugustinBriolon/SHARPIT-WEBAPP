@@ -108,3 +108,66 @@ describe('zoneTimeline', () => {
     ]);
   });
 });
+
+describe('said moments on the zone (ADR-214)', () => {
+  const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
+  const said = (
+    id: string,
+    hours: number,
+    severity: number,
+    moment: string,
+    activityId?: string,
+  ) => ({
+    id,
+    date: hoursAgo(hours),
+    createdAt: hoursAgo(hours),
+    severity,
+    comment: null,
+    functionalImpact: null,
+    status: null,
+    moment,
+    activityId: activityId ?? null,
+    plannedSessionId: null,
+  });
+  const session = {
+    id: 'a1',
+    kind: 'activity' as const,
+    title: 'Seuil 40 min',
+    type: 'RUN',
+    date: hoursAgo(14).toISOString(),
+  };
+
+  it('names the moment and the session of each reading, and offers the recent sessions', () => {
+    const zones = projectSensitiveZones({
+      notes: [note({ severity: 2, checkins: [said('c1', 14, 2, 'AFTER', 'a1')] })],
+      sessions: [],
+      now: NOW,
+      recentSessions: [session],
+    });
+    expect(zones.recentSessions).toEqual([session]);
+    expect(zones.zones[0]?.timeline[0]).toMatchObject({
+      moment: 'AFTER',
+      sessionTitle: 'Seuil 40 min',
+    });
+  });
+
+  it('protects a zone whose morning rose after the session and says why', () => {
+    const [zone] = projectSensitiveZones({
+      notes: [
+        note({ severity: 5, checkins: [said('c1', 14, 2, 'AFTER'), said('c2', 1, 5, 'WAKING')] }),
+      ],
+      sessions: [],
+      now: NOW,
+    }).zones;
+    expect(zone).toMatchObject({ strategy: 'protect', alarm: 'overnight-rise', overnight: 'rose' });
+  });
+
+  it('protects a zone sore at rest and says why', () => {
+    const [zone] = projectSensitiveZones({
+      notes: [note({ severity: 4, checkins: [said('c1', 2, 4, 'REST')] })],
+      sessions: [],
+      now: NOW,
+    }).zones;
+    expect(zone).toMatchObject({ strategy: 'protect', alarm: 'at-rest' });
+  });
+});

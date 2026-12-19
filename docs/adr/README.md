@@ -198,6 +198,7 @@
 | [ADR-211](./ADR-211-a-hiker-s-week-holds-an-easy-hike.md)                                  | `hike` is a practiced sport; the engine plans one easy hike a week, its load set aside, never in a taper                                                                                                        | Accepted                          |
 | [ADR-212](./ADR-212-a-zone-coming-back-is-loaded-by-steps-not-protected.md)                | A zone coming back (progressive) gets one threshold session a week and 90-minute outings, not ADR-205's protection                                                                                              | Accepted                          |
 | [ADR-213](./ADR-213-the-declaration-is-the-latest-reading-of-a-zone.md)                    | The zone form's level counts as the latest reading of a declared zone, so the engine never reads it below what the athlete said                                                                                 | Accepted                          |
+| [ADR-214](./ADR-214-a-zone-reading-says-when-it-was-felt.md)                               | A zone reading says when it was felt and which session it follows; the morning after a session, pain during it and pain at rest decide the strategy, read alike by the app, the Gate and the engine             | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
