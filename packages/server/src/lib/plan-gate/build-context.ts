@@ -29,6 +29,7 @@ import type { GateContext, GateProposal } from '@sharpit/app/lib/plan-gate/types
 import { healthGroundsOweClearance } from '@sharpit/app/lib/health-grounds/catalog';
 import { getHealthGrounds } from '@sharpit/server/lib/queries/health-grounds';
 import { createSourceTimer } from '@sharpit/server/lib/coach/context/source-timer';
+import { GATE_LOAD_LOOKBACK_DAYS } from '@sharpit/server/lib/plan-gate/week-key';
 import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 
 const WINDOW_PADDING_DAYS = 7; // for recovery-spacing / duplicate checks near the proposal window edges
@@ -211,7 +212,13 @@ export async function buildGateContext(params: {
         ? restedSnapshot(athleteId, trainingDayId)
         : getOrBuildAthleteSnapshot(athleteId, trainingDayId),
     ),
-    time('dailyStress', loadDailyTrainingStressEntries(athleteId, { refDate: now })),
+    time(
+      'dailyStress',
+      loadDailyTrainingStressEntries(athleteId, {
+        refDate: now,
+        since: addDays(windowStart, -GATE_LOAD_LOOKBACK_DAYS),
+      }),
+    ),
     time('plannedSessions', getPlannedSessions(athleteId, { from: windowStart, to: windowEnd })),
     time('goal', goalId ? getGoalById(athleteId, goalId) : Promise.resolve(null)),
     time('trainingPlan', getActiveTrainingPlan(athleteId)),

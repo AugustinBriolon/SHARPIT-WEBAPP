@@ -145,9 +145,9 @@ export async function getActivitiesForCoach(
  * ~3x its 42-day time constant, so truncating the input silently understates
  * chronic load. See ADR-011.
  */
-export async function getActivitiesForPmc(athleteId: string) {
+export async function getActivitiesForPmc(athleteId: string, since?: Date) {
   return prisma.activity.findMany({
-    where: { athleteId, ...visibleActivityWhere },
+    where: { athleteId, ...visibleActivityWhere, ...(since ? { date: { gte: since } } : {}) },
     select: activityPmcSelect,
     orderBy: { date: 'asc' },
   });

@@ -15,6 +15,13 @@ import {
  */
 
 const DAY_MS = 86_400_000;
+
+/**
+ * The load history the Gate can read for a window: its oldest look-back is the 42-day chronic load
+ * of a Monday up to a week before the window, so 56 days before the window holds every day any
+ * rule reads (ADR-203, ADR-206).
+ */
+export const GATE_LOAD_LOOKBACK_DAYS = 56;
 const dayKeys = new Map<number, string>();
 
 /** The local calendar day of an instant as a day number since 1970-01-01. */

@@ -16,7 +16,12 @@ import { lighterProposal } from '@sharpit/server/lib/plan-gate/lighter-version';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 import { permittedDisciplines } from '@sharpit/server/lib/travel-context/session-compatibility';
 import { ACWR_THRESHOLDS } from '@sharpit/server/lib/training/load/training-load';
-import { dayKeyOf, trainingLoadAt, weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
+import {
+  dayKeyOf,
+  GATE_LOAD_LOOKBACK_DAYS,
+  trainingLoadAt,
+  weekKeyOf,
+} from '@sharpit/server/lib/plan-gate/week-key';
 import {
   enduranceSession,
   mobilitySession,
@@ -219,7 +224,7 @@ const round5 = (minutes: number) => Math.max(5, Math.round(minutes / 5) * 5);
  * chronic load (42 days) of a Monday up to a week before the start. Two years of history read on
  * every pass cost half the engine's time for days nothing reads (ADR-203).
  */
-export const LOAD_LOOKBACK_DAYS = 56;
+export const LOAD_LOOKBACK_DAYS = GATE_LOAD_LOOKBACK_DAYS;
 
 export function trimmedStress(
   stress: GateContext['dailyTrainingStress'],

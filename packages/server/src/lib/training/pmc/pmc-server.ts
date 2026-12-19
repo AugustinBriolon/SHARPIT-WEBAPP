@@ -23,6 +23,11 @@ import {
 export interface LoadAthletePmcOptions {
   /** Last day of the series. Defaults to today. */
   refDate?: Date;
+  /**
+   * Daily entries only: the first instant read. Each day's entry is that day's alone, so a
+   * reader that looks back a bounded window loads that window, not two years (ADR-206).
+   */
+  since?: Date;
 }
 
 export async function loadAthletePmcSeries(
@@ -73,7 +78,7 @@ export async function loadDailyTrainingStressEntries(
   options?: LoadAthletePmcOptions,
 ): Promise<{ load: number; date: Date }[]> {
   const refDate = options?.refDate ?? new Date();
-  const activities = await getActivitiesForPmc(athleteId);
+  const activities = await getActivitiesForPmc(athleteId, options?.since);
   if (activities.length === 0) {
     return [];
   }
