@@ -1,11 +1,12 @@
 import type { PlanPhase } from '@prisma/client';
 import { differenceInCalendarDays, differenceInYears } from 'date-fns';
 import {
-  sensitiveZonesFrom,
   sportZoneConflicts,
+  zonesWithStrategy,
   type SensitiveZone,
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
+import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
 import { clockMinutes } from '@sharpit/app/lib/training-availability/types';
 import type { EngineProfile } from './week-engine';
 
@@ -76,6 +77,8 @@ export function readFocus(focus: string | null | undefined): FocusAsk {
 export type Preferences = {
   focus: FocusAsk;
   zones: SensitiveZone[];
+  /** The Gate's reading of the athlete's conditions: limited or worse holds no intensity. */
+  capacity: 'FULL' | 'REDUCED' | 'LIMITED' | 'UNABLE';
   /** Fifty and over: a little less load, and hard sessions three days apart. */
   masters: boolean;
   /** The goal race's phase when nothing else gives one. */
@@ -84,6 +87,8 @@ export type Preferences = {
   sportWeight: (sport: Sport) => number;
   /** The sport the race is decided in, for the long and the hard sessions. */
   goalSport: Sport | null;
+  /** A single-sport race within sixteen weeks: its sport carries the quality. */
+  goalFocused: boolean;
   /** The longest a long session should run, by the race's distance. */
   longCap: (sport: Sport) => number | null;
   venue: EngineProfile['strengthVenue'];
@@ -141,7 +146,21 @@ export function readPreferences(input: {
 }): Preferences {
   const { gate, start, profile } = input;
   const focus = readFocus(profile?.focus);
-  const zones = sensitiveZonesFrom(gate.trainingZones ?? gate.physicalHealth?.conditions, gate.now);
+  // The zones the athlete declared and the pains the snapshot holds open (ADR-205): a sore foot
+  // the athlete never declared still loads every run.
+  const zones = zonesWithStrategy(
+    [
+      ...(gate.trainingZones ?? []),
+      ...(gate.physicalHealth?.conditions ?? []).filter(
+        (condition) => condition.status !== 'RESOLVED' && condition.functionalCapacity !== 'FULL',
+      ),
+    ],
+    ['protect', 'progressive'],
+    gate.now,
+  );
+  const capacity = gate.physicalHealth
+    ? limitingSignals(gate.physicalHealth).aggregateTrainingCapacity
+    : 'FULL';
   const goal = profile?.goal ?? null;
   const daysToGo = goal?.date
     ? differenceInCalendarDays(new Date(`${goal.date}T00:00:00`), start)
@@ -149,16 +168,18 @@ export function readPreferences(input: {
   const raceSports = goal?.discipline ? GOAL_SPORTS[goal.discipline] : [];
   const age = profile?.birthDate ? differenceInYears(start, new Date(profile.birthDate)) : null;
   const sportWeight = (sport: Sport) =>
-    (raceSports.includes(sport) && raceSports.length < 3 ? 3 : 1) *
+    (raceSports.includes(sport) && raceSports.length < 3 ? 4 : 1) *
     (focus.more.has(sport) ? 3 : 1) *
     (sportZoneConflicts(sport, zones).length > 0 ? 0.2 : 1);
   return {
     focus,
     zones,
+    capacity,
     masters: age !== null && age >= 50,
     goalPhase: daysToGo !== null && daysToGo >= 0 ? phaseToRace(daysToGo) : null,
     sportWeight,
     goalSport: raceSports[0] ?? null,
+    goalFocused: raceSports.length === 1 && daysToGo !== null && daysToGo >= 0 && daysToGo <= 112,
     longCap: (sport) => {
       if (sport === 'RUN' && goal?.runM) {
         return runLongCap(goal.runM);
@@ -167,6 +188,10 @@ export function readPreferences(input: {
     },
     venue: profile?.strengthVenue ?? null,
     measured: (sport) => {
+      // No threshold at all (the Gate's reading): hard work stays at an effort felt.
+      if (gate.athleteProfile && !gate.athleteProfile.hasThresholds) {
+        return false;
+      }
       const thresholds = profile?.thresholds;
       if (!thresholds || sport === 'STRENGTH') {
         return true;

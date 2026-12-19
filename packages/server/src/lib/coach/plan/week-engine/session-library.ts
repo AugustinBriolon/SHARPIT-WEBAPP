@@ -112,7 +112,15 @@ function repeatSession(
   const main = Math.max(0, minutes - warmup - cooldown);
   const reps = Math.min(shape.maxReps, Math.floor(main / (shape.rep + shape.recovery)));
   if (reps < 2) {
-    return steadySession(type, minutes, 'ENDURANCE');
+    // Too short for two repeats: one continuous block at the effort, never an easy outing
+    // carrying a hard title (ADR-205).
+    return {
+      blocks: [
+        { steps: [step(type, 'warmup', warmup, 'RECOVERY')] },
+        { steps: [step(type, 'interval', main, effort)] },
+        { steps: [step(type, 'cooldown', cooldown, 'RECOVERY')] },
+      ],
+    };
   }
   const easy = main - reps * (shape.rep + shape.recovery);
   return {
@@ -140,6 +148,42 @@ export function enduranceSession(
   return shape
     ? repeatSession(type, minutes, intensity, shape)
     : steadySession(type, minutes, intensity);
+}
+
+/**
+ * Minutes of work a hard session should hold, floor and ceiling, for a trained athlete (four weeks
+ * at 150 load a week or more) and a lighter one (ADR-205). Below the floor the session does not
+ * train what it names; above the ceiling it costs more than a week can absorb.
+ */
+export const QUALITY_DOSE: Record<
+  'TEMPO' | 'THRESHOLD' | 'VO2MAX',
+  { trained: [number, number]; light: [number, number] }
+> = {
+  TEMPO: { trained: [30, 60], light: [20, 45] },
+  THRESHOLD: { trained: [24, 50], light: [16, 40] },
+  VO2MAX: { trained: [15, 30], light: [10, 24] },
+};
+export const TRAINED_WEEKLY_LOAD = 150;
+
+/** The most of a week's endurance time the long session takes: less as the week holds more. */
+export function longShareCap(enduranceSessions: number): number {
+  return enduranceSessions >= 5 ? 0.4 : 0.5;
+}
+
+/** Minutes a hard session needs to hold `work` minutes of its effort: warm-up, repeats, cool-down. */
+export function minutesForWork(
+  type: EnduranceType,
+  intensity: Effort,
+  work: number,
+  round: 'ceil' | 'floor' = 'ceil',
+): number | null {
+  const shape = REP_SHAPES[type][intensity];
+  if (!shape) {
+    return null;
+  }
+  const count = round === 'ceil' ? Math.ceil(work / shape.rep) : Math.floor(work / shape.rep);
+  const reps = Math.min(shape.maxReps, Math.max(2, count));
+  return 15 + reps * (shape.rep + shape.recovery) + 10;
 }
 
 /** Load of the steps: each minute counts at its effort's intensity factor. */

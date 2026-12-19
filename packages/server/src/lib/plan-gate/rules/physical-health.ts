@@ -31,7 +31,7 @@ const BLOCKING_SEVERITY = 5;
  * condition alike and takes its own un-serialized type, hence the copy here. A snapshot that
  * lists no condition keeps its aggregate.
  */
-function limitingSignals(
+export function limitingSignals(
   physicalHealth: PhysicalHealth,
 ): Pick<PhysicalHealth, 'aggregateTrainingCapacity' | 'trainingBlockedByCondition'> {
   if (physicalHealth.conditions.length === 0) {

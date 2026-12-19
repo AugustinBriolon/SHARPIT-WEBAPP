@@ -189,6 +189,7 @@
 | [ADR-202](./ADR-202-the-week-answers-every-profile-setting.md)                             | A generated week reads every profile setting (hours, calendar, race, zones, equipment, age, thresholds, free words) once, on a rested reading                                                                   | Accepted                          |
 | [ADR-203](./ADR-203-the-week-engine-is-fast-small-and-proved.md)                           | The week engine reads each thing once (×19), loses the model path, and is held by 23 properties and 7 proofs                                                                                                    | Accepted                          |
 | [ADR-204](./ADR-204-the-engine-builds-with-the-rejecting-rules-only.md)                    | The engine builds with the rejecting rules only and is measured cold: ×25 p50, ×39 p95, output identical                                                                                                        | Accepted                          |
+| [ADR-205](./ADR-205-the-week-passes-an-expert-coach-audit.md)                              | Every generated week passes a 17-check expert coach audit (health, 80/20, dose, long, placement, season), held in CI                                                                                            | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
