@@ -41,6 +41,7 @@ sport an athlete could say they practise, and the week engine never planned one.
 
 ## Consequences
 
-- The coach chat and the MCP tools still propose the four sports only.
+- The coach chat may propose a hike to a hiker (its session tools and cards take `HIKE`, the Gate's
+  practiced-sports rule decides). The MCP connector is read-only and already reads every activity type.
 - A hike is not sent to a watch and carries no steps.
 - The audit counts a hike as easy time for 80/20 only; its other checks ignore it.

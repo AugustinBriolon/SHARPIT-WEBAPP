@@ -15,7 +15,7 @@ import { coachStrengthPrescriptionSchema } from '@sharpit/app/lib/planned-sessio
 
 export const COACH_CARDS_SCHEMA_VERSION = 1;
 
-const sessionTypeEnum = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH']);
+const sessionTypeEnum = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'HIKE']);
 const sessionIntensityEnum = z.enum([
   'RECOVERY',
   'ENDURANCE',

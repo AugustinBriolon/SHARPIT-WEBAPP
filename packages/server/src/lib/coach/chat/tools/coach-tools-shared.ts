@@ -50,7 +50,7 @@ export async function resolveCoachDefaultGoalId(athleteId: string): Promise<stri
   return plan.goalId;
 }
 
-export const typeEnum = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH']);
+export const typeEnum = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'HIKE']);
 export const intensityEnum = z.enum([
   'RECOVERY',
   'ENDURANCE',
@@ -133,7 +133,7 @@ export function roundOptionalMetric(value: number | null | undefined): number | 
 }
 
 export type CoachPlannedSessionInput = {
-  type: 'RUN' | 'BIKE' | 'SWIM' | 'STRENGTH';
+  type: 'RUN' | 'BIKE' | 'SWIM' | 'STRENGTH' | 'HIKE';
   date: string;
   startTime?: string;
   title: string;

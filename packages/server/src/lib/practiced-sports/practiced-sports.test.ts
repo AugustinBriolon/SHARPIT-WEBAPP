@@ -1,5 +1,6 @@
 import { ActivityType } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
+import { prePushRoom } from '@sharpit/shared/test-timeouts';
 import {
   DEFAULT_CORE_PRACTICED_SPORTS,
   coachActivityTypesForPracticed,
@@ -182,6 +183,26 @@ describe('coach / twin proposal filtering', () => {
       ActivityType.STRENGTH,
     ]);
   });
+
+  it('offers a hike only to an athlete who hikes, with no strength for hiking alone', () => {
+    expect(coachActivityTypesForPracticed(['run', 'hike'])).toEqual([
+      ActivityType.RUN,
+      ActivityType.STRENGTH,
+      ActivityType.HIKE,
+    ]);
+    expect(coachActivityTypesForPracticed(['hike'])).toEqual([ActivityType.HIKE]);
+    expect(isCoachActivityTypeAllowed('HIKE', ['run'])).toBe(false);
+  });
+
+  it(
+    'lets the coach chat propose a hike',
+    async () => {
+      const { typeEnum } = await import('@sharpit/server/lib/coach/chat/tools/coach-tools-shared');
+      expect(typeEnum.safeParse('HIKE').success).toBe(true);
+      // The chat's tools pull the coach's whole graph on a cold import.
+    },
+    prePushRoom(60_000),
+  );
 
   it('maps travel disciplines from practiced sports (triathlon + mobility)', () => {
     expect(travelDisciplinesForPracticed(['triathlon', 'mobility'])).toEqual([
