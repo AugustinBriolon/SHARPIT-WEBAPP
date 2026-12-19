@@ -13,6 +13,7 @@ import {
   type PlannedForAdjustment,
 } from '@sharpit/server/lib/coach/plan/week-engine/adjust-week';
 import { preparePlan } from '@sharpit/server/handlers/coach/plan/handler';
+import type { EngineReading } from '@sharpit/server/lib/coach/plan/week-engine/engine-plan';
 import {
   getActiveTrainingPlan,
   getGoals,
@@ -29,7 +30,6 @@ import {
   type AdaptPlan,
 } from '@sharpit/app/lib/validators/coach';
 import { sanitizeCoachCopy } from '@sharpit/app/lib/coach/sanitize-coach-copy';
-import { buildGateContext } from '@sharpit/server/lib/plan-gate/build-context';
 import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { offerSessions } from '@sharpit/server/lib/plan-gate/lighter-version';
 import type { GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
@@ -198,6 +198,7 @@ function resultResponse(value: AdaptPayload) {
 }
 
 export async function POST(req: Request) {
+  const startedAt = performance.now();
   try {
     const parsedRequest = await parseAdaptRequest(req);
     if (!parsedRequest.ok) {
@@ -225,10 +226,26 @@ export async function POST(req: Request) {
       focus: saidByAthlete(focus, answers),
       goalId: defaultGoalId,
     });
+    const adjustedAt = performance.now();
     const output = adjustWeek(prepared.engine.input, pendingSessions(upcoming));
-    return resultResponse(
-      await finalizeAdapt({ athleteId, output, upcoming, defaultGoalId, today }),
-    );
+    const adjustMs = performance.now() - adjustedAt;
+    const finalizedAt = performance.now();
+    const payload = await finalizeAdapt({
+      athleteId,
+      output,
+      upcoming,
+      defaultGoalId,
+      reading: prepared.engine,
+    });
+    // One line per adjustment, as a generation logs (ADR-206): which read the athlete waited on.
+    console.info('[coach/adapt] timing', {
+      ...prepared.engine.timer.durations(),
+      adjust: Math.round(adjustMs * 1000) / 1000,
+      finalize: Math.round(performance.now() - finalizedAt),
+      total: Math.round(performance.now() - startedAt),
+      changes: payload.changes.length,
+    });
+    return resultResponse(payload);
   } catch (error) {
     console.error('[coach/adapt]', error);
     return NextResponse.json(
@@ -249,12 +266,13 @@ type FinalizeAdaptInput = {
   output: unknown;
   upcoming: UpcomingSession[];
   defaultGoalId: string | null;
-  today: Date;
+  /** The engine's reading of the athlete: the Gate judges the changes on it, read once. */
+  reading: Pick<EngineReading, 'context' | 'snapshot'>;
 };
 
 /** Runs the Gate on the changes and records the coaching decisions. */
 async function finalizeAdapt(input: FinalizeAdaptInput): Promise<AdaptPayload> {
-  const { athleteId, output, upcoming, defaultGoalId, today } = input;
+  const { athleteId, output, upcoming, defaultGoalId, reading } = input;
   {
     const validated = adaptPlanSchema.safeParse(output);
     if (!validated.success) {
@@ -287,15 +305,7 @@ async function finalizeAdapt(input: FinalizeAdaptInput): Promise<AdaptPayload> {
     const lighterByChange = new Map<AdaptChange, GateProposal>();
     const rejected = new Set<AdaptChange>();
     if (proposals.length > 0) {
-      // shortcut: the athlete is read a second time here (~0.4 s); hand the engine's reading
-      // over if the adjustment's wait ever matters.
-      const built = await buildGateContext({
-        athleteId,
-        trainingDayId: computeTrainingDayId(today),
-        proposals,
-        goalId: defaultGoalId,
-      });
-      const { snapshot } = built;
+      const { snapshot } = reading;
       // A session the changes take out no longer weighs on the week the Gate judges.
       const removed = new Set(
         validated.data.changes.flatMap((c) =>
@@ -303,8 +313,8 @@ async function finalizeAdapt(input: FinalizeAdaptInput): Promise<AdaptPayload> {
         ),
       );
       const gateContext = {
-        ...built.context,
-        existingSessions: built.context.existingSessions.filter((s) => !removed.has(s.id)),
+        ...reading.context,
+        existingSessions: reading.context.existingSessions.filter((s) => !removed.has(s.id)),
       };
       const firstGate = evaluatePlan(gateContext, proposals);
 

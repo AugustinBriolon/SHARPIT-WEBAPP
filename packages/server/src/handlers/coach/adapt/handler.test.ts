@@ -47,8 +47,18 @@ vi.mock('@sharpit/server/lib/coach/plan/week-engine/adjust-week', () => ({
   adjustWeek: vi.fn(),
 }));
 
+// The engine's reading is the real Gate context, read from the mocked queries below.
 vi.mock('@sharpit/server/handlers/coach/plan/handler', () => ({
-  preparePlan: vi.fn().mockResolvedValue({ engine: { input: {} } }),
+  preparePlan: vi.fn(async (athleteId: string) => {
+    const { buildGateContext } = await import('@sharpit/server/lib/plan-gate/build-context');
+    const { context, snapshot } = await buildGateContext({
+      athleteId,
+      trainingDayId: '2026-07-19',
+      proposals: [],
+      goalId: null,
+    });
+    return { engine: { input: {}, context, snapshot, timer: { durations: () => ({}) } } };
+  }),
 }));
 
 vi.mock('@sharpit/server/lib/coach/context/coach-context', () => ({
@@ -130,6 +140,13 @@ vi.mock('@sharpit/server/lib/access/require-pro', () => ({
 describe('POST /api/coach/adapt', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    const { getOrBuildAthleteSnapshot } =
+      await import('@sharpit/server/lib/athlete-state/snapshot-service');
+    vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
+      decision: decisionState(),
+      physicalHealth: physicalHealthData(),
+      fatigue: { trainingCapacity: 'FULL' },
+    } as never);
     const { requireAiProcessingConsent } =
       await import('@sharpit/server/lib/privacy/consent-store');
     vi.mocked(requireAiProcessingConsent).mockResolvedValue(null);
@@ -274,8 +291,10 @@ describe('POST /api/coach/adapt', () => {
     expect(body.changes).toHaveLength(1);
     expect(body.changes[0].action).toBe('REMOVE');
     expect(body.gate.sessions).toHaveLength(0);
-    // getOrBuildAthleteSnapshot never called — no ADD/MODIFY proposals to gate.
-    expect(getOrBuildAthleteSnapshot).not.toHaveBeenCalled();
+    // A removal records no decision: nothing was proposed for the Gate to judge.
+    const { createCoachingDecision } =
+      await import('@sharpit/server/lib/decision-memory/repository');
+    expect(createCoachingDecision).not.toHaveBeenCalled();
   });
 
   it('offers an ADD change the Gate rejects as its lighter version when a pain limits capacity', async () => {

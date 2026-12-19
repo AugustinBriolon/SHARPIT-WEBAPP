@@ -63,3 +63,9 @@ days out from its start. An easy or strength session the engine only puts on ano
 where it is when that day holds none of the engine's other sessions and the Gate still takes it there
 (`staysPut`); a hard session still moves. On 500 drawn athletes with every easy session shifted a day,
 80 % were moved back before, 26 % after (a day taken, or refused by the Gate).
+
+## Amendment (2026-12-19, read once)
+
+The Gate now judges the changes on the engine's own reading (`prepared.engine`), as a generation
+does (ADR-202): the second `buildGateContext` (~0.4 s in prod) is gone. Each adjustment logs
+`[coach/adapt] timing` with every read, the difference, the Gate and the total.
