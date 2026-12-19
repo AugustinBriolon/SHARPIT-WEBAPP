@@ -1693,6 +1693,33 @@ function shorten(input: Engine, built: Built[], which: (b: Built) => boolean): B
 }
 
 /** A recovery day whose eve lost its hard session reads as easy volume. */
+/**
+ * A long session the week could not make long (a reduced day, a capped zone, a short slot) is an
+ * endurance session: under its sport's long floor (an hour running, an hour and a half riding) it
+ * is neither called « sortie longue » nor counted as a key session (ADR-212).
+ */
+function relabelShortLongs(input: Engine, built: Built[]): Built[] {
+  return built.map((b) => {
+    if (b.role !== 'long' || !isEndurance(b.session.type)) {
+      return b;
+    }
+    const [floor] = BOUNDS[b.session.type].long;
+    if (b.session.durationMin >= floor) {
+      return b;
+    }
+    const easy = { locale: input.locale, role: 'easy' as const, intensity: b.session.intensity };
+    return {
+      ...b,
+      role: 'easy',
+      session: {
+        ...b.session,
+        title: sessionTitle({ ...easy, type: b.session.type, repeats: null }),
+        rationale: sessionRationale({ ...easy, bestAdherence: false }),
+      },
+    };
+  });
+}
+
 function relabelRecoveries(input: Engine, built: Built[]): Built[] {
   const hardDays = new Set(
     built
@@ -1720,7 +1747,12 @@ function relabelRecoveries(input: Engine, built: Built[]): Built[] {
 
 function settleWithGate(input: Engine, sized: Built[]): Built[] {
   // A leg that found no room leaves, so the bricks are made whole again after the times.
-  return wholeBricks(timed(input, wholeBricks(relabelRecoveries(input, gatedWeek(input, sized)))));
+  return wholeBricks(
+    timed(
+      input,
+      wholeBricks(relabelShortLongs(input, relabelRecoveries(input, gatedWeek(input, sized)))),
+    ),
+  );
 }
 
 /** A brick whose other leg left is a session like another. */

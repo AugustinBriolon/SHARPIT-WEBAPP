@@ -525,3 +525,31 @@ describe('a declared zone and the snapshot’s copy of it (ADR-212, prod 2026-12
     expect(['TEMPO', 'THRESHOLD']).toContain(hardRuns[0].intensity);
   });
 });
+
+describe('a long session the week cannot make long (ADR-212)', () => {
+  it('is never called « Sortie longue » under an hour of running', () => {
+    for (const reducedDays of [7, 4, 0]) {
+      const sessions = week({
+        gate: {
+          practicedSports: ['run'],
+          declaredSessionsPerWeek: 4,
+          restrictions: reducedDays
+            ? [
+                {
+                  startDate: dateOf(0),
+                  endDate: dateOf(reducedDays - 1),
+                  trainingConstraint: 'REDUCED',
+                  allowedDisciplines: [],
+                } as never,
+              ]
+            : [],
+        },
+      });
+      const longs = sessions.filter((s) => s.title.includes('Sortie longue'));
+      expect(
+        longs.every((s) => s.durationMin >= 60),
+        `${reducedDays} reduced days`,
+      ).toBe(true);
+    }
+  });
+});

@@ -52,3 +52,10 @@ athlete's own word on that zone: a snapshot condition with the same name, or the
 same side, is left out (`zoneConditionsOf`, shared by the engine and the coach audit). Undeclared
 snapshot pains still count. The test reproduces the prod case and fails before the change; matrix
 4,320/4,320, properties 23/23 on 10,000 athletes, audit 99.8 % replay and 99.3 % drawn, unchanged.
+
+## Amendment (2026-12-19, the week after the fix)
+
+The athlete's next week held a tempo run (Gate: confirmation asked, capacity REDUCED). Its « Sortie
+longue » ran 45 minutes, inside a reduced window and a run-only trip. A long session under its
+sport's long floor (`BOUNDS[type].long[0]`: an hour running, an hour and a half riding, 45 minutes
+swimming) is now named and counted as an endurance session (`relabelShortLongs`), not a key one.
