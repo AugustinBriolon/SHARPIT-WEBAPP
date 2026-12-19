@@ -186,7 +186,7 @@ const SHORT_DAY_MAX = 60;
 /** About the least an endurance session at its shortest carries. */
 const MIN_SESSION_LOAD = 28;
 const REDUCED_DAY_MAX = 45;
-const GATE_PASSES = 8;
+const GATE_PASSES = 16;
 
 const dayKey = dayKeyOf;
 const weekKey = weekKeyOf;
@@ -296,6 +296,12 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
   const declared = gate.declaredWeekdays ?? [];
   const races = new Set(input.races);
   const taken = new Set(gate.existingSessions.map((session) => dayKey(session.date)));
+  // A hard session already planned keeps the days beside it easy, as a proposed one would.
+  const nearHard = new Set(
+    gate.existingSessions
+      .filter((session) => PLAN_GATE_HIGH_INTENSITY.has(session.intensity ?? ''))
+      .flatMap((session) => [-1, 1].map((shift) => dayKey(addDays(session.date, shift)))),
+  );
   const result: Day[] = [];
   for (let offset = 0; offset < input.days; offset += 1) {
     const date = addDays(input.start, offset);
@@ -341,8 +347,11 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
       continue;
     }
     const eve = races.has(dayKey(addDays(date, 1)));
+    // The day after a race is for recovery, never for intensity.
+    const morningAfter = races.has(dayKey(addDays(date, -1)));
     const reduced =
       eve ||
+      morningAfter ||
       morning !== 'free' ||
       windows.some((window) => window.trainingConstraint === 'REDUCED');
     result.push({
@@ -351,7 +360,7 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
       weekday,
       usable,
       reduced,
-      hardOk: !reduced && status === 'free' && !gate.medicalClearanceOwed,
+      hardOk: !reduced && status === 'free' && !gate.medicalClearanceOwed && !nearHard.has(day),
       length: plan?.length ?? null,
       prefers: plan?.sports ?? [],
       free,
@@ -503,6 +512,26 @@ function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose
 }
 
 // ── Placement ─────────────────────────────────────────────────────────────────
+
+/**
+ * The spread days, with enough days fit for intensity when the open week has them: a free day
+ * left out while the chosen ones all sit by a planned hard session lost the week's intensity.
+ */
+function withHardDays(open: readonly Day[], chosen: Day[], hard: number): Day[] {
+  const picked = [...chosen];
+  const spare = open.filter((day) => day.hardOk && !picked.includes(day));
+  while (picked.filter((day) => day.hardOk).length < hard && spare.length > 0) {
+    const fit = spare.shift()!;
+    const [swap] = picked
+      .filter((day) => !day.hardOk && day.length !== 'long')
+      .sort((a, b) => Math.abs(a.offset - fit.offset) - Math.abs(b.offset - fit.offset));
+    if (!swap) {
+      break;
+    }
+    picked.splice(picked.indexOf(swap), 1, fit);
+  }
+  return picked.sort((a, b) => a.offset - b.offset);
+}
 
 /** Days spread over the window, the declared long day kept when there is one. */
 function chooseDays(days: readonly Day[], count: number): Day[] {
@@ -658,12 +687,21 @@ function placeSlots(
   dose: Dose,
   endurance: readonly EnduranceType[],
 ): Slot[] {
-  const chosen = chooseDays(open, dose.sessions);
+  const chosen = withHardDays(open, chooseDays(open, dose.sessions), dose.hard);
   const { prefs } = input;
   const book = sportBook(input.history, endurance, prefs.sportWeight);
-  const long = dose.sessions - dose.hard - dose.strength >= 1 ? longDayOf(chosen, endurance) : null;
-  // Fifty and over, hard sessions stand three days apart.
-  const hardDays = hardDaysOf(chosen, dose.hard, long, endurance, prefs.masters ? 3 : 2);
+  const gap = prefs.masters ? 3 : 2; // fifty and over, hard sessions stand three days apart
+  const wantsLong = dose.sessions - dose.hard - dose.strength >= 1;
+  let long = wantsLong ? longDayOf(chosen, endurance) : null;
+  let hardDays = hardDaysOf(chosen, dose.hard, long, endurance, gap);
+  // Days fit for intensity are scarce: the hard sessions take them, the long one what is left.
+  if (long?.hardOk && hardDays.length < dose.hard) {
+    hardDays = hardDaysOf(chosen, dose.hard, null, endurance, gap);
+    long = longDayOf(
+      chosen.filter((day) => !hardDays.includes(day)),
+      endurance,
+    );
+  }
   const hardSet = new Set(hardDays);
   const strengthDays = strengthDaysOf(
     chosen,
@@ -959,6 +997,18 @@ function settleRejected(
 }
 
 /** Shorter endurance sessions, a tenth at a time, when the week passes the tolerated load. */
+/** The order sessions give way when the week is over its load: what it misses least first. */
+const GIVES_WAY: SessionRole[] = ['recovery', 'easy', 'mobility', 'strength', 'long', 'hard'];
+
+function withoutEasiest(built: Built[]): Built[] {
+  if (built.length <= 2) {
+    return built;
+  }
+  const role = GIVES_WAY.find((candidate) => built.some((b) => b.role === candidate));
+  const index = built.map((b) => b.role).lastIndexOf(role!);
+  return built.filter((_, i) => i !== index);
+}
+
 function lighten(input: Engine, built: Built[]): Built[] {
   return built.map((b) => {
     if (!isEndurance(b.slot.type)) {
@@ -967,7 +1017,7 @@ function lighten(input: Engine, built: Built[]): Built[] {
     const [min] = boundsOf(b.slot);
     const minutes = Math.max(
       Math.min(min, b.session.durationMin),
-      round5(b.session.durationMin * 0.9),
+      round5(b.session.durationMin * 0.8),
     );
     return minutes === b.session.durationMin
       ? b
@@ -1036,8 +1086,10 @@ function gatedWeek(input: Engine, sized: Built[]): Built[] {
     built = next;
     if (result.planLevelFindings.some((f) => f.ruleCode === 'WEEKLY_LOAD_EXCEEDED')) {
       const lighter = lighten(input, built);
-      changed = changed || lighter.some((b, i) => b !== built[i]);
-      built = lighter;
+      const shortened = lighter.some((b, i) => b !== built[i]);
+      // Every session at its floor and still over: one session less, easiest first, down to two.
+      built = shortened ? lighter : withoutEasiest(built);
+      changed = changed || shortened || built.length !== lighter.length;
     }
     if (!changed) {
       return built;

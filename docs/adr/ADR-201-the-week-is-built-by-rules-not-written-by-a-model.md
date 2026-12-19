@@ -1,6 +1,6 @@
 # ADR-201: The week is built by rules, not written by a model
 
-**Status:** Accepted
+**Status:** Accepted — amended by [ADR-203](./ADR-203-the-week-engine-is-fast-small-and-proved.md): the model path and its rollback flag are deleted
 **Date:** 2026-12-19
 **Author:** Augustin Briolon (with Claude Code)
 **Related:** supersedes the generation step of [ADR-005](./ADR-005-plan-safety-gate-placement.md) (the Gate stays); [ADR-199](./ADR-199-what-the-athlete-declared-for-a-day-holds.md), [ADR-112](./ADR-112-every-endurance-plan-carries-two-strength-sessions.md), [ADR-104](./ADR-104-ai-cost-per-athlete-is-priced-from-recorded-tokens.md), [ADR-200](./ADR-200-a-morning-change-takes-proof-and-rewrites-the-work.md)

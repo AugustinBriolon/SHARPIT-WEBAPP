@@ -187,6 +187,7 @@
 | [ADR-200](./ADR-200-a-morning-change-takes-proof-and-rewrites-the-work.md)                 | A morning change takes proof from the body to add work, writes real blocks with a computed load, and shows what moves and why                                                                                   | Accepted                          |
 | [ADR-201](./ADR-201-the-week-is-built-by-rules-not-written-by-a-model.md)                  | A generated week is built by a deterministic engine that applies the Gate while it builds; no model call, same payload                                                                                          | Accepted                          |
 | [ADR-202](./ADR-202-the-week-answers-every-profile-setting.md)                             | A generated week reads every profile setting (hours, calendar, race, zones, equipment, age, thresholds, free words) once, on a rested reading                                                                   | Accepted                          |
+| [ADR-203](./ADR-203-the-week-engine-is-fast-small-and-proved.md)                           | The week engine reads each thing once (×19), loses the model path, and is held by 23 properties and 7 proofs                                                                                                    | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
