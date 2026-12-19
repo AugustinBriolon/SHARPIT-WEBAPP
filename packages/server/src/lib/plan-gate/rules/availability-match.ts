@@ -1,4 +1,5 @@
-import { addDays, startOfWeek } from 'date-fns';
+import { addDays } from 'date-fns';
+import { weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
 import { weekdayLabel, type Weekday } from '@sharpit/app/lib/training-availability/types';
 import type {
   GateContext,
@@ -7,18 +8,13 @@ import type {
   RuleFinding,
 } from '@sharpit/app/lib/plan-gate/types';
 
-const WEEK_OPTS = { weekStartsOn: 1 as const };
 /** A week the window barely touches is not the generator's to fill. */
 const MIN_WINDOW_DAYS_IN_WEEK = 5;
-
-function weekKey(date: Date): string {
-  return startOfWeek(date, WEEK_OPTS).toISOString().slice(0, 10);
-}
 
 function judgedWeeks(window: NonNullable<GateContext['planWindow']>): Set<string> {
   const daysByWeek = new Map<string, number>();
   for (let offset = 0; offset < window.days; offset++) {
-    const key = weekKey(addDays(window.start, offset));
+    const key = weekKeyOf(addDays(window.start, offset));
     daysByWeek.set(key, (daysByWeek.get(key) ?? 0) + 1);
   }
   return new Set(
@@ -36,7 +32,7 @@ function sessionCounts(
   proposals: readonly GateProposal[],
 ): Map<string, number> {
   const counts = new Map<string, number>();
-  const add = (date: Date) => counts.set(weekKey(date), (counts.get(weekKey(date)) ?? 0) + 1);
+  const add = (date: Date) => counts.set(weekKeyOf(date), (counts.get(weekKeyOf(date)) ?? 0) + 1);
   const modifiedIds = new Set(proposals.map((p) => p.sessionId).filter(Boolean));
 
   for (const p of proposals) {

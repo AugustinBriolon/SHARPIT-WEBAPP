@@ -1,4 +1,3 @@
-import { toUtcDateOnly } from '@sharpit/app/lib/travel-context/calendar-date';
 import { isSet } from '@sharpit/shared/value';
 
 export type TravelDateRange = {
@@ -6,17 +5,35 @@ export type TravelDateRange = {
   endDate: Date | string;
 };
 
-function asUtcDay(value: Date | string): Date {
-  return toUtcDateOnly(typeof value === 'string' ? new Date(value) : value);
+const DAY_MS = 86_400_000;
+const parsedTimes = new Map<string, number>();
+
+/**
+ * The UTC calendar day of a value, as a day number: what `toUtcDateOnly` floors to, without
+ * building a Date. A string is parsed once (ADR-203: the plan Gate reads the same trip dates for
+ * every day of every pass).
+ */
+function utcDayNumber(value: Date | string): number {
+  if (typeof value !== 'string') {
+    return Math.floor(value.getTime() / DAY_MS);
+  }
+  let time = parsedTimes.get(value);
+  if (time === undefined) {
+    time = new Date(value).getTime();
+    if (parsedTimes.size >= 10_000) {
+      parsedTimes.clear();
+    }
+    parsedTimes.set(value, time);
+  }
+  return Math.floor(time / DAY_MS);
 }
 
 /** Inclusive calendar-day overlap on UTC date-only bounds. */
 export function travelRangesOverlap(a: TravelDateRange, b: TravelDateRange): boolean {
-  const aStart = asUtcDay(a.startDate);
-  const aEnd = asUtcDay(a.endDate);
-  const bStart = asUtcDay(b.startDate);
-  const bEnd = asUtcDay(b.endDate);
-  return aStart.getTime() <= bEnd.getTime() && aEnd.getTime() >= bStart.getTime();
+  return (
+    utcDayNumber(a.startDate) <= utcDayNumber(b.endDate) &&
+    utcDayNumber(a.endDate) >= utcDayNumber(b.startDate)
+  );
 }
 
 export function filterTravelsOverlappingRange<T extends TravelDateRange & { type?: string }>(

@@ -1,4 +1,4 @@
-import { format, startOfWeek, subDays } from 'date-fns';
+import { subDays } from 'date-fns';
 import { exerciseLoadProfile } from '@sharpit/app/lib/physical-health/exercise-load-profile';
 import {
   bySeverityDesc,
@@ -15,7 +15,7 @@ import type {
   PlanLevelGateRule,
   RuleFinding,
 } from '@sharpit/app/lib/plan-gate/types';
-import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
+import { trainingLoadAt, weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
 
 /**
  * Zones coming back (ADR-100): a pain or injury under watch, silent, or closed less than six
@@ -30,8 +30,6 @@ const PEAK_INTENSITIES = new Set(['VO2MAX', 'RACE']);
 
 /** A returning zone's week may climb this much over the week before it, no more. */
 export const ZONE_RAMP_CAP = 1.1;
-
-const WEEK_OPTS = { weekStartsOn: 1 as const };
 
 function returningZones(context: GateContext): SensitiveZone[] {
   return zonesWithStrategy(
@@ -95,10 +93,6 @@ export const zoneReturnIntensityRule: PlanGateRule = (context, proposal): RuleFi
 };
 
 /** Local calendar key: `toISOString` shifts a local Monday midnight to Sunday east of UTC. */
-function weekKey(date: Date): string {
-  return format(startOfWeek(date, WEEK_OPTS), 'yyyy-MM-dd');
-}
-
 /** Proposed load per week, counting only the weeks that load a returning zone. */
 function zoneWeekLoads(
   proposals: readonly GateProposal[],
@@ -106,7 +100,7 @@ function zoneWeekLoads(
 ): Map<string, number> {
   const loads = new Map<string, number>();
   for (const proposal of proposals) {
-    const key = weekKey(new Date(`${proposal.date}T00:00:00`));
+    const key = weekKeyOf(new Date(`${proposal.date}T00:00:00`));
     const touchesZone =
       sportZoneConflicts(proposal.type, zones).length > 0 ||
       (proposal.strengthPrescription?.sets ?? []).some((set) =>
@@ -131,8 +125,8 @@ export const zoneRampRule: PlanLevelGateRule = (context, proposals): RuleFinding
   const findings: RuleFinding[] = [];
   for (const [key, projected] of zoneWeekLoads(proposals, zones)) {
     // The seven days ending the Sunday before: what the zone actually went through.
-    const previous = computeTrainingLoad(
-      [...context.dailyTrainingStress],
+    const previous = trainingLoadAt(
+      context.dailyTrainingStress,
       subDays(new Date(`${key}T12:00:00`), 1),
     ).weeklyLoad;
     if (previous > 0 && projected > previous * ZONE_RAMP_CAP) {

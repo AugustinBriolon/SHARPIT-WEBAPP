@@ -1,4 +1,4 @@
-import { startOfWeek } from 'date-fns';
+import { weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
 import { isSet } from '@sharpit/shared/value';
 import type {
   GateContext,
@@ -6,8 +6,6 @@ import type {
   PlanGateRule,
   RuleFinding,
 } from '@sharpit/app/lib/plan-gate/types';
-
-const WEEK_OPTS = { weekStartsOn: 1 as const };
 
 function beyondGoalHorizonFinding(proposal: GateProposal, _goalTargetDate: Date): RuleFinding {
   const goalRef = proposal.goalId ? `goalId=${proposal.goalId}` : 'goal.targetDate';
@@ -39,10 +37,8 @@ function averageRecentLoad(context: GateContext): number | null {
 }
 
 function planWeekForDate(context: GateContext, proposedDate: Date) {
-  const weekKey = startOfWeek(proposedDate, WEEK_OPTS).toISOString().slice(0, 10);
-  return context.planWeeks.find(
-    (w) => startOfWeek(w.weekStart, WEEK_OPTS).toISOString().slice(0, 10) === weekKey,
-  );
+  const weekKey = weekKeyOf(proposedDate);
+  return context.planWeeks.find((w) => weekKeyOf(w.weekStart) === weekKey);
 }
 
 function collectTaperLoadFinding(

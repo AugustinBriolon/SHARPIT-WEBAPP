@@ -41,7 +41,9 @@
     "data:ciqual": "tsx scripts/build-ciqual-foods.ts",
     "data:coach-knowledge": "tsx scripts/build-coach-knowledge-index.ts",
     "bench:plan": "tsx scripts/bench/bench-plan-engine.ts",
-    "bench:plan:time": "tsx scripts/bench/time-plan-generation.ts"
+    "bench:plan:time": "tsx scripts/bench/time-plan-generation.ts",
+    "bench:plan:speed": "tsx scripts/bench/engine-speed.ts",
+    "bench:plan:oracle": "tsx scripts/bench/gate-oracle.ts"
   },
   "dependencies": {
     "@clerk/mcp-tools": "^1.0.0",

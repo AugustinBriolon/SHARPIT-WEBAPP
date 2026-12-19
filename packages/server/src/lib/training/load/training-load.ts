@@ -1,6 +1,6 @@
 import { format as formatDate } from 'date-fns';
 import { isSet } from '@sharpit/shared/value';
-import { addTrainingDays, computeTrainingDayId } from '@sharpit/core/training/training-day';
+import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 
 /**
  * Calcul de la charge d'entraînement via le ratio Acute:Chronic Workload Ratio (ACWR).
@@ -51,16 +51,40 @@ export const ACWR_THRESHOLDS = {
   OVERLOAD_HIGH: 1.5,
 } as const;
 
+const epochDays = new Map<string, number>();
+
 function dayIdToEpochDays(trainingDayId: string): number {
+  const known = epochDays.get(trainingDayId);
+  if (known !== undefined) {
+    return known;
+  }
+  if (epochDays.size >= 50_000) {
+    epochDays.clear();
+  }
   const [year, month, day] = trainingDayId.split('-').map(Number);
-  const d = new Date(Date.UTC(year, month - 1, day));
-  return Math.floor(d.getTime() / 86_400_000);
+  const epoch = Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+  epochDays.set(trainingDayId, epoch);
+  return epoch;
 }
 
-function isWithinWindow(trainingDayId: string, anchorDayId: string, windowDays: number) {
-  const anchorEpoch = dayIdToEpochDays(anchorDayId);
-  const dayEpoch = dayIdToEpochDays(trainingDayId);
-  const diff = anchorEpoch - dayEpoch;
+const dayIds = new Map<number, string>();
+
+/** The inverse of `dayIdToEpochDays`: what `addTrainingDays` gives, each day worked out once. */
+function dayIdFromEpochDays(epoch: number): string {
+  const known = dayIds.get(epoch);
+  if (known !== undefined) {
+    return known;
+  }
+  if (dayIds.size >= 50_000) {
+    dayIds.clear();
+  }
+  const id = new Date(epoch * 86_400_000).toISOString().slice(0, 10);
+  dayIds.set(epoch, id);
+  return id;
+}
+
+function isWithinWindow(trainingDayId: string, anchorEpoch: number, windowDays: number) {
+  const diff = anchorEpoch - dayIdToEpochDays(trainingDayId);
   return diff >= 0 && diff < windowDays;
 }
 
@@ -104,8 +128,9 @@ function sumLoadInWindow(
   refTrainingDayId: string,
   windowDays: number,
 ): number {
+  const anchorEpoch = dayIdToEpochDays(refTrainingDayId);
   return Array.from(loadByTrainingDay.entries())
-    .filter(([trainingDayId]) => isWithinWindow(trainingDayId, refTrainingDayId, windowDays))
+    .filter(([trainingDayId]) => isWithinWindow(trainingDayId, anchorEpoch, windowDays))
     .reduce((sum, [, load]) => sum + load, 0);
 }
 
@@ -126,8 +151,9 @@ function buildTrainingLoadResult(input: {
   chronicWeeklyAvg: number;
 }): TrainingLoadResult {
   const { loadByTrainingDay, refTrainingDayId, acuteLoad, dailyLoad, chronicWeeklyAvg } = input;
+  const refEpoch = dayIdToEpochDays(refTrainingDayId);
   const dailyLoads7d = Array.from({ length: ACUTE_DAYS }, (_, index) => {
-    const dayId = addTrainingDays(refTrainingDayId, -(ACUTE_DAYS - 1 - index));
+    const dayId = dayIdFromEpochDays(refEpoch - (ACUTE_DAYS - 1 - index));
     return loadByTrainingDay.get(dayId) ?? 0;
   });
 
@@ -147,6 +173,27 @@ function buildTrainingLoadResult(input: {
   };
 }
 
+/**
+ * `computeTrainingDayId` is a pure function of the instant (fixed zone and start hour), and its
+ * Intl formatting was most of the plan Gate's time: each instant is read once (ADR-203).
+ */
+const trainingDayIds = new Map<number, string>();
+const TRAINING_DAY_CACHE_LIMIT = 50_000;
+
+function trainingDayIdOf(date: Date): string {
+  const time = date.getTime();
+  const known = trainingDayIds.get(time);
+  if (known !== undefined) {
+    return known;
+  }
+  if (trainingDayIds.size >= TRAINING_DAY_CACHE_LIMIT) {
+    trainingDayIds.clear();
+  }
+  const id = computeTrainingDayId(date);
+  trainingDayIds.set(time, id);
+  return id;
+}
+
 export function computeTrainingLoad(
   activities: { load: number | null; date: Date }[],
   refDate: Date = new Date(),
@@ -154,7 +201,7 @@ export function computeTrainingLoad(
   const refTrainingDayId = formatDate(refDate, 'yyyy-MM-dd');
   const loadByTrainingDay = new Map<string, number>();
   for (const activity of activities) {
-    const trainingDayId = computeTrainingDayId(new Date(activity.date));
+    const trainingDayId = trainingDayIdOf(new Date(activity.date));
     loadByTrainingDay.set(
       trainingDayId,
       (loadByTrainingDay.get(trainingDayId) ?? 0) + (activity.load ?? 0),

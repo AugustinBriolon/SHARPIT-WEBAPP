@@ -1,5 +1,5 @@
 import type { ActivityType, PlanPhase, SessionIntensity } from '@prisma/client';
-import { addDays, format, startOfWeek } from 'date-fns';
+import { addDays, startOfWeek } from 'date-fns';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
@@ -12,10 +12,8 @@ import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { lighterProposal } from '@sharpit/server/lib/plan-gate/lighter-version';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 import { permittedDisciplines } from '@sharpit/server/lib/travel-context/session-compatibility';
-import {
-  computeTrainingLoad,
-  ACWR_THRESHOLDS,
-} from '@sharpit/server/lib/training/load/training-load';
+import { ACWR_THRESHOLDS } from '@sharpit/server/lib/training/load/training-load';
+import { dayKeyOf, trainingLoadAt, weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
 import {
   enduranceSession,
   mobilitySession,
@@ -190,13 +188,40 @@ const MIN_SESSION_LOAD = 28;
 const REDUCED_DAY_MAX = 45;
 const GATE_PASSES = 8;
 
-const dayKey = (date: Date) => format(date, 'yyyy-MM-dd');
-const weekKey = (date: Date) => dayKey(startOfWeek(date, WEEK_OPTS));
+const dayKey = dayKeyOf;
+const weekKey = weekKeyOf;
 const isEndurance = (type: Usable): type is EnduranceType =>
   type === 'RUN' || type === 'BIKE' || type === 'SWIM';
 const round5 = (minutes: number) => Math.max(5, Math.round(minutes / 5) * 5);
 
-export function buildWeek(asked: WeekEngineInput): EngineWeek {
+/**
+ * The load history the Gate and the engine can read for this window: the oldest look-back is the
+ * chronic load (42 days) of a Monday up to a week before the start. Two years of history read on
+ * every pass cost half the engine's time for days nothing reads (ADR-203).
+ */
+export const LOAD_LOOKBACK_DAYS = 56;
+
+export function trimmedStress(
+  stress: GateContext['dailyTrainingStress'],
+  start: Date,
+  days: number,
+): GateContext['dailyTrainingStress'] {
+  const from = addDays(start, -LOAD_LOOKBACK_DAYS).getTime();
+  const to = addDays(start, days + 1).getTime();
+  return stress.filter((entry) => {
+    const time = entry.date instanceof Date ? entry.date.getTime() : Date.parse(entry.date);
+    return time >= from && time < to;
+  });
+}
+
+export function buildWeek(full: WeekEngineInput): EngineWeek {
+  const asked = {
+    ...full,
+    gate: {
+      ...full.gate,
+      dailyTrainingStress: trimmedStress(full.gate.dailyTrainingStress, full.start, full.days),
+    },
+  };
   // Unsaid, the phase is the macro-plan's for this week.
   const prefs = readPreferences(asked);
   const input: Engine = {
@@ -389,10 +414,7 @@ function fullLoad(input: Engine, chronic: number): number {
     chronic > 0
       ? chronic * (input.phase ? PHASE_LOAD[input.phase] : 1)
       : coldStartWeeklyLoad(gate.declaredSessionsPerWeek);
-  const acute = computeTrainingLoad(
-    [...gate.dailyTrainingStress],
-    startOfWeek(start, WEEK_OPTS),
-  ).weeklyLoad;
+  const acute = trainingLoadAt(gate.dailyTrainingStress, startOfWeek(start, WEEK_OPTS)).weeklyLoad;
   const ceiling = acute * ACWR_THRESHOLDS.OVERLOAD_MODERATE;
   const tolerated = ceiling > 0 ? Math.min(fromHistory, ceiling) : fromHistory;
   return tolerated * loadModulation(input);

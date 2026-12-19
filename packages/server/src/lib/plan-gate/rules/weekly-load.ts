@@ -1,8 +1,5 @@
-import { startOfWeek } from 'date-fns';
-import {
-  computeTrainingLoad,
-  ACWR_THRESHOLDS,
-} from '@sharpit/server/lib/training/load/training-load';
+import { ACWR_THRESHOLDS } from '@sharpit/server/lib/training/load/training-load';
+import { trainingLoadAt, weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
 import type {
   GateContext,
@@ -12,11 +9,6 @@ import type {
 } from '@sharpit/app/lib/plan-gate/types';
 
 export const WEEKLY_TARGET_TOLERANCE = 1.1;
-const WEEK_OPTS = { weekStartsOn: 1 as const };
-
-function weekKey(date: Date): string {
-  return startOfWeek(date, WEEK_OPTS).toISOString().slice(0, 10);
-}
 
 function accumulateProposalLoads(
   proposals: readonly GateProposal[],
@@ -26,7 +18,7 @@ function accumulateProposalLoads(
     if (p.action !== 'ADD' && p.action !== 'MODIFY') {
       continue;
     }
-    const key = weekKey(new Date(`${p.date}T00:00:00`));
+    const key = weekKeyOf(new Date(`${p.date}T00:00:00`));
     loadByWeek.set(key, (loadByWeek.get(key) ?? 0) + (p.load ?? 0));
   }
 }
@@ -43,7 +35,7 @@ function accumulateExistingLoads(
     if (modifiedIds.has(session.id)) {
       continue;
     }
-    const key = weekKey(session.date);
+    const key = weekKeyOf(session.date);
     if (loadByWeek.has(key)) {
       loadByWeek.set(key, (loadByWeek.get(key) ?? 0) + (session.load ?? 0));
     }
@@ -70,7 +62,7 @@ function weeklyLoadFinding(
 /** What the recent load tolerates; with no history at all, what a first week may carry. */
 function toleratedCeiling(context: GateContext, weekStart: Date): number {
   const recent =
-    computeTrainingLoad([...context.dailyTrainingStress], weekStart).weeklyLoad *
+    trainingLoadAt(context.dailyTrainingStress, weekStart).weeklyLoad *
     ACWR_THRESHOLDS.OVERLOAD_MODERATE;
   if (recent > 0 || context.declaredSessionsPerWeek === undefined) {
     return recent;
@@ -89,7 +81,7 @@ export const weeklyLoadRule: PlanLevelGateRule = (
   const findings: RuleFinding[] = [];
   for (const [key, projectedLoad] of loadByWeek) {
     const weekStart = new Date(`${key}T00:00:00`);
-    const planWeek = context.planWeeks.find((w) => weekKey(w.weekStart) === key);
+    const planWeek = context.planWeeks.find((w) => weekKeyOf(w.weekStart) === key);
     const ceiling = planWeek
       ? planWeek.targetLoad * WEEKLY_TARGET_TOLERANCE
       : toleratedCeiling(context, weekStart);
