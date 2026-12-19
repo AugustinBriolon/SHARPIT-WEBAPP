@@ -124,8 +124,16 @@ export async function POST(req: NextRequest) {
       return writes;
     };
     let lastDraft = 0;
+    const began = performance.now();
+    const stages: Record<string, number> = {};
+    const mark = (stage: string, since: number) => {
+      stages[stage] = Math.round(performance.now() - since);
+      return performance.now();
+    };
     try {
+      let at = performance.now();
       const prepared = await preparePlan(athleteId, asked);
+      at = mark('prepare', at);
       void write({
         stage: 'thinking',
         facts: prepared.facts,
@@ -143,11 +151,20 @@ export async function POST(req: NextRequest) {
         },
         onWritten: () => void write({ stage: 'checking' }),
       });
+      at = mark('generate', at);
       await write({ status: 'ready', plan, drafts: plan.sessions });
+      at = mark('writeReady', at);
       // A push that cannot go out never fails the week already stored.
       await tellAthleteTheWeekIsReady(athleteId, job.id, plan).catch((error) =>
         console.error('[coach/plan/jobs] push', error),
       );
+      mark('push', at);
+      // When the week was ready for the athlete, and what came after it (ADR-206).
+      console.info('[coach/plan/jobs] timing', {
+        ...stages,
+        readyAfter: stages.prepare + stages.generate + stages.writeReady,
+        total: Math.round(performance.now() - began),
+      });
     } catch (error) {
       const details = coachGenerationErrorDetails(error);
       console.error('[coach/plan/jobs]', error, details ? { zod: details } : undefined);

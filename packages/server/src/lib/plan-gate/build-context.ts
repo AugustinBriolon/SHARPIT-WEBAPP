@@ -28,6 +28,7 @@ import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-spor
 import type { GateContext, GateProposal } from '@sharpit/app/lib/plan-gate/types';
 import { healthGroundsOweClearance } from '@sharpit/app/lib/health-grounds/catalog';
 import { getHealthGrounds } from '@sharpit/server/lib/queries/health-grounds';
+import { createSourceTimer } from '@sharpit/server/lib/coach/context/source-timer';
 import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 
 const WINDOW_PADDING_DAYS = 7; // for recovery-spacing / duplicate checks near the proposal window edges
@@ -174,6 +175,8 @@ export async function buildGateContext(params: {
    * is low on confidence for want of a night, and it withheld every hard session (ADR-202).
    */
   restedReading?: boolean;
+  /** Names how long each read took, for the generation's timing log. */
+  timer?: ReturnType<typeof createSourceTimer>;
 }): Promise<{ context: GateContext; snapshot: AthleteSnapshot }> {
   const {
     athleteId,
@@ -185,6 +188,8 @@ export async function buildGateContext(params: {
     asked = [],
   } = params;
   const { proposalDates, windowStart, windowEnd } = gateWindowBounds(proposals, now, planWindow);
+  const time = <T>(name: string, work: Promise<T>): Promise<T> =>
+    params.timer ? params.timer.time(name, work) : work;
 
   const [
     snapshot,
@@ -200,20 +205,23 @@ export async function buildGateContext(params: {
     restrictions,
     activityStatus,
   ] = await Promise.all([
-    params.restedReading
-      ? restedSnapshot(athleteId, trainingDayId)
-      : getOrBuildAthleteSnapshot(athleteId, trainingDayId),
-    loadDailyTrainingStressEntries(athleteId, { refDate: now }),
-    getPlannedSessions(athleteId, { from: windowStart, to: windowEnd }),
-    goalId ? getGoalById(athleteId, goalId) : Promise.resolve(null),
-    getActiveTrainingPlan(athleteId),
-    getAthleteProfile(athleteId),
-    getGoogleAccount(athleteId),
-    getTrainingZoneNotes(athleteId, now),
-    loadResolvedSourcePrefs(athleteId),
-    getHealthGrounds(athleteId),
-    listRestrictionsOverlapping(prisma, athleteId, windowStart, windowEnd),
-    getActivityStatusStoreDb(prisma, athleteId),
+    time(
+      'snapshot',
+      params.restedReading
+        ? restedSnapshot(athleteId, trainingDayId)
+        : getOrBuildAthleteSnapshot(athleteId, trainingDayId),
+    ),
+    time('dailyStress', loadDailyTrainingStressEntries(athleteId, { refDate: now })),
+    time('plannedSessions', getPlannedSessions(athleteId, { from: windowStart, to: windowEnd })),
+    time('goal', goalId ? getGoalById(athleteId, goalId) : Promise.resolve(null)),
+    time('trainingPlan', getActiveTrainingPlan(athleteId)),
+    time('profile', getAthleteProfile(athleteId)),
+    time('googleAccount', getGoogleAccount(athleteId)),
+    time('zones', getTrainingZoneNotes(athleteId, now)),
+    time('sourcePrefs', loadResolvedSourcePrefs(athleteId)),
+    time('healthGrounds', getHealthGrounds(athleteId)),
+    time('restrictions', listRestrictionsOverlapping(prisma, athleteId, windowStart, windowEnd)),
+    time('activityStatus', getActivityStatusStoreDb(prisma, athleteId)),
   ]);
 
   const calendarGate = googleCalendarGateFromPrefs(sourcePrefs);
@@ -225,9 +233,12 @@ export async function buildGateContext(params: {
   // null = no calendar connected (skip the rule); [] = connected with nothing busy.
   const busyBlocks = loadBusy
     ? // Counted from now: a week that starts later is read to its own end.
-      await getUpcomingBusy(
-        athleteId,
-        Math.max(1, differenceInCalendarDays(maxDate([now, ...proposalDates]), now) + 1),
+      await time(
+        'busyBlocks',
+        getUpcomingBusy(
+          athleteId,
+          Math.max(1, differenceInCalendarDays(maxDate([now, ...proposalDates]), now) + 1),
+        ),
       ).catch(() => [])
     : null;
 
@@ -247,7 +258,7 @@ export async function buildGateContext(params: {
     ...payload,
     strengthBestKg:
       proposals.length === 0 || proposals.some((proposal) => proposal.type === 'STRENGTH')
-        ? await loadStrengthBestKg(athleteId)
+        ? await time('strengthBest', loadStrengthBestKg(athleteId))
         : undefined,
     trainingZones,
     planWindow,

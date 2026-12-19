@@ -7,6 +7,7 @@ import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import { buildGoalsContext } from '@sharpit/server/lib/coach/context/coach-context-assembly';
 import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
+import { createSourceTimer } from '@sharpit/server/lib/coach/context/source-timer';
 import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { buildGateContext } from '@sharpit/server/lib/plan-gate/build-context';
 import {
@@ -35,6 +36,8 @@ export type EngineReading = {
   snapshot: AthleteSnapshot;
   profile: Profile | null;
   facts: PlanFact[];
+  /** How long each read took, in ms, for the generation's timing log. */
+  timer: ReturnType<typeof createSourceTimer>;
 };
 
 const dayKey = (date: Date | string) =>
@@ -153,23 +156,31 @@ export async function readAthleteForWeek(
 ): Promise<EngineReading> {
   const now = new Date();
   const { start, days } = request;
+  const timer = createSourceTimer();
   const [{ context, snapshot }, history, profile, goals] = await Promise.all([
-    buildGateContext({
-      athleteId,
-      trainingDayId: computeTrainingDayId(start > now ? now : start),
-      proposals: [],
-      goalId: request.goalId,
-      planWindow: { start, days },
-      asked: [...request.asked],
-      now,
-      restedReading: true,
-    }),
-    getPlannedSessionsForCoach(athleteId, {
-      from: addDays(start, -HISTORY_DAYS),
-      to: addDays(start, -1),
-    }),
-    getAthleteProfile(athleteId),
-    getGoals(athleteId),
+    timer.time(
+      'gateContext',
+      buildGateContext({
+        athleteId,
+        trainingDayId: computeTrainingDayId(start > now ? now : start),
+        proposals: [],
+        goalId: request.goalId,
+        planWindow: { start, days },
+        asked: [...request.asked],
+        now,
+        restedReading: true,
+        timer,
+      }),
+    ),
+    timer.time(
+      'history',
+      getPlannedSessionsForCoach(athleteId, {
+        from: addDays(start, -HISTORY_DAYS),
+        to: addDays(start, -1),
+      }),
+    ),
+    timer.time('engineProfile', getAthleteProfile(athleteId)),
+    timer.time('goals', getGoals(athleteId)),
   ]);
   const { races, primaryRace } = buildGoalsContext(goals, start);
   const goal = seasonGoal(goals, start, request.goalId ?? null);
@@ -177,6 +188,7 @@ export async function readAthleteForWeek(
     context,
     snapshot,
     profile,
+    timer,
     facts: readFacts({
       context,
       snapshot,

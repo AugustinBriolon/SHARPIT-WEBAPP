@@ -212,10 +212,20 @@ export async function generatePlan(
     onWritten?: () => void;
   },
 ): Promise<PlanPayload> {
+  const builtAt = performance.now();
   const week = buildWeek(prepared.engine.input);
+  const engineMs = performance.now() - builtAt;
   progress.onPartial(week);
   progress.onWritten?.();
-  return finalizePlan(athleteId, week, prepared);
+  const finalizedAt = performance.now();
+  const plan = await finalizePlan(athleteId, week, prepared);
+  // One line per generation: which read or step the athlete waited on (ADR-206).
+  console.info('[coach/plan] timing', {
+    ...prepared.engine.timer.durations(),
+    engine: Math.round(engineMs * 1000) / 1000,
+    finalize: Math.round(performance.now() - finalizedAt),
+  });
+  return plan;
 }
 
 export async function POST(req: Request) {
