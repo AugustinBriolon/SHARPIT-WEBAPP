@@ -6,6 +6,10 @@ import type { PrismaClient } from '@prisma/client';
 import type { ConditionRepository } from '@sharpit/core/physical-health/repository';
 import type { ConditionInferenceInput } from '@sharpit/core/inference/physical-health/types';
 import type { FunctionalImpact } from '@sharpit/core/physical-health/types';
+import {
+  withDeclaredReading,
+  type ZoneDeclaration,
+} from '@sharpit/server/lib/physical-health/declared-reading';
 
 function subtractDays(trainingDayId: string, days: number): string {
   const [year, month, day] = trainingDayId.split('-').map(Number);
@@ -42,6 +46,7 @@ export class PrismaConditionRepository implements ConditionRepository {
       },
       orderBy: { startedAt: 'asc' },
     });
+    const declarations = await this.declarationsOf(athleteId, rows);
 
     return rows.map((row) => ({
       id: row.id,
@@ -53,14 +58,18 @@ export class PrismaConditionRepository implements ConditionRepository {
       startedAt: row.startedAt,
       resolvedAt: row.resolvedAt,
       recurrenceCount: row.recurrenceCount,
-      observations: row.observations.map((o) => ({
-        id: o.id,
-        observedAt: o.observedAt,
-        symptomPresent: o.symptomPresent,
-        severityReported: o.severityReported,
-        functionalImpact: o.functionalImpact as FunctionalImpact | null,
-        context: o.context,
-      })),
+      observations: withDeclaredReading(
+        row.observations.map((o) => ({
+          id: o.id,
+          observedAt: o.observedAt,
+          symptomPresent: o.symptomPresent,
+          severityReported: o.severityReported,
+          functionalImpact: o.functionalImpact as FunctionalImpact | null,
+          context: o.context,
+        })),
+        row.legacyPhysicalNoteId ? declarations.get(row.legacyPhysicalNoteId) : null,
+        referenceAt,
+      ),
       functionalCapacities: row.functionalCapacities.map((fc) => ({
         id: fc.id,
         observationId: fc.observationId,
@@ -76,6 +85,32 @@ export class PrismaConditionRepository implements ConditionRepository {
         resolvedAt: ep.resolvedAt,
       })),
     }));
+  }
+
+  /** The zone form's current word on each declared condition, by note id. */
+  private async declarationsOf(
+    athleteId: string,
+    rows: ReadonlyArray<{ legacyPhysicalNoteId: string | null }>,
+  ): Promise<Map<string, ZoneDeclaration>> {
+    const ids = rows.flatMap((row) => (row.legacyPhysicalNoteId ? [row.legacyPhysicalNoteId] : []));
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const notes = await this.prisma.physicalNote.findMany({
+      where: { athleteId, id: { in: ids } },
+      select: { id: true, severity: true, functionalImpact: true, updatedAt: true },
+    });
+    return new Map(
+      notes.map((note) => [
+        note.id,
+        {
+          noteId: note.id,
+          severity: note.severity,
+          functionalImpact: note.functionalImpact,
+          updatedAt: note.updatedAt,
+        },
+      ]),
+    );
   }
 
   async getConditionHistoryForFeatures(
