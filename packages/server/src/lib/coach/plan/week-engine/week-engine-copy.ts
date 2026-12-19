@@ -48,6 +48,7 @@ const TEXT = {
         : `Séance clé : ${what}, loin des autres séances dures.`,
     longWhy: 'Séance clé : le volume long construit le moteur aérobie.',
     easy: 'Volume facile pour assimiler les séances clés.',
+    easyAlone: 'Volume facile : l’endurance se construit à allure confortable.',
     recovery: 'Récupération active au lendemain d’une séance dure.',
     strengthWhy: 'Renfo pour protéger les tendons, hors des jours durs.',
     mobilityWhy: 'Amplitude tenue, ce que les contraintes du jour permettent.',
@@ -85,6 +86,7 @@ const TEXT = {
         : `Key session: ${what}, away from the other hard sessions.`,
     longWhy: 'Key session: long volume builds the aerobic engine.',
     easy: 'Easy volume to absorb the key sessions.',
+    easyAlone: 'Easy volume: endurance is built at a comfortable pace.',
     recovery: 'Active recovery the day after a hard session.',
     strengthWhy: 'Strength to protect the tendons, off the hard days.',
     mobilityWhy: 'Held range work, what the day’s limits allow.',
@@ -174,4 +176,10 @@ export function extraCopy(locale: AthleteLocale): {
 } {
   const { brickRun, brickWhy, doubleWhy, hike, hikeWhy } = TEXT[locale];
   return { brickRun, brickWhy, doubleWhy, hike, hikeWhy };
+}
+
+/** An easy session's reason in a week with no key session: there is nothing to absorb. */
+export function easyAloneCopy(locale: AthleteLocale): { easy: string; easyAlone: string } {
+  const { easy, easyAlone } = TEXT[locale];
+  return { easy, easyAlone };
 }

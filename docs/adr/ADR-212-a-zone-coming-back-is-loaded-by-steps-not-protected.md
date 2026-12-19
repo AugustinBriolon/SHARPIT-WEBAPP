@@ -1,0 +1,44 @@
+# ADR-212: A zone coming back is loaded by steps, not protected
+
+**Status:** Accepted
+**Date:** 2026-12-19
+**Author:** Augustin Briolon (with Claude Code)
+**Related:** amends [ADR-205](./ADR-205-the-week-passes-an-expert-coach-audit.md); follows ADR-068 (zone strategies) and ADR-100 (zones coming back)
+
+---
+
+## Context
+
+Two weeks of the athlete's own plan held no hard session. The cause was a left knee pain declared on
+2026-10-23, still open but set to 0/10 with no functional impact on 2026-12-16. ADR-068 reads such a
+zone as `progressive`: « load it, gradually ». ADR-100's Gate rules let it reach threshold and warn
+above. The engine (ADR-205) treated `progressive` like `protect`: no intensity, no long outing, 75
+minutes at most and a fifth of the sport's weight. It was stricter than the doctrine it follows.
+
+The same week told each easy run it was there « pour assimiler les séances clés », with none in it.
+
+## Decision
+
+- The engine splits the zones: `zones` (protect) keep ADR-205's rules; `easing` (progressive) load
+  their sport by steps: one hard session a week in it, at threshold or under (a VO2max or race
+  effort becomes threshold), no outing past 90 minutes (`EASING_LONG_MAX`), and 0.6 of the
+  sport's weight.
+- An easy session in a week with no key session says that it builds endurance on its own.
+- The coach audit's pain checks read protected zones only; a new check, « returning-zone-by-steps »,
+  holds the three limits above.
+
+## Proof
+
+- `profile-coverage.test.ts`: a knee at 0/10 with no impact gets one hard run, at threshold or
+  under, no run past 90 minutes (fails on the previous engine); a knee at 5/10 gets none; a week
+  with no key session never mentions key sessions.
+- Properties on 10,000 athletes 23/23; workflow matrix 4,320/4,320; Gate, engine and coach handler
+  suites 354/354.
+- Coach audit: « returning-zone-by-steps » 100 % (16 drawn weeks, 5 replay weeks); overall 99.3 %
+  drawn, 99.8 % replay, as before.
+
+## Consequences
+
+- The athlete's next week can hold a threshold run. The Gate's ramp warning (+10 % a week on a zone
+  coming back) still applies.
+- A pain that comes back is set above 0 by the athlete and the zone is protected again at once.

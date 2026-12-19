@@ -460,3 +460,31 @@ describe('every profile setting changes the week the way it asks', () => {
     expect(answered).toBe(CASES.length);
   });
 });
+
+describe('a knee coming back (ADR-212)', () => {
+  const quietKnee = [{ ...knee[0], severity: 0, functionalImpact: 'NONE' }];
+  const runner = (zones: typeof knee) =>
+    week({ gate: { trainingZones: zones, practicedSports: ['run'], declaredSessionsPerWeek: 4 } });
+
+  it('runs one hard session at threshold or under, and no run past 90 minutes', () => {
+    const runs = ofType(runner(quietKnee), 'RUN');
+    const hardRuns = hard(runs);
+    expect(hardRuns).toHaveLength(1);
+    expect(['TEMPO', 'THRESHOLD']).toContain(hardRuns[0].intensity);
+    expect(runs.every((s) => s.durationMin <= 90)).toBe(true);
+  });
+
+  it('keeps every run easy while the knee still hurts', () => {
+    expect(hard(ofType(runner(knee), 'RUN'))).toHaveLength(0);
+  });
+});
+
+describe('the words of a week with no key session', () => {
+  it('never tells an easy session it absorbs key sessions that are not there', () => {
+    const sessions = week({
+      gate: { trainingZones: knee, practicedSports: ['run'], declaredSessionsPerWeek: 3 },
+    });
+    expect(hard(sessions)).toHaveLength(0);
+    expect(sessions.some((s) => s.rationale.includes('séances clés'))).toBe(false);
+  });
+});

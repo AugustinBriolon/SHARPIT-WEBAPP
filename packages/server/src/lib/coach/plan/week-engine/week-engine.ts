@@ -44,6 +44,7 @@ import {
 } from './session-library';
 import { effortFor, type AthleteLevel } from './coach-knowledge';
 import {
+  easyAloneCopy,
   extraCopy,
   sessionRationale,
   sessionTitle,
@@ -318,7 +319,13 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
       load: sessions.reduce((sum, s) => sum + s.session.load, 0),
       light: plan.light,
     }),
-    sessions: sessions.map((s) => s.session),
+    sessions: sessions.map((s) => {
+      const words = easyAloneCopy(input.locale);
+      // With no key session in the week, an easy one absorbs nothing: it builds on its own.
+      return keys === 0 && s.session.rationale === words.easy
+        ? { ...s.session, rationale: words.easyAlone }
+        : s.session;
+    }),
     targetLoad: plan.target,
   };
 }
@@ -811,6 +818,20 @@ function zoneLoaded(prefs: Preferences, type: EnduranceType): boolean {
   return sportZoneConflicts(type, prefs.zones).length > 0;
 }
 
+/** A sport that loads a zone coming back (ADR-212). */
+function zoneEasing(prefs: Preferences, type: EnduranceType): boolean {
+  return sportZoneConflicts(type, prefs.easing).length > 0;
+}
+
+/** The hardest effort a sport loading a zone coming back takes: threshold, never above. */
+const EASING_EFFORTS = new Set<string>(['TEMPO', 'THRESHOLD']);
+function easedEffort(prefs: Preferences, type: EnduranceType, effort: Effort): Effort {
+  return zoneEasing(prefs, type) && !EASING_EFFORTS.has(effort) ? 'THRESHOLD' : effort;
+}
+
+/** The longest outing in a sport loading a zone coming back. */
+export const EASING_LONG_MAX = 90;
+
 /** The race's sport for the long one; else a ride for a multisport athlete; else the most owed. */
 function longSportOf(
   fit: readonly EnduranceType[],
@@ -907,10 +928,15 @@ function placeSlots(
       type,
       intensity: 'ENDURANCE',
       best: false,
-      cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : prefs.longCap(type),
+      cap: zoneLoaded(prefs, type)
+        ? PAIN_SESSION_MAX
+        : zoneEasing(prefs, type)
+          ? Math.min(EASING_LONG_MAX, prefs.longCap(type) ?? Infinity)
+          : prefs.longCap(type),
     });
   }
   let lastHard: EnduranceType | null = null;
+  const easingHard = new Set<EnduranceType>();
   hardDays.forEach((day, index) => {
     // The sport they complete best, the race's breaking ties.
     // The race's sport carries the quality when the race is a single sport and in sight.
@@ -927,18 +953,26 @@ function placeSlots(
     lastHard = type;
     take(type);
     // Only a sport the pain leaves alone carries intensity; else the day stays easy (ADR-205).
-    if (zoneLoaded(prefs, type)) {
+    // A zone coming back takes one hard session a week in its sport, at threshold at most.
+    if (zoneLoaded(prefs, type) || (zoneEasing(prefs, type) && easingHard.has(type))) {
       slots.push({ day, role: 'easy', type, intensity: 'ENDURANCE', best: false });
       return;
+    }
+    if (zoneEasing(prefs, type)) {
+      easingHard.add(type);
     }
     slots.push({
       day,
       role: 'hard',
       type,
       // Without a threshold for the sport, hard means felt: tempo, not a zone the app can't set.
-      intensity: prefs.measured(type)
-        ? effortFor(prefs.level, hardEfforts[index % hardEfforts.length] as 'TEMPO')
-        : 'TEMPO',
+      intensity: easedEffort(
+        prefs,
+        type,
+        prefs.measured(type)
+          ? effortFor(prefs.level, hardEfforts[index % hardEfforts.length] as 'TEMPO')
+          : 'TEMPO',
+      ),
       best: type === book.best,
     });
   });

@@ -15,6 +15,7 @@ import { longShareCap, type EnginePrescription } from './session-library';
 import {
   intensityShare,
   PAIN_SESSION_MAX,
+  EASING_LONG_MAX,
   type EngineSession,
   type EngineWeek,
   type WeekEngineInput,
@@ -82,14 +83,22 @@ export function chronicWeeklyLoad(input: WeekEngineInput): number {
 }
 
 /** The regions an active pain or injury limits, from the declared zones and the snapshot. */
-function painedZones(input: WeekEngineInput) {
-  const conditions: ZoneCondition[] = [
+function zoneConditions(input: WeekEngineInput): ZoneCondition[] {
+  return [
     ...(input.gate.trainingZones ?? []),
     ...(input.gate.physicalHealth?.conditions ?? []).filter(
       (condition) => condition.status !== 'RESOLVED' && condition.functionalCapacity !== 'FULL',
     ),
   ];
-  return zonesWithStrategy(conditions, ['protect', 'progressive'], input.gate.now);
+}
+
+/** Zones coming back (ADR-068): loaded by steps, up to threshold. */
+function easingZones(input: WeekEngineInput) {
+  return zonesWithStrategy(zoneConditions(input), ['progressive'], input.gate.now);
+}
+
+function painedZones(input: WeekEngineInput) {
+  return zonesWithStrategy(zoneConditions(input), ['protect'], input.gate.now);
 }
 
 /** Whether a day's trips, constraints and declared sports let `sport` be planned. */
@@ -185,6 +194,26 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
           // A short slot can only hold so much: the floor binds when the session had the time.
           return work <= ceiling && (work >= floor || s.durationMin <= floor + 30);
         }),
+      );
+    },
+  },
+  {
+    id: 'returning-zone-by-steps',
+    principle:
+      'A sport loading a zone coming back takes one hard session a week at most, at threshold or under, and no outing past 90 minutes (ADR-100, ADR-212).',
+    judge: ({ input, week }) => {
+      const zones = easingZones(input);
+      const loaded = endurance(week).filter((s) => sportZoneConflicts(s.type, zones).length > 0);
+      const hard = loaded.filter((s) => HARD(s.intensity));
+      const bySport = new Map<string, number>();
+      for (const s of hard) {
+        bySport.set(s.type, (bySport.get(s.type) ?? 0) + 1);
+      }
+      return verdict(
+        loaded.length > 0,
+        [...bySport.values()].every((n) => n <= 1) &&
+          hard.every((s) => s.intensity === 'TEMPO' || s.intensity === 'THRESHOLD') &&
+          loaded.every((s) => s.durationMin <= EASING_LONG_MAX),
       );
     },
   },

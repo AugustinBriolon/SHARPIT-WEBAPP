@@ -196,6 +196,7 @@
 | [ADR-209](./ADR-209-a-week-does-not-wait-on-a-rebuilt-reading-or-the-calendar.md)          | A generation reads the snapshot as stored and gives the calendar 500 ms, the last answer kept a day                                                                                                             | Accepted                          |
 | [ADR-210](./ADR-210-adjusting-the-plan-is-the-engine-s-week-minus-the-plan.md)             | « Ajuster le planning » is the engine's week minus the plan in place: no model, no questions, Gate kept                                                                                                         | Accepted                          |
 | [ADR-211](./ADR-211-a-hiker-s-week-holds-an-easy-hike.md)                                  | `hike` is a practiced sport; the engine plans one easy hike a week, its load set aside, never in a taper                                                                                                        | Accepted                          |
+| [ADR-212](./ADR-212-a-zone-coming-back-is-loaded-by-steps-not-protected.md)                | A zone coming back (progressive) gets one threshold session a week and 90-minute outings, not ADR-205's protection                                                                                              | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

@@ -84,6 +84,8 @@ export function readFocus(focus: string | null | undefined): FocusAsk {
 export type Preferences = {
   focus: FocusAsk;
   zones: SensitiveZone[];
+  /** Zones coming back (silent, or eased): loaded by steps, one capped hard session at most. */
+  easing: SensitiveZone[];
   /** Novice to elite, from the load the athlete carries, and what that level is coached at. */
   level: AthleteLevel;
   rules: LevelRules;
@@ -162,16 +164,16 @@ export function readPreferences(input: {
   const focus = readFocus(profile?.focus);
   // The zones the athlete declared and the pains the snapshot holds open (ADR-205): a sore foot
   // the athlete never declared still loads every run.
-  const zones = zonesWithStrategy(
-    [
-      ...(gate.trainingZones ?? []),
-      ...(gate.physicalHealth?.conditions ?? []).filter(
-        (condition) => condition.status !== 'RESOLVED' && condition.functionalCapacity !== 'FULL',
-      ),
-    ],
-    ['protect', 'progressive'],
-    gate.now,
-  );
+  const conditions = [
+    ...(gate.trainingZones ?? []),
+    ...(gate.physicalHealth?.conditions ?? []).filter(
+      (condition) => condition.status !== 'RESOLVED' && condition.functionalCapacity !== 'FULL',
+    ),
+  ];
+  // A zone still hurting is protected; one silent or eased is loaded again by steps (ADR-068,
+  // ADR-212): it is not treated as the other.
+  const zones = zonesWithStrategy(conditions, ['protect'], gate.now);
+  const easing = zonesWithStrategy(conditions, ['progressive'], gate.now);
   const capacity = gate.physicalHealth
     ? limitingSignals(gate.physicalHealth).aggregateTrainingCapacity
     : 'FULL';
@@ -184,7 +186,11 @@ export function readPreferences(input: {
   const sportWeight = (sport: Sport) =>
     (raceSports.includes(sport) && raceSports.length < 3 ? 4 : 1) *
     (focus.more.has(sport) ? 3 : 1) *
-    (sportZoneConflicts(sport, zones).length > 0 ? 0.2 : 1);
+    (sportZoneConflicts(sport, zones).length > 0
+      ? 0.2
+      : sportZoneConflicts(sport, easing).length > 0
+        ? 0.6
+        : 1);
   const level = athleteLevel({
     chronicWeeklyLoad: chronicLoad(gate.dailyTrainingStress, start),
     hasThresholds: gate.athleteProfile?.hasThresholds ?? false,
@@ -197,6 +203,7 @@ export function readPreferences(input: {
   return {
     focus,
     zones,
+    easing,
     level,
     rules: LEVEL_RULES[level],
     mobilityOnly: practiced.length > 0 && noEndurance && !practiced.includes('strength'),
