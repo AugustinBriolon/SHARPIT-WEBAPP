@@ -2,7 +2,7 @@ import { addDays, format } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { baseContext, decisionState, NOW } from '@sharpit/server/lib/plan-gate/test-fixtures';
-import { normalizeCoachPlanGeneration } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
+import { coachPlanSchema } from '@sharpit/app/lib/validators/coach';
 import { auditStrengthPrescription } from '@sharpit/server/lib/planned-session/strength/strength-session-template';
 import { chooseKeySessions } from '@sharpit/app/lib/planned-session/key-sessions';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
@@ -77,8 +77,11 @@ describe('buildWeek', () => {
 
   it('writes sessions in the shape the generator stores', () => {
     const week = buildWeek(input());
-    const normalized = normalizeCoachPlanGeneration(week, 7);
-    expect(normalized.ok).toBe(true);
+    const stored = coachPlanSchema.safeParse({
+      summary: week.summary,
+      sessions: week.sessions.map((s) => ({ ...s, description: '', routines: null })),
+    });
+    expect(stored.success).toBe(true);
     for (const session of week.sessions.filter((s) => s.strengthPrescription)) {
       const audit = auditStrengthPrescription({
         durationMin: session.durationMin,

@@ -98,7 +98,7 @@ export type EngineSession = {
   dayOffset: number;
   /** HH:mm inside the athlete's slot and outside their calendar, or null with neither. */
   startTime: string | null;
-  type: ActivityType;
+  type: EnduranceType | 'STRENGTH';
   intensity: SessionIntensity;
   title: string;
   durationMin: number;

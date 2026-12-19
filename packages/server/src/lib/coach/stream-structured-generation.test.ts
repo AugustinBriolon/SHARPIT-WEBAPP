@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NoObjectGeneratedError } from 'ai';
-import { coachPlanGenerationSchema } from '@sharpit/app/lib/validators/coach';
+import { adaptPlanGenerationSchema } from '@sharpit/app/lib/validators/coach';
 
 import {
   isStructuredOutputFailure,
@@ -97,46 +97,10 @@ describe('isStructuredOutputFailure', () => {
 
 describe('withSchemaInstruction', () => {
   it('hands the model the schema as text, after the system prompt', () => {
-    const system = withSchemaInstruction('Tu es un entraîneur.', coachPlanGenerationSchema);
+    const system = withSchemaInstruction('Tu es un entraîneur.', adaptPlanGenerationSchema);
     expect(system.startsWith('Tu es un entraîneur.')).toBe(true);
     expect(system).toContain('JSON Schema');
     expect(system).toContain('endurancePrescription');
-  });
-});
-
-describe('coachPlanGenerationSchema', () => {
-  const base = {
-    dayOffset: 1,
-    intensity: 'ENDURANCE',
-    title: 'Footing',
-    durationMin: 45,
-    load: 40,
-    rationale: 'Base aérobie.',
-  };
-
-  it('never takes an endurance session without its steps', () => {
-    const week = { summary: 'S', sessions: [{ ...base, type: 'RUN' }] };
-    expect(coachPlanGenerationSchema.safeParse(week).success).toBe(false);
-  });
-
-  it('takes one with them, and no description', () => {
-    const week = {
-      summary: 'S',
-      sessions: [
-        {
-          ...base,
-          type: 'RUN',
-          endurancePrescription: {
-            blocks: [
-              { steps: [{ kind: 'warmup', minutes: 10, effort: 'RECOVERY' }] },
-              { steps: [{ kind: 'interval', minutes: 30, effort: 'ENDURANCE' }] },
-              { steps: [{ kind: 'cooldown', minutes: 5, effort: 'RECOVERY' }] },
-            ],
-          },
-        },
-      ],
-    };
-    expect(coachPlanGenerationSchema.safeParse(week).success).toBe(true);
   });
 });
 

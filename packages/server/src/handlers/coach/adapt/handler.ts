@@ -1,7 +1,7 @@
 import { loadMuscleFreshnessBlock } from '@sharpit/server/lib/strength/muscle-freshness-override';
 import { runStructuredCoachStream } from '@sharpit/server/lib/coach/stream-structured-generation';
 import { athleteText } from '@sharpit/server/lib/ai/athlete-text';
-import { normalizeCoachPrescriptions } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
+import { normalizeCoachPrescriptions } from '@sharpit/server/lib/coach/normalize-coach-prescriptions';
 import { withCoachTrace } from '@sharpit/server/lib/ai/coach-trace';
 import { addDays, format, startOfDay } from 'date-fns';
 import { fr } from 'date-fns/locale';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRaceFeasibilityForCoach, raceGoalFeasibility } from './goal-feasibility';
+import { raceGoalFeasibility } from './goal-feasibility';
 
 const projection = (targetSec: number | null) => ({
   finishSec: 4 * 3600,
@@ -12,7 +12,6 @@ const projection = (targetSec: number | null) => ({
 describe('raceGoalFeasibility', () => {
   it('has nothing to say of a race without a target time', () => {
     expect(raceGoalFeasibility(projection(null))).toBeNull();
-    expect(formatRaceFeasibilityForCoach(projection(null))).toEqual([]);
   });
 
   it('reads a target at or behind the projected finish as within reach', () => {
@@ -24,11 +23,7 @@ describe('raceGoalFeasibility', () => {
     expect(raceGoalFeasibility(projection(3.8 * 3600))).toBe('stretch');
   });
 
-  it('reads a target faster than the whole range as out of reach, and tells the coach', () => {
+  it('reads a target faster than the whole range as out of reach', () => {
     expect(raceGoalFeasibility(projection(3.5 * 3600))).toBe('out_of_reach');
-    const [figures, instruction] = formatRaceFeasibilityForCoach(projection(3.5 * 3600));
-    expect(figures).toContain('4h00');
-    expect(figures).toContain('cible 3h30');
-    expect(instruction).toContain('hors de portée');
   });
 });

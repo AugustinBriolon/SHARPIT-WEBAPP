@@ -1,10 +1,8 @@
 /**
- * Coerce a loose LLM plan object into the persist shape before Gate / decisions.
- *
- * Generation uses a permissive schema (floats, unknown strength enums as strings,
- * startTime without regex). One invented pattern must not discard a whole week.
+ * Coerce a model's loose prescriptions (floats, invented strength enums, unknown strokes) into the
+ * stored shape: one invented pattern must not discard a whole proposal. Used by « Ajuster le
+ * planning »; the week engine writes the stored shape itself (ADR-201, ADR-203).
  */
-import { coachSessionRoutinesSchema } from '@sharpit/app/lib/planned-session/routines/session-routines';
 import {
   movementIntentSchema,
   movementPatternSchema,
@@ -16,7 +14,6 @@ import {
   type SwimStroke,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { strengthRestModeSchema } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
-import { coachPlanSchema, type CoachPlan } from '@sharpit/app/lib/validators/coach';
 
 function roundInt(value: unknown, fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value);
@@ -32,23 +29,6 @@ function asNullableString(value: unknown): string | null {
     return null;
   }
   return typeof value === 'string' ? value : String(value);
-}
-
-/** Pad `9:00` → `09:00`; drop garbage that cannot be a clock time. */
-export function normalizePlanStartTime(value: unknown): string | null {
-  const raw = asNullableString(value);
-  if (!raw) {
-    return null;
-  }
-  const match = /^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/.exec(raw.trim());
-  if (!match) {
-    return null;
-  }
-  const hours = Number(match[1]);
-  if (hours > 23) {
-    return null;
-  }
-  return `${String(hours).padStart(2, '0')}:${match[2]}`;
 }
 
 function parseKnownEnum<T extends string>(
@@ -238,96 +218,4 @@ export function normalizeCoachPrescriptions<T extends Record<string, unknown>>(p
     next.strengthPrescription = normalizeStrengthPrescription(proposal.strengthPrescription);
   }
   return next as T;
-}
-
-const SESSION_TYPES = new Set(['RUN', 'BIKE', 'SWIM', 'STRENGTH']);
-const INTENSITIES = new Set(['RECOVERY', 'ENDURANCE', 'TEMPO', 'THRESHOLD', 'VO2MAX', 'RACE']);
-
-function sessionTypeAndIntensity(raw: Record<string, unknown>): {
-  type: string;
-  intensity: string;
-} | null {
-  const type = asNullableString(raw.type);
-  if (!type || !SESSION_TYPES.has(type)) {
-    return null;
-  }
-  const written = asNullableString(raw.intensity);
-  // The scale is an endurance one: the coach writes « STRENGTH » for strength work, and every
-  // strength session of the week was dropped for it. Its exercises say how hard it is.
-  const intensity = type === 'STRENGTH' && !INTENSITIES.has(written ?? '') ? 'ENDURANCE' : written;
-  return intensity && INTENSITIES.has(intensity) ? { type, intensity } : null;
-}
-
-/** A malformed custom routine falls back to the library rather than sinking the session. */
-function normalizeRoutines(raw: unknown) {
-  const parsed = coachSessionRoutinesSchema.safeParse(raw);
-  return parsed.success && (parsed.data.warmup || parsed.data.cooldown) ? parsed.data : null;
-}
-
-/** The day a session is written for; null outside the days asked, which nothing then checked. */
-function dayOffsetWithin(value: unknown, days: number): number | null {
-  const offset = Math.round(Number(value ?? Number.NaN));
-  return offset >= 0 && offset < days ? offset : null;
-}
-
-function normalizeSession(raw: Record<string, unknown>, days: number) {
-  const typed = sessionTypeAndIntensity(raw);
-  const dayOffset = dayOffsetWithin(raw.dayOffset, days);
-  if (!typed || dayOffset === null) {
-    console.warn('[coach/plan] session dropped', raw.type, raw.intensity, raw.dayOffset);
-    return null;
-  }
-  return {
-    dayOffset,
-    startTime: normalizePlanStartTime(raw.startTime),
-    type: typed.type,
-    intensity: typed.intensity,
-    title: asNullableString(raw.title)?.trim() || 'Séance',
-    description: asNullableString(raw.description)?.trim() || '',
-    strengthPrescription: normalizeStrengthPrescription(raw.strengthPrescription),
-    endurancePrescription: normalizeEndurancePrescription(raw.endurancePrescription),
-    routines: normalizeRoutines(raw.routines),
-    durationMin: clampInt(raw.durationMin, 10, 420, 45),
-    load: clampInt(raw.load, 0, 400, 0),
-    rationale: asNullableString(raw.rationale)?.trim() || '',
-  };
-}
-
-export type NormalizeCoachPlanResult =
-  { ok: true; plan: CoachPlan } | { ok: false; issues: string[] };
-
-/**
- * Turn raw structured-generation output into a Gate-ready CoachPlan.
- * Unknown strength enums → null (taxonomy fallback). Invalid sessions dropped.
- */
-export function normalizeCoachPlanGeneration(raw: unknown, days = 28): NormalizeCoachPlanResult {
-  if (typeof raw !== 'object' || raw === null) {
-    return { ok: false, issues: ['Réponse coach vide ou illisible.'] };
-  }
-  const root = raw as { summary?: unknown; sessions?: unknown };
-  const sessionsRaw = Array.isArray(root.sessions) ? root.sessions : [];
-  const sessions = sessionsRaw
-    .map((s) => normalizeSession((s ?? {}) as Record<string, unknown>, days))
-    .filter((s): s is NonNullable<typeof s> => s !== null)
-    .slice(0, 14);
-
-  if (sessions.length === 0) {
-    return { ok: false, issues: ['Aucune séance exploitable dans la proposition.'] };
-  }
-
-  const candidate = {
-    summary: asNullableString(root.summary)?.trim() || 'Proposition de semaine.',
-    sessions,
-  };
-
-  const parsed = coachPlanSchema.safeParse(candidate);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      issues: parsed.error.issues.map(
-        (issue) => `${issue.path.join('.') || 'plan'}: ${issue.message}`,
-      ),
-    };
-  }
-  return { ok: true, plan: parsed.data };
 }

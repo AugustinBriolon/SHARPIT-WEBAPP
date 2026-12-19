@@ -5,7 +5,6 @@ import {
   B_RACE_TAPER_DAYS,
   findPlanWeekForDate,
   generateMacroPlan,
-  stepRaceConstraintLines,
   stepRaceDayModifiers,
 } from './periodization';
 
@@ -136,12 +135,6 @@ describe('step races (B/C)', () => {
     // Deloads away from the race are untouched.
     expect(plan.weeks[20].isDeload).toBe(true);
     expect(plan.weeks[28].isDeload).toBe(true);
-  });
-
-  it('writes the generator constraints for the days in the window', () => {
-    const lines = stepRaceConstraintLines([bRace, cRace], addDays(bRace.date, -3), 7);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/mini-affûtage.*course le.*récupération/);
   });
 });
 

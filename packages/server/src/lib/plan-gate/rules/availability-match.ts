@@ -1,6 +1,5 @@
-import { addDays } from 'date-fns';
-import { weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
-import { weekdayLabel, type Weekday } from '@sharpit/app/lib/training-availability/types';
+import { judgedWeeks, weeklyCounts } from '@sharpit/server/lib/plan-gate/week-key';
+import type { Weekday } from '@sharpit/app/lib/training-availability/types';
 import type {
   GateContext,
   GateProposal,
@@ -9,43 +8,11 @@ import type {
 } from '@sharpit/app/lib/plan-gate/types';
 
 /** A week the window barely touches is not the generator's to fill. */
-const MIN_WINDOW_DAYS_IN_WEEK = 5;
-
-function judgedWeeks(window: NonNullable<GateContext['planWindow']>): Set<string> {
-  const daysByWeek = new Map<string, number>();
-  for (let offset = 0; offset < window.days; offset++) {
-    const key = weekKeyOf(addDays(window.start, offset));
-    daysByWeek.set(key, (daysByWeek.get(key) ?? 0) + 1);
-  }
-  return new Set(
-    [...daysByWeek].filter(([, days]) => days >= MIN_WINDOW_DAYS_IN_WEEK).map(([key]) => key),
-  );
-}
-
 function sessionDate(date: string | Date): Date {
   return typeof date === 'string' ? new Date(`${date}T00:00:00`) : date;
 }
 
 /** ADD proposals plus existing rows the proposals do not supersede, keyed by week. */
-function sessionCounts(
-  context: GateContext,
-  proposals: readonly GateProposal[],
-): Map<string, number> {
-  const counts = new Map<string, number>();
-  const add = (date: Date) => counts.set(weekKeyOf(date), (counts.get(weekKeyOf(date)) ?? 0) + 1);
-  const modifiedIds = new Set(proposals.map((p) => p.sessionId).filter(Boolean));
-
-  for (const p of proposals) {
-    add(sessionDate(p.date));
-  }
-  for (const s of context.existingSessions) {
-    if (!modifiedIds.has(s.id)) {
-      add(s.date);
-    }
-  }
-  return counts;
-}
-
 /**
  * The athlete declared how many sessions and which weekdays — warn when the generated week
  * disagrees. Warning only: same severity as weekly-load; the athlete can keep the proposal.
@@ -63,7 +30,7 @@ export const availabilityMatchRule: PlanLevelGateRule = (
   const declared = context.declaredSessionsPerWeek;
 
   if (typeof declared === 'number' && declared > 0) {
-    const counts = sessionCounts(context, proposals);
+    const counts = weeklyCounts(context, proposals);
     for (const key of weeks) {
       const count = counts.get(key) ?? 0;
       if (count !== declared) {

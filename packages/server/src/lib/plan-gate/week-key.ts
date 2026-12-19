@@ -1,4 +1,5 @@
-import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
+import { addDays } from 'date-fns';
+import type { GateContext, GateProposal } from '@sharpit/app/lib/plan-gate/types';
 import {
   computeTrainingLoad,
   type TrainingLoadResult,
@@ -58,4 +59,46 @@ export function trainingLoadAt(
   const result = computeTrainingLoad([...stress], ref);
   byDay.set(key, result);
   return result;
+}
+
+/** A week the window holds at least this many days of: what a week-level dose rule judges. */
+const MIN_WINDOW_DAYS_IN_WEEK = 5;
+
+/** The weeks a whole-plan window covers enough of to be judged as weeks. */
+export function judgedWeeks(window: NonNullable<GateContext['planWindow']>): Set<string> {
+  const daysByWeek = new Map<string, number>();
+  for (let offset = 0; offset < window.days; offset++) {
+    const key = weekKeyOf(addDays(window.start, offset));
+    daysByWeek.set(key, (daysByWeek.get(key) ?? 0) + 1);
+  }
+  return new Set(
+    [...daysByWeek].filter(([, days]) => days >= MIN_WINDOW_DAYS_IN_WEEK).map(([key]) => key),
+  );
+}
+
+type Countable = { type: GateProposal['type']; durationMin?: number | null };
+
+/**
+ * Sessions per week, proposals and the athlete's planned sessions together; a planned session a
+ * proposal modifies counts once, as the proposal.
+ */
+export function weeklyCounts(
+  context: GateContext,
+  proposals: readonly GateProposal[],
+  counts: (session: Countable) => boolean = () => true,
+): Map<string, number> {
+  const byWeek = new Map<string, number>();
+  const add = (date: Date) => byWeek.set(weekKeyOf(date), (byWeek.get(weekKeyOf(date)) ?? 0) + 1);
+  const modifiedIds = new Set(proposals.map((p) => p.sessionId).filter(Boolean));
+  for (const p of proposals) {
+    if (counts(p)) {
+      add(new Date(`${p.date}T00:00:00`));
+    }
+  }
+  for (const s of context.existingSessions) {
+    if (!modifiedIds.has(s.id) && counts(s)) {
+      add(s.date);
+    }
+  }
+  return byWeek;
 }

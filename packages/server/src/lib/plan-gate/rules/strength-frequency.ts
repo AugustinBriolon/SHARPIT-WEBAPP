@@ -1,5 +1,4 @@
-import { addDays } from 'date-fns';
-import { weekKeyOf } from '@sharpit/server/lib/plan-gate/week-key';
+import { judgedWeeks, weekKeyOf, weeklyCounts } from '@sharpit/server/lib/plan-gate/week-key';
 import { enduranceActivityTypesForPracticed } from '@sharpit/app/lib/practiced-sports';
 import {
   isStructuredStrengthSession,
@@ -14,44 +13,7 @@ import type {
 } from '@sharpit/app/lib/plan-gate/types';
 
 /** A week the window barely touches is not the generator's to fill. */
-const MIN_WINDOW_DAYS_IN_WEEK = 5;
 const LIGHT_PHASES = new Set(['TAPER', 'RACE']);
-
-function judgedWeeks(window: NonNullable<GateContext['planWindow']>): Set<string> {
-  const daysByWeek = new Map<string, number>();
-  for (let offset = 0; offset < window.days; offset++) {
-    const key = weekKeyOf(addDays(window.start, offset));
-    daysByWeek.set(key, (daysByWeek.get(key) ?? 0) + 1);
-  }
-  return new Set(
-    [...daysByWeek].filter(([, days]) => days >= MIN_WINDOW_DAYS_IN_WEEK).map(([key]) => key),
-  );
-}
-
-function countStructuredStrength(
-  context: GateContext,
-  proposals: readonly GateProposal[],
-): Map<string, number> {
-  const counts = new Map<string, number>();
-  const add = (date: Date) => counts.set(weekKeyOf(date), (counts.get(weekKeyOf(date)) ?? 0) + 1);
-  const modifiedIds = new Set(proposals.map((p) => p.sessionId).filter(Boolean));
-
-  for (const p of proposals) {
-    if (p.type === 'STRENGTH' && isStructuredStrengthSession(p.durationMin)) {
-      add(new Date(`${p.date}T00:00:00`));
-    }
-  }
-  for (const s of context.existingSessions) {
-    if (
-      !modifiedIds.has(s.id) &&
-      s.type === 'STRENGTH' &&
-      isStructuredStrengthSession(s.durationMin)
-    ) {
-      add(s.date);
-    }
-  }
-  return counts;
-}
 
 /**
  * A generated week must carry the strength dose that protects tendons (ADR-112):
@@ -69,7 +31,11 @@ export const strengthFrequencyRule: PlanLevelGateRule = (
     return [];
   }
 
-  const counts = countStructuredStrength(context, proposals);
+  const counts = weeklyCounts(
+    context,
+    proposals,
+    (s) => s.type === 'STRENGTH' && isStructuredStrengthSession(s.durationMin),
+  );
   const findings: RuleFinding[] = [];
   for (const key of judgedWeeks(context.planWindow)) {
     const phase = context.planWeeks.find((w) => weekKeyOf(w.weekStart) === key)?.phase;

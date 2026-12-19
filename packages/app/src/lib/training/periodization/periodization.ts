@@ -519,36 +519,6 @@ export function applyStepRaces(weeks: MacroWeekDraft[], races: StepRace[]): Macr
   });
 }
 
-/** Constraints the week generator must honour for step races touching [start, start + days). */
-export function stepRaceConstraintLines(races: StepRace[], start: Date, days: number): string[] {
-  const end = addDays(startOfDay(start), days);
-  return races.flatMap((race) => {
-    const touching = stepRaceDayModifiers(race).filter(
-      (d) => d.date >= startOfDay(start) && d.date < end,
-    );
-    if (touching.length === 0) {
-      return [];
-    }
-    const dates = (kind: StepRaceDayKind) =>
-      touching
-        .filter((d) => d.kind === kind)
-        .map((d) => format(d.date, 'd/MM'))
-        .join(', ');
-    const parts = [
-      dates('MINI_TAPER') &&
-        `mini-affûtage (charge −${Math.round((1 - B_RACE_TAPER_LOAD_FACTOR) * 100)} %, intensité courte conservée) les ${dates('MINI_TAPER')}`,
-      dates('STEP_RACE') && `la course le ${dates('STEP_RACE')} (aucune autre séance ce jour-là)`,
-      dates('RECOVERY') &&
-        `récupération (endurance facile ou repos, aucune séance dure) les ${dates('RECOVERY')}`,
-      dates('HARD_SESSION') &&
-        `la course le ${dates('HARD_SESSION')} compte comme la séance dure de la semaine, pas d'affûtage`,
-    ].filter(Boolean);
-    return [
-      `${race.priority === 'B' ? 'Course étape (B)' : "Course d'entraînement (C)"} « ${race.title} » : ${parts.join(' ; ')}.`,
-    ];
-  });
-}
-
 /** Retrouve la semaine du plan correspondant à une date. */
 export function findPlanWeekForDate<T extends { weekStart: Date }>(
   weeks: T[],

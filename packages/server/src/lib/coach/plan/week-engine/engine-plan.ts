@@ -21,15 +21,7 @@ import type { EngineProfile, WeekEngineInput } from './week-engine';
 const HISTORY_DAYS = 84;
 const PLAN_PHASES: readonly PlanPhase[] = ['BASE', 'BUILD', 'PEAK', 'TAPER', 'RACE'];
 
-/**
- * Which generator writes a week. The engine by default (ADR-201); `SHARPIT_PLAN_GENERATOR=model`
- * brings back the language model for one release, should the engine need to be stood down.
- */
-export function usesWeekEngine(): boolean {
-  return process.env.SHARPIT_PLAN_GENERATOR !== 'model';
-}
-
-export function planPhaseOf(value: string | null | undefined): PlanPhase | null {
+function planPhaseOf(value: string | null | undefined): PlanPhase | null {
   return PLAN_PHASES.find((phase) => phase === value) ?? null;
 }
 
@@ -92,7 +84,7 @@ function engineProfile(
   };
 }
 
-/** What the athlete sees the week was read from: only what is there (`planFacts`' kinds). */
+/** What the athlete sees the week was read from: only what is there. */
 function readFacts(input: {
   context: GateContext;
   snapshot: AthleteSnapshot;

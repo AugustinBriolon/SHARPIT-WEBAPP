@@ -164,7 +164,7 @@ async function generateWeek(athleteId: string, startDate: string): Promise<void>
   const job = await createPlanJob(athleteId, macro.goalId, { ttlSeconds: HORIZON_TTL_SECONDS });
   await writeState(athleteId, { jobId: job.id, startDate, remindedAt: null, appliedAt: null });
   try {
-    const plan = await generatePlan(athleteId, prepared, { onPartial: () => {} }, 'autoplan');
+    const plan = await generatePlan(athleteId, prepared, { onPartial: () => {} });
     await updatePlanJob(athleteId, job.id, { status: 'ready', plan, drafts: plan.sessions });
     const locale = currentLocale();
     const copy = PLAN_HORIZON_COPY[locale];

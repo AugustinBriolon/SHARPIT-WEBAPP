@@ -17,76 +17,6 @@ const planIntensitySchema = z.enum([
   'RACE',
 ]);
 
-/**
- * Loose strength set for LLM generation only.
- * Unknown intent/pattern/restMode stay as strings — normalize coerces to null.
- * Persist schema stays strict (see coachStrengthPrescriptionSchema).
- */
-const coachStrengthSetGenerationSchema = z.object({
-  exercise: z
-    .string()
-    .min(1)
-    .max(120)
-    .describe(
-      'Nom FR de l’exercice. Préférer un libellé proche du catalogue Garmin Connect (ex. Pompe, Étirement 90/90, Clamshell avec élastique).',
-    ),
-  intent: z
-    .string()
-    .nullable()
-    .optional()
-    .describe(
-      'Ce que l’exercice entraîne : STRENGTH | CORE | PLYOMETRIC | MOBILITY | CONDITIONING. null si tu ne sais vraiment pas.',
-    ),
-  pattern: z
-    .string()
-    .nullable()
-    .optional()
-    .describe(
-      'Famille biomécanique (ex. SQUAT, HIP_ABDUCTION, CORE_ANTI_LATERAL). null OBLIGATOIREMENT si intent=MOBILITY ou CONDITIONING.',
-    ),
-  sets: z.number().min(1).max(20).describe('Nombre de séries.'),
-  reps: z.number().min(0).max(100).describe('Répétitions par série. 0 si isométrie chronométrée.'),
-  durationSec: z
-    .number()
-    .min(0)
-    .max(3600)
-    .nullable()
-    .optional()
-    .describe('Durée d’une série en secondes (isométrie). null sinon.'),
-  weightKg: z
-    .number()
-    .min(0)
-    .max(500)
-    .nullable()
-    .optional()
-    .describe('Charge cible en kg si pertinente, sinon null.'),
-  restMode: z
-    .string()
-    .nullable()
-    .optional()
-    .describe('Fin de repos montre : "lap" (défaut) ou "time".'),
-  restSec: z
-    .number()
-    .min(0)
-    .max(600)
-    .nullable()
-    .optional()
-    .describe('Repos chronométré en secondes si restMode=time.'),
-  notes: z.string().nullable().optional().describe('Consigne courte optionnelle.'),
-});
-
-const coachStrengthPrescriptionGenerationSchema = z
-  .object({
-    sets: z
-      .array(coachStrengthSetGenerationSchema)
-      .min(1)
-      .max(20)
-      .describe('Liste ordonnée des exercices de la séance muscu.'),
-  })
-  .describe(
-    'Prescription muscu structurée (montre Garmin). OBLIGATOIRE si type=STRENGTH, null sinon.',
-  );
-
 /** Schéma de sortie structurée du générateur de séances (persist / Gate). */
 export const coachPlanSchema = z.object({
   summary: z
@@ -141,60 +71,6 @@ export const coachPlanSchema = z.object({
 });
 
 export type CoachPlan = z.infer<typeof coachPlanSchema>;
-
-/**
- * Schéma permissif pour la génération IA (floats OK ; enums strength en string).
- * `normalizeCoachPlanGeneration` coerce vers `coachPlanSchema` avant Gate.
- */
-const generatedSessionBaseSchema = z.object({
-  dayOffset: z
-    .number()
-    .min(0)
-    .max(27)
-    .describe('Nombre de jours après la date de début du plan (0 = jour de début).'),
-  startTime: z
-    .string()
-    .nullable()
-    .optional()
-    .describe(
-      "Heure de début 'HH:mm' (ex. 09:00) dans un créneau libre, ou null sans contrainte d'agenda.",
-    ),
-  intensity: planIntensitySchema,
-  title: z.string().describe('Titre court de la séance.'),
-  durationMin: z.number().min(10).max(420),
-  load: z.number().min(0).max(400).describe('Charge / TSS estimé de la séance.'),
-  rationale: z
-    .string()
-    .describe('Une phrase de 15 mots au plus : pourquoi cette séance maintenant.'),
-});
-
-/**
- * One variant per kind of session, so the model cannot leave the steps out: an endurance
- * session carries its structure, a strength session its exercises. No prose description — the
- * server writes it from the steps, and the model spends its time on the session, not on text.
- */
-const generatedSessionSchema = z.discriminatedUnion('type', [
-  generatedSessionBaseSchema.extend({
-    type: z.enum(['RUN', 'BIKE', 'SWIM']),
-    endurancePrescription: coachEndurancePrescriptionGenerationSchema.describe(
-      'Déroulé : échauffement, corps, retour au calme — même pour une sortie continue.',
-    ),
-    routines: coachSessionRoutinesSchema.nullable().optional(),
-  }),
-  generatedSessionBaseSchema.extend({
-    type: z.literal('STRENGTH'),
-    strengthPrescription: coachStrengthPrescriptionGenerationSchema.describe(
-      'Exercices avec séries et répétitions.',
-    ),
-  }),
-]);
-
-export const coachPlanGenerationSchema = z.object({
-  summary: z
-    .string()
-    .describe('Une phrase de 25 mots au plus : la logique du bloc (phase, intention, fraîcheur).'),
-  sessions: z.array(generatedSessionSchema).min(1).max(14),
-});
 
 /** Paramètres de la requête de génération. */
 export const coachPlanRequestSchema = z.object({
