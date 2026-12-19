@@ -5,6 +5,11 @@ import type {
   RuleFinding,
 } from '@sharpit/app/lib/plan-gate/types';
 import { isSet } from '@sharpit/shared/value';
+import {
+  quietDeclaredZones,
+  sameZone,
+  type ZoneCondition,
+} from '@sharpit/app/lib/physical-health/sensitive-zones';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 
 const HIGH_INTENSITY = PLAN_GATE_HIGH_INTENSITY;
@@ -33,13 +38,20 @@ const BLOCKING_SEVERITY = 5;
  */
 export function limitingSignals(
   physicalHealth: PhysicalHealth,
+  declared?: readonly ZoneCondition[] | null,
+  now?: Date,
 ): Pick<PhysicalHealth, 'aggregateTrainingCapacity' | 'trainingBlockedByCondition'> {
   if (physicalHealth.conditions.length === 0) {
     return physicalHealth;
   }
+  // The snapshot's copy of a zone the athlete declared quiet (0/10, no impact, eased) is not
+  // their word on it: it limits nothing (ADR-212), as the engine reads it.
+  const quiet = quietDeclaredZones(declared, now);
   const limiting = physicalHealth.conditions.filter(
     (condition) =>
-      condition.status !== 'RESOLVED' && !NON_LIMITING_CONDITION_TYPES.has(condition.type),
+      condition.status !== 'RESOLVED' &&
+      !NON_LIMITING_CONDITION_TYPES.has(condition.type) &&
+      !quiet.some((zone) => sameZone(zone, condition)),
   );
   const capacities = limiting.map((condition) => condition.functionalCapacity ?? 'FULL');
   return {
@@ -139,7 +151,7 @@ export const physicalHealthRule: PlanGateRule = (
     return [];
   }
 
-  const signals = limitingSignals(physicalHealth);
+  const signals = limitingSignals(physicalHealth, context.trainingZones, context.now);
   if (signals.trainingBlockedByCondition) {
     return [blockedTrainingFinding()];
   }

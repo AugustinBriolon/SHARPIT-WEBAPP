@@ -59,3 +59,12 @@ The athlete's next week held a tempo run (Gate: confirmation asked, capacity RED
 longue » ran 45 minutes, inside a reduced window and a run-only trip. A long session under its
 sport's long floor (`BOUNDS[type].long[0]`: an hour running, an hour and a half riding, 45 minutes
 swimming) is now named and counted as an endurance session (`relabelShortLongs`), not a key one.
+
+## Amendment (2026-12-19, the Gate reads it too)
+
+The engine read the declared knee, the Gate did not: `limitingSignals` still counted the snapshot's
+copy (REDUCED), so the tempo asked for confirmation. `limitingSignals` now takes the declared zones
+and leaves out the snapshot's copy of a quiet one (`quietDeclaredZones`: progressive, or not
+affecting training; matched with `sameZone`, now shared in `sensitive-zones.ts`). The Gate, the
+engine and the audit read capacity the same way. A declared zone that still hurts, and an undeclared
+snapshot pain, keep limiting.

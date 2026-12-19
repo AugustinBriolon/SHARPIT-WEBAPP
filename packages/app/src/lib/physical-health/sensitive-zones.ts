@@ -296,3 +296,40 @@ export function formatSensitiveZoneRules(zones: readonly SensitiveZone[]): strin
     "IMPÉRATIF pour toute séance STRENGTH : ne prescris aucun exercice qui charge directement ces zones. Renforce AUTOUR (agonistes, antagonistes, stabilisateurs), privilégie l'isométrique et l'excentrique contrôlé, et nomme explicitement l'adaptation dans la description de la séance.",
   ].join('\n');
 }
+
+const foldZoneText = (text: string | null | undefined) =>
+  (text ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim();
+const zoneSideOf = (side: string | null | undefined) =>
+  side && side !== 'NA' && side !== 'BILATERAL' ? side : null;
+
+/**
+ * The same zone, told by the athlete and inferred by the snapshot: the same name, or the same
+ * region on the same side (or one side unsaid). ADR-212.
+ */
+export function sameZone(a: ZoneCondition, b: ZoneCondition): boolean {
+  const name = (z: ZoneCondition) => foldZoneText(z.title ?? z.label);
+  if (name(a) && name(a) === name(b)) {
+    return true;
+  }
+  const region = (z: ZoneCondition) => foldZoneText(z.bodyRegion ?? z.bodyPart);
+  const [sa, sb] = [zoneSideOf(a.side), zoneSideOf(b.side)];
+  return region(a) !== '' && region(a) === region(b) && (sa === null || sb === null || sa === sb);
+}
+
+/**
+ * The declared zones that are quiet: silent, eased or not affecting training. The snapshot's copy
+ * of one is not the athlete's word on it, and neither limits the week nor protects the zone.
+ */
+export function quietDeclaredZones(
+  declared: readonly ZoneCondition[] | null | undefined,
+  now: Date = new Date(),
+): ZoneCondition[] {
+  return (declared ?? []).filter(
+    (zone) =>
+      zone.affectsTraining === false || zonesWithStrategy([zone], ['progressive'], now).length > 0,
+  );
+}

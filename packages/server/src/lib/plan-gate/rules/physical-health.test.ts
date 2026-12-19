@@ -146,3 +146,58 @@ describe('physicalHealthRule', () => {
     expect(physicalHealthRule(context, baseProposal({ intensity: 'RACE' }))).toEqual([]);
   });
 });
+
+describe('physicalHealthRule and a declared zone (ADR-212, prod 2026-12-19)', () => {
+  const snapshotKnee = physicalHealthData({
+    aggregateTrainingCapacity: 'REDUCED',
+    conditions: [
+      {
+        conditionId: 'knee',
+        type: 'PAIN',
+        label: 'Douleur Genou',
+        bodyRegion: 'Genou',
+        side: 'LEFT',
+        status: 'ACTIVE',
+        severity: 0.2,
+        functionalCapacity: 'REDUCED',
+        affectsTraining: true,
+        confidence: 0.95,
+      },
+    ] as never,
+  });
+  const declaredKnee = (severity: number, functionalImpact: string | null) => [
+    {
+      title: 'Douleur Genou',
+      bodyPart: 'Genou',
+      side: 'LEFT',
+      category: 'PAIN',
+      status: 'ACTIVE',
+      severity,
+      functionalImpact,
+      affectsTraining: true,
+    },
+  ];
+
+  it('asks nothing of a tempo when the athlete declared the knee at 0/10 with no impact', () => {
+    const context = baseContext({
+      physicalHealth: snapshotKnee,
+      trainingZones: declaredKnee(0, 'NONE'),
+    });
+    expect(physicalHealthRule(context, baseProposal({ intensity: 'TEMPO' }))).toEqual([]);
+  });
+
+  it('still asks for confirmation when the declared knee hurts', () => {
+    const context = baseContext({
+      physicalHealth: snapshotKnee,
+      trainingZones: declaredKnee(5, null),
+    });
+    const findings = physicalHealthRule(context, baseProposal({ intensity: 'TEMPO' }));
+    expect(findings.map((f) => f.ruleCode)).toEqual(['PHYSICAL_HEALTH_REDUCED']);
+  });
+
+  it('still asks for confirmation with no declared zone', () => {
+    const context = baseContext({ physicalHealth: snapshotKnee });
+    const findings = physicalHealthRule(context, baseProposal({ intensity: 'TEMPO' }));
+    expect(findings.map((f) => f.ruleCode)).toEqual(['PHYSICAL_HEALTH_REDUCED']);
+  });
+});

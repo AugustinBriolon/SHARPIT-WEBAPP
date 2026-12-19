@@ -126,7 +126,8 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
     judge: ({ input, gate }) => {
       const zones = painedZones(input);
       const capacity = input.gate.physicalHealth
-        ? limitingSignals(input.gate.physicalHealth).aggregateTrainingCapacity
+        ? limitingSignals(input.gate.physicalHealth, input.gate.trainingZones, input.gate.now)
+            .aggregateTrainingCapacity
         : 'FULL';
       const flagged = gate.sessions.filter(
         (s) =>

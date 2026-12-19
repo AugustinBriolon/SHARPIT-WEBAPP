@@ -4,6 +4,7 @@ import {
   sportZoneConflicts,
   zonesWithStrategy,
   type SensitiveZone,
+  sameZone,
   type ZoneCondition,
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
@@ -156,20 +157,6 @@ function bikeLongCap(metres: number): number {
   return metres <= 90_000 ? 180 : 300;
 }
 
-const sideOf = (side: string | null | undefined) =>
-  side && side !== 'NA' && side !== 'BILATERAL' ? side : null;
-
-/** The same zone: the same name, or the same region on the same side (or one side unsaid). */
-function sameZone(a: ZoneCondition, b: ZoneCondition): boolean {
-  const name = (z: ZoneCondition) => fold(z.title ?? z.label ?? '').trim();
-  if (name(a) && name(a) === name(b)) {
-    return true;
-  }
-  const region = (z: ZoneCondition) => fold(z.bodyRegion ?? z.bodyPart ?? '').trim();
-  const [sa, sb] = [sideOf(a.side), sideOf(b.side)];
-  return region(a) !== '' && region(a) === region(b) && (sa === null || sb === null || sa === sb);
-}
-
 /**
  * The zones a week reads: what the athlete declared, and the pains the snapshot holds open that
  * they did not declare. A declared zone is the athlete's own word, the latest: the snapshot's copy
@@ -201,7 +188,7 @@ export function readPreferences(input: {
   const zones = zonesWithStrategy(conditions, ['protect'], gate.now);
   const easing = zonesWithStrategy(conditions, ['progressive'], gate.now);
   const capacity = gate.physicalHealth
-    ? limitingSignals(gate.physicalHealth).aggregateTrainingCapacity
+    ? limitingSignals(gate.physicalHealth, gate.trainingZones, gate.now).aggregateTrainingCapacity
     : 'FULL';
   const goal = profile?.goal ?? null;
   const daysToGo = goal?.date
