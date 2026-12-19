@@ -1,11 +1,21 @@
 import type { PlanPhase } from '@prisma/client';
 import { addDays, format } from 'date-fns';
-import type { GateRestriction } from '@sharpit/app/lib/plan-gate/types';
+import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
+import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
+import type { GateContext, GateRestriction } from '@sharpit/app/lib/plan-gate/types';
+import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
+import { buildGoalsContext } from '@sharpit/server/lib/coach/context/coach-context-assembly';
+import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
 import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { buildGateContext } from '@sharpit/server/lib/plan-gate/build-context';
-import { getPlannedSessionsForCoach } from '@sharpit/server/lib/queries';
-import { buildWeek, type EngineWeek } from './week-engine';
+import {
+  getAthleteProfile,
+  getGoals,
+  getPlannedSessionsForCoach,
+} from '@sharpit/server/lib/queries';
+import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
+import type { EngineProfile, WeekEngineInput } from './week-engine';
 
 /** Weeks of past planned sessions read for the sports the athlete keeps. */
 const HISTORY_DAYS = 84;
@@ -23,48 +33,181 @@ export function planPhaseOf(value: string | null | undefined): PlanPhase | null 
   return PLAN_PHASES.find((phase) => phase === value) ?? null;
 }
 
-/** The engine's week for an athlete: the Gate's own reading of them, and their history. */
-export async function buildEngineWeek(
+type Profile = NonNullable<Awaited<ReturnType<typeof getAthleteProfile>>>;
+type Goals = Awaited<ReturnType<typeof getGoals>>;
+
+export type EngineReading = {
+  input: WeekEngineInput;
+  /** The Gate's reading, kept for the final check: the athlete is read once (ADR-202). */
+  context: GateContext;
+  snapshot: AthleteSnapshot;
+  profile: Profile | null;
+  facts: PlanFact[];
+};
+
+const dayKey = (date: Date | string) =>
+  typeof date === 'string' ? date.slice(0, 10) : format(date, 'yyyy-MM-dd');
+
+/** The race the season aims at: the one asked for, else priority A, else the next. */
+function seasonGoal(goals: Goals, start: Date, goalId: string | null): EngineProfile['goal'] {
+  const { primaryRace } = buildGoalsContext(goals, start);
+  const goal =
+    goals.find((g) => g.id === goalId && g.kind === 'RACE') ??
+    goals.find(
+      (g) =>
+        primaryRace &&
+        g.title === primaryRace.title &&
+        g.targetDate &&
+        dayKey(g.targetDate) === dayKey(primaryRace.date),
+    );
+  return goal
+    ? {
+        date: goal.targetDate ? dayKey(goal.targetDate) : null,
+        discipline: goal.discipline,
+        runM: goal.runM,
+        bikeM: goal.bikeM,
+        swimM: goal.swimM,
+      }
+    : null;
+}
+
+function engineProfile(
+  profile: Profile | null,
+  goal: EngineProfile['goal'],
+  focus: string | null,
+): EngineProfile {
+  const equipment = normalizeAthleteEquipment(profile?.equipment ?? null);
+  return {
+    birthDate: profile?.birthDate ? dayKey(profile.birthDate) : null,
+    strengthVenue: equipment.strengthVenue,
+    thresholds: {
+      run: Boolean(profile?.runThresholdPaceSecPerKm || profile?.lthr || profile?.maxHr),
+      bike: Boolean(profile?.ftpW || profile?.lthr || profile?.maxHr),
+      swim: Boolean(profile?.swimCssSecPer100m || profile?.maxHr),
+    },
+    defaultPoolLengthM: profile?.defaultPoolLengthM ?? null,
+    bedtimeMin: profile?.sleepBedtimeTargetMin ?? null,
+    goal,
+    focus,
+  };
+}
+
+/** What the athlete sees the week was read from: only what is there (`planFacts`' kinds). */
+function readFacts(input: {
+  context: GateContext;
+  snapshot: AthleteSnapshot;
+  start: Date;
+  days: number;
+  goal: { title: string; date: string } | null;
+  targetLoad: number | null;
+}): PlanFact[] {
+  const { context, start, days } = input;
+  const window = { startDate: dayKey(start), endDate: dayKey(addDays(start, days - 1)) };
+  const facts: PlanFact[] = [];
+  const load = computeTrainingLoad([...context.dailyTrainingStress], context.now).weeklyLoad;
+  if (load > 0) {
+    facts.push({ kind: 'load', value: load });
+  }
+  const readiness = input.snapshot.recovery?.readinessScore;
+  if (typeof readiness === 'number') {
+    facts.push({ kind: 'recovery', value: Math.round(readiness) });
+  }
+  const busy = new Set(
+    (context.busyBlocks ?? [])
+      .map((block) => block.dayKey)
+      .filter((day) => day >= window.startDate && day <= window.endDate),
+  );
+  if (busy.size > 0) {
+    facts.push({ kind: 'busy_days', value: busy.size });
+  }
+  for (const zone of context.trainingZones ?? []) {
+    const label = zone.title ?? zone.label;
+    if (zone.affectsTraining && !zone.resolvedAt && label) {
+      facts.push({ kind: 'zone', label });
+    }
+  }
+  for (const restriction of context.restrictions ?? []) {
+    const label = restriction.label ?? restriction.locationLabel;
+    if (label && travelRangesOverlap(restriction, window)) {
+      facts.push({ kind: 'travel', label });
+    }
+  }
+  if (input.goal) {
+    const daysToGo = (new Date(`${input.goal.date}T00:00:00`).getTime() - start.getTime()) / 864e5;
+    facts.push({ kind: 'goal', label: input.goal.title, value: Math.round(daysToGo) });
+  }
+  if (input.targetLoad !== null) {
+    facts.push({ kind: 'target_load', value: Math.round(input.targetLoad) });
+  }
+  return facts;
+}
+
+/**
+ * Everything the engine reads, in one parallel pass: the Gate's reading of the athlete (on their
+ * last confident day), their profile, races and the sessions they kept. No coach context: it was
+ * the prompt's, and most of the wait (ADR-202).
+ */
+export async function readAthleteForWeek(
   athleteId: string,
-  input: {
+  request: {
     start: Date;
     days: number;
     asked: readonly GateRestriction[];
     targetLoad: number | null;
-    phase: PlanPhase | null;
-    races: readonly { date: Date | string }[];
+    phase: string | null | undefined;
+    focus: string | null | undefined;
+    goalId: string | null | undefined;
   },
-): Promise<EngineWeek> {
+): Promise<EngineReading> {
   const now = new Date();
-  const [{ context }, history] = await Promise.all([
+  const { start, days } = request;
+  const [{ context, snapshot }, history, profile, goals] = await Promise.all([
     buildGateContext({
       athleteId,
-      trainingDayId: computeTrainingDayId(input.start > now ? now : input.start),
+      trainingDayId: computeTrainingDayId(start > now ? now : start),
       proposals: [],
-      planWindow: { start: input.start, days: input.days },
-      asked: [...input.asked],
+      goalId: request.goalId,
+      planWindow: { start, days },
+      asked: [...request.asked],
       now,
+      restedReading: true,
     }),
     getPlannedSessionsForCoach(athleteId, {
-      from: addDays(input.start, -HISTORY_DAYS),
-      to: addDays(input.start, -1),
+      from: addDays(start, -HISTORY_DAYS),
+      to: addDays(start, -1),
     }),
+    getAthleteProfile(athleteId),
+    getGoals(athleteId),
   ]);
-  return buildWeek({
-    start: input.start,
-    days: input.days,
-    gate: context,
-    targetLoad: input.targetLoad,
-    phase: input.phase,
-    races: input.races.map((race) =>
-      typeof race.date === 'string' ? race.date.slice(0, 10) : format(race.date, 'yyyy-MM-dd'),
-    ),
-    history: history.map((session) => ({
-      date: format(session.date, 'yyyy-MM-dd'),
-      type: session.type,
-      intensity: session.intensity,
-      completed: session.completed,
-    })),
-    locale: currentLocale(),
-  });
+  const { races, primaryRace } = buildGoalsContext(goals, start);
+  const goal = seasonGoal(goals, start, request.goalId ?? null);
+  return {
+    context,
+    snapshot,
+    profile,
+    facts: readFacts({
+      context,
+      snapshot,
+      start,
+      days,
+      goal: primaryRace ? { title: primaryRace.title, date: dayKey(primaryRace.date) } : null,
+      targetLoad: request.targetLoad,
+    }),
+    input: {
+      start,
+      days,
+      gate: context,
+      targetLoad: request.targetLoad,
+      phase: planPhaseOf(request.phase),
+      races: races.map((race) => dayKey(race.date)),
+      history: history.map((session) => ({
+        date: format(session.date, 'yyyy-MM-dd'),
+        type: session.type,
+        intensity: session.intensity,
+        completed: session.completed,
+      })),
+      locale: currentLocale(),
+      profile: engineProfile(profile, goal, request.focus ?? null),
+    },
+  };
 }

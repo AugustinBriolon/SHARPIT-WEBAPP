@@ -93,10 +93,11 @@ import { prisma } from '@sharpit/db/client';
 import { getActivityStatusStoreDb } from '@sharpit/server/lib/health/activity-status-service';
 import { askedRestrictions } from '@sharpit/server/lib/coach/plan/asked-restrictions';
 import {
-  buildEngineWeek,
-  planPhaseOf,
+  readAthleteForWeek,
   usesWeekEngine,
+  type EngineReading,
 } from '@sharpit/server/lib/coach/plan/week-engine/engine-plan';
+import { buildWeek } from '@sharpit/server/lib/coach/plan/week-engine/week-engine';
 import { formatDayFrame } from '@sharpit/server/lib/coach/plan/day-frame';
 import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
 import { normalizeCoachPlanGeneration } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
@@ -471,35 +472,98 @@ async function buildModelPrompt(input: {
 }
 
 /** Reads the athlete for a week: what the engine is given, or the model's prompt. */
-export async function preparePlan(athleteId: string, parsed: PlanRequest, budgetWarning = false) {
+export async function preparePlan(
+  athleteId: string,
+  parsed: PlanRequest,
+  budgetWarning = false,
+): Promise<PreparedPlan> {
   const start = startOfDay(parsed.startDate ?? new Date());
+  return usesWeekEngine()
+    ? prepareEngineWeek(athleteId, parsed, start, budgetWarning)
+    : prepareModelWeek(athleteId, parsed, start, budgetWarning);
+}
+
+/** What a week is generated from, whichever writes it. */
+export type PreparedPlan = {
+  start: Date;
+  days: number;
+  goalId: string | null;
+  /** The model's prompt; empty for the engine. */
+  prompt: string;
+  /** The engine's reading of the athlete; null for the model. */
+  engine: EngineReading | null;
+  asked: ReturnType<typeof askedRestrictions>;
+  budgetWarning: boolean;
+  facts: PlanFact[];
+};
+
+/** The engine reads the athlete once, through the Gate (ADR-201, ADR-202). */
+async function prepareEngineWeek(
+  athleteId: string,
+  parsed: PlanRequest,
+  start: Date,
+  budgetWarning: boolean,
+): Promise<PreparedPlan> {
+  const days = parsed.days ?? 7;
+  const asked = askedRestrictions(parsed.focus ?? undefined, start, days);
+  const reading = await readAthleteForWeek(athleteId, {
+    start,
+    days,
+    asked,
+    targetLoad: null,
+    phase: parsed.planPhase,
+    focus: parsed.focus,
+    goalId: parsed.goalId,
+  });
+  const { targetLoad } = resolvePlanTargetUnderTravel({
+    startDate: start,
+    days,
+    targetLoad: parsed.targetLoad,
+    planFocus: parsed.planFocus,
+    travels: (reading.context.restrictions ?? []).map((window) => ({
+      ...window,
+      startDate: new Date(window.startDate),
+      endDate: new Date(window.endDate),
+    })),
+  });
+  reading.input.targetLoad = targetLoad;
+  return {
+    start,
+    days,
+    goalId: parsed.goalId ?? null,
+    prompt: '',
+    engine: reading,
+    asked,
+    budgetWarning,
+    facts:
+      targetLoad === null
+        ? reading.facts
+        : [...reading.facts, { kind: 'target_load', value: Math.round(targetLoad) }],
+  };
+}
+
+async function prepareModelWeek(
+  athleteId: string,
+  parsed: PlanRequest,
+  start: Date,
+  budgetWarning: boolean,
+): Promise<PreparedPlan> {
   const { ctx, busySummary, goal, activityStatus, days, focus, goalId, travelResolved, planPhase } =
     await buildPlanGenerationContext(athleteId, parsed, start);
-
   const asked = askedRestrictions(focus, start, days);
-  // The engine reads the athlete through the Gate (ADR-201): the prompt is only the model's.
-  const engine = usesWeekEngine()
-    ? {
-        targetLoad: travelResolved.targetLoad,
-        phase: planPhaseOf(planPhase),
-        races: ctx.races ?? [],
-      }
-    : null;
-  const prompt = engine
-    ? ''
-    : await buildModelPrompt({
-        ctx,
-        busySummary,
-        goal,
-        activityStatus,
-        days,
-        focus,
-        travelResolved,
-        planPhase,
-        start,
-        athleteId,
-        asked,
-      });
+  const prompt = await buildModelPrompt({
+    ctx,
+    busySummary,
+    goal,
+    activityStatus,
+    days,
+    focus,
+    travelResolved,
+    planPhase,
+    start,
+    athleteId,
+    asked,
+  });
 
   const lastDay = addDays(start, days);
   return {
@@ -507,7 +571,7 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
     days,
     goalId: goalId ?? null,
     prompt,
-    engine,
+    engine: null,
     asked,
     budgetWarning,
     facts: planFacts({
@@ -528,7 +592,6 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
 }
 
 export type PlanRequest = z.infer<typeof coachPlanRequestSchema>;
-export type PreparedPlan = Awaited<ReturnType<typeof preparePlan>>;
 
 /**
  * A week SharpIt starts on its own (the plan horizon): no request, no rate limit, no coach
@@ -606,12 +669,7 @@ export async function generatePlan(
   feature: AiUsageFeature = 'coach',
 ): Promise<PlanPayload> {
   if (prepared.engine) {
-    const week = await buildEngineWeek(athleteId, {
-      start: prepared.start,
-      days: prepared.days,
-      asked: prepared.asked,
-      ...prepared.engine,
-    });
+    const week = buildWeek(prepared.engine.input);
     progress.onPartial(week);
     progress.onWritten?.();
     return finalizePlan(athleteId, week, prepared);
@@ -697,7 +755,7 @@ export type PlanPayload = {
 async function finalizePlan(
   athleteId: string,
   rawOutput: unknown,
-  { start, days, goalId, asked }: PreparedPlan,
+  { start, days, goalId, asked, engine }: PreparedPlan,
 ): Promise<PlanPayload> {
   {
     const normalized = normalizeCoachPlanGeneration(rawOutput, days);
@@ -736,14 +794,18 @@ async function finalizePlan(
     // The Gate reads the athlete as they are now. A day still to come has no night behind it:
     // its empty reading passes for low confidence and withholds every hard session of the week.
     const now = new Date();
-    const { context: gateContext, snapshot } = await buildGateContext({
-      athleteId,
-      trainingDayId: computeTrainingDayId(start > now ? now : start),
-      proposals,
-      goalId,
-      planWindow: { start, days },
-      asked,
-    });
+    // The engine read the athlete for this week already; the model's week is read now.
+    const { context: gateContext, snapshot } = engine
+      ? engine
+      : await buildGateContext({
+          athleteId,
+          trainingDayId: computeTrainingDayId(start > now ? now : start),
+          proposals,
+          goalId,
+          planWindow: { start, days },
+          asked,
+          restedReading: true,
+        });
     const gate = evaluatePlan(gateContext, proposals);
 
     const snapshotContext = buildDecisionSnapshotContext(snapshot);
@@ -783,10 +845,9 @@ async function finalizePlan(
     );
 
     // Resolved like a planned session's, so a proposal opens on the steps it would store.
-    const [profile, zones] = await Promise.all([
-      getAthleteProfile(athleteId),
-      getTrainingZoneNotes(athleteId),
-    ]);
+    const [profile, zones] = engine
+      ? [engine.profile, gateContext.trainingZones ?? []]
+      : await Promise.all([getAthleteProfile(athleteId), getTrainingZoneNotes(athleteId)]);
     const thresholds = athleteThresholds(profile);
     const keySessions = chooseKeySessions(offeredSessions);
     const sessionsWithDecisionId = offeredSessions.map((s, position) => {

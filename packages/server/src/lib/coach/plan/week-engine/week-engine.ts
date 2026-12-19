@@ -3,6 +3,8 @@ import { addDays, format, startOfWeek } from 'date-fns';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
+import { exerciseLoadProfile } from '@sharpit/app/lib/physical-health/exercise-load-profile';
+import { exerciseZoneConflict } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import { enduranceActivityTypesForPracticed } from '@sharpit/app/lib/practiced-sports/filter';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import type { TravelDiscipline } from '@sharpit/app/lib/travel-context/disciplines';
@@ -22,12 +24,20 @@ import {
   strengthLoad,
   strengthMinutes,
   strengthSession,
+  zoneSafeSets,
   type Effort,
   type EnduranceType,
   type EnginePrescription,
   type EngineStrengthSet,
 } from './session-library';
 import { sessionRationale, sessionTitle, weekSummary, type SessionRole } from './week-engine-copy';
+import {
+  freeIntervals,
+  longestFree,
+  readPreferences,
+  startTimeFor,
+  type Preferences,
+} from './week-preferences';
 
 /**
  * The week engine (ADR-201): a generated week built by rules, not written by a model. It reads
@@ -58,11 +68,38 @@ export type WeekEngineInput = {
   /** Past planned sessions, for the sports the athlete keeps. */
   history: readonly EngineHistoryEntry[];
   locale: AthleteLocale;
+  /** What the athlete told SharpIt about themselves; absent, the week reads the Gate alone. */
+  profile?: EngineProfile;
+};
+
+/** The athlete's own settings the week answers to, beyond what the Gate reads. */
+export type EngineProfile = {
+  /** yyyy-MM-dd */
+  birthDate?: string | null;
+  /** Where strength happens and what the athlete owns (`AthleteProfile.equipment`). */
+  strengthVenue?: 'gym' | 'home' | 'both' | 'bodyweight' | null;
+  /** Thresholds known per sport: without one, the hard work stays at an effort felt, not measured. */
+  thresholds?: { run: boolean; bike: boolean; swim: boolean };
+  defaultPoolLengthM?: number | null;
+  /** Minutes after midnight the athlete aims to be in bed. */
+  bedtimeMin?: number | null;
+  /** The race the season aims at. */
+  goal?: {
+    /** yyyy-MM-dd */
+    date: string | null;
+    discipline: 'RUN' | 'TRAIL' | 'BIKE' | 'SWIM' | 'TRIATHLON' | 'DUATHLON' | 'SWIMRUN' | null;
+    runM?: number | null;
+    bikeM?: number | null;
+    swimM?: number | null;
+  } | null;
+  /** What the athlete typed for this week. */
+  focus?: string | null;
 };
 
 export type EngineSession = {
   dayOffset: number;
-  startTime: null;
+  /** HH:mm inside the athlete's slot and outside their calendar, or null with neither. */
+  startTime: string | null;
   type: ActivityType;
   intensity: SessionIntensity;
   title: string;
@@ -92,9 +129,23 @@ type Day = {
   reduced: boolean;
   length: 'short' | 'long' | null;
   prefers: readonly string[];
+  /** Free stretches of the day (slots, hours, calendar), in minutes; null when it sets none. */
+  free: ReturnType<typeof freeIntervals>;
+  maxMinutes: number | null;
 };
 
-type Slot = { day: Day; role: SessionRole; type: ActivityType; intensity: Effort; best: boolean };
+type Slot = {
+  day: Day;
+  role: SessionRole;
+  type: ActivityType;
+  intensity: Effort;
+  best: boolean;
+  /** The longest this session should run, for the race it prepares. */
+  cap?: number | null;
+};
+
+/** The engine's input with the athlete's settings read once. */
+type Engine = WeekEngineInput & { prefs: Preferences };
 
 const WEEK_OPTS = { weekStartsOn: 1 as const };
 const MAX_HARD_PER_WEEK = 3;
@@ -147,17 +198,20 @@ const round5 = (minutes: number) => Math.max(5, Math.round(minutes / 5) * 5);
 
 export function buildWeek(asked: WeekEngineInput): EngineWeek {
   // Unsaid, the phase is the macro-plan's for this week.
-  const input = {
+  const prefs = readPreferences(asked);
+  const input: Engine = {
     ...asked,
+    prefs,
     phase:
       asked.phase ??
       asked.gate.planWeeks.find((week) => weekKey(week.weekStart) === weekKey(asked.start))
         ?.phase ??
-      null,
+      // Else the race's: ten days out is a taper, whether or not a macro-plan says so.
+      prefs.goalPhase,
   };
-  const endurance = enduranceActivityTypesForPracticed(input.gate.practicedSports).filter(
-    isEndurance,
-  );
+  const endurance = enduranceActivityTypesForPracticed(input.gate.practicedSports)
+    .filter(isEndurance)
+    .filter((sport) => !prefs.focus.none.has(sport));
   const days = openDays(input, endurance);
   const plan = weekDose(input, days.length, endurance.length > 0);
   const slots = placeSlots(input, days, plan, endurance);
@@ -211,13 +265,12 @@ function statusOver(gate: GateContext, day: string): 'free' | 'closed' | 'easy' 
   return declared.untilDate && declared.status !== 'injured' ? 'closed' : 'easy';
 }
 
-function openDays(input: WeekEngineInput, endurance: readonly EnduranceType[]): Day[] {
+function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
   const { gate } = input;
   const today = dayKey(gate.now);
   const declared = gate.declaredWeekdays ?? [];
   const races = new Set(input.races);
   const taken = new Set(gate.existingSessions.map((session) => dayKey(session.date)));
-  const restOnly = gate.fatigueTrainingCapacity === 'REST_ONLY';
   const result: Day[] = [];
   for (let offset = 0; offset < input.days; offset += 1) {
     const date = addDays(input.start, offset);
@@ -235,7 +288,14 @@ function openDays(input: WeekEngineInput, endurance: readonly EnduranceType[]): 
     }
     const windows = windowsOver(gate, day);
     const permitted = permittedOver(windows);
-    const base: Usable[] = restOnly ? ['MOBILITY'] : [...endurance, 'STRENGTH', 'MOBILITY'];
+    const strength: Usable[] = input.prefs.focus.none.has('STRENGTH') ? [] : ['STRENGTH'];
+    // The verdict and the fatigue read one day, as the Gate reads them: the days after are
+    // judged on their own morning (morning recalibration), not on how the athlete woke today.
+    const morning = day === gate.trainingDayId ? morningOf(gate) : 'free';
+    const base: Usable[] =
+      morning === 'rest' ? ['MOBILITY'] : [...endurance, ...strength, 'MOBILITY'];
+    const free = freeIntervals(gate, day, weekday);
+    const maxMinutes = longestFree(free);
     const plan = gate.declaredWeek?.days?.[`${weekday}` as '0'];
     // A day kept for some sports takes only those (the Gate says so on the session otherwise).
     const kept = plan?.sports?.length ? plan.sports : null;
@@ -251,20 +311,26 @@ function openDays(input: WeekEngineInput, endurance: readonly EnduranceType[]): 
               (kept.includes('STRENGTH') || kept.includes('MOBILITY')))),
       ),
     );
-    if (usable.size === 0) {
+    // A day whose free stretches hold no session is not a day to train.
+    if (usable.size === 0 || (maxMinutes !== null && maxMinutes < 20)) {
       continue;
     }
     const eve = races.has(dayKey(addDays(date, 1)));
-    const reduced = eve || windows.some((window) => window.trainingConstraint === 'REDUCED');
+    const reduced =
+      eve ||
+      morning !== 'free' ||
+      windows.some((window) => window.trainingConstraint === 'REDUCED');
     result.push({
       offset,
       date: day,
       weekday,
       usable,
       reduced,
-      hardOk: !reduced && status === 'free' && !gate.medicalClearanceOwed && !restOnly,
+      hardOk: !reduced && status === 'free' && !gate.medicalClearanceOwed,
       length: plan?.length ?? null,
       prefers: plan?.sports ?? [],
+      free,
+      maxMinutes,
     });
   }
   return result;
@@ -281,15 +347,43 @@ function stressBetween(gate: GateContext, from: Date, to: Date) {
   });
 }
 
-const isTired = (gate: GateContext) =>
-  gate.fatigueTrainingCapacity === 'REDUCED' || gate.fatigueTrainingCapacity === 'LIGHT_ONLY';
+/** How today's reading lets today train: freely, easy and short, or mobility only. */
+function morningOf(gate: GateContext): 'free' | 'easy' | 'rest' {
+  if (gate.fatigueTrainingCapacity === 'REST_ONLY') {
+    return 'rest';
+  }
+  const verdict = gate.decision?.overallVerdict;
+  return verdict === 'RECOVER' ||
+    verdict === 'CAUTION' ||
+    verdict === 'TRAIN_EASY' ||
+    gate.fatigueTrainingCapacity === 'LIGHT_ONLY' ||
+    gate.fatigueTrainingCapacity === 'REDUCED'
+    ? 'easy'
+    : 'free';
+}
+
+/** A light week: the phase says so, or the athlete asked for one. */
+function isLight(input: Engine): boolean {
+  return (input.phase !== null && LIGHT_PHASES.has(input.phase)) || input.prefs.focus.lighter;
+}
+
+/**
+ * What the athlete's settings take off a planned load: fifty and over, a light week asked for.
+ * An explicit target is theirs and stays whole.
+ */
+function loadModulation(input: Engine): number {
+  return (input.prefs.masters ? 0.9 : 1) * (input.prefs.focus.lighter ? 0.8 : 1);
+}
 
 /** The week's full load: asked, else the plan's, else the history's within what it tolerates. */
-function fullLoad(input: WeekEngineInput, chronic: number): number {
+function fullLoad(input: Engine, chronic: number): number {
   const { gate, start } = input;
   const planWeek = gate.planWeeks.find((week) => weekKey(week.weekStart) === weekKey(start));
-  if (input.targetLoad !== null || planWeek) {
-    return input.targetLoad ?? planWeek!.targetLoad;
+  if (input.targetLoad !== null) {
+    return input.targetLoad;
+  }
+  if (planWeek) {
+    return planWeek.targetLoad * loadModulation(input);
   }
   const fromHistory =
     chronic > 0
@@ -301,17 +395,17 @@ function fullLoad(input: WeekEngineInput, chronic: number): number {
   ).weeklyLoad;
   const ceiling = acute * ACWR_THRESHOLDS.OVERLOAD_MODERATE;
   const tolerated = ceiling > 0 ? Math.min(fromHistory, ceiling) : fromHistory;
-  return isTired(gate) ? tolerated * 0.75 : tolerated;
+  return tolerated * loadModulation(input);
 }
 
 /** Hard sessions: two in a full week, one when it is light, easy or has a race, three at most. */
-function hardCount(input: WeekEngineInput, sessions: number, light: boolean, hardAlready: number) {
+function hardCount(input: Engine, sessions: number, light: boolean, hardAlready: number) {
   const intensity = input.gate.declaredWeek?.intensity;
   const windowEnd = dayKey(addDays(input.start, input.days));
   const hasRace = input.races.some((race) => race >= dayKey(input.start) && race < windowEnd);
   let hard = Math.min(2, Math.max(0, sessions - 1));
-  if (intensity === 'max' && sessions >= 6) {
-    hard = 3;
+  if ((intensity === 'max' && sessions >= 6) || (input.prefs.focus.harder && !light)) {
+    hard = Math.min(sessions - 1, hard + 1);
   }
   if (intensity === 'easy' || light || hasRace) {
     hard = Math.min(hard, 1);
@@ -321,28 +415,33 @@ function hardCount(input: WeekEngineInput, sessions: number, light: boolean, har
 
 /**
  * Two strength sessions protect the tendons (ADR-112), but strength is the session athletes keep
- * least: below six sessions the second, and below four the first, would take an endurance day
+ * least: below seven sessions the second, and below four the first, would take an endurance day
  * they keep better.
  */
-function strengthCount(sessions: number, light: boolean, hasEndurance: boolean): number {
+function strengthCount(input: Engine, sessions: number, light: boolean, hasEndurance: boolean) {
+  const { focus } = input.prefs;
+  if (focus.none.has('STRENGTH')) {
+    return 0;
+  }
   if (!hasEndurance) {
     return sessions;
   }
-  if (sessions >= 6 && !light) {
+  const wanted = focus.more.has('STRENGTH') ? 1 : 0;
+  if (sessions >= 7 && !light) {
     return 2;
   }
-  return sessions >= 4 ? 1 : 0;
+  return Math.min(2, (sessions >= 4 ? 1 : 0) + wanted);
 }
 
 /** What the week should carry, in load and in sessions, from the plan, the history or the ask. */
-function weekDose(input: WeekEngineInput, openCount: number, hasEndurance: boolean): Dose {
+function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose {
   const { gate, start } = input;
   const recent = stressBetween(gate, addDays(start, -28), start);
   const chronic = recent.reduce((sum, entry) => sum + (entry.load ?? 0), 0) / 4;
   const trainedDays = new Set(
     recent.filter((entry) => (entry.load ?? 0) > 0).map((entry) => dayKey(new Date(entry.date))),
   ).size;
-  const light = (input.phase !== null && LIGHT_PHASES.has(input.phase)) || isTired(gate);
+  const light = isLight(input);
   const full = fullLoad(input, chronic);
 
   const windowEnd = addDays(start, input.days);
@@ -376,7 +475,7 @@ function weekDose(input: WeekEngineInput, openCount: number, hasEndurance: boole
     target,
     sessions,
     hard: hasEndurance ? hardCount(input, sessions, light, hardAlready) : 0,
-    strength: strengthCount(sessions, light, hasEndurance),
+    strength: strengthCount(input, sessions, light, hasEndurance),
     light,
   };
 }
@@ -430,6 +529,7 @@ function hardDaysOf(
   count: number,
   long: Day | null,
   endurance: readonly EnduranceType[],
+  minGap: number,
 ): Day[] {
   const fit = days.filter(
     (day) => day !== long && day.hardOk && endurance.some((t) => day.usable.has(t)),
@@ -444,7 +544,7 @@ function hardDaysOf(
       const least = (gaps: number[]) => (gaps.length > 0 ? Math.min(...gaps) : 7);
       // The closest call first, then the hard sessions' own spacing.
       const gap = least([...between, ...fromLong]) * 10 + least(between);
-      const spaced = combo.every((day, i) => i === 0 || day.offset - combo[i - 1].offset >= 2);
+      const spaced = combo.every((day, i) => i === 0 || day.offset - combo[i - 1].offset >= minGap);
       if (spaced && (!best || gap > best.gap)) {
         best = { days: combo, gap };
       }
@@ -491,6 +591,7 @@ type SportBook = {
 function sportBook(
   history: readonly EngineHistoryEntry[],
   endurance: readonly EnduranceType[],
+  weight: Preferences['sportWeight'],
 ): SportBook {
   const share = new Map<EnduranceType, number>();
   const adherence = new Map<EnduranceType, number>();
@@ -498,8 +599,10 @@ function sportBook(
   for (const type of endurance) {
     const ofType = history.filter((entry) => entry.type === type);
     const done = ofType.filter((entry) => entry.completed).length;
-    share.set(type, done + 1);
-    adherence.set(type, (done + 1) / (ofType.length + 2));
+    const kept = (done + 1) / (ofType.length + 2);
+    // What they complete, how surely, times what the race, the request and the zones ask.
+    share.set(type, (done + 1) * kept * weight(type));
+    adherence.set(type, kept);
     if (ofType.length >= 4 && (!best || adherence.get(type)! > adherence.get(best)!)) {
       best = type;
     }
@@ -507,16 +610,38 @@ function sportBook(
   return { share, adherence, best };
 }
 
+function zoneLoaded(prefs: Preferences, type: EnduranceType): boolean {
+  return prefs.zones.length > 0 && prefs.sportWeight(type) < 1;
+}
+
+/** The race's sport for the long one; else a ride for a multisport athlete; else the most owed. */
+function longSportOf(
+  fit: readonly EnduranceType[],
+  goal: EnduranceType | null,
+  sports: number,
+  deficit: (type: EnduranceType) => number,
+): EnduranceType {
+  if (goal && fit.includes(goal)) {
+    return goal;
+  }
+  if (sports > 1 && fit.includes('BIKE')) {
+    return 'BIKE';
+  }
+  return [...fit].sort((a, b) => deficit(b) - deficit(a))[0];
+}
+
 function placeSlots(
-  input: WeekEngineInput,
+  input: Engine,
   open: readonly Day[],
   dose: Dose,
   endurance: readonly EnduranceType[],
 ): Slot[] {
   const chosen = chooseDays(open, dose.sessions);
-  const book = sportBook(input.history, endurance);
+  const { prefs } = input;
+  const book = sportBook(input.history, endurance, prefs.sportWeight);
   const long = dose.sessions - dose.hard - dose.strength >= 1 ? longDayOf(chosen, endurance) : null;
-  const hardDays = hardDaysOf(chosen, dose.hard, long, endurance);
+  // Fifty and over, hard sessions stand three days apart.
+  const hardDays = hardDaysOf(chosen, dose.hard, long, endurance, prefs.masters ? 3 : 2);
   const hardSet = new Set(hardDays);
   const strengthDays = strengthDaysOf(
     chosen,
@@ -532,7 +657,12 @@ function placeSlots(
   const deficit = (type: EnduranceType) =>
     ((book.share.get(type) ?? 0) / totalShare) * enduranceSlots - (assigned.get(type) ?? 0);
   const take = (type: EnduranceType) => assigned.set(type, (assigned.get(type) ?? 0) + 1);
-  const options = (day: Day) => endurance.filter((type) => day.usable.has(type));
+  // A sport loading a protected zone is kept only when the day has nothing else.
+  const options = (day: Day) => {
+    const fit = endurance.filter((type) => day.usable.has(type));
+    const safe = fit.filter((type) => !zoneLoaded(prefs, type));
+    return safe.length > 0 ? safe : fit;
+  };
 
   const phaseHard = HARD_BY_PHASE[input.phase ?? 'NONE'];
   const weekIndex = Math.floor(input.start.getTime() / (7 * 86_400_000));
@@ -542,19 +672,24 @@ function placeSlots(
   const slots: Slot[] = [];
   if (long) {
     const fit = options(long);
-    const type =
-      endurance.length > 1 && fit.includes('BIKE')
-        ? 'BIKE'
-        : [...fit].sort((a, b) => deficit(b) - deficit(a))[0];
+    const goal = prefs.goalSport as EnduranceType | null;
+    const type = longSportOf(fit, goal, endurance.length, deficit);
     take(type);
-    slots.push({ day: long, role: 'long', type, intensity: 'ENDURANCE', best: false });
+    slots.push({
+      day: long,
+      role: 'long',
+      type,
+      intensity: 'ENDURANCE',
+      best: false,
+      cap: prefs.longCap(type),
+    });
   }
   let lastHard: EnduranceType | null = null;
   hardDays.forEach((day, index) => {
-    const ranked = [...options(day)].sort(
-      (a, b) =>
-        (book.adherence.get(b) ?? 0) - (book.adherence.get(a) ?? 0) || deficit(b) - deficit(a),
-    );
+    // The sport they complete best, the race's breaking ties.
+    const score = (type: EnduranceType) =>
+      (book.adherence.get(type) ?? 0) + (type === prefs.goalSport ? 0.1 : 0);
+    const ranked = [...options(day)].sort((a, b) => score(b) - score(a) || deficit(b) - deficit(a));
     const varied = ranked.find(
       (type) =>
         type !== lastHard &&
@@ -567,7 +702,8 @@ function placeSlots(
       day,
       role: 'hard',
       type,
-      intensity: hardEfforts[index % hardEfforts.length],
+      // Without a threshold for the sport, hard means felt: tempo, not a zone the app can't set.
+      intensity: prefs.measured(type) ? hardEfforts[index % hardEfforts.length] : 'TEMPO',
       best: type === book.best,
     });
   });
@@ -613,20 +749,21 @@ function boundsOf(slot: Slot): [number, number] {
   const [min, max] = BOUNDS[slot.type as EnduranceType][role];
   const dayMax = Math.min(
     max,
+    slot.cap ?? max,
+    slot.day.maxMinutes ?? max,
     slot.day.reduced ? REDUCED_DAY_MAX : max,
     slot.day.length === 'short' ? SHORT_DAY_MAX : max,
   );
   return [Math.min(min, dayMax), Math.min(max, dayMax)];
 }
 
-function enduranceBuilt(
-  input: WeekEngineInput,
-  slot: Slot,
-  minutes: number,
-  rationale?: string,
-): Built {
+function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: string): Built {
   const type = slot.type as EnduranceType;
-  const prescription = enduranceSession(type, minutes, slot.intensity);
+  const pool = type === 'SWIM' ? input.prefs.poolLengthM : null;
+  const prescription = {
+    ...enduranceSession(type, minutes, slot.intensity),
+    ...(pool ? { poolLengthM: pool } : {}),
+  };
   return {
     slot,
     role: slot.role,
@@ -657,11 +794,27 @@ function enduranceBuilt(
   };
 }
 
-function strengthBuilt(input: WeekEngineInput, slot: Slot, role: 'strength' | 'mobility'): Built {
-  const sets =
-    role === 'mobility'
-      ? mobilitySession()
-      : strengthSession(Object.keys(input.gate.strengthBestKg ?? {}).length > 0);
+/**
+ * The strength session for this athlete: at the gym when they said so (or have lifted loads),
+ * at home otherwise; an exercise loading a protected zone gives way to one that leaves it out.
+ */
+function athleteStrength(input: Engine): EngineStrengthSet[] {
+  const { venue, zones } = input.prefs;
+  const atGym = venue
+    ? venue === 'gym' || venue === 'both'
+    : Object.keys(input.gate.strengthBestKg ?? {}).length > 0;
+  const sets = strengthSession(atGym);
+  const loads = (set: EngineStrengthSet) =>
+    exerciseZoneConflict(exerciseLoadProfile(set), zones) !== null;
+  if (zones.length === 0) {
+    return sets;
+  }
+  const substitutes = zoneSafeSets().filter((set) => !loads(set));
+  return sets.flatMap((set) => (loads(set) ? substitutes.splice(0, 1) : [set]));
+}
+
+function strengthBuilt(input: Engine, slot: Slot, role: 'strength' | 'mobility'): Built {
+  const sets = role === 'mobility' ? mobilitySession() : athleteStrength(input);
   const minutes = strengthMinutes(sets);
   return {
     slot,
@@ -702,7 +855,7 @@ function minutesFor(slot: Slot, want: number): number {
  * Shares the endurance budget by role, then spreads what the bounds refused over the sessions
  * still free to move, three times at most.
  */
-function sizeSessions(input: WeekEngineInput, slots: readonly Slot[], target: number): Built[] {
+function sizeSessions(input: Engine, slots: readonly Slot[], target: number): Built[] {
   const fixed = slots
     .filter((slot) => slot.role === 'strength' || slot.role === 'mobility')
     .map((slot) => strengthBuilt(input, slot, slot.role as 'strength' | 'mobility'));
@@ -735,7 +888,7 @@ function sizeSessions(input: WeekEngineInput, slots: readonly Slot[], target: nu
 
 // ── Gate ──────────────────────────────────────────────────────────────────────
 
-function proposalOf(input: WeekEngineInput, session: EngineSession): GateProposal {
+function proposalOf(input: Engine, session: EngineSession): GateProposal {
   return {
     sessionId: null,
     action: 'ADD',
@@ -752,7 +905,7 @@ function proposalOf(input: WeekEngineInput, session: EngineSession): GateProposa
   };
 }
 
-function evaluate(input: WeekEngineInput, built: readonly Built[]): GateResult {
+function evaluate(input: Engine, built: readonly Built[]): GateResult {
   return evaluatePlan(
     { ...input.gate, planWindow: { start: input.start, days: input.days } },
     built.map((b) => proposalOf(input, b.session)),
@@ -761,7 +914,7 @@ function evaluate(input: WeekEngineInput, built: readonly Built[]): GateResult {
 
 /** The session a rejection leaves: its lighter version, mobility for strength, or nothing. */
 function settleRejected(
-  input: WeekEngineInput,
+  input: Engine,
   built: Built,
   result: GateResult['sessions'][number],
 ): Built | null {
@@ -784,7 +937,7 @@ function settleRejected(
 }
 
 /** Shorter endurance sessions, a tenth at a time, when the week passes the tolerated load. */
-function lighten(input: WeekEngineInput, built: Built[]): Built[] {
+function lighten(input: Engine, built: Built[]): Built[] {
   return built.map((b) => {
     if (!isEndurance(b.slot.type)) {
       return b;
@@ -801,7 +954,7 @@ function lighten(input: WeekEngineInput, built: Built[]): Built[] {
 }
 
 /** A recovery day whose eve lost its hard session reads as easy volume. */
-function relabelRecoveries(input: WeekEngineInput, built: Built[]): Built[] {
+function relabelRecoveries(input: Engine, built: Built[]): Built[] {
   const hardDays = new Set(
     built
       .filter((b) => PLAN_GATE_HIGH_INTENSITY.has(b.session.intensity))
@@ -826,11 +979,22 @@ function relabelRecoveries(input: WeekEngineInput, built: Built[]): Built[] {
   );
 }
 
-function settleWithGate(input: WeekEngineInput, sized: Built[]): Built[] {
-  return relabelRecoveries(input, gatedWeek(input, sized));
+function settleWithGate(input: Engine, sized: Built[]): Built[] {
+  return relabelRecoveries(input, gatedWeek(input, sized)).map((b) => ({
+    ...b,
+    session: {
+      ...b.session,
+      startTime: startTimeFor(
+        b.slot.day.free,
+        b.session.durationMin,
+        PLAN_GATE_HIGH_INTENSITY.has(b.session.intensity),
+        input.prefs.bedtimeMin,
+      ),
+    },
+  }));
 }
 
-function gatedWeek(input: WeekEngineInput, sized: Built[]): Built[] {
+function gatedWeek(input: Engine, sized: Built[]): Built[] {
   let built = sized;
   for (let pass = 0; pass < GATE_PASSES && built.length > 0; pass += 1) {
     const result = evaluate(input, built);

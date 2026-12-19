@@ -80,3 +80,36 @@ describe('buildGateContext busyBlocks', () => {
     expect(context.activityStatus).toEqual({ status: 'sick', untilDate: '2026-07-18' });
   });
 });
+
+describe('restedSnapshot', () => {
+  it('reads yesterday when today is low on confidence for want of a night', async () => {
+    const { getOrBuildAthleteSnapshot } =
+      await import('@sharpit/server/lib/athlete-state/snapshot-service');
+    const { restedSnapshot } = await import('./build-context');
+    vi.mocked(getOrBuildAthleteSnapshot).mockImplementation(
+      async (_, day) =>
+        ({
+          snapshotId: day,
+          decision: decisionState({ confidenceTier: day === '2026-12-19' ? 'LOW' : 'HIGH' }),
+        }) as never,
+    );
+
+    expect((await restedSnapshot('a', '2026-12-19')).snapshotId).toBe('2026-12-18');
+  });
+
+  it('keeps today when yesterday is no better, or today is confident', async () => {
+    const { getOrBuildAthleteSnapshot } =
+      await import('@sharpit/server/lib/athlete-state/snapshot-service');
+    const { restedSnapshot } = await import('./build-context');
+    vi.mocked(getOrBuildAthleteSnapshot).mockImplementation(
+      async (_, day) =>
+        ({ snapshotId: day, decision: decisionState({ confidenceTier: 'LOW' }) }) as never,
+    );
+    expect((await restedSnapshot('a', '2026-12-19')).snapshotId).toBe('2026-12-19');
+
+    vi.mocked(getOrBuildAthleteSnapshot).mockImplementation(
+      async (_, day) => ({ snapshotId: day, decision: decisionState() }) as never,
+    );
+    expect((await restedSnapshot('a', '2026-12-19')).snapshotId).toBe('2026-12-19');
+  });
+});

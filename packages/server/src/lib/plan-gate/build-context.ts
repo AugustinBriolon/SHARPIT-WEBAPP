@@ -140,6 +140,26 @@ function buildGateContextPayload(input: {
   };
 }
 
+/** The day before a training day id, as an id. */
+function dayBefore(trainingDayId: string): string {
+  return addDays(new Date(`${trainingDayId}T12:00:00.000Z`), -1)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Today's reading, or yesterday's when today's is low on confidence and yesterday's is not. */
+export async function restedSnapshot(
+  athleteId: string,
+  trainingDayId: string,
+): Promise<AthleteSnapshot> {
+  const today = await getOrBuildAthleteSnapshot(athleteId, trainingDayId);
+  if (today.decision?.confidenceTier !== 'LOW') {
+    return today;
+  }
+  const yesterday = await getOrBuildAthleteSnapshot(athleteId, dayBefore(trainingDayId));
+  return yesterday.decision && yesterday.decision.confidenceTier !== 'LOW' ? yesterday : today;
+}
+
 export async function buildGateContext(params: {
   athleteId: string;
   trainingDayId: string;
@@ -149,6 +169,11 @@ export async function buildGateContext(params: {
   planWindow?: GateContext['planWindow'];
   /** What the athlete ruled out in the request itself (« week-end libre »). */
   asked?: NonNullable<GateContext['restrictions']>;
+  /**
+   * A week ahead reads the athlete's last confident day: before the night syncs, today's reading
+   * is low on confidence for want of a night, and it withheld every hard session (ADR-202).
+   */
+  restedReading?: boolean;
 }): Promise<{ context: GateContext; snapshot: AthleteSnapshot }> {
   const {
     athleteId,
@@ -175,7 +200,9 @@ export async function buildGateContext(params: {
     restrictions,
     activityStatus,
   ] = await Promise.all([
-    getOrBuildAthleteSnapshot(athleteId, trainingDayId),
+    params.restedReading
+      ? restedSnapshot(athleteId, trainingDayId)
+      : getOrBuildAthleteSnapshot(athleteId, trainingDayId),
     loadDailyTrainingStressEntries(athleteId, { refDate: now }),
     getPlannedSessions(athleteId, { from: windowStart, to: windowEnd }),
     goalId ? getGoalById(athleteId, goalId) : Promise.resolve(null),

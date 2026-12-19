@@ -69,7 +69,8 @@ describe('buildWeek', () => {
     );
     expect(hard).toHaveLength(2);
     expect(Math.abs(hard[0].dayOffset - hard[1].dayOffset)).toBeGreaterThanOrEqual(2);
-    expect(week.sessions.filter((s) => s.type === 'STRENGTH')).toHaveLength(2);
+    // Six sessions hold one strength session; the second comes from seven (ADR-202).
+    expect(week.sessions.filter((s) => s.type === 'STRENGTH')).toHaveLength(1);
     const keys = chooseKeySessions(week.sessions.map((s) => ({ ...s, date: dateOf(s.dayOffset) })));
     expect(keys.size).toBe(3);
   });

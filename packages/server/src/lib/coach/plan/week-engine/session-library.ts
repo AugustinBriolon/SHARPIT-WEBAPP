@@ -18,7 +18,7 @@ export type EngineStep = {
   stroke?: 'free' | 'mixed' | 'drill';
 };
 export type EngineBlock = { times?: number; steps: EngineStep[] };
-export type EnginePrescription = { blocks: EngineBlock[] };
+export type EnginePrescription = { blocks: EngineBlock[]; poolLengthM?: number };
 
 export type EngineStrengthSet = {
   exercise: string;
@@ -215,6 +215,17 @@ export function strengthSession(atGym: boolean): EngineStrengthSet[] {
     set('Planche latérale', 'CORE', 'CORE_ANTI_LATERAL', [3, 0, 40]),
     set('Étirement du mollet', 'MOBILITY', null, [1, 0, 60]),
     set('Étirement fléchisseur de la hanche en fente', 'MOBILITY', null, [1, 0, 60]),
+  ];
+}
+
+/** Work that leaves a sore limb out: what replaces an exercise loading a protected zone. */
+export function zoneSafeSets(): EngineStrengthSet[] {
+  return [
+    set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
+    set('Pallof press', 'CORE', 'CORE_ANTI_ROTATION', [3, 10]),
+    set('Bras et jambe opposés en équilibre', 'CORE', 'CORE_ANTI_ROTATION', [3, 10]),
+    set('Tirage face', 'STRENGTH', 'HORIZONTAL_PULL', [3, 12]),
+    set('Planche', 'CORE', 'CORE_ANTI_EXTENSION', [3, 0, 45]),
   ];
 }
 
