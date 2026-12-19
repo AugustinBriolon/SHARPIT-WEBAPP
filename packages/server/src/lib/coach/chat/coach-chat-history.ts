@@ -1,5 +1,10 @@
 import { safeValidateUIMessages, type UIMessage } from 'ai';
 import { dismissUnresolvedCalendarTools } from '@sharpit/app/lib/coach/chat/tools/coach-tool-parts';
+import {
+  photosAreAcceptable,
+  withLatestPhotosOnly,
+  withoutPhotoBytes,
+} from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 
 /**
  * The conversation a coach turn answers, made safe to hand to the model.
@@ -23,10 +28,12 @@ export type CoachChatHistory =
  */
 export const COACH_CLIENT_THREAD_LIMITS = { messages: 120, characters: 300_000 } as const;
 
+/** Photos are measured apart (`photosAreAcceptable`): the characters counted here are the words'. */
 function exceedsClientLimits(messages: unknown[]): boolean {
   return (
     messages.length > COACH_CLIENT_THREAD_LIMITS.messages ||
-    JSON.stringify(messages).length > COACH_CLIENT_THREAD_LIMITS.characters
+    JSON.stringify(withoutPhotoBytes(messages)).length > COACH_CLIENT_THREAD_LIMITS.characters ||
+    !photosAreAcceptable(messages.at(-1))
   );
 }
 
@@ -95,7 +102,7 @@ export async function readCoachChatHistory(
   if (Array.isArray(messages) && exceedsClientLimits(messages)) {
     return { ok: false, reason: 'too-large' };
   }
-  const thread = await validated(messages);
+  const thread = await validated(withLatestPhotosOnly(messages));
   return thread
     ? { ok: true, messages: thread, conversationId: null }
     : { ok: false, reason: 'malformed' };

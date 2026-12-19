@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { withoutPhotoBytes } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 import { isSet } from '@sharpit/shared/value';
 import { sanitizeCoachCopy } from '@sharpit/app/lib/coach/sanitize-coach-copy';
 import { prisma } from '@sharpit/db/client';
@@ -25,7 +26,9 @@ function sanitizeAssistantMessageParts(parts: unknown): unknown {
 }
 
 /** Strip AI-slop dashes from assistant text parts before persist / after load. */
-export function sanitizeConversationMessages(messages: unknown): unknown {
+export function sanitizeConversationMessages(input: unknown): unknown {
+  // A photo is read for its turn and never stored (coach-chat-photos).
+  const messages = withoutPhotoBytes(input);
   if (!Array.isArray(messages)) {
     return messages;
   }
