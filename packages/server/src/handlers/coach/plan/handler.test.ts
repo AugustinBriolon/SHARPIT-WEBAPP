@@ -70,6 +70,7 @@ vi.mock('@sharpit/server/lib/queries', () => ({
   getGoalById: vi.fn().mockResolvedValue(null),
   getActivitiesList: vi.fn().mockResolvedValue([]),
   getPlannedSessions: vi.fn().mockResolvedValue([]),
+  getPlannedSessionsForCoach: vi.fn().mockResolvedValue([]),
   getActiveTrainingPlan: vi.fn().mockResolvedValue(null),
   getAthleteProfile: vi.fn().mockResolvedValue(null),
   getTrainingZoneNotes: vi.fn().mockResolvedValue([]),
@@ -128,6 +129,8 @@ vi.mock('@sharpit/server/lib/access/require-pro', () => ({
 describe('POST /api/coach/plan', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    // These cases read the language model's path; the engine's has its own below.
+    process.env.SHARPIT_PLAN_GENERATOR = 'model';
     const { requireAiProcessingConsent } =
       await import('@sharpit/server/lib/privacy/consent-store');
     vi.mocked(requireAiProcessingConsent).mockResolvedValue(null);
@@ -691,5 +694,48 @@ describe('planFacts', () => {
       { kind: 'goal', label: 'Semi de Paris', value: 76 },
       { kind: 'target_load', value: 430 },
     ]);
+  });
+});
+
+describe('POST /api/coach/plan with the week engine', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    delete process.env.SHARPIT_PLAN_GENERATOR;
+    const { requireAiProcessingConsent } =
+      await import('@sharpit/server/lib/privacy/consent-store');
+    vi.mocked(requireAiProcessingConsent).mockResolvedValue(null);
+  });
+
+  it('builds the week without the model, every session through the Gate', async () => {
+    const { runStructuredCoachStream } =
+      await import('@sharpit/server/lib/coach/stream-structured-generation');
+    const { getOrBuildAthleteSnapshot } =
+      await import('@sharpit/server/lib/athlete-state/snapshot-service');
+    vi.mocked(getOrBuildAthleteSnapshot).mockResolvedValue({
+      snapshotId: 'snap-1',
+      confidence: 0.8,
+      decision: decisionState(),
+      physicalHealth: physicalHealthData(),
+      fatigue: { trainingCapacity: 'FULL' },
+    } as never);
+
+    const { POST } = await importRoute();
+    const response = await POST(
+      new Request('http://localhost/api/coach/plan', {
+        method: 'POST',
+        body: JSON.stringify({ days: 7 }),
+      }),
+    );
+    const body = await consumeCoachProgressStream<PlanPayload, unknown>(response);
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(runStructuredCoachStream)).not.toHaveBeenCalled();
+    expect(body.sessions.length).toBeGreaterThan(0);
+    expect(body.gate.sessions.every((session) => session.status !== 'REJECTED')).toBe(true);
+    for (const session of body.sessions) {
+      expect(session.breakdown.steps.length).toBeGreaterThan(0);
+      expect(typeof session.key).toBe('boolean');
+      expect(session.decisionId).toBeTruthy();
+    }
   });
 });

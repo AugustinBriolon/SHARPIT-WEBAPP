@@ -1,0 +1,137 @@
+import type { ActivityType, PlanPhase, SessionIntensity } from '@prisma/client';
+import type { AthleteLocale } from '@sharpit/shared/locale';
+import { intensityLabelsIn } from '@sharpit/app/lib/planned-session/sessions';
+
+/**
+ * The words of a built week (ADR-201): written from what the engine decided, so they cannot
+ * say what the week does not do. Short on purpose — the title and the steps carry the session.
+ */
+
+export type SessionRole = 'hard' | 'long' | 'easy' | 'recovery' | 'strength' | 'mobility';
+
+const SPORT: Record<AthleteLocale, Record<ActivityType, string>> = {
+  fr: {
+    RUN: 'Course',
+    BIKE: 'Vélo',
+    SWIM: 'Natation',
+    STRENGTH: 'Renfo',
+  } as Record<ActivityType, string>,
+  en: {
+    RUN: 'Run',
+    BIKE: 'Ride',
+    SWIM: 'Swim',
+    STRENGTH: 'Strength',
+  } as Record<ActivityType, string>,
+};
+
+const TEXT = {
+  fr: {
+    long: 'Sortie longue',
+    strength: 'Renfo · Force et prévention',
+    mobility: 'Mobilité · Amplitude',
+    hard: (what: string, best: boolean) =>
+      best
+        ? `Séance clé : ${what}, dans le sport où tu tiens le mieux tes séances.`
+        : `Séance clé : ${what}, loin des autres séances dures.`,
+    longWhy: 'Séance clé : le volume long construit le moteur aérobie.',
+    easy: 'Volume facile pour assimiler les séances clés.',
+    recovery: 'Récupération active au lendemain d’une séance dure.',
+    strengthWhy: 'Renfo pour protéger les tendons, hors des jours durs.',
+    mobilityWhy: 'Amplitude tenue, ce que les contraintes du jour permettent.',
+    phase: {
+      BASE: 'Base',
+      BUILD: 'Développement',
+      PEAK: 'Pic',
+      TAPER: 'Affûtage',
+      RACE: 'Course',
+    } as Record<PlanPhase, string>,
+    week: 'Semaine',
+    summary: (head: string, sessions: number, keys: number, load: number, light: boolean) =>
+      `${head} : ${sessions} séance${sessions > 1 ? 's' : ''} dont ${keys} clé${keys > 1 ? 's' : ''}, environ ${load} de charge${light ? ', semaine allégée' : ''}.`,
+  },
+  en: {
+    long: 'Long outing',
+    strength: 'Strength · Power and prehab',
+    mobility: 'Mobility · Range',
+    hard: (what: string, best: boolean) =>
+      best
+        ? `Key session: ${what}, in the sport where you keep your sessions best.`
+        : `Key session: ${what}, away from the other hard sessions.`,
+    longWhy: 'Key session: long volume builds the aerobic engine.',
+    easy: 'Easy volume to absorb the key sessions.',
+    recovery: 'Active recovery the day after a hard session.',
+    strengthWhy: 'Strength to protect the tendons, off the hard days.',
+    mobilityWhy: 'Held range work, what the day’s limits allow.',
+    phase: {
+      BASE: 'Base',
+      BUILD: 'Build',
+      PEAK: 'Peak',
+      TAPER: 'Taper',
+      RACE: 'Race',
+    } as Record<PlanPhase, string>,
+    week: 'Week',
+    summary: (head: string, sessions: number, keys: number, load: number, light: boolean) =>
+      `${head}: ${sessions} session${sessions > 1 ? 's' : ''}, ${keys} key, about ${load} load${light ? ', a lighter week' : ''}.`,
+  },
+} as const;
+
+export function sessionTitle(input: {
+  locale: AthleteLocale;
+  type: ActivityType;
+  role: SessionRole;
+  intensity: SessionIntensity;
+  repeats: string | null;
+}): string {
+  const text = TEXT[input.locale];
+  if (input.role === 'strength') {
+    return text.strength;
+  }
+  if (input.role === 'mobility') {
+    return text.mobility;
+  }
+  const sport = SPORT[input.locale][input.type];
+  if (input.role === 'long') {
+    return `${sport} · ${text.long}`;
+  }
+  const effort = intensityLabelsIn[input.locale][input.intensity];
+  return `${sport} · ${effort}${input.repeats ? ` ${input.repeats}` : ''}`;
+}
+
+export function sessionRationale(input: {
+  locale: AthleteLocale;
+  role: SessionRole;
+  intensity: SessionIntensity;
+  bestAdherence: boolean;
+}): string {
+  const text = TEXT[input.locale];
+  switch (input.role) {
+    case 'hard':
+      return text.hard(
+        intensityLabelsIn[input.locale][input.intensity].toLowerCase(),
+        input.bestAdherence,
+      );
+    case 'long':
+      return text.longWhy;
+    case 'recovery':
+      return text.recovery;
+    case 'strength':
+      return text.strengthWhy;
+    case 'mobility':
+      return text.mobilityWhy;
+    default:
+      return text.easy;
+  }
+}
+
+export function weekSummary(input: {
+  locale: AthleteLocale;
+  phase: PlanPhase | null;
+  sessions: number;
+  keys: number;
+  load: number;
+  light: boolean;
+}): string {
+  const text = TEXT[input.locale];
+  const head = input.phase ? text.phase[input.phase] : text.week;
+  return text.summary(head, input.sessions, input.keys, input.load, input.light);
+}

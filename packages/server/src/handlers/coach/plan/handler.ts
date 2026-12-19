@@ -92,6 +92,11 @@ import { generatedSessionPayload } from '@sharpit/app/lib/planned-session/genera
 import { prisma } from '@sharpit/db/client';
 import { getActivityStatusStoreDb } from '@sharpit/server/lib/health/activity-status-service';
 import { askedRestrictions } from '@sharpit/server/lib/coach/plan/asked-restrictions';
+import {
+  buildEngineWeek,
+  planPhaseOf,
+  usesWeekEngine,
+} from '@sharpit/server/lib/coach/plan/week-engine/engine-plan';
 import { formatDayFrame } from '@sharpit/server/lib/coach/plan/day-frame';
 import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
 import { normalizeCoachPlanGeneration } from '@sharpit/server/lib/coach/plan/normalize-plan-generation';
@@ -368,12 +373,33 @@ export function planFacts(input: {
   return facts;
 }
 
-/** Reads the athlete and writes the coach's prompt: a second or more, before the first word. */
-export async function preparePlan(athleteId: string, parsed: PlanRequest, budgetWarning = false) {
-  const start = startOfDay(parsed.startDate ?? new Date());
-  const { ctx, busySummary, goal, activityStatus, days, focus, goalId, travelResolved, planPhase } =
-    await buildPlanGenerationContext(athleteId, parsed, start);
-
+/** The model's prompt: everything the week is written from, as text. Unused by the engine. */
+async function buildModelPrompt(input: {
+  ctx: CoachContext;
+  busySummary: string | null;
+  goal: Awaited<ReturnType<typeof getGoalById>>;
+  activityStatus: Awaited<ReturnType<typeof getActivityStatusStoreDb>>;
+  days: number;
+  focus: string | null | undefined;
+  travelResolved: ReturnType<typeof resolvePlanTargetUnderTravel>;
+  planPhase: string | null | undefined;
+  start: Date;
+  athleteId: string;
+  asked: ReturnType<typeof askedRestrictions>;
+}): Promise<string> {
+  const {
+    ctx,
+    busySummary,
+    goal,
+    activityStatus,
+    days,
+    focus,
+    travelResolved,
+    planPhase,
+    start,
+    athleteId,
+    asked,
+  } = input;
   const goalBlock =
     (goal ? buildGoalBlock(goal, start) : '') +
     (await buildFeasibilityBlock(athleteId, goal)) +
@@ -420,8 +446,7 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
       ),
     ),
   ]);
-  const asked = askedRestrictions(focus, start, days);
-  const prompt = buildPlanPrompt({
+  return buildPlanPrompt({
     days,
     start,
     focus: focus ?? undefined,
@@ -443,6 +468,38 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
       focus: focus ?? undefined,
     }),
   });
+}
+
+/** Reads the athlete for a week: what the engine is given, or the model's prompt. */
+export async function preparePlan(athleteId: string, parsed: PlanRequest, budgetWarning = false) {
+  const start = startOfDay(parsed.startDate ?? new Date());
+  const { ctx, busySummary, goal, activityStatus, days, focus, goalId, travelResolved, planPhase } =
+    await buildPlanGenerationContext(athleteId, parsed, start);
+
+  const asked = askedRestrictions(focus, start, days);
+  // The engine reads the athlete through the Gate (ADR-201): the prompt is only the model's.
+  const engine = usesWeekEngine()
+    ? {
+        targetLoad: travelResolved.targetLoad,
+        phase: planPhaseOf(planPhase),
+        races: ctx.races ?? [],
+      }
+    : null;
+  const prompt = engine
+    ? ''
+    : await buildModelPrompt({
+        ctx,
+        busySummary,
+        goal,
+        activityStatus,
+        days,
+        focus,
+        travelResolved,
+        planPhase,
+        start,
+        athleteId,
+        asked,
+      });
 
   const lastDay = addDays(start, days);
   return {
@@ -450,6 +507,7 @@ export async function preparePlan(athleteId: string, parsed: PlanRequest, budget
     days,
     goalId: goalId ?? null,
     prompt,
+    engine,
     asked,
     budgetWarning,
     facts: planFacts({
@@ -547,6 +605,17 @@ export async function generatePlan(
   },
   feature: AiUsageFeature = 'coach',
 ): Promise<PlanPayload> {
+  if (prepared.engine) {
+    const week = await buildEngineWeek(athleteId, {
+      start: prepared.start,
+      days: prepared.days,
+      asked: prepared.asked,
+      ...prepared.engine,
+    });
+    progress.onPartial(week);
+    progress.onWritten?.();
+    return finalizePlan(athleteId, week, prepared);
+  }
   const { output, usage } = await withCoachTrace(
     { traceName: 'coach-plan', athleteId, tags: ['plan'] },
     () =>

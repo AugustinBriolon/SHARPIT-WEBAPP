@@ -60,8 +60,16 @@ function hasThresholds(
  * full AthleteSnapshot (e.g. Decision Memory's frozen snapshotContext) don't have to
  * fetch it a second time.
  */
-function gateWindowBounds(proposals: readonly GateProposal[], now: Date) {
-  const proposalDates = proposals.map((p) => new Date(`${p.date}T00:00:00`));
+function gateWindowBounds(
+  proposals: readonly GateProposal[],
+  now: Date,
+  planWindow?: GateContext['planWindow'],
+) {
+  // A week still to be built has no proposals yet: its window is the days it will cover.
+  const proposalDates =
+    proposals.length === 0 && planWindow
+      ? [planWindow.start, addDays(planWindow.start, planWindow.days - 1)]
+      : proposals.map((p) => new Date(`${p.date}T00:00:00`));
   const hasProposalDates = proposalDates.length > 0;
   const windowStart = hasProposalDates
     ? addDays(minDate(proposalDates), -WINDOW_PADDING_DAYS)
@@ -151,7 +159,7 @@ export async function buildGateContext(params: {
     planWindow,
     asked = [],
   } = params;
-  const { proposalDates, windowStart, windowEnd } = gateWindowBounds(proposals, now);
+  const { proposalDates, windowStart, windowEnd } = gateWindowBounds(proposals, now, planWindow);
 
   const [
     snapshot,
@@ -210,9 +218,10 @@ export async function buildGateContext(params: {
   const availability = normalizeTrainingAvailability(athleteProfile?.trainingAvailability ?? null);
   const context: GateContext = {
     ...payload,
-    strengthBestKg: proposals.some((proposal) => proposal.type === 'STRENGTH')
-      ? await loadStrengthBestKg(athleteId)
-      : undefined,
+    strengthBestKg:
+      proposals.length === 0 || proposals.some((proposal) => proposal.type === 'STRENGTH')
+        ? await loadStrengthBestKg(athleteId)
+        : undefined,
     trainingZones,
     planWindow,
     medicalClearanceOwed: healthGroundsOweClearance(healthGrounds),
