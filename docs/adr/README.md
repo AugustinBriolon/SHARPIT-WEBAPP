@@ -188,6 +188,7 @@
 | [ADR-201](./ADR-201-the-week-is-built-by-rules-not-written-by-a-model.md)                  | A generated week is built by a deterministic engine that applies the Gate while it builds; no model call, same payload                                                                                          | Accepted                          |
 | [ADR-202](./ADR-202-the-week-answers-every-profile-setting.md)                             | A generated week reads every profile setting (hours, calendar, race, zones, equipment, age, thresholds, free words) once, on a rested reading                                                                   | Accepted                          |
 | [ADR-203](./ADR-203-the-week-engine-is-fast-small-and-proved.md)                           | The week engine reads each thing once (×19), loses the model path, and is held by 23 properties and 7 proofs                                                                                                    | Accepted                          |
+| [ADR-204](./ADR-204-the-engine-builds-with-the-rejecting-rules-only.md)                    | The engine builds with the rejecting rules only and is measured cold: ×25 p50, ×39 p95, output identical                                                                                                        | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 

@@ -14,29 +14,36 @@ import {
  * where all the old keys agreed with it.
  */
 
-const pad = (value: number) => String(value).padStart(2, '0');
+const DAY_MS = 86_400_000;
+const dayKeys = new Map<number, string>();
+
+/** The local calendar day of an instant as a day number since 1970-01-01. */
+function localDayNumber(date: Date): number {
+  return Math.floor((date.getTime() - date.getTimezoneOffset() * 60_000) / DAY_MS);
+}
+
+/** yyyy-MM-dd of a day number, worked out once per day. */
+function keyOfDayNumber(day: number): string {
+  let key = dayKeys.get(day);
+  if (key === undefined) {
+    key = new Date(day * DAY_MS).toISOString().slice(0, 10);
+    if (dayKeys.size >= 100_000) {
+      dayKeys.clear();
+    }
+    dayKeys.set(day, key);
+  }
+  return key;
+}
 
 /** The local calendar day, yyyy-MM-dd. */
 export function dayKeyOf(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return keyOfDayNumber(localDayNumber(date));
 }
 
-const weekKeys = new Map<number, string>();
-
-/** The Monday of the local week holding `date`, yyyy-MM-dd; each instant is worked out once. */
+/** The Monday of the local week holding `date`, yyyy-MM-dd (1970-01-01 was a Thursday). */
 export function weekKeyOf(date: Date): string {
-  const time = date.getTime();
-  const known = weekKeys.get(time);
-  if (known !== undefined) {
-    return known;
-  }
-  if (weekKeys.size >= 50_000) {
-    weekKeys.clear();
-  }
-  const back = (date.getDay() + 6) % 7;
-  const key = dayKeyOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() - back));
-  weekKeys.set(time, key);
-  return key;
+  const day = localDayNumber(date);
+  return keyOfDayNumber(day - ((((day + 3) % 7) + 7) % 7));
 }
 
 const loads = new WeakMap<object, Map<string, TrainingLoadResult>>();

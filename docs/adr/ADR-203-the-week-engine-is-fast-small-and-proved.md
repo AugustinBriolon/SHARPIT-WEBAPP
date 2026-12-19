@@ -1,6 +1,6 @@
 # ADR-203: The week engine is fast, small, and held by properties and proofs
 
-**Status:** Accepted
+**Status:** Accepted — speed figures corrected by [ADR-204](./ADR-204-the-engine-builds-with-the-rejecting-rules-only.md) (measured warm here; cold they were ×14 p50, ×17 p95)
 **Date:** 2026-12-19
 **Author:** Augustin Briolon (with Claude Code)
 **Related:** amends [ADR-201](./ADR-201-the-week-is-built-by-rules-not-written-by-a-model.md) (the model path is gone); [ADR-202](./ADR-202-the-week-answers-every-profile-setting.md)

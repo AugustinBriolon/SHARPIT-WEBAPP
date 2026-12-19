@@ -81,9 +81,10 @@ function evaluateProposal(
   proposal: GateProposal,
   others: readonly GateProposal[],
   fromPlan: readonly RuleFinding[],
+  rules: readonly PlanGateRule[] = RULES,
 ): GateSessionResult {
   const findings: RuleFinding[] = [];
-  for (const rule of RULES) {
+  for (const rule of rules) {
     findings.push(...rule(context, proposal, others));
   }
   findings.push(...fromPlan);
@@ -122,4 +123,41 @@ export function evaluatePlan(context: GateContext, proposals: readonly GatePropo
   );
 
   return { sessions, planLevelFindings };
+}
+
+/**
+ * The rules that can reject a session, in `RULES` order: the only ones that set a session's
+ * status to REJECTED or offer its safer alternative (`invariant-proofs.test.ts` holds both).
+ */
+export const REJECTING_RULES: readonly PlanGateRule[] = [
+  malformedAndDuplicateRule,
+  completedConflictRule,
+  practicedSportsRule,
+  declaredWindowRule,
+  activityStatusRule,
+  decisionCompatibilityRule,
+  physicalHealthRule,
+  medicalClearanceRule,
+];
+
+/**
+ * What the week engine reads while it builds (ADR-204): which sessions are rejected, with their
+ * safer alternative, and whether the week passes its load. It decides exactly as `evaluatePlan`
+ * would — every other rule only warns — at a third of the work. The final check of a week stays
+ * `evaluatePlan`.
+ */
+export function evaluateForConstruction(
+  context: GateContext,
+  proposals: readonly GateProposal[],
+): GateResult {
+  const sessions = proposals.map((proposal, index) =>
+    evaluateProposal(
+      context,
+      proposal,
+      proposals.filter((_, other) => other !== index),
+      [],
+      REJECTING_RULES,
+    ),
+  );
+  return { sessions, planLevelFindings: weeklyLoadRule(context, proposals) };
 }

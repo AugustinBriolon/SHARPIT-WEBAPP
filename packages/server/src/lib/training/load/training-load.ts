@@ -174,24 +174,44 @@ function buildTrainingLoadResult(input: {
 }
 
 /**
- * `computeTrainingDayId` is a pure function of the instant (fixed zone and start hour), and its
- * Intl formatting was most of the plan Gate's time: each instant is read once (ADR-203).
+ * The training day of an instant without `Intl` (ADR-203, ADR-204): with the default options it is
+ * the Europe/Paris calendar date, and Paris has kept the EU summer-time rule since 1996 — from the
+ * last Sunday of March to the last Sunday of October, both at 01:00 UTC. Outside 1996–2099 the
+ * zone database decides, through `computeTrainingDayId`. `invariant-proofs.test.ts` checks every
+ * hour against it.
  */
-const trainingDayIds = new Map<number, string>();
-const TRAINING_DAY_CACHE_LIMIT = 50_000;
+const SUMMER_FROM_YEAR = 1996;
+const SUMMER_TO_YEAR = 2099;
+const HOUR_MS = 3_600_000;
+const summerTimes = new Map<number, readonly [number, number]>();
+
+function lastSundayAt1Utc(year: number, month: number): number {
+  const lastDay = new Date(Date.UTC(year, month + 1, 0));
+  return Date.UTC(year, month, lastDay.getUTCDate() - lastDay.getUTCDay(), 1);
+}
+
+function summerTimeOf(year: number): readonly [number, number] {
+  let range = summerTimes.get(year);
+  if (!range) {
+    range = [lastSundayAt1Utc(year, 2), lastSundayAt1Utc(year, 9)];
+    summerTimes.set(year, range);
+  }
+  return range;
+}
+
+export function parisTrainingDayId(date: Date): string {
+  const time = date.getTime();
+  const year = date.getUTCFullYear();
+  if (!(year >= SUMMER_FROM_YEAR && year <= SUMMER_TO_YEAR)) {
+    return computeTrainingDayId(date);
+  }
+  const [from, to] = summerTimeOf(year);
+  const offset = time >= from && time < to ? 2 * HOUR_MS : HOUR_MS;
+  return dayIdFromEpochDays(Math.floor((time + offset) / 86_400_000));
+}
 
 function trainingDayIdOf(date: Date): string {
-  const time = date.getTime();
-  const known = trainingDayIds.get(time);
-  if (known !== undefined) {
-    return known;
-  }
-  if (trainingDayIds.size >= TRAINING_DAY_CACHE_LIMIT) {
-    trainingDayIds.clear();
-  }
-  const id = computeTrainingDayId(date);
-  trainingDayIds.set(time, id);
-  return id;
+  return parisTrainingDayId(date);
 }
 
 export function computeTrainingLoad(

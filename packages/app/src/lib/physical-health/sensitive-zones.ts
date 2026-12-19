@@ -140,7 +140,13 @@ function toZone(condition: ZoneCondition): SensitiveZone | null {
   };
 }
 
-/** Pains and injuries whose strategy is one of `strategies`, with their catalog groups. */
+const zonesRead = new WeakMap<readonly ZoneCondition[], Map<string, SensitiveZone[]>>();
+
+/**
+ * Pains and injuries whose strategy is one of `strategies`, with their catalog groups. Read once
+ * per conditions list, strategies and instant: the plan Gate asks for every session of every pass
+ * (ADR-204). The result is shared, so callers must not change it.
+ */
 export function zonesWithStrategy(
   conditions: readonly ZoneCondition[] | null | undefined,
   strategies: readonly ZoneStrategy[],
@@ -149,6 +155,23 @@ export function zonesWithStrategy(
   if (!conditions) {
     return [];
   }
+  const byKey = zonesRead.get(conditions) ?? new Map<string, SensitiveZone[]>();
+  zonesRead.set(conditions, byKey);
+  const key = `${strategies.join(',')}|${now.getTime()}`;
+  const known = byKey.get(key);
+  if (known) {
+    return known;
+  }
+  const zones = readZones(conditions, strategies, now);
+  byKey.set(key, zones);
+  return zones;
+}
+
+function readZones(
+  conditions: readonly ZoneCondition[],
+  strategies: readonly ZoneStrategy[],
+  now: Date,
+): SensitiveZone[] {
   return conditions
     .filter((condition) => strategies.includes(symptomaticStrategy(condition, now)))
     .flatMap((condition) => {

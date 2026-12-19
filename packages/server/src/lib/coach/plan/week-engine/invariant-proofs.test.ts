@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { describe, expect, it, vi } from 'vitest';
@@ -139,6 +139,37 @@ describe('the premises of the structural proofs', () => {
     }
   });
 
+  /**
+   * ADR-204: the engine builds with `evaluateForConstruction`, the rejecting rules only. It decides
+   * as `evaluatePlan` would if no other rule can reject or offer a safer alternative.
+   */
+  it('only the rejecting rules can reject a session or offer its alternative', () => {
+    const files = readdirSync(path.join(gate, 'rules')).filter(
+      (file) => file.endsWith('.ts') && !file.endsWith('.test.ts'),
+    );
+    const rejecting = new Set([
+      'activity-status',
+      'completed-conflict',
+      'decision-compatibility',
+      'declared-window',
+      'malformed-and-duplicate',
+      'medical-clearance',
+      'physical-health',
+      'practiced-sports',
+    ]);
+    for (const file of files) {
+      const name = file.replace(/\.ts$/, '');
+      const source = rule(name);
+      if (!rejecting.has(name)) {
+        expect(source, name).not.toContain("severity: 'REJECTED'");
+        expect(source, name).not.toContain('saferAlternative:');
+      }
+    }
+    expect(readFileSync(path.join(gate, 'evaluate-plan.ts'), 'utf8')).toMatch(
+      /REJECTING_RULES[^=]*= \[\s*malformedAndDuplicateRule,\s*completedConflictRule,\s*practicedSportsRule,\s*declaredWindowRule,\s*activityStatusRule,\s*decisionCompatibilityRule,\s*physicalHealthRule,\s*medicalClearanceRule,\s*\]/,
+    );
+  });
+
   /** Determinism: the engine is a function of its input when it reads no clock and no dice. */
   it('the engine reads no clock and no randomness', () => {
     for (const file of [
@@ -166,4 +197,26 @@ describe('trainingLoadAt', () => {
     stress.push({ date: new Date(Date.UTC(2026, 5, 11, 12)), load: 50 });
     expect(trainingLoadAt(stress, ref).weeklyLoad).toBe(before);
   });
+});
+
+describe('parisTrainingDayId, every hour from 1996 to 2099', () => {
+  /**
+   * Proof by enumeration: within a UTC hour the Paris date cannot change (both offsets are whole
+   * hours), so agreeing on every hour boundary is agreeing on every instant. Transitions sit on
+   * hour boundaries (01:00 UTC).
+   */
+  it('names the day computeTrainingDayId names', async () => {
+    const { computeTrainingDayId } = await import('@sharpit/core/training/training-day');
+    const { parisTrainingDayId } = await import('@sharpit/server/lib/training/load/training-load');
+    const from = Date.UTC(1995, 11, 31, 0);
+    const to = Date.UTC(2100, 0, 1, 23);
+    let disagree = 0;
+    for (let time = from; time <= to; time += 3_600_000) {
+      const date = new Date(time);
+      if (parisTrainingDayId(date) !== computeTrainingDayId(date)) {
+        disagree += 1;
+      }
+    }
+    expect(disagree).toBe(0);
+  }, 120_000);
 });

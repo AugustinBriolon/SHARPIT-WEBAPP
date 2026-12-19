@@ -1,5 +1,5 @@
 import type { ActivityType, PlanPhase, SessionIntensity } from '@prisma/client';
-import { addDays, startOfWeek } from 'date-fns';
+import { startOfWeek } from 'date-fns';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
@@ -8,7 +8,7 @@ import { exerciseZoneConflict } from '@sharpit/app/lib/physical-health/sensitive
 import { enduranceActivityTypesForPracticed } from '@sharpit/app/lib/practiced-sports/filter';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import type { TravelDiscipline } from '@sharpit/app/lib/travel-context/disciplines';
-import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
+import { evaluateForConstruction } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { lighterProposal } from '@sharpit/server/lib/plan-gate/lighter-version';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 import { permittedDisciplines } from '@sharpit/server/lib/travel-context/session-compatibility';
@@ -143,7 +143,11 @@ type Slot = {
 };
 
 /** The engine's input with the athlete's settings read once. */
-type Engine = WeekEngineInput & { prefs: Preferences };
+type Engine = WeekEngineInput & {
+  prefs: Preferences;
+  /** The Gate's context for this window, built once so what it reads is read once. */
+  planned: GateContext;
+};
 
 const WEEK_OPTS = { weekStartsOn: 1 as const };
 const MAX_HARD_PER_WEEK = 3;
@@ -189,6 +193,13 @@ const REDUCED_DAY_MAX = 45;
 const GATE_PASSES = 16;
 
 const dayKey = dayKeyOf;
+
+/** date-fns `addDays` without its argument handling: the same local time, `days` later. */
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date.getTime());
+  next.setDate(next.getDate() + days);
+  return next;
+}
 const weekKey = weekKeyOf;
 const isEndurance = (type: Usable): type is EnduranceType =>
   type === 'RUN' || type === 'BIKE' || type === 'SWIM';
@@ -227,6 +238,7 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
   const input: Engine = {
     ...asked,
     prefs,
+    planned: { ...asked.gate, planWindow: { start: asked.start, days: asked.days } },
     phase:
       asked.phase ??
       asked.gate.planWeeks.find((week) => weekKey(week.weekStart) === weekKey(asked.start))
@@ -375,9 +387,10 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
 type Dose = { target: number; sessions: number; hard: number; strength: number; light: boolean };
 
 function stressBetween(gate: GateContext, from: Date, to: Date) {
+  const [low, high] = [from.getTime(), to.getTime()];
   return gate.dailyTrainingStress.filter((entry) => {
-    const date = new Date(entry.date);
-    return date >= from && date < to;
+    const time = entry.date.getTime();
+    return time >= low && time < high;
   });
 }
 
@@ -966,8 +979,8 @@ function proposalOf(input: Engine, session: EngineSession): GateProposal {
 }
 
 function evaluate(input: Engine, built: readonly Built[]): GateResult {
-  return evaluatePlan(
-    { ...input.gate, planWindow: { start: input.start, days: input.days } },
+  return evaluateForConstruction(
+    input.planned,
     built.map((b) => proposalOf(input, b.session)),
   );
 }

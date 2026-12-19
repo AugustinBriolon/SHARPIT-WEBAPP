@@ -12,8 +12,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-import { addDays, format, startOfWeek } from 'date-fns';
-import type { ActivityType, PlanPhase, SessionIntensity } from '@prisma/client';
+import { addDays } from 'date-fns';
+import type { ActivityType } from '@prisma/client';
 import { aiCostUsd } from '@sharpit/app/lib/admin/ai-cost';
 import { chooseKeySessions } from '@sharpit/app/lib/planned-session/key-sessions';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
@@ -22,7 +22,6 @@ import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-int
 import {
   buildWeek,
   type EngineHistoryEntry,
-  type WeekEngineInput,
 } from '@sharpit/server/lib/coach/plan/week-engine/week-engine';
 
 import { benchWeeks, day, localMidnight, type Corpus, type Week } from './bench-weeks';
