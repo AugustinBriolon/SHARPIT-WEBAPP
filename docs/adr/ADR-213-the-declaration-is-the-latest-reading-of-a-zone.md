@@ -33,7 +33,7 @@ relief has to last); its input was short of the athlete's word.
 
 ## Proof
 
-`declared-reading.test.ts`: the prod shoulder case, the same-write and future cases, and three
+`infrastructure/physical-health/declared-reading.test.ts`: the prod shoulder case, the same-write and future cases, and three
 properties on 10,000 drawn histories (deterministic seed):
 
 | Property                                                   | Without        | With  |

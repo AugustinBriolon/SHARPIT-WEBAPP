@@ -6,10 +6,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { ConditionRepository } from '@sharpit/core/physical-health/repository';
 import type { ConditionInferenceInput } from '@sharpit/core/inference/physical-health/types';
 import type { FunctionalImpact } from '@sharpit/core/physical-health/types';
-import {
-  withDeclaredReading,
-  type ZoneDeclaration,
-} from '@sharpit/server/lib/physical-health/declared-reading';
+import { withDeclaredReading, type ZoneDeclaration } from './declared-reading';
 
 function subtractDays(trainingDayId: string, days: number): string {
   const [year, month, day] = trainingDayId.split('-').map(Number);
