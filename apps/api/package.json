@@ -39,7 +39,9 @@
     "eval:coach-prompt-improve": "tsx scripts/eval-coach-prompt-improve.ts",
     "eval:food-describe": "tsx scripts/eval-food-describe.ts",
     "data:ciqual": "tsx scripts/build-ciqual-foods.ts",
-    "data:coach-knowledge": "tsx scripts/build-coach-knowledge-index.ts"
+    "data:coach-knowledge": "tsx scripts/build-coach-knowledge-index.ts",
+    "bench:plan": "tsx scripts/bench/bench-plan-engine.ts",
+    "bench:plan:time": "tsx scripts/bench/time-plan-generation.ts"
   },
   "dependencies": {
     "@clerk/mcp-tools": "^1.0.0",
