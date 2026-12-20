@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coachRequestScope } from './coach-request-scope';
+import { classifyCoachIntent, coachRequestScope } from './coach-request-scope';
 import {
   lastQuestionPhoto,
   mealPartAsText,
@@ -90,5 +90,55 @@ describe('coach meal photo (ADR-219)', () => {
     expect(text).toContain('la carte est déjà affichée');
     expect(text).toContain('Ne parle pas de forme du jour');
     expect(text).toContain("N'appelle aucun autre outil que suggestFollowUps");
+  });
+});
+
+/**
+ * The athlete's conversation of 2026-12-20 (12:46–12:50), replayed through the routing: each
+ * real question, the route it took then, the route it takes now.
+ */
+describe('the recorded conversation of 2026-12-20, routed again', () => {
+  const route = (text: string, photo: boolean) => {
+    const intent = classifyCoachIntent({ lastUserText: text, hasPhoto: photo });
+    return { intent, readsMeal: photo && readsAsMealPhoto(intent, text) };
+  };
+
+  it('reads each photo of food as a meal first', () => {
+    expect(route('Décris moi ce repas', true)).toEqual({ intent: 'nutrition', readsMeal: true });
+    expect(route('Estime le nb de calorie de ce repas', true)).toEqual({
+      intent: 'nutrition',
+      readsMeal: true,
+    });
+  });
+
+  it('keeps « estimate the calories » in nutrition', () => {
+    expect(route('Estime le nb de calories', false).intent).toBe('nutrition');
+  });
+
+  it('sends « ajoute ça à mon déjeuner » to the food log, not the calendar (was planning)', () => {
+    expect(route('Ajoute ça à mon déjeuner du jour', false).intent).toBe('nutrition');
+    expect(route('Ajoute une séance de vélo avant le déjeuner', false).intent).toBe('planning');
+  });
+
+  it('hands later turns the per-100 g figures a logFoods needs', () => {
+    const summary = mealSummary({
+      dishes: [
+        {
+          name: 'Poêlée',
+          items: [
+            {
+              name: 'Chou blanc cuit',
+              grams: 150,
+              kcal: 33,
+              protein: 2,
+              carbs: 5,
+              fat: 0.3,
+              per100g: { kcal: 22, protein: 1.3, carbs: 3.3, fat: 0.2 },
+            },
+          ],
+        },
+      ],
+    });
+    expect(summary).toContain('(100 g : 22 kcal, P 1.3, G 3.3, L 0.2)');
   });
 });

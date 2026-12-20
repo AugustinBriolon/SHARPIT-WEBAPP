@@ -67,3 +67,30 @@ Two faults sat under it:
   before, without the figures.
 - Not measured yet in production: the latency split (`mealMs` in the turn's timing log) and the
   share of photos read as meals. Read them from the `[coach-chat] timing` logs after a week.
+
+## Amendment — the first real conversation (2026-12-20, 12:46–12:50)
+
+The owner's next conversation, still served by the server before this ADR, was read turn by turn
+from `Conversation` and `CoachTurnTrace` (8 traces that morning: median 4.3 s to the end of the
+answer, the slowest 22.9 s with 18.2 s before the first word; 11 k to 26 k input tokens a turn).
+Four faults, each now covered by a test replaying the athlete's own words
+(`coach-meal-photo.test.ts`, « the recorded conversation of 2026-12-20 »):
+
+1. **« Compte le nb de câbleries »** (dictation of « calories ») was refused as off-scope. The prompt
+   now reads a word that makes no sense in a short question as a dictation slip, in the thread's
+   light, and asks rather than refuses.
+2. **« Ajoute ça à mon déjeuner du jour »** was classified `planning` (« ajoute »): the agenda and
+   every tool, 20 k tokens, for one `logFoods`. A planning verb with a meal word and no training
+   word is now `nutrition`, photo or not; « ajoute une séance avant le déjeuner » stays `planning`.
+3. **The logged meal was a new guess** (60 kcal/100 g) rather than the estimate already given. The
+   meal card's text for later turns now carries each food's per-100 g values, and `logFoods` is told
+   to reuse a card's foods, grams and values as they are.
+4. **A photo with no food, asked « Estime le nb de calorie de ce repas »**, got the day's scores
+   card and a paragraph on the athlete's fatigue « like this character » — 22.9 s. When the words
+   ask about food and the reader sees no meal, the turn now answers one fixed sentence
+   (`COACH_NO_MEAL_ON_PHOTO_REPLY`) with no model call. Words that ask about something else
+   (« Et ça ? ») still reach the general coach.
+
+The check that is neither the code nor its author: the same `CoachTurnTrace` query after the
+deploy — meal turns with `Repas en photo` in their prompt, one step, no read-tool card, and the
+latency of photo turns against this morning's figures.

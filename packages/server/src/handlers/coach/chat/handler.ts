@@ -78,6 +78,7 @@ import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coac
 import { hasPhoto } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 import {
   COACH_MEAL_PART,
+  COACH_NO_MEAL_ON_PHOTO_REPLY,
   mealPartAsText,
   mealPhotoInstructions,
   mealPhotoQuestion,
@@ -562,6 +563,9 @@ function logCoachChatEnd(
  */
 async function settleMealTurn(input: {
   athleteId: string;
+  /** The question's words speak of food: a photo with no meal on it gets one sentence, no model. */
+  asksAboutFood: boolean;
+  noMealReply: () => Response;
   mealQuestion: { photo: string; words: string } | null;
   askedScope: CoachRequestScope;
   mealScope: CoachRequestScope;
@@ -581,14 +585,20 @@ async function settleMealTurn(input: {
   if (mealQuestion) {
     input.timing.mark('meal');
   }
-  // No meal on the photo: the general coach answers it, with the context it would have had.
-  const scope = mealQuestion && !meal ? input.askedScope : input.mealScope;
-  const built = await (mealQuestion && !meal ? input.buildPrompt(scope) : input.prompt);
+  // Food asked about, no meal seen: the general coach once read the day's scores and the athlete's
+  // fatigue into a cartoon (prod, 2026-12-20). One sentence that says how to retake it.
+  if (meal === 'no-meal' && input.asksAboutFood) {
+    return { reply: input.noMealReply() };
+  }
+  const read = meal === 'no-meal' ? null : meal;
+  // No meal read: the general coach answers the photo, with the context it would have had.
+  const scope = mealQuestion && !read ? input.askedScope : input.mealScope;
+  const built = await (mealQuestion && !read ? input.buildPrompt(scope) : input.prompt);
   return {
     ...built,
-    meal,
+    meal: read,
     scope,
-    system: meal ? built.system + mealPhotoInstructions(meal) : built.system,
+    system: read ? built.system + mealPhotoInstructions(read) : built.system,
   };
 }
 
@@ -653,8 +663,11 @@ export async function POST(req: Request) {
   if ('blocked' in guard) {
     return guard.blocked;
   }
-  const { meal, scope, system, practicedSports, nutritionIsOn } = await settleMealTurn({
+  const settled = await settleMealTurn({
     athleteId,
+    asksAboutFood: askedScope.intent === 'nutrition',
+    noMealReply: () =>
+      fixedCoachReply({ athleteId, messages, conversationId }, COACH_NO_MEAL_ON_PHOTO_REPLY),
     mealQuestion,
     askedScope,
     mealScope: mealPrompt,
@@ -663,6 +676,10 @@ export async function POST(req: Request) {
     timing,
     abortSignal: req.signal,
   });
+  if (settled.reply) {
+    return settled.reply;
+  }
+  const { meal, scope, system, practicedSports, nutritionIsOn } = settled;
   timing.mark('prompt');
   timing.note('promptChars', system.length);
   timing.note('messages', messages.length);

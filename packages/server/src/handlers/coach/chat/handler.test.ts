@@ -996,6 +996,21 @@ describe('POST /api/coach/chat · a meal photo (ADR-219)', () => {
     expect(call.system).not.toContain('Repas en photo');
   });
 
+  it('answers a food photo with no meal on it in one sentence, without the model', async () => {
+    mealPhoto.readMealPhoto.mockResolvedValueOnce('no-meal');
+    const { streamText } = await import('ai');
+    const { POST } = await importRoute();
+    expect((await POST(mealRequest('Estime le nb de calorie de ce repas'))).status).toBe(200);
+    expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it('lets the coach answer a photo with no meal when the words ask about something else', async () => {
+    mealPhoto.readMealPhoto.mockResolvedValueOnce('no-meal');
+    const { POST } = await importRoute();
+    expect((await POST(mealRequest('Et ça ?'))).status).toBe(200);
+    expect((await modelCall()).system).not.toContain('Repas en photo');
+  });
+
   it('never reads a pain photo as a meal', async () => {
     const { POST } = await importRoute();
     expect((await POST(mealRequest('Ma douleur au genou'))).status).toBe(200);

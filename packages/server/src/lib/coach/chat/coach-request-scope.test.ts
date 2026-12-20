@@ -19,7 +19,8 @@ describe('classifyCoachIntent', () => {
   });
 
   it('never reads a planning word on a photo turn, outside a planning thread', () => {
-    expect(classify('Ajoute ce repas')).toBe('planning');
+    // A meal added goes to the food log, photo or not (ADR-219).
+    expect(classify('Ajoute ce repas')).toBe('nutrition');
     expect(classify('Ajoute ce repas', { hasPhoto: true })).toBe('nutrition');
     expect(classify("C'est quoi sur ma montre ?", { hasPhoto: true })).toBe('general');
     expect(classify('Ajoute ça', { hasPhoto: true, discussKind: 'nutrition' })).toBe('nutrition');

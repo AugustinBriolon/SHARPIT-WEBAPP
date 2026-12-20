@@ -78,16 +78,20 @@ export function mealPhotoScope(scope: CoachRequestScope): CoachRequestScope {
   };
 }
 
+/** What a photo gets when its words speak of food and the reader saw none: one sentence, no model. */
+export const COACH_NO_MEAL_ON_PHOTO_REPLY =
+  'Je ne vois pas de repas sur cette photo. Reprends-la au-dessus de l’assiette, ou décris ton repas en quelques mots.';
+
 /**
- * The meal on the photo, or null when it shows none or cannot be read now: the general coach
- * then answers the photo as before. The athlete's words name and correct what the photo shows.
+ * The meal on the photo; `'no-meal'` when the reader saw none; null when it could not read it now
+ * (the general coach then answers the photo). The athlete's words name and correct the photo.
  */
 export async function readMealPhoto(input: {
   athleteId: string;
   photo: string;
   words: string;
   abortSignal: AbortSignal;
-}): Promise<DescribedMeal | null> {
+}): Promise<DescribedMeal | 'no-meal' | null> {
   try {
     return await describedMeal({
       athleteId: input.athleteId,
@@ -98,9 +102,10 @@ export async function readMealPhoto(input: {
       abortSignal: input.abortSignal,
     });
   } catch (error) {
-    if (!(error instanceof FoodDescribeEmptyError)) {
-      console.error('[coach-chat] meal photo', { name: (error as Error)?.name });
+    if (error instanceof FoodDescribeEmptyError) {
+      return 'no-meal';
     }
+    console.error('[coach-chat] meal photo', { name: (error as Error)?.name });
     return null;
   }
 }
@@ -114,8 +119,15 @@ type SummedFood = {
   protein: number;
   carbs: number;
   fat: number;
+  per100g?: { kcal: number; protein: number; carbs: number; fat: number };
 };
 type SummedMeal = { dishes: { name: string; items: SummedFood[] }[] };
+
+/** « (100 g : 116 kcal, P 9, G 17.3, L 0.5) »: what logFoods takes, so a meal logged later keeps the card's figures. */
+function per100(food: SummedFood): string {
+  const p = food.per100g;
+  return p ? ` (100 g : ${p.kcal} kcal, P ${p.protein}, G ${p.carbs}, L ${p.fat})` : '';
+}
 
 /** The meal as one line per food, for the prompt and for later turns. */
 export function mealSummary(meal: SummedMeal): string {
@@ -123,7 +135,7 @@ export function mealSummary(meal: SummedMeal): string {
     `- ${dish.name}`,
     ...dish.items.map(
       (item) =>
-        `  · ${item.name} ≈ ${round(item.grams)} g : ${round(item.kcal)} kcal, P ${round(item.protein)} g, G ${round(item.carbs)} g, L ${round(item.fat)} g`,
+        `  · ${item.name} ≈ ${round(item.grams)} g : ${round(item.kcal)} kcal, P ${round(item.protein)} g, G ${round(item.carbs)} g, L ${round(item.fat)} g${per100(item)}`,
     ),
   ]);
   const items = meal.dishes.flatMap((dish) => dish.items);

@@ -232,6 +232,10 @@ const KEYWORDS: ReadonlyArray<[CoachIntent, readonly string[]]> = [
   ],
 ];
 
+/** Words that keep a sentence with a meal word on the calendar (« ajoute une séance avant le déjeuner »). */
+const SPEAKS_OF_TRAINING =
+  /seance|entrainement|course|footing|sortie|velo|natation|nage|muscu|fractionne|brick|repos/;
+
 /** The screen a conversation was opened from says more than any keyword. */
 const DISCUSS_INTENTS: Partial<Record<string, CoachIntent>> = {
   today: 'general',
@@ -269,9 +273,14 @@ export function classifyCoachIntent(input: {
   if (input.isPlanningThread || byScreen === 'planning') {
     return 'planning';
   }
+  const speaksOfFood = KEYWORDS.some((group) => group[0] === 'nutrition' && matches(group));
   if (byWords === 'planning' && input.hasPhoto) {
-    const speaksOfFood = KEYWORDS.some((group) => group[0] === 'nutrition' && matches(group));
     return speaksOfFood || byScreen === 'nutrition' ? 'nutrition' : 'general';
+  }
+  // « Ajoute ça à mon déjeuner » adds to the food log, not the calendar: read as planning it
+  // carried the agenda and every tool, 20 k tokens for one logFoods (prod, 2026-12-20).
+  if (byWords === 'planning' && speaksOfFood && !SPEAKS_OF_TRAINING.test(text)) {
+    return 'nutrition';
   }
   if (byWords === 'planning') {
     return 'planning';
