@@ -79,6 +79,7 @@ import { hasPhoto } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 import {
   COACH_MEAL_PART,
   COACH_NO_MEAL_ON_PHOTO_REPLY,
+  isMealThread,
   mealPartAsText,
   mealPhotoInstructions,
   mealPhotoQuestion,
@@ -645,6 +646,7 @@ export async function POST(req: Request) {
       lastUserText: question,
       discussKind: lastCoachDiscussMetadata(messages)?.discussKind ?? null,
       isPlanningThread: isPlanningThread(messages),
+      isMealThread: isMealThread(messages),
       hasPhoto: withPhoto,
     }),
   );

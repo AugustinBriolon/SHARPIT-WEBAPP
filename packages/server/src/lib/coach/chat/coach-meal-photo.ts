@@ -78,6 +78,23 @@ export function mealPhotoScope(scope: CoachRequestScope): CoachRequestScope {
   };
 }
 
+/** The longest a coach turn waits for the meal's read before answering without it. */
+export const MEAL_READ_BUDGET_MS = 12_000;
+
+/** Whether the coach's last answer carried a meal card: a short follow-up is about that meal. */
+export function isMealThread(messages: unknown): boolean {
+  if (!Array.isArray(messages)) {
+    return false;
+  }
+  const lastAnswer = [...messages]
+    .reverse()
+    .find((message) => (message as LooseMessage | null)?.role === 'assistant');
+  const parts = (lastAnswer as LooseMessage | undefined)?.parts;
+  return (
+    Array.isArray(parts) && (parts as LoosePart[]).some((part) => part?.type === COACH_MEAL_PART)
+  );
+}
+
 /** What a photo gets when its words speak of food and the reader saw none: one sentence, no model. */
 export const COACH_NO_MEAL_ON_PHOTO_REPLY =
   'Je ne vois pas de repas sur cette photo. Reprends-la au-dessus de l’assiette, ou décris ton repas en quelques mots.';
@@ -93,13 +110,19 @@ export async function readMealPhoto(input: {
   abortSignal: AbortSignal;
 }): Promise<DescribedMeal | 'no-meal' | null> {
   try {
+    // Past this the athlete is better served by the coach answering the photo itself: the read
+    // took 15 to 30 s in prod (2026-12-20), the whole wait before the first word.
+    const abortSignal = AbortSignal.any([
+      input.abortSignal,
+      AbortSignal.timeout(MEAL_READ_BUDGET_MS),
+    ]);
     return await describedMeal({
       athleteId: input.athleteId,
       description: input.words || undefined,
       photo: input.photo,
       country: null,
       isProPhoto: true,
-      abortSignal: input.abortSignal,
+      abortSignal,
     });
   } catch (error) {
     if (error instanceof FoodDescribeEmptyError) {

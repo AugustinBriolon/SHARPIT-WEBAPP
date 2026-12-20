@@ -178,6 +178,11 @@ const KEYWORDS: ReadonlyArray<[CoachIntent, readonly string[]]> = [
       'diner',
       'dejeuner',
       'collation',
+      'dessert',
+      'assiette',
+      'gateau',
+      'gouter',
+      'encas',
     ],
   ],
   [
@@ -253,11 +258,32 @@ export function normalizeCoachText(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'");
 }
 
+const speaksOfFood = (text: string) =>
+  KEYWORDS.some(
+    ([intent, stems]) => intent === 'nutrition' && stems.some((stem) => text.includes(stem)),
+  );
+
+/** A planning word's intent: a photo speaks of the picture, a meal word of the food log. */
+function plannedIntent(
+  text: string,
+  hasPhoto: boolean | undefined,
+  byScreen: CoachIntent | undefined,
+): CoachIntent {
+  if (hasPhoto) {
+    return speaksOfFood(text) || byScreen === 'nutrition' ? 'nutrition' : 'general';
+  }
+  // « Ajoute ça à mon déjeuner » adds to the food log, not the calendar: read as planning it
+  // carried the agenda and every tool, 20 k tokens for one logFoods (prod, 2026-12-20).
+  return speaksOfFood(text) && !SPEAKS_OF_TRAINING.test(text) ? 'nutrition' : 'planning';
+}
+
 export function classifyCoachIntent(input: {
   lastUserText: string;
   discussKind?: string | null;
   /** The conversation already proposed calendar changes: a follow-up stays in planning. */
   isPlanningThread?: boolean;
+  /** The coach's last answer was a meal card: a follow-up without words of its own is about it. */
+  isMealThread?: boolean;
   /**
    * The question carries a photo: « ajoute ce repas », « sur ma montre » speak of the picture, not
    * of the calendar. A planning word then opens no agenda read, and keeps a scope with the tool
@@ -273,17 +299,13 @@ export function classifyCoachIntent(input: {
   if (input.isPlanningThread || byScreen === 'planning') {
     return 'planning';
   }
-  const speaksOfFood = KEYWORDS.some((group) => group[0] === 'nutrition' && matches(group));
-  if (byWords === 'planning' && input.hasPhoto) {
-    return speaksOfFood || byScreen === 'nutrition' ? 'nutrition' : 'general';
+  const planned = byWords === 'planning' ? plannedIntent(text, input.hasPhoto, byScreen) : null;
+  if (planned) {
+    return planned;
   }
-  // « Ajoute ça à mon déjeuner » adds to the food log, not the calendar: read as planning it
-  // carried the agenda and every tool, 20 k tokens for one logFoods (prod, 2026-12-20).
-  if (byWords === 'planning' && speaksOfFood && !SPEAKS_OF_TRAINING.test(text)) {
+  // « Non, c'est un tiramisu maison » after a meal card got the day's fatigue (prod, 2026-12-20).
+  if (input.isMealThread && !byWords && !byScreen) {
     return 'nutrition';
-  }
-  if (byWords === 'planning') {
-    return 'planning';
   }
   return byScreen ?? byWords ?? 'general';
 }

@@ -94,3 +94,21 @@ Four faults, each now covered by a test replaying the athlete's own words
 The check that is neither the code nor its author: the same `CoachTurnTrace` query after the
 deploy — meal turns with `Repas en photo` in their prompt, one step, no read-tool card, and the
 latency of photo turns against this morning's figures.
+
+## Amendment — the first turns on this server (2026-12-20, 13:49–13:55)
+
+The logs of the deployed route show the read itself is the wait: a photo read took about 15 s
+before the answer (13:49), and « Décris-moi ce dessert » hit the reader's 30 s timeout
+(`mealMs: 30023`, `AbortError`), so the coach answered 32 s later without a card. « dessert » was
+also outside the nutrition words, and the correction that followed (« Non c'est un tiramisu
+maison ») went to the general coach, which talked about the night's fatigue.
+
+- The coach waits for the read **12 s at most** (`MEAL_READ_BUDGET_MS`), then answers the photo
+  itself: never again 30 s of nothing.
+- « dessert », « assiette », « gâteau », « goûter », « en-cas » are nutrition words.
+- A question with no intent words of its own, right after a meal card, stays `nutrition`
+  (`isMealThread`).
+- Every read logs `[food-describe] timing { ms, photo, dishes }`, and
+  `yarn api bench:meal-photo <photo.jpg> [runs] ["words"]` times the read with `reasoning` at
+  `none` and `low` on a real photo. The level the food log and the coach use moves only on its
+  numbers, read against the eval (`eval:food-describe`) for accuracy.

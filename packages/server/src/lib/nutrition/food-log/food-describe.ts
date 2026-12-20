@@ -114,12 +114,15 @@ export async function describeMealFromText(input: {
   photo?: string;
   /** The request's signal: an athlete who left stops paying for the answer. */
   abortSignal?: AbortSignal;
+  /** How long the model thinks first; the bench compares levels (`bench:meal-photo`). */
+  reasoning?: 'none' | 'low';
 }): Promise<FoodDescribeResult> {
   if (!isCoachConfigured()) {
     throw new FoodDescribeUnavailableError();
   }
 
   const timeout = AbortSignal.timeout(DESCRIBE_TIMEOUT_MS);
+  const startedAt = performance.now();
   const { output, usage } = await generateText({
     model: COACH_STRUCTURED_MODEL,
     output: Output.object({ schema: foodDescribeResultSchema }),
@@ -127,13 +130,19 @@ export async function describeMealFromText(input: {
     ...describeInput(input.description, input.photo),
     // The model's default (`high`) is most of the wait; `low` already holds the schema for the
     // menu search (menu-item-facts).
-    reasoning: 'low',
+    reasoning: input.reasoning ?? 'low',
     // Spans keep tokens and latency; the meal's words and photo never reach the tracing provider.
     telemetry: { functionId: 'food-describe', recordInputs: false, recordOutputs: false },
     providerOptions: coachAnalysisGatewayOptions,
     abortSignal: input.abortSignal ? AbortSignal.any([timeout, input.abortSignal]) : timeout,
   });
   void recordAiUsage(input.athleteId, 'meal', { ...usage, model: COACH_STRUCTURED_MODEL });
+  // Durations and counts only: a photo read took 15 to 30 s in the coach (prod, 2026-12-20).
+  console.info('[food-describe] timing', {
+    ms: Math.round(performance.now() - startedAt),
+    photo: input.photo ? 1 : 0,
+    dishes: output?.dishes?.length ?? 0,
+  });
 
   if (!output?.dishes?.length) {
     throw new FoodDescribeEmptyError(input.photo !== undefined);

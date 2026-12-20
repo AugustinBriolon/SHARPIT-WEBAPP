@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { classifyCoachIntent, coachRequestScope } from './coach-request-scope';
 import {
+  MEAL_READ_BUDGET_MS,
+  isMealThread,
   lastQuestionPhoto,
   mealPartAsText,
   mealPhotoInstructions,
@@ -140,5 +142,43 @@ describe('the recorded conversation of 2026-12-20, routed again', () => {
       ],
     });
     expect(summary).toContain('(100 g : 22 kcal, P 1.3, G 3.3, L 0.2)');
+  });
+});
+
+/** The second conversation of 2026-12-20 (13:52–13:55), after the deploy: a tiramisu. */
+describe('the tiramisu conversation of 2026-12-20, routed again', () => {
+  const mealAnswer = [
+    { role: 'user', parts: [{ type: 'text', text: 'Décris-moi ce dessert' }] },
+    {
+      role: 'assistant',
+      parts: [
+        { type: 'data-meal', data: { dishes: [] } },
+        { type: 'text', text: '…' },
+      ],
+    },
+  ];
+
+  it('reads « Décris-moi ce dessert » as food', () => {
+    expect(classifyCoachIntent({ lastUserText: 'Décris-moi ce dessert', hasPhoto: true })).toBe(
+      'nutrition',
+    );
+  });
+
+  it('keeps the correction that follows a meal card on the meal', () => {
+    expect(isMealThread(mealAnswer)).toBe(true);
+    expect(
+      classifyCoachIntent({ lastUserText: "Non c'est un tiramisu maison", isMealThread: true }),
+    ).toBe('nutrition');
+    // Words of their own still lead: a training question after a meal card is not about the meal.
+    expect(
+      classifyCoachIntent({ lastUserText: 'Et ma séance de demain ?', isMealThread: true }),
+    ).not.toBe('nutrition');
+    expect(isMealThread([{ role: 'assistant', parts: [{ type: 'text', text: 'Bonjour' }] }])).toBe(
+      false,
+    );
+  });
+
+  it('waits at most 12 s for the read before the coach answers without it', () => {
+    expect(MEAL_READ_BUDGET_MS).toBe(12_000);
   });
 });
