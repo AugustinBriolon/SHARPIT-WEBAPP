@@ -395,9 +395,32 @@ describe('POST /api/coach/chat · conversation sent by the client', () => {
     const { POST } = await importRoute();
     await POST(chatRequest());
 
-    expect(convertToModelMessages).toHaveBeenCalledWith(expect.any(Array), {
-      ignoreIncompleteToolCalls: true,
+    expect(convertToModelMessages).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ ignoreIncompleteToolCalls: true }),
+    );
+  });
+
+  it('tells the model of an earlier meal card, and of no other data part (ADR-219)', async () => {
+    const { convertToModelMessages } = await import('ai');
+    const { POST } = await importRoute();
+    await POST(chatRequest());
+    const { convertDataPart } = vi.mocked(convertToModelMessages).mock.calls[0]![1] as {
+      convertDataPart: (part: { type: string; data: unknown }) => unknown;
+    };
+    const meal = {
+      dishes: [
+        {
+          name: 'Pâtes',
+          items: [{ name: 'Pâtes', grams: 250, kcal: 330, protein: 12, carbs: 65, fat: 2 }],
+        },
+      ],
+    };
+    expect(convertDataPart({ type: 'data-meal', data: meal })).toEqual({
+      type: 'text',
+      text: expect.stringContaining('Pâtes ≈ 250 g : 330 kcal'),
     });
+    expect(convertDataPart({ type: 'data-photo', data: {} })).toBeUndefined();
   });
 });
 
@@ -906,5 +929,101 @@ describe('turnLifetime (ADR-156)', () => {
     expect(turnRegistry.markTurnEnded).toHaveBeenCalledWith('c1');
     expect(dispose).toHaveBeenCalled();
     await expect(afterCallbacks.at(-1)!()).resolves.toBeUndefined();
+  });
+});
+
+const mealPhoto = vi.hoisted(() => ({ readMealPhoto: vi.fn() }));
+vi.mock('@sharpit/server/lib/coach/chat/coach-meal-photo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sharpit/server/lib/coach/chat/coach-meal-photo')>()),
+  readMealPhoto: mealPhoto.readMealPhoto,
+}));
+
+describe('POST /api/coach/chat · a meal photo (ADR-219)', () => {
+  const lentils = {
+    dishes: [
+      {
+        name: 'Lentilles aux carottes',
+        items: [{ name: 'Lentilles', grams: 200, kcal: 232, protein: 18, carbs: 35, fat: 1 }],
+      },
+    ],
+    items: [],
+  };
+  const mealRequest = (text: string) =>
+    new Request('http://localhost/api/coach/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        messages: [
+          {
+            id: 'm-1',
+            role: 'user',
+            parts: [
+              { type: 'file', mediaType: 'image/jpeg', url: 'data:image/jpeg;base64,AAAA' },
+              { type: 'text', text },
+            ],
+          },
+        ],
+      }),
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function modelCall() {
+    const { streamText } = await import('ai');
+    return vi.mocked(streamText).mock.calls[0]?.[0] as { system: string; activeTools?: string[] };
+  }
+
+  it('reads the meal first and lets the coach call only its follow-ups', async () => {
+    mealPhoto.readMealPhoto.mockResolvedValueOnce(lentils);
+    const { POST } = await importRoute();
+    expect((await POST(mealRequest('Décris moi mon repas'))).status).toBe(200);
+    expect(mealPhoto.readMealPhoto).toHaveBeenCalledWith(
+      expect.objectContaining({ athleteId: 'athlete-1', words: 'Décris moi mon repas' }),
+    );
+    const call = await modelCall();
+    expect(call.activeTools).toEqual(['suggestFollowUps']);
+    expect(call.system).toContain('Repas en photo — la carte est déjà affichée');
+    expect(call.system).toContain('Lentilles ≈ 200 g');
+  });
+
+  it('answers as before when the photo shows no meal', async () => {
+    mealPhoto.readMealPhoto.mockResolvedValueOnce(null);
+    const { POST } = await importRoute();
+    expect((await POST(mealRequest('Et ça ?'))).status).toBe(200);
+    const call = await modelCall();
+    expect(call.activeTools).toBeUndefined();
+    expect(call.system).not.toContain('Repas en photo');
+  });
+
+  it('never reads a pain photo as a meal', async () => {
+    const { POST } = await importRoute();
+    expect((await POST(mealRequest('Ma douleur au genou'))).status).toBe(200);
+    expect(mealPhoto.readMealPhoto).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tool the turn did not offer (ADR-219)', () => {
+  it('is hidden with every chunk of its call, and only it', async () => {
+    const { isInactiveToolChunk } = await importRoute();
+    const hidden = new Set<string>();
+    const active = ['suggestFollowUps'];
+    const chunk = (type: string, toolCallId: string, toolName?: string) => ({
+      type,
+      toolCallId,
+      toolName,
+    });
+    expect(
+      isInactiveToolChunk(chunk('tool-input-start', 'c1', 'updatePlannedSession'), active, hidden),
+    ).toBe(true);
+    expect(isInactiveToolChunk(chunk('tool-output-error', 'c1'), active, hidden)).toBe(true);
+    expect(
+      isInactiveToolChunk(chunk('tool-input-start', 'c2', 'suggestFollowUps'), active, hidden),
+    ).toBe(false);
+    expect(isInactiveToolChunk(chunk('tool-output-available', 'c2'), active, hidden)).toBe(false);
+    expect(isInactiveToolChunk({ type: 'text-delta' }, active, hidden)).toBe(false);
+    expect(
+      isInactiveToolChunk(chunk('tool-input-start', 'c3', 'updatePlannedSession'), null, hidden),
+    ).toBe(false);
   });
 });

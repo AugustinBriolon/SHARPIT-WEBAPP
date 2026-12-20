@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { coachRequestScope } from './coach-request-scope';
+import {
+  lastQuestionPhoto,
+  mealPartAsText,
+  mealPhotoInstructions,
+  mealPhotoScope,
+  mealSummary,
+  readsAsMealPhoto,
+} from './coach-meal-photo';
+
+const JPEG = 'data:image/jpeg;base64,AAAA';
+
+const lentils = {
+  dishes: [
+    {
+      name: 'Lentilles aux carottes',
+      items: [
+        {
+          name: 'Lentilles vertes cuites',
+          grams: 200,
+          kcal: 232,
+          protein: 18,
+          carbs: 34.6,
+          fat: 1,
+        },
+        { name: 'Carotte cuite', grams: 60, kcal: 13.2, protein: 0.4, carbs: 2.4, fat: 0.1 },
+      ],
+    },
+  ],
+};
+
+const question = (parts: unknown[]) => [
+  { role: 'assistant', parts: [{ type: 'text', text: 'Bonjour' }] },
+  { role: 'user', parts },
+];
+
+describe('coach meal photo (ADR-219)', () => {
+  it('reads the photo and words of the question being answered', () => {
+    expect(
+      lastQuestionPhoto(
+        question([
+          { type: 'file', mediaType: 'image/jpeg', url: JPEG },
+          { type: 'text', text: 'Décris moi mon repas' },
+        ]),
+      ),
+    ).toEqual({ photo: JPEG, words: 'Décris moi mon repas' });
+  });
+
+  it('reads nothing when the last turn has no JPEG, or is not the athlete’s', () => {
+    expect(lastQuestionPhoto(question([{ type: 'text', text: 'Et ça ?' }]))).toBeNull();
+    expect(
+      lastQuestionPhoto(question([{ type: 'file', url: 'data:image/png;base64,AAAA' }])),
+    ).toBeNull();
+    expect(
+      lastQuestionPhoto([{ role: 'assistant', parts: [{ type: 'file', url: JPEG }] }]),
+    ).toBeNull();
+  });
+
+  it('reads the recorded questions as meals, a pain or a watch screen as not', () => {
+    expect(readsAsMealPhoto('nutrition', 'Décris moi mon repas')).toBe(true);
+    expect(readsAsMealPhoto('nutrition', 'Ajoute 200g de lentilles à mon déjeuner')).toBe(true);
+    expect(readsAsMealPhoto('general', 'Et ça ?')).toBe(true);
+    expect(readsAsMealPhoto('general', 'Que vois-tu sur cette photo ?')).toBe(true);
+    expect(readsAsMealPhoto('general', "Qu'en penses-tu de l'écran de ma montre ?")).toBe(false);
+    expect(readsAsMealPhoto('recovery', 'Ma douleur au genou')).toBe(false);
+    expect(readsAsMealPhoto('session', 'Ma course de ce matin')).toBe(false);
+  });
+
+  it('opens one tool, follow-ups, and none of the day’s verdict', () => {
+    const scope = mealPhotoScope(coachRequestScope('general'));
+    expect(scope.tools).toEqual(['suggestFollowUps']);
+    expect(scope.intent).toBe('nutrition');
+    expect(scope.readsAgenda).toBe(false);
+    expect(scope.sections?.has('nutrition')).toBe(true);
+    expect(scope.sections?.has('decision')).toBe(false);
+  });
+
+  it('sums the meal for the prompt and for later turns', () => {
+    const summary = mealSummary(lentils);
+    expect(summary).toContain('Lentilles vertes cuites ≈ 200 g : 232 kcal');
+    expect(summary).toContain('Total ≈ 245 kcal, protéines 18 g, glucides 37 g, lipides 1 g.');
+    expect(mealPartAsText(lentils)).toMatch(/^\[Carte repas montrée à l'athlète\]/);
+    expect(mealPartAsText({})).toBeUndefined();
+    expect(mealPartAsText(null)).toBeUndefined();
+  });
+
+  it('tells the coach the card is shown and not to talk training', () => {
+    const text = mealPhotoInstructions(lentils);
+    expect(text).toContain('la carte est déjà affichée');
+    expect(text).toContain('Ne parle pas de forme du jour');
+    expect(text).toContain("N'appelle aucun autre outil que suggestFollowUps");
+  });
+});

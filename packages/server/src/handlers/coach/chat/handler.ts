@@ -76,6 +76,15 @@ import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
 import { createCodeBlockFilter } from '@sharpit/server/lib/coach/chat/coach-answer-text';
 import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coach-chat-generation';
 import { hasPhoto } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
+import {
+  COACH_MEAL_PART,
+  mealPartAsText,
+  mealPhotoInstructions,
+  mealPhotoQuestion,
+  mealPhotoScope,
+  readMealPhoto,
+} from '@sharpit/server/lib/coach/chat/coach-meal-photo';
+import type { DescribedMeal } from '@sharpit/server/lib/nutrition/food-log/described-meal';
 import { readCoachChatHistory } from '@sharpit/server/lib/coach/chat/coach-chat-history';
 import { getConversation, saveConversationMessages } from '@sharpit/server/lib/coach/conversations';
 import { inboxSafeHistory } from '@sharpit/server/lib/coach/chat/coach-inbox-history';
@@ -197,6 +206,8 @@ type CoachReplyInput = {
   scope: CoachRequestScope;
   /** Set when the server owns the thread: the answer is saved to it when it ends. */
   conversationId: string | null;
+  /** The meal read from the question's photo: its card opens the answer (ADR-219). */
+  meal?: DescribedMeal | null;
 };
 
 /** One model call of a coach turn: the first, or the retry of an answer that came back empty. */
@@ -274,12 +285,24 @@ async function streamCoachReply(
         model: COACH_MODEL,
         reasoning: input.scope.reasoning,
       });
-      await pipeAttempt(writer, first.stream, { sendFinish: false });
+      // The meal's card comes first, before the model's first token: it is what was asked for.
+      if (input.meal) {
+        writer.write({ type: 'start' });
+        writer.write({ type: COACH_MEAL_PART, id: 'meal', data: input.meal });
+      }
+      await pipeAttempt(writer, first.stream, {
+        ...(input.meal ? { sendStart: false } : {}),
+        sendFinish: false,
+        activeTools: input.scope.tools,
+      });
       const end = first.end();
       lastEnd = end;
       if (end?.outcome.emptyAnswer) {
         const retry = generate(EMPTY_ANSWER_RETRY);
-        await pipeAttempt(writer, retry.stream, { sendStart: false });
+        await pipeAttempt(writer, retry.stream, {
+          sendStart: false,
+          activeTools: input.scope.tools,
+        });
         lastEnd = retry.end();
         return;
       }
@@ -400,15 +423,20 @@ async function loadStoredMessages(athleteId: string, conversationId: string) {
 async function pipeAttempt(
   writer: UIMessageStreamWriter,
   stream: ReadableStream<TextStreamPart<ToolSet>>,
-  options: { sendStart?: boolean; sendFinish?: boolean },
+  options: { sendStart?: boolean; sendFinish?: boolean; activeTools?: readonly string[] | null },
 ): Promise<void> {
+  const { activeTools, ...streamOptions } = options;
   // The SDK default is an English « An error occurred. »; the cause is in the logs.
-  const chunks = toUIMessageStream({ stream, onError: coachStreamErrorCopy, ...options });
+  const chunks = toUIMessageStream({ stream, onError: coachStreamErrorCopy, ...streamOptions });
   const reader = chunks.getReader();
   // One filter per text part: what reaches the app is also what is saved and traced.
   const filters = new Map<string, ReturnType<typeof createCodeBlockFilter>>();
+  const hidden = new Set<string>();
   for (let next = await reader.read(); !next.done; next = await reader.read()) {
     const chunk = next.value;
+    if (isInactiveToolChunk(chunk, activeTools ?? null, hidden)) {
+      continue;
+    }
     if (chunk.type === 'text-start') {
       filters.set(chunk.id, createCodeBlockFilter());
     }
@@ -428,6 +456,26 @@ async function pipeAttempt(
   }
 }
 
+/**
+ * A call to a tool this turn did not offer (ADR-219): the model named one from memory, the SDK
+ * answered « no such tool », and the app drew a failed card for an action nobody asked — a
+ * meal photo once ended on « Modifier une séance · Échec ». Hidden from the stream, the save and
+ * the trace; the model still reads the refusal and goes on. `hidden` collects the call ids.
+ */
+export function isInactiveToolChunk(
+  chunk: { type: string; toolCallId?: string; toolName?: string },
+  activeTools: readonly string[] | null,
+  hidden: Set<string>,
+): boolean {
+  if (!activeTools || !chunk.type.startsWith('tool-') || !chunk.toolCallId) {
+    return false;
+  }
+  if (chunk.toolName !== undefined && !activeTools.includes(chunk.toolName)) {
+    hidden.add(chunk.toolCallId);
+  }
+  return hidden.has(chunk.toolCallId);
+}
+
 /** The shared parts of every attempt of this turn, built once: history, tools, logging. */
 async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) {
   const { athleteId, timing } = input;
@@ -435,7 +483,14 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
   // the provider would reject the whole request.
   // An inbox thread opens on the coach's own messages (ADR-155).
   const messages = inboxSafeHistory(
-    await convertToModelMessages(input.messages, { ignoreIncompleteToolCalls: true }),
+    await convertToModelMessages(input.messages, {
+      ignoreIncompleteToolCalls: true,
+      // A meal card of an earlier turn is what the coach knows of that photo.
+      convertDataPart: (part) => {
+        const text = part.type === COACH_MEAL_PART ? mealPartAsText(part.data) : undefined;
+        return text ? { type: 'text', text } : undefined;
+      },
+    }),
   );
   const tools = createCoachTools(athleteId, { practicedSports: input.practicedSports });
   // Nutrition hidden: the coach cannot write to the food log.
@@ -501,6 +556,42 @@ function logCoachChatEnd(
   console.info('[coach-chat] timing', line);
 }
 
+/**
+ * A meal photo turn once the guard has passed (ADR-219): the meal read, and the prompt told of
+ * it. A photo with no meal on it goes back to the turn it would have been, prompt rebuilt.
+ */
+async function settleMealTurn(input: {
+  athleteId: string;
+  mealQuestion: { photo: string; words: string } | null;
+  askedScope: CoachRequestScope;
+  mealScope: CoachRequestScope;
+  prompt: ReturnType<typeof buildCoachSystemPrompt>;
+  buildPrompt: (scope: CoachRequestScope) => ReturnType<typeof buildCoachSystemPrompt>;
+  timing: CoachChatTiming;
+  abortSignal: AbortSignal;
+}) {
+  const { mealQuestion } = input;
+  const meal = mealQuestion
+    ? await readMealPhoto({
+        athleteId: input.athleteId,
+        ...mealQuestion,
+        abortSignal: input.abortSignal,
+      })
+    : null;
+  if (mealQuestion) {
+    input.timing.mark('meal');
+  }
+  // No meal on the photo: the general coach answers it, with the context it would have had.
+  const scope = mealQuestion && !meal ? input.askedScope : input.mealScope;
+  const built = await (mealQuestion && !meal ? input.buildPrompt(scope) : input.prompt);
+  return {
+    ...built,
+    meal,
+    scope,
+    system: meal ? built.system + mealPhotoInstructions(meal) : built.system,
+  };
+}
+
 export async function POST(req: Request) {
   if (!isCoachConfigured()) {
     return NextResponse.json(
@@ -539,7 +630,7 @@ export async function POST(req: Request) {
     return fixedCoachReply({ athleteId, messages, conversationId }, COACH_OFF_SCOPE_REPLY);
   }
 
-  const scope = coachRequestScope(
+  const askedScope = coachRequestScope(
     classifyCoachIntent({
       lastUserText: question,
       discussKind: lastCoachDiscussMetadata(messages)?.discussKind ?? null,
@@ -547,17 +638,31 @@ export async function POST(req: Request) {
       hasPhoto: withPhoto,
     }),
   );
+  // A photo that may be a meal is read as one first (ADR-219); the prompt is built for that turn.
+  const mealQuestion = withPhoto ? mealPhotoQuestion(messages, askedScope.intent) : null;
+  const buildPrompt = (scope: CoachRequestScope) =>
+    buildCoachSystemPrompt(athleteId, discuss.loadBlock, scope, timing);
 
   // The guard (consent, rate limit, budget) and the prompt's reads run together: nothing
   // reaches the model before the guard has passed, but neither waits on the other.
-  const prompt = buildCoachSystemPrompt(athleteId, discuss.loadBlock, scope, timing);
+  const mealPrompt = mealQuestion ? mealPhotoScope(askedScope) : askedScope;
+  const prompt = buildPrompt(mealPrompt);
   prompt.catch(() => undefined);
   const guard = await guardCoachChat(athleteId, withPhoto);
   timing.mark('guard');
   if ('blocked' in guard) {
     return guard.blocked;
   }
-  const { system, practicedSports, nutritionIsOn } = await prompt;
+  const { meal, scope, system, practicedSports, nutritionIsOn } = await settleMealTurn({
+    athleteId,
+    mealQuestion,
+    askedScope,
+    mealScope: mealPrompt,
+    prompt,
+    buildPrompt,
+    timing,
+    abortSignal: req.signal,
+  });
   timing.mark('prompt');
   timing.note('promptChars', system.length);
   timing.note('messages', messages.length);
@@ -576,6 +681,7 @@ export async function POST(req: Request) {
         timing,
         scope,
         conversationId,
+        meal,
       },
       req.signal,
     ),

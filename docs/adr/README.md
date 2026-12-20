@@ -201,6 +201,7 @@
 | [ADR-214](./ADR-214-a-zone-reading-says-when-it-was-felt.md)                               | A zone reading says when it was felt and which session it follows; the morning after a session, pain during it and pain at rest decide the strategy, read alike by the app, the Gate and the engine             | Accepted                          |
 | [ADR-215](./ADR-215-a-photo-joined-to-a-coach-question-is-read-and-never-stored.md)        | A photo joined to a coach question is read by the model for its turn and never stored: a marker takes its place in the saved thread, only the question being answered carries bytes                             | Accepted                          |
 | [ADR-216](./ADR-216-three-meal-photos-a-week-are-free.md)                                  | A Free athlete has three meal photos per rolling week and only a successful read counts; a Pro photo adds the coach's computed reading, confidence per food and refining by words; each figure names its source | Accepted                          |
+| [ADR-219](./ADR-219-a-meal-photo-in-the-coach-is-read-as-a-meal-first.md)                  | A meal photo in the coach is read by the food log's reader first and lands as one card; the coach answers about that meal only, and a tool the turn did not offer is never shown                                | Accepted                          |
 
 **Template:** [ADR-template.md](./ADR-template.md)
 
