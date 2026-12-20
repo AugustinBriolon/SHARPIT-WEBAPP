@@ -19,15 +19,21 @@ export const LEVEL_FROM_WEEKLY_LOAD: Record<Exclude<AthleteLevel, 'novice'>, num
 
 /**
  * The athlete's level, read from what they carry: the weekly load of the last four weeks. With no
- * history at all, an athlete who knows their thresholds and asked for hard weeks is not a
- * beginner; everyone else starts as one — the safe side of a first week.
+ * load, what they said of their practice (ADR-218); without that, an athlete who knows their
+ * thresholds and asked for hard weeks is not a beginner; everyone else starts as one — the safe
+ * side of a first week.
  */
 export function athleteLevel(input: {
   chronicWeeklyLoad: number;
   hasThresholds: boolean;
   wantedIntensity?: string | null;
+  /** What the athlete's own words put them at (ADR-218): read only when nothing was recorded. */
+  declared?: AthleteLevel | null;
 }): AthleteLevel {
   const load = input.chronicWeeklyLoad;
+  if (load === 0 && input.declared) {
+    return input.declared;
+  }
   if (load >= LEVEL_FROM_WEEKLY_LOAD.elite) {
     return 'elite';
   }

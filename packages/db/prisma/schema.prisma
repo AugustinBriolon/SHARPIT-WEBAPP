@@ -338,6 +338,11 @@ model AthleteProfile {
   /// then reads only the days observed from past activities.
   trainingAvailability Json?
 
+  /// What the athlete says they do per sport (ADR-218): practice span, sessions a week, longest
+  /// continuous minutes. Shape: { version: 1, sports: { run?|bike?|swim?: { span, sessionsPerWeek, continuousMin } } }.
+  /// Read by the week engine when no recorded activity covers the sport. Null = never answered.
+  trainingBackground Json?
+
   /// Longueur du bassin habituel (m) — Garmin en a besoin pour rendre une séance
   /// de natation en piscine. Surchargeable séance par séance.
   defaultPoolLengthM Int?

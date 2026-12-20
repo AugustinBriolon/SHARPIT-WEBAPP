@@ -155,6 +155,25 @@ export async function getActivitiesForPmc(athleteId: string, since?: Date) {
   });
 }
 
+/** The athlete's runs, rides and swims between two dates, as the week engine reads them (ADR-217). */
+export async function getEnduranceLogForEngine(athleteId: string, from: Date, to: Date) {
+  return prisma.activity.findMany({
+    where: {
+      athleteId,
+      ...visibleActivityWhere,
+      type: { in: ['RUN', 'BIKE', 'SWIM'] },
+      date: { gte: from, lt: to },
+    },
+    select: {
+      type: true,
+      date: true,
+      duration: true,
+      runMetrics: { select: { paceSecPerKm: true } },
+    },
+    orderBy: { date: 'asc' },
+  });
+}
+
 /**
  * Minimal activity rows for AthleteSnapshot phase context.
  * Avoids metrics / strength sets / plannedSession joins used by detail views.
@@ -726,7 +745,12 @@ export const getAthleteProfile = cache(async (athleteId: string) => {
  */
 function jsonBlobPatch(
   key:
-    'equipment' | 'practicedSports' | 'trainingAvailability' | 'notificationPrefs' | 'featurePrefs',
+    | 'equipment'
+    | 'practicedSports'
+    | 'trainingAvailability'
+    | 'trainingBackground'
+    | 'notificationPrefs'
+    | 'featurePrefs',
   value: Prisma.InputJsonValue | typeof Prisma.JsonNull | null | undefined,
 ): Record<string, Prisma.InputJsonValue | typeof Prisma.JsonNull> {
   if (value === undefined) {
@@ -759,6 +783,7 @@ export async function upsertAthleteProfile(
     equipment?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     practicedSports?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     trainingAvailability?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
+    trainingBackground?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     notificationPrefs?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     featurePrefs?: Prisma.InputJsonValue | typeof Prisma.JsonNull | null;
     displayMode?: DisplayMode;
@@ -771,6 +796,7 @@ export async function upsertAthleteProfile(
     equipment,
     practicedSports,
     trainingAvailability,
+    trainingBackground,
     notificationPrefs,
     featurePrefs,
     ...rest
@@ -780,6 +806,7 @@ export async function upsertAthleteProfile(
     ...jsonBlobPatch('equipment', equipment),
     ...jsonBlobPatch('practicedSports', practicedSports),
     ...jsonBlobPatch('trainingAvailability', trainingAvailability),
+    ...jsonBlobPatch('trainingBackground', trainingBackground),
     ...jsonBlobPatch('notificationPrefs', notificationPrefs),
     ...jsonBlobPatch('featurePrefs', featurePrefs),
   };

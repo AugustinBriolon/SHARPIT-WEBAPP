@@ -14,12 +14,18 @@ import {
   getAthleteProfile,
   getGoals,
   getPlannedSessionsForCoach,
+  getEnduranceLogForEngine,
 } from '@sharpit/server/lib/queries';
 import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
 import type { EngineProfile, WeekEngineInput } from './week-engine';
+import { normalizeTrainingBackground } from '@sharpit/app/lib/training-background/types';
+import {
+  HISTORY_DAYS,
+  readSportHistory,
+  sportHistories,
+  type SportHistories,
+} from './sport-history';
 
-/** Weeks of past planned sessions read for the sports the athlete keeps. */
-const HISTORY_DAYS = 84;
 const PLAN_PHASES: readonly PlanPhase[] = ['BASE', 'BUILD', 'PEAK', 'TAPER', 'RACE'];
 
 function planPhaseOf(value: string | null | undefined): PlanPhase | null {
@@ -70,6 +76,7 @@ function engineProfile(
   profile: Profile | null,
   goal: EngineProfile['goal'],
   focus: string | null,
+  histories: SportHistories,
 ): EngineProfile {
   const equipment = normalizeAthleteEquipment(profile?.equipment ?? null);
   return {
@@ -84,6 +91,8 @@ function engineProfile(
     bedtimeMin: profile?.sleepBedtimeTargetMin ?? null,
     goal,
     focus,
+    histories,
+    background: normalizeTrainingBackground(profile?.trainingBackground ?? null),
   };
 }
 
@@ -157,7 +166,7 @@ export async function readAthleteForWeek(
   const now = new Date();
   const { start, days } = request;
   const timer = createSourceTimer();
-  const [{ context, snapshot }, history, profile, goals] = await Promise.all([
+  const [{ context, snapshot }, history, profile, goals, logged] = await Promise.all([
     timer.time(
       'gateContext',
       buildGateContext({
@@ -181,7 +190,34 @@ export async function readAthleteForWeek(
     ),
     timer.time('engineProfile', getAthleteProfile(athleteId)),
     timer.time('goals', getGoals(athleteId)),
+    timer.time(
+      'sessions',
+      getEnduranceLogForEngine(athleteId, addDays(start, -HISTORY_DAYS), start),
+    ),
   ]);
+  // Minutes and pace, which a phone records as well as a watch (ADR-217); a sport nothing
+  // recorded is read from what the athlete said (ADR-218).
+  const recorded: SportHistories = {};
+  for (const type of ['RUN', 'BIKE', 'SWIM'] as const) {
+    const history = readSportHistory(
+      logged
+        .filter((entry) => entry.type === type)
+        .map((entry) => ({
+          date: format(entry.date, 'yyyy-MM-dd'),
+          minutes: (entry.duration ?? 0) / 60,
+          paceSecPerKm: entry.runMetrics?.paceSecPerKm ?? null,
+        })),
+      dayKey(start),
+    );
+    if (history) {
+      recorded[type] = history;
+    }
+  }
+  const histories = sportHistories(
+    recorded,
+    normalizeTrainingBackground(profile?.trainingBackground ?? null),
+  );
+
   const { races, primaryRace } = buildGoalsContext(goals, start);
   const goal = seasonGoal(goals, start, request.goalId ?? null);
   return {
@@ -217,7 +253,7 @@ export async function readAthleteForWeek(
         completed: session.completed,
       })),
       locale: currentLocale(),
-      profile: engineProfile(profile, goal, request.focus ?? null),
+      profile: engineProfile(profile, goal, request.focus ?? null, histories),
     },
   };
 }

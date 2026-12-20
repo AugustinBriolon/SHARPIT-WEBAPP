@@ -68,6 +68,7 @@ vi.mock('@sharpit/server/lib/queries', () => ({
   getActivitiesList: vi.fn().mockResolvedValue([]),
   getPlannedSessions: vi.fn().mockResolvedValue([]),
   getPlannedSessionsForCoach: vi.fn().mockResolvedValue([]),
+  getEnduranceLogForEngine: vi.fn().mockResolvedValue([]),
   getGoals: vi.fn().mockResolvedValue([]),
   getActiveTrainingPlan: vi.fn().mockResolvedValue(null),
   getAthleteProfile: vi.fn().mockResolvedValue(null),

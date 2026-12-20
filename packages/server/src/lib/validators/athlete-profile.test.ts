@@ -119,4 +119,22 @@ describe('athleteProfileSchema', () => {
       athleteProfileSchema.safeParse({ notificationPrefs: { morningTime: 'soon' } }).success,
     ).toBe(false);
   });
+
+  it('takes what the athlete said of a sport, and refuses a sport or span it does not know', () => {
+    const run = { span: 'never', sessionsPerWeek: 0, continuousMin: 0 };
+    expect(
+      athleteProfileSchema.safeParse({ trainingBackground: { version: 1, sports: { run } } })
+        .success,
+    ).toBe(true);
+    expect(
+      athleteProfileSchema.safeParse({ trainingBackground: { version: 1, sports: { golf: run } } })
+        .success,
+    ).toBe(false);
+    expect(
+      athleteProfileSchema.safeParse({
+        trainingBackground: { version: 1, sports: { run: { ...run, span: 'forever' } } },
+      }).success,
+    ).toBe(false);
+    expect(athleteProfileSchema.safeParse({ trainingBackground: null }).success).toBe(true);
+  });
 });

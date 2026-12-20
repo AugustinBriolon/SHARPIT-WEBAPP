@@ -170,6 +170,30 @@ function repeatSession(
   };
 }
 
+/**
+ * A run-walk (ADR-218), for a runner who cannot yet hold twenty minutes: five minutes of brisk
+ * walking, then bouts of running each followed by a walk, then a walk to cool down. Couch-to-5K
+ * opens on sixty seconds of running and ninety of walking; longer bouts take a longer walk.
+ */
+export function runWalkSession(minutes: number, bout: number): EnginePrescription {
+  const walk = bout <= 2 ? 1.5 : 2;
+  const reps = Math.max(1, Math.floor((minutes - 10) / (bout + walk)));
+  const cooldown = minutes - 5 - reps * (bout + walk);
+  return {
+    blocks: [
+      { steps: [step('RUN', 'warmup', 5, 'RECOVERY')] },
+      {
+        times: reps,
+        steps: [
+          step('RUN', 'interval', bout, 'ENDURANCE'),
+          step('RUN', 'recovery', walk, 'RECOVERY'),
+        ],
+      },
+      { steps: [step('RUN', 'cooldown', cooldown, 'RECOVERY')] },
+    ],
+  };
+}
+
 export function enduranceSession(
   type: EnduranceType,
   minutes: number,

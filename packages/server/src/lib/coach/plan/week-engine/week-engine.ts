@@ -24,6 +24,7 @@ import {
 } from '@sharpit/server/lib/plan-gate/week-key';
 import {
   enduranceSession,
+  runWalkSession,
   mobilitySession,
   prescriptionLoad,
   repeatLabel,
@@ -45,6 +46,8 @@ import {
 import { effortFor, type AthleteLevel } from './coach-knowledge';
 import {
   easyAloneCopy,
+  usualPaceCopy,
+  runWalkTitle,
   extraCopy,
   sessionRationale,
   sessionTitle,
@@ -58,6 +61,8 @@ import {
   startTimeFor,
   type Preferences,
 } from './week-preferences';
+import { paceLabel, type SportHistories } from './sport-history';
+import type { TrainingBackground } from '@sharpit/app/lib/training-background/types';
 
 /**
  * The week engine (ADR-201): a generated week built by rules, not written by a model. It reads
@@ -119,6 +124,10 @@ export type EngineProfile = {
   } | null;
   /** What the athlete typed for this week. */
   focus?: string | null;
+  /** Each endurance sport's history, recorded or declared (ADR-217, ADR-218). */
+  histories?: SportHistories;
+  /** What the athlete said of their practice (ADR-218), for the level when nothing was recorded. */
+  background?: TrainingBackground | null;
 };
 
 export type EngineSession = {
@@ -322,12 +331,26 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
     sessions: sessions.map((s) => {
       const words = easyAloneCopy(input.locale);
       // With no key session in the week, an easy one absorbs nothing: it builds on its own.
-      return keys === 0 && s.session.rationale === words.easy
-        ? { ...s.session, rationale: words.easyAlone }
-        : s.session;
+      const session =
+        keys === 0 && s.session.rationale === words.easy
+          ? { ...s.session, rationale: words.easyAlone }
+          : s.session;
+      return withUsualPace(input, session);
     }),
     targetLoad: plan.target,
   };
+}
+
+/** An easy run says the pace the athlete already runs at, when their runs give one (ADR-217). */
+function withUsualPace(input: Engine, session: EngineSession): EngineSession {
+  const pace = input.prefs.usualPaceSecPerKm;
+  const easy = session.intensity === 'ENDURANCE' || session.intensity === 'RECOVERY';
+  return pace && session.type === 'RUN' && easy
+    ? {
+        ...session,
+        rationale: `${session.rationale} ${usualPaceCopy(input.locale, paceLabel(pace))}`,
+      }
+    : session;
 }
 
 // ── Days ──────────────────────────────────────────────────────────────────────
@@ -640,7 +663,8 @@ function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose
     0,
     Math.round(Math.min(10, Math.max(1, wanted)) * share) - inWindow.length,
   );
-  const sessions = Math.min(openCount, affordable, asked);
+  // No rhythm yet in any sport: one session more than they keep, whatever was declared (ADR-217).
+  const sessions = Math.min(openCount, affordable, asked, input.prefs.sessionCount ?? Infinity);
   // More sessions declared than days to train: a level that can take them gets second sessions.
   const doubles =
     declared && declared > 7 && hasEndurance && !light && sessions === openCount
@@ -1015,11 +1039,25 @@ function placeSlots(
   const ordered = slots.sort(
     (a, b) => a.day.offset - b.day.offset || Number(!!a.extra) - Number(!!b.extra),
   );
-  return rotated(prefs, ordered).map((slot) =>
-    isEndurance(slot.type)
-      ? { ...slot, cap: levelCap(prefs, slot), floor: levelFloor(prefs, slot) }
-      : slot,
-  );
+  return rotated(prefs, ordered).map((slot) => {
+    if (!isEndurance(slot.type)) {
+      return slot;
+    }
+    const steady = withoutRhythmEasy(prefs, slot);
+    const cap = levelCap(prefs, steady);
+    return { ...steady, cap, floor: levelFloor(prefs, { ...steady, cap }) };
+  });
+}
+
+/**
+ * A sport the athlete has no rhythm in yet takes no intensity (ADR-217, ADR-218): frequency
+ * first, then length, then intensity.
+ */
+function withoutRhythmEasy(prefs: Preferences, slot: Slot): Slot {
+  const history = prefs.histories[slot.type as EnduranceType];
+  return slot.role === 'hard' && history && !history.regular
+    ? { ...slot, role: 'easy', intensity: 'ENDURANCE' }
+    : slot;
 }
 
 /**
@@ -1118,6 +1156,7 @@ function levelCap(prefs: Preferences, slot: Slot): number {
     slot.cap ?? Infinity,
     byLevel,
     type === 'RUN' ? prefs.rules.longRunMax : Infinity,
+    prefs.sessionMax[type] ?? Infinity,
     zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : Infinity,
   );
 }
@@ -1178,8 +1217,14 @@ function boundsOf(slot: Slot): [number, number] {
 function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: string): Built {
   const type = slot.type as EnduranceType;
   const pool = type === 'SWIM' ? input.prefs.poolLengthM : null;
+  const bout =
+    type === 'RUN' && !PLAN_GATE_HIGH_INTENSITY.has(slot.intensity)
+      ? input.prefs.runWalkBout
+      : null;
   const prescription = {
-    ...enduranceSession(type, minutes, slot.intensity, input.prefs.rules),
+    ...(bout
+      ? runWalkSession(minutes, bout)
+      : enduranceSession(type, minutes, slot.intensity, input.prefs.rules)),
     ...(pool ? { poolLengthM: pool } : {}),
   };
   return {
@@ -1193,13 +1238,15 @@ function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: 
       title:
         slot.extra === 'brick-run'
           ? extraCopy(input.locale).brickRun
-          : sessionTitle({
-              locale: input.locale,
-              type,
-              role: slot.role,
-              intensity: slot.intensity,
-              repeats: repeatLabel(prescription),
-            }),
+          : bout
+            ? runWalkTitle(input.locale, prescription)
+            : sessionTitle({
+                locale: input.locale,
+                type,
+                role: slot.role,
+                intensity: slot.intensity,
+                repeats: repeatLabel(prescription),
+              }),
       durationMin: minutes,
       load: prescriptionLoad(prescription),
       ...(slot.brick ? { brick: slot.brick } : {}),
@@ -1434,10 +1481,14 @@ function trimmedToFloors(input: Engine, built: Built[]): Built[] {
     }
     const type = b.slot.type as EnduranceType;
     const wanted = minutesForWork(type, b.slot.intensity, dose[0], 'ceil', rules);
-    const [min] = boundsOf(b.slot);
-    // The session keeps its length: the work shrinks, the easy running around it grows.
-    const minutes = Math.max(min, wanted ?? b.session.durationMin);
-    const trimmed = enduranceBuilt(input, b.slot, Math.ceil(minutes / 5) * 5, b.session.rationale);
+    const [min, max] = boundsOf(b.slot);
+    // The session keeps its length: the work shrinks, the easy running around it grows. Never past
+    // its bounds: a capped run (a pain, the athlete's own longest, ADR-217) stays capped.
+    const minutes = Math.min(
+      max,
+      Math.max(min, Math.ceil((wanted ?? b.session.durationMin) / 5) * 5),
+    );
+    const trimmed = enduranceBuilt(input, b.slot, minutes, b.session.rationale);
     return workOf(trimmed) < workOf(b) ? trimmed : b;
   });
 }
@@ -1713,7 +1764,11 @@ function relabelShortLongs(input: Engine, built: Built[]): Built[] {
       role: 'easy',
       session: {
         ...b.session,
-        title: sessionTitle({ ...easy, type: b.session.type, repeats: null }),
+        // A run-walk keeps its bouts in its title (ADR-218).
+        title:
+          b.session.type === 'RUN' && input.prefs.runWalkBout
+            ? b.session.title
+            : sessionTitle({ ...easy, type: b.session.type, repeats: null }),
         rationale: sessionRationale({ ...easy, bestAdherence: false }),
       },
     };

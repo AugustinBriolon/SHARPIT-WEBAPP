@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ATHLETE_LOCALES } from '@sharpit/shared/locale';
 import { parseBirthDateInput } from '@sharpit/app/lib/profile/athlete-profile-utils';
 import { EQUIPMENT_ITEM_IDS, STRENGTH_VENUES } from '@sharpit/app/lib/equipment/catalog';
+import { MAX_DECLARED_SESSIONS, PRACTICE_SPANS } from '@sharpit/app/lib/training-background/types';
 import { DISPLAY_MODES } from '@sharpit/app/lib/preferences/display-mode';
 import { PRACTICED_SPORTS } from '@sharpit/app/lib/practiced-sports';
 import {
@@ -137,6 +138,24 @@ export const athleteTrainingAvailabilitySchema = z.object({
   minHoursBetweenSessions: z.number().int().min(1).max(12).optional(),
 });
 
+const sportBackgroundSchema = z.object({
+  span: z.enum(PRACTICE_SPANS),
+  sessionsPerWeek: z.number().int().min(0).max(MAX_DECLARED_SESSIONS),
+  continuousMin: z.number().int().min(0).max(600),
+});
+
+/** What the athlete says they do, sport by sport (ADR-218). */
+export const trainingBackgroundSchema = z.object({
+  version: z.literal(1),
+  sports: z
+    .object({
+      run: sportBackgroundSchema.optional(),
+      bike: sportBackgroundSchema.optional(),
+      swim: sportBackgroundSchema.optional(),
+    })
+    .strict(),
+});
+
 /** Partial patch — personal profile, calibration and equipment save independently. */
 export const athleteProfileSchema = z
   .object({
@@ -156,6 +175,7 @@ export const athleteProfileSchema = z
     equipment: athleteEquipmentSchema.nullable(),
     practicedSports: athletePracticedSportsSchema.nullable(),
     trainingAvailability: athleteTrainingAvailabilitySchema.nullable(),
+    trainingBackground: trainingBackgroundSchema.nullable(),
     displayMode: z.enum(DISPLAY_MODES),
     locale: z.enum(ATHLETE_LOCALES),
     /** Any subset; merged over what is stored. Null resets to the defaults. */

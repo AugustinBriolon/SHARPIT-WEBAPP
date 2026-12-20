@@ -183,3 +183,21 @@ export function easyAloneCopy(locale: AthleteLocale): { easy: string; easyAlone:
   const { easy, easyAlone } = TEXT[locale];
   return { easy, easyAlone };
 }
+
+/** An easy run's pace, read from the athlete's own runs (ADR-217): the talk test decides. */
+export function usualPaceCopy(locale: AthleteLocale, pace: string): string {
+  return locale === 'fr'
+    ? `À ton allure habituelle, vers ${pace}/km : tu dois pouvoir parler.`
+    : `At your usual pace, around ${pace}/km: you should be able to talk.`;
+}
+
+/** A run-walk's title (ADR-218): the bouts, so the session reads before it is opened. */
+export function runWalkTitle(
+  locale: AthleteLocale,
+  prescription: { blocks: { times?: number; steps: { minutes: number }[] }[] },
+): string {
+  const bouts =
+    prescription.blocks.find((block) => (block.times ?? 1) > 1) ?? prescription.blocks[1];
+  const label = `${bouts?.times ?? 1} × ${bouts?.steps[0]?.minutes ?? 1}′`;
+  return locale === 'fr' ? `Course · Marche-course ${label}` : `Run · Run-walk ${label}`;
+}

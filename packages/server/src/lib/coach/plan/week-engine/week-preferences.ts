@@ -18,6 +18,14 @@ import {
   type LevelRules,
 } from './coach-knowledge';
 import type { EngineProfile } from './week-engine';
+import {
+  declaredLevel,
+  irregularSessionCount,
+  runWalkBout,
+  sessionMax as sessionMaxOf,
+  type SportHistories,
+} from './sport-history';
+import type { EnduranceType } from './session-library';
 
 /**
  * What the athlete's settings ask of a week (ADR-202), read once: the sports they want more of
@@ -113,7 +121,45 @@ export type Preferences = {
   measured: (sport: Sport) => boolean;
   poolLengthM: number | null;
   bedtimeMin: number | null;
+  /** Each sport's history, recorded or declared (ADR-217, ADR-218). */
+  histories: SportHistories;
+  /** The longest session of a sport its history allows; absent without one. */
+  sessionMax: Partial<Record<EnduranceType, number>>;
+  /** Sessions the week holds at most when no sport has a rhythm yet; null otherwise. */
+  sessionCount: number | null;
+  /** A runner who cannot hold twenty minutes runs in bouts of this many minutes (ADR-218). */
+  runWalkBout: number | null;
+  /** The pace the athlete runs at when nothing is asked, in s/km. */
+  usualPaceSecPerKm: number | null;
 };
+
+const PRACTICED_ENDURANCE: Record<EnduranceType, readonly string[]> = {
+  RUN: ['run', 'triathlon'],
+  BIKE: ['bike', 'triathlon'],
+  SWIM: ['swim', 'triathlon'],
+};
+
+/** What the athlete's histories set: caps per sport, and a count when nothing has a rhythm. */
+function historyRules(histories: SportHistories, practiced: readonly string[]) {
+  const types = (Object.keys(PRACTICED_ENDURANCE) as EnduranceType[]).filter((type) =>
+    PRACTICED_ENDURANCE[type].some((sport) => practiced.includes(sport)),
+  );
+  const read = types.flatMap((type) => (histories[type] ? [histories[type]] : []));
+  // Every sport of the week read, none with a rhythm: a beginner's or a comeback's week.
+  const noRhythm = read.length > 0 && read.length === types.length && read.every((h) => !h.regular);
+  const sessionMax: Partial<Record<EnduranceType, number>> = {};
+  for (const type of types) {
+    const history = histories[type];
+    if (history) {
+      sessionMax[type] = sessionMaxOf(type, history);
+    }
+  }
+  return {
+    sessionMax,
+    sessionCount: noRhythm ? irregularSessionCount(read) : null,
+    runWalkBout: histories.RUN ? runWalkBout(histories.RUN) : null,
+  };
+}
 
 const GOAL_SPORTS: Record<string, Sport[]> = {
   RUN: ['RUN'],
@@ -208,12 +254,17 @@ export function readPreferences(input: {
     chronicWeeklyLoad: chronicLoad(gate.dailyTrainingStress, start),
     hasThresholds: gate.athleteProfile?.hasThresholds ?? false,
     wantedIntensity: gate.declaredWeek?.intensity,
+    declared: declaredLevel(profile?.background ?? null),
   });
   const practiced = gate.practicedSports as readonly string[];
   const noEndurance = !['run', 'bike', 'swim', 'triathlon'].some((sport) =>
     practiced.includes(sport),
   );
+  const histories = profile?.histories ?? {};
   return {
+    histories,
+    ...historyRules(histories, practiced),
+    usualPaceSecPerKm: histories.RUN?.usualPaceSecPerKm ?? null,
     focus,
     zones,
     easing,
