@@ -42,7 +42,7 @@ export const MEAL_PHOTO_PREFIX = 'data:image/jpeg;base64,';
  */
 const MEAL_PHOTO_PATTERN = new RegExp(`^${MEAL_PHOTO_PREFIX}[A-Za-z0-9+/]+={0,2}$`);
 
-const MIN_DESCRIPTION_CHARACTERS = 3;
+export const MIN_DESCRIPTION_CHARACTERS = 3;
 
 export const foodDescribeRequestSchema = z
   .object({

@@ -91,6 +91,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'adaptation', methods: ['GET'] },
   { path: 'training-load', methods: ['GET'] },
   { path: 'nutrition', methods: ['GET'] },
+  { path: 'food-log/photo-quota', methods: ['GET'] },
   { path: 'data-days', methods: ['GET'] },
   { path: 'activity-status/days', methods: ['GET'] },
   { path: 'sync', methods: ['POST'] },

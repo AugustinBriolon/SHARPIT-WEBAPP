@@ -4,8 +4,10 @@ import { NextRequest } from 'next/server';
 const getCurrentAthleteId = vi.fn();
 const isProAthlete = vi.fn();
 const athleteHasAiProcessingConsent = vi.fn();
-const checkRateLimit = vi.fn();
 const checkRateLimits = vi.fn();
+const reserveMealPhoto = vi.fn();
+const releaseMealPhoto = vi.fn();
+const loadMealReadingContext = vi.fn();
 const describeMealFromText = vi.fn();
 const resolveDescribedFoods = vi.fn();
 const loadDeclaredDiet = vi.fn();
@@ -17,20 +19,38 @@ vi.mock('@sharpit/server/lib/privacy/consent-store', () => ({ athleteHasAiProces
 const rateLimiters = vi.hoisted(() => ({
   foodDescribe: { name: 'hour' },
   foodDescribeBurst: { name: 'burst' },
-  foodPhoto: { name: 'photo' },
 }));
 vi.mock('@sharpit/server/lib/rate-limit', () => ({
-  checkRateLimit,
   checkRateLimits,
   rateLimiters,
-  rateLimitJsonResponse: (result: { retryAfterSeconds: number }, limitedError?: string) => ({
-    body: {
-      error: limitedError ?? 'Trop de requêtes',
-      retryAfterSeconds: result.retryAfterSeconds,
-    },
-    status: 429,
+  rateLimitJsonResponse: (result: { retryAfterSeconds: number; cause: string }) => ({
+    body: { error: 'Trop de requêtes', retryAfterSeconds: result.retryAfterSeconds },
+    status: result.cause === 'unavailable' ? 503 : 429,
   }),
 }));
+vi.mock('@sharpit/server/lib/nutrition/food-log/meal-photo-allowance', () => ({
+  reserveMealPhoto,
+  releaseMealPhoto,
+  MEAL_PHOTO_CAP_COPY: { free: 'Cap Free', pro: 'Cap Pro' },
+}));
+vi.mock('@sharpit/server/lib/nutrition/food-log/meal-reading-inputs', () => ({
+  loadMealReadingContext,
+}));
+vi.mock('@sharpit/server/lib/access/require-pro', () => ({ PRO_REQUIRED: 'pro_required' }));
+/** A photo held, or refused at the cap, as the store would answer it. */
+const held = (tier: 'free' | 'pro', remaining: number, reserved = true) => ({
+  reserved,
+  quota: quota(tier, remaining),
+  member: reserved ? 'member-1' : null,
+});
+/** The allowance as the store would answer it. */
+const quota = (tier: 'free' | 'pro', remaining: number) => ({
+  tier,
+  limit: tier === 'free' ? 3 : 20,
+  remaining,
+  window: tier === 'free' ? 'week' : 'day',
+  nextAt: remaining > 0 ? null : '2026-12-24T08:00:00.000Z',
+});
 class FoodDescribeEmptyError extends Error {}
 vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe', () => ({
   describeMealFromText,
@@ -38,7 +58,9 @@ vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe', () => ({
   FoodDescribeUnavailableError: class FoodDescribeUnavailableError extends Error {},
 }));
 vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
-vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe-resolve', () => ({
+// The energy gate stays real: the alternatives of a Pro photo pass through it.
+vi.mock('@sharpit/server/lib/nutrition/food-log/food-describe-resolve', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveDescribedFoods,
 }));
 vi.mock('@sharpit/server/lib/nutrition/analysis/nutrition-analysis-inputs', () => ({
@@ -54,8 +76,13 @@ describe('POST /api/v1/food-log/describe', () => {
     getCurrentAthleteId.mockResolvedValue('ath-1');
     isProAthlete.mockResolvedValue(true);
     athleteHasAiProcessingConsent.mockResolvedValue(true);
-    checkRateLimit.mockResolvedValue({ ok: true });
     checkRateLimits.mockResolvedValue({ ok: true });
+    reserveMealPhoto.mockImplementation(async (_id: string, tier: 'free' | 'pro') => held(tier, 1));
+    loadMealReadingContext.mockResolvedValue({
+      targets: { kcal: null, proteinG: null },
+      eaten: { protein: 0 },
+      session: null,
+    });
     loadDeclaredDiet.mockResolvedValue({ vegetarian: false, vegan: false });
   });
 
@@ -69,6 +96,10 @@ describe('POST /api/v1/food-log/describe', () => {
       }),
     );
     expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: 'Décrire un repas est réservé à SharpIt Pro.',
+      code: 'pro_required',
+    });
     expect(describeMealFromText).not.toHaveBeenCalled();
   });
 
@@ -102,6 +133,7 @@ describe('POST /api/v1/food-log/describe', () => {
       per100g: { kcal: 200, protein: 25, carbs: 0, fat: 10 },
       product: null,
       match: null,
+      source: 'estimate',
     };
     await expect(response.json()).resolves.toEqual({
       dishes: [{ name: 'Faux-filet', items: [served] }],
@@ -212,8 +244,15 @@ describe('POST /api/v1/food-log/describe', () => {
       carbs: 13.2,
       fat: 0.8,
       match: 'generic',
+      source: 'ciqual',
       product: { id: 'c1', served: true },
     });
+    // Words alone: no photo allowance read, no coach reading, no confidence.
+    expect(body.items[0]).not.toHaveProperty('confidence');
+    expect(body).not.toHaveProperty('photoQuota');
+    expect(body).not.toHaveProperty('reading');
+    expect(reserveMealPhoto).not.toHaveBeenCalled();
+    expect(loadMealReadingContext).not.toHaveBeenCalled();
   });
 
   const photo = 'data:image/jpeg;base64,AAAA';
@@ -248,9 +287,7 @@ describe('POST /api/v1/food-log/describe', () => {
       const sent = describeMealFromText.mock.calls[0]?.[0];
       expect(sent).toMatchObject({ athleteId: 'ath-1', description: undefined, photo });
       expect(sent.abortSignal).toBeInstanceOf(AbortSignal);
-      expect(checkRateLimit).toHaveBeenCalledWith(rateLimiters.foodPhoto, 'ath-1', {
-        failClosed: true,
-      });
+      expect(reserveMealPhoto).toHaveBeenCalledWith('ath-1', 'pro');
       expect(menuSearchesAllowed()).toBe(0);
     });
 
@@ -270,25 +307,66 @@ describe('POST /api/v1/food-log/describe', () => {
       expect(menuSearchesAllowed()).toBe(2);
     });
 
-    it("answers 429 with its own words once the day's photos are spent", async () => {
-      checkRateLimit.mockResolvedValue({ ok: false, cause: 'limited', retryAfterSeconds: 3600 });
-      const { POST } = await import('./handler');
-      const response = await POST(describeRequest({ photo }));
+    it.each([
+      ['pro', true, 'Cap Pro'],
+      ['free', false, 'Cap Free'],
+    ] as const)(
+      'answers 429 photo_cap with the quota once the %s allowance is spent',
+      async (tier, isPro, error) => {
+        isProAthlete.mockResolvedValue(isPro);
+        reserveMealPhoto.mockResolvedValue(held(tier, 0, false));
+        const { POST } = await import('./handler');
+        const response = await POST(describeRequest({ photo }));
 
-      expect(response.status).toBe(429);
-      expect((await response.json()).error).toBe(
-        "Tu as atteint la limite de photos pour aujourd'hui. Décris ton repas en quelques mots.",
-      );
+        expect(response.status).toBe(429);
+        await expect(response.json()).resolves.toEqual({
+          error,
+          code: 'photo_cap',
+          photoQuota: quota(tier, 0),
+        });
+        expect(describeMealFromText).not.toHaveBeenCalled();
+      },
+    );
+
+    it('answers 503 and reads no photo when the allowance cannot be read', async () => {
+      reserveMealPhoto.mockResolvedValue(null);
+      const { POST } = await import('./handler');
+      expect((await POST(describeRequest({ photo }))).status).toBe(503);
       expect(describeMealFromText).not.toHaveBeenCalled();
     });
 
-    it('never reads the photo cap for words alone, nor for a request refused earlier', async () => {
+    it('reserves one photo before the read and answers the quota left, keeping it', async () => {
+      describeMealFromText.mockImplementation(async () => {
+        expect(reserveMealPhoto).toHaveBeenCalledTimes(1);
+        return { dishes: [{ name: 'A', items: [] }] };
+      });
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }));
+
+      expect(reserveMealPhoto).toHaveBeenCalledWith('ath-1', 'pro');
+      expect((await response.json()).photoQuota).toEqual(quota('pro', 1));
+      expect(releaseMealPhoto).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['shows no meal', () => new FoodDescribeEmptyError('Pas de repas.'), 422],
+      ['fails at the model', () => new Error('gateway refused'), 500],
+    ])('gives the photo back when it %s', async (_case, failure, status) => {
+      describeMealFromText.mockRejectedValue(failure());
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { POST } = await import('./handler');
+      expect((await POST(describeRequest({ photo }))).status).toBe(status);
+      expect(releaseMealPhoto).toHaveBeenCalledWith('ath-1', held('pro', 1));
+      logged.mockRestore();
+    });
+
+    it('never reads the allowance for words alone, nor for a request refused earlier', async () => {
       const { POST } = await import('./handler');
       await POST(describeRequest({ description: 'Steak frites' }));
-      isProAthlete.mockResolvedValue(false);
-      await POST(describeRequest({ photo }));
       await POST(describeRequest({ photo: 'data:image/png;base64,AAAA' }));
-      expect(checkRateLimit).not.toHaveBeenCalled();
+      athleteHasAiProcessingConsent.mockResolvedValue(false);
+      await POST(describeRequest({ photo }));
+      expect(reserveMealPhoto).not.toHaveBeenCalled();
     });
 
     it("answers 422 with the model's words when the photo shows no meal", async () => {
@@ -297,6 +375,161 @@ describe('POST /api/v1/food-log/describe', () => {
       const response = await POST(describeRequest({ photo }));
       expect(response.status).toBe(422);
       await expect(response.json()).resolves.toEqual({ error: 'Pas de repas.' });
+    });
+  });
+
+  describe('Free and Pro (ADR-216)', () => {
+    const rice = {
+      name: 'Riz',
+      searchName: 'riz blanc cuit',
+      grams: 200,
+      kcalPer100g: 140,
+      proteinPer100g: 3,
+      carbsPer100g: 30,
+      fatPer100g: 0.5,
+    };
+    const sauce = { ...rice, name: 'Sauce maison', searchName: 'zzqx', kcalPer100g: 90 };
+    const riceProduct = {
+      id: 'c1',
+      name: 'Riz blanc, cuit, non salé',
+      kcalPer100g: 145,
+      proteinPer100g: 2.9,
+      carbsPer100g: 31,
+      fatPer100g: 0.4,
+    };
+
+    beforeEach(() => {
+      describeMealFromText.mockResolvedValue({ dishes: [{ name: 'Riz', items: [rice, sauce] }] });
+      resolveDescribedFoods.mockResolvedValue([
+        { item: rice, product: riceProduct, match: 'generic' },
+        { item: sauce, product: null, match: null },
+      ]);
+    });
+
+    it('reads a photo alone for a Free athlete: sources and quota, nothing of Pro', async () => {
+      isProAthlete.mockResolvedValue(false);
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }));
+
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(reserveMealPhoto).toHaveBeenCalledWith('ath-1', 'free');
+      expect(body.photoQuota).toEqual(quota('free', 1));
+      expect(body.items.map((item: { source: string }) => item.source)).toEqual([
+        'ciqual',
+        'estimate',
+      ]);
+      expect(body.items[0]).not.toHaveProperty('confidence');
+      expect(body.items[0]).not.toHaveProperty('alternatives');
+      expect(body).not.toHaveProperty('reading');
+      expect(loadMealReadingContext).not.toHaveBeenCalled();
+      expect(menuSearchesAllowed()).toBe(0);
+    });
+
+    it.each([
+      ['words alone', { description: 'Steak frites' }],
+      ['words beside a photo', { photo, description: 'Steak frites' }],
+      ['a body that names nothing', {}],
+    ])('refuses a Free athlete %s with pro_required', async (_case, body) => {
+      isProAthlete.mockResolvedValue(false);
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest(body));
+
+      expect(response.status).toBe(403);
+      expect((await response.json()).code).toBe('pro_required');
+      expect(reserveMealPhoto).not.toHaveBeenCalled();
+      expect(describeMealFromText).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['too large', { photo: `${photo}${'A'.repeat(600_000)}` }, 400, undefined],
+      ['not a JPEG', { photo: 'data:image/png;base64,AAAA' }, 400, undefined],
+      [
+        'too large, beside two letters',
+        { photo: `${photo}${'A'.repeat(600_000)}`, description: 'ok' },
+        400,
+        undefined,
+      ],
+      [
+        'too large, beside words',
+        { photo: `${photo}${'A'.repeat(600_000)}`, description: 'Steak frites' },
+        403,
+        'pro_required',
+      ],
+    ])(
+      'answers a Free athlete whose photo is %s for the photo, not for Pro',
+      async (_case, body, status, code) => {
+        isProAthlete.mockResolvedValue(false);
+        const { POST } = await import('./handler');
+        const response = await POST(describeRequest(body));
+
+        expect(response.status).toBe(status);
+        expect((await response.json()).code).toBe(code);
+        expect(reserveMealPhoto).not.toHaveBeenCalled();
+      },
+    );
+
+    it('asks a Free athlete for the AI consent too', async () => {
+      isProAthlete.mockResolvedValue(false);
+      athleteHasAiProcessingConsent.mockResolvedValue(false);
+      const { POST } = await import('./handler');
+      const response = await POST(describeRequest({ photo }));
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).not.toHaveProperty('code');
+      expect(describeMealFromText).not.toHaveBeenCalled();
+    });
+
+    it('gives a Pro photo each food its confidence, and alternatives only when unsure', async () => {
+      const { POST } = await import('./handler');
+      const body = await (await POST(describeRequest({ photo }))).json();
+
+      // 140 kcal estimated against 145 in the table: the same food.
+      expect(body.items[0]).toMatchObject({ source: 'ciqual', confidence: 'high' });
+      expect(body.items[0]).not.toHaveProperty('alternatives');
+      // No catalogue match and nothing in the table under that name: unsure, and no alternative.
+      expect(body.items[1]).toMatchObject({ source: 'estimate', confidence: 'low' });
+      expect(body.items[1]).not.toHaveProperty('alternatives');
+    });
+
+    it('offers at most two table foods beside an estimate the table can name', async () => {
+      resolveDescribedFoods.mockResolvedValue([{ item: rice, product: null, match: null }]);
+      const { POST } = await import('./handler');
+      const body = await (await POST(describeRequest({ photo }))).json();
+
+      expect(body.items[0].confidence).toBe('low');
+      expect(body.items[0].alternatives.length).toBeGreaterThan(0);
+      expect(body.items[0].alternatives.length).toBeLessThanOrEqual(2);
+      expect(body.items[0].alternatives[0]).toMatchObject({ source: 'ciqual' });
+    });
+
+    it("reads the meal against the day for a Pro photo, from the served foods' totals", async () => {
+      loadMealReadingContext.mockResolvedValue({
+        targets: { kcal: 2350, proteinG: 150 },
+        eaten: { protein: 40 },
+        session: null,
+      });
+      const { POST } = await import('./handler');
+      const body = await (await POST(describeRequest({ photo }))).json();
+
+      // Rice 200 g from the table (290 kcal, 5.8 g) + the estimated sauce (180 kcal, 6 g).
+      expect(body.reading).toEqual({
+        sentences: [
+          "Ce repas couvre 20 % de ta cible d'énergie du jour et 8 % de ta cible de protéines.",
+          "Avec ce repas, il te reste 98 g de protéines à trouver aujourd'hui.",
+        ],
+      });
+      expect(loadMealReadingContext).toHaveBeenCalledWith('ath-1');
+    });
+
+    it('omits the reading when nothing true can be said, or when its inputs fail to load', async () => {
+      const { POST } = await import('./handler');
+      expect(await (await POST(describeRequest({ photo }))).json()).not.toHaveProperty('reading');
+
+      loadMealReadingContext.mockRejectedValue(new Error('db down'));
+      const response = await POST(describeRequest({ photo }));
+      expect(response.status).toBe(200);
+      expect(await response.json()).not.toHaveProperty('reading');
     });
   });
 
