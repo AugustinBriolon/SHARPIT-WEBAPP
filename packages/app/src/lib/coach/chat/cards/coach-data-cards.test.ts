@@ -8,7 +8,10 @@ import {
 
 const FIXTURES = new URL('./data-fixtures/', import.meta.url);
 
-type FixturePart = { type: string; output: { schemaVersion: number; card: unknown } };
+type FixtureBody = { schemaVersion: number; card: unknown };
+// A card the model called for is a tool part; one the server laid itself is a `data-card` part.
+type FixtureFile = { type: string; output?: FixtureBody; data?: FixtureBody };
+type FixturePart = { type: string; output: FixtureBody };
 
 // The iPhone app decodes its own copy of these files (SHARPIT-APP, sibling repository).
 const IOS_FIXTURES = new URL(
@@ -19,7 +22,8 @@ const IOS_FIXTURES = new URL(
 const names = readdirSync(FIXTURES).filter((name) => name.endsWith('.json'));
 
 function fixture(name: string): FixturePart {
-  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf8')) as FixturePart;
+  const file = JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf8')) as FixtureFile;
+  return { type: file.type, output: (file.output ?? file.data) as FixtureBody };
 }
 
 describe('coach data cards contract v1', () => {
@@ -33,9 +37,9 @@ describe('coach data cards contract v1', () => {
   it('rejects a score out of range and an unknown kind', () => {
     const { output } = fixture('day-scores.json');
 
-    expect(
-      coachDataCardSchema.safeParse({ ...(output.card as object), stress: 140 }).success,
-    ).toBe(false);
+    expect(coachDataCardSchema.safeParse({ ...(output.card as object), stress: 140 }).success).toBe(
+      false,
+    );
     expect(coachDataCardSchema.safeParse({ kind: 'sparkline' }).success).toBe(false);
   });
 

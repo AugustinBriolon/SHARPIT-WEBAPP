@@ -87,6 +87,18 @@ import {
   readMealPhoto,
 } from '@sharpit/server/lib/coach/chat/coach-meal-photo';
 import type { DescribedMeal } from '@sharpit/server/lib/nutrition/food-log/described-meal';
+import {
+  COACH_DATA_CARD_PART,
+  type CoachDataCardPart,
+} from '@sharpit/app/lib/coach/chat/cards/coach-data-cards';
+import { layCoachCard } from '@sharpit/server/lib/coach/chat/widgets/coach-widget-cards';
+import {
+  COACH_CARD_TOOLS,
+  laidCardAsText,
+  laidCardNote,
+  withLaidCardNote,
+} from '@sharpit/server/lib/coach/chat/widgets/coach-widget-note';
+import { planCoachWidget } from '@sharpit/server/lib/coach/chat/widgets/coach-widget-plan';
 import { readCoachChatHistory } from '@sharpit/server/lib/coach/chat/coach-chat-history';
 import { getConversation, saveConversationMessages } from '@sharpit/server/lib/coach/conversations';
 import { inboxSafeHistory } from '@sharpit/server/lib/coach/chat/coach-inbox-history';
@@ -210,6 +222,8 @@ type CoachReplyInput = {
   conversationId: string | null;
   /** The meal read from the question's photo: its card opens the answer (ADR-219). */
   meal?: DescribedMeal | null;
+  /** The data card the question called for, chosen by rules and read before the model (ADR-220). */
+  card?: CoachDataCardPart | null;
 };
 
 /** One model call of a coach turn: the first, or the retry of an answer that came back empty. */
@@ -287,15 +301,23 @@ async function streamCoachReply(
         model: COACH_MODEL,
         reasoning: input.scope.reasoning,
       });
-      // The meal's card comes first, before the model's first token: it is what was asked for.
-      if (input.meal) {
+      // The card comes first, before the model's first token: it is what was asked for.
+      const opensOnACard = Boolean(input.meal || input.card);
+      if (opensOnACard) {
         writer.write({ type: 'start' });
-        writer.write({ type: COACH_MEAL_PART, id: 'meal', data: input.meal });
       }
+      if (input.meal) {
+        writer.write({ type: COACH_MEAL_PART, id: 'meal', data: input.meal });
+      } else if (input.card) {
+        writer.write({ type: COACH_DATA_CARD_PART, id: 'card', data: input.card });
+      }
+      // One card per answer: a card tool the model calls anyway draws nothing over the laid one.
+      const laidOut = input.card ? COACH_CARD_TOOLS : [];
       await pipeAttempt(writer, first.stream, {
-        ...(input.meal ? { sendStart: false } : {}),
+        ...(opensOnACard ? { sendStart: false } : {}),
         sendFinish: false,
         activeTools: input.scope.tools,
+        laidOut,
       });
       const end = first.end();
       lastEnd = end;
@@ -304,6 +326,7 @@ async function streamCoachReply(
         await pipeAttempt(writer, retry.stream, {
           sendStart: false,
           activeTools: input.scope.tools,
+          laidOut,
         });
         lastEnd = retry.end();
         return;
@@ -425,9 +448,14 @@ async function loadStoredMessages(athleteId: string, conversationId: string) {
 async function pipeAttempt(
   writer: UIMessageStreamWriter,
   stream: ReadableStream<TextStreamPart<ToolSet>>,
-  options: { sendStart?: boolean; sendFinish?: boolean; activeTools?: readonly string[] | null },
+  options: {
+    sendStart?: boolean;
+    sendFinish?: boolean;
+    activeTools?: readonly string[] | null;
+    laidOut?: readonly string[];
+  },
 ): Promise<void> {
-  const { activeTools, ...streamOptions } = options;
+  const { activeTools, laidOut, ...streamOptions } = options;
   // The SDK default is an English « An error occurred. »; the cause is in the logs.
   const chunks = toUIMessageStream({ stream, onError: coachStreamErrorCopy, ...streamOptions });
   const reader = chunks.getReader();
@@ -436,7 +464,7 @@ async function pipeAttempt(
   const hidden = new Set<string>();
   for (let next = await reader.read(); !next.done; next = await reader.read()) {
     const chunk = next.value;
-    if (isInactiveToolChunk(chunk, activeTools ?? null, hidden)) {
+    if (isInactiveToolChunk(chunk, activeTools ?? null, hidden, laidOut)) {
       continue;
     }
     if (chunk.type === 'text-start') {
@@ -463,19 +491,33 @@ async function pipeAttempt(
  * answered « no such tool », and the app drew a failed card for an action nobody asked — a
  * meal photo once ended on « Modifier une séance · Échec ». Hidden from the stream, the save and
  * the trace; the model still reads the refusal and goes on. `hidden` collects the call ids.
+ *
+ * `laidOut` names the card tools of a turn whose card the server already laid (ADR-220): offered
+ * still, so the prompt's cached prefix does not change, but their card is not drawn twice.
  */
 export function isInactiveToolChunk(
   chunk: { type: string; toolCallId?: string; toolName?: string },
   activeTools: readonly string[] | null,
   hidden: Set<string>,
+  laidOut: readonly string[] = [],
 ): boolean {
-  if (!activeTools || !chunk.type.startsWith('tool-') || !chunk.toolCallId) {
+  if (!chunk.type.startsWith('tool-') || !chunk.toolCallId) {
     return false;
   }
-  if (chunk.toolName !== undefined && !activeTools.includes(chunk.toolName)) {
+  const { toolName } = chunk;
+  const notOffered =
+    activeTools !== null && toolName !== undefined && !activeTools.includes(toolName);
+  if (notOffered || (toolName !== undefined && laidOut.includes(toolName))) {
     hidden.add(chunk.toolCallId);
   }
   return hidden.has(chunk.toolCallId);
+}
+
+function cardPartAsText(part: { type: string; data: unknown }): string | undefined {
+  if (part.type === COACH_MEAL_PART) {
+    return mealPartAsText(part.data);
+  }
+  return part.type === COACH_DATA_CARD_PART ? laidCardAsText(part.data) : undefined;
 }
 
 /** The shared parts of every attempt of this turn, built once: history, tools, logging. */
@@ -484,16 +526,17 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
   // A tool call a stream left without result (a cut connection) is dropped rather than sent:
   // the provider would reject the whole request.
   // An inbox thread opens on the coach's own messages (ADR-155).
-  const messages = inboxSafeHistory(
+  const history = inboxSafeHistory(
     await convertToModelMessages(input.messages, {
       ignoreIncompleteToolCalls: true,
-      // A meal card of an earlier turn is what the coach knows of that photo.
+      // A card of an earlier turn is what the coach knows of what the athlete was shown.
       convertDataPart: (part) => {
-        const text = part.type === COACH_MEAL_PART ? mealPartAsText(part.data) : undefined;
+        const text = cardPartAsText(part);
         return text ? { type: 'text', text } : undefined;
       },
     }),
   );
+  const messages = input.card ? withLaidCardNote(history, laidCardNote(input.card)) : history;
   const tools = createCoachTools(athleteId, { practicedSports: input.practicedSports });
   // Nutrition hidden: the coach cannot write to the food log.
   const scope = input.nutritionIsOn
@@ -603,6 +646,32 @@ async function settleMealTurn(input: {
   };
 }
 
+/** A client that draws `data-card` parts says so; another keeps the cards the model calls for. */
+function drawsLaidCards(body: unknown): boolean {
+  return (body as { widgets?: unknown } | null)?.widgets === 1;
+}
+
+/**
+ * The data card a question calls for, chosen by rules (ADR-220), its read started beside the
+ * guard and the prompt. A question that calls for none costs nothing.
+ */
+function startLaidCard(turn: {
+  athleteId: string;
+  body: unknown;
+  question: string;
+  hasPhoto: boolean;
+}) {
+  const kind = planCoachWidget({ ...turn, drawsLaidCards: drawsLaidCards(turn.body) });
+  const read = kind ? layCoachCard(kind, turn.athleteId) : null;
+  return {
+    /** The food log hidden by the athlete hides its card too. */
+    settle: async (nutritionIsOn: boolean) =>
+      kind === 'nutritionDay' && !nutritionIsOn ? null : await read,
+    /** For the log: the card laid, the one that had nothing to show, or none. */
+    label: (card: CoachDataCardPart | null) => card?.card.kind ?? (kind ? `${kind}:empty` : 'none'),
+  };
+}
+
 export async function POST(req: Request) {
   if (!isCoachConfigured()) {
     return NextResponse.json(
@@ -615,9 +684,8 @@ export async function POST(req: Request) {
 
   const timing = startCoachChatTiming();
   const athleteId = await getCurrentAthleteId();
-  const history = await readCoachChatHistory(await req.json().catch(() => null), (id) =>
-    loadStoredMessages(athleteId, id),
-  );
+  const body: unknown = await req.json().catch(() => null);
+  const history = await readCoachChatHistory(body, (id) => loadStoredMessages(athleteId, id));
   if (!history.ok) {
     return historyErrorResponse(history.reason);
   }
@@ -660,6 +728,8 @@ export async function POST(req: Request) {
   const mealPrompt = mealQuestion ? mealPhotoScope(askedScope) : askedScope;
   const prompt = buildPrompt(mealPrompt);
   prompt.catch(() => undefined);
+  // The card the question calls for is read beside them; nothing of it is sent before the guard.
+  const laidCard = startLaidCard({ athleteId, body, question, hasPhoto: withPhoto });
   const guard = await guardCoachChat(athleteId, withPhoto);
   timing.mark('guard');
   if ('blocked' in guard) {
@@ -682,12 +752,17 @@ export async function POST(req: Request) {
     return settled.reply;
   }
   const { meal, scope, system, practicedSports, nutritionIsOn } = settled;
+  const card = await laidCard.settle(nutritionIsOn);
   timing.mark('prompt');
   timing.note('promptChars', system.length);
   timing.note('messages', messages.length);
   // 1 on a photo turn: filters the logs for their latency and empty-answer rate.
   timing.note('photo', withPhoto ? 1 : 0);
-  console.info('[coach-chat] scope', { intent: scope.intent, tools: scope.tools?.length ?? 'all' });
+  console.info('[coach-chat] scope', {
+    intent: scope.intent,
+    tools: scope.tools?.length ?? 'all',
+    card: laidCard.label(card),
+  });
   return withCoachTrace({ traceName: 'coach-chat', athleteId, tags: ['chat', scope.intent] }, () =>
     streamCoachReply(
       {
@@ -701,6 +776,7 @@ export async function POST(req: Request) {
         scope,
         conversationId,
         meal,
+        card,
       },
       req.signal,
     ),

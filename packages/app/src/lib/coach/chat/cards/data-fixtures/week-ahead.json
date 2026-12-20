@@ -1,0 +1,80 @@
+{
+  "type": "data-card",
+  "id": "card",
+  "data": {
+    "schemaVersion": 1,
+    "card": {
+      "kind": "weekAhead",
+      "days": [
+        {
+          "trainingDayId": "2026-12-20",
+          "sessions": [
+            {
+              "title": "Footing endurance",
+              "type": "RUN",
+              "durationMin": 45,
+              "intensity": "ENDURANCE",
+              "completed": true
+            }
+          ]
+        },
+        {
+          "trainingDayId": "2026-12-21",
+          "sessions": [
+            {
+              "title": "Vélo tempo 3 × 10 min",
+              "type": "BIKE",
+              "durationMin": 75,
+              "intensity": "TEMPO",
+              "completed": false
+            },
+            {
+              "title": "Renfort & mobilité",
+              "type": "STRENGTH",
+              "durationMin": 30,
+              "intensity": null,
+              "completed": false
+            }
+          ]
+        },
+        {
+          "trainingDayId": "2026-12-22",
+          "sessions": []
+        },
+        {
+          "trainingDayId": "2026-12-23",
+          "sessions": [
+            {
+              "title": "Natation technique",
+              "type": "SWIM",
+              "durationMin": 50,
+              "intensity": "ENDURANCE",
+              "completed": false
+            }
+          ]
+        },
+        {
+          "trainingDayId": "2026-12-24",
+          "sessions": []
+        },
+        {
+          "trainingDayId": "2026-12-25",
+          "sessions": []
+        },
+        {
+          "trainingDayId": "2026-12-26",
+          "sessions": [
+            {
+              "title": "Sortie longue",
+              "type": "RUN",
+              "durationMin": null,
+              "intensity": "ENDURANCE",
+              "completed": false
+            }
+          ]
+        }
+      ]
+    },
+    "markdown": "## Les 7 prochains jours"
+  }
+}

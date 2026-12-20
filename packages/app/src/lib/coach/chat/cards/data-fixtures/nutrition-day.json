@@ -1,0 +1,28 @@
+{
+  "type": "data-card",
+  "id": "card",
+  "data": {
+    "schemaVersion": 1,
+    "card": {
+      "kind": "nutritionDay",
+      "trainingDayId": "2026-12-20",
+      "calories": {
+        "consumed": 1480,
+        "goal": 2350
+      },
+      "protein": {
+        "consumed": 92,
+        "goal": 140
+      },
+      "carbohydrates": {
+        "consumed": 160,
+        "goal": 290
+      },
+      "fat": {
+        "consumed": 48,
+        "goal": null
+      }
+    },
+    "markdown": "## Nutrition du 2026-12-20"
+  }
+}

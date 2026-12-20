@@ -1018,6 +1018,201 @@ describe('POST /api/coach/chat · a meal photo (ADR-219)', () => {
   });
 });
 
+const laidCards = vi.hoisted(() => ({ widgetForQuestion: vi.fn(), layCoachCard: vi.fn() }));
+vi.mock('@sharpit/server/lib/coach/chat/widgets/coach-widget-question', () => ({
+  widgetForQuestion: laidCards.widgetForQuestion,
+}));
+vi.mock('@sharpit/server/lib/coach/chat/widgets/coach-widget-cards', () => ({
+  layCoachCard: laidCards.layCoachCard,
+}));
+
+describe('POST /api/coach/chat · a data card laid by the server (ADR-220)', () => {
+  const band = {
+    schemaVersion: 1,
+    card: {
+      kind: 'targetBand',
+      trainingDayId: '2026-12-20',
+      band: { low: 8, high: 12, status: 'within' },
+      readiness: 66,
+    },
+    markdown: 'Fenêtre du jour : **8–12**',
+  };
+  const cardRequest = (body: Record<string, unknown> = { widgets: 1 }) =>
+    new Request('http://localhost/api/coach/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        messages: [
+          { id: 'm-1', role: 'user', parts: [{ type: 'text', text: 'Jusqu’où pousser ?' }] },
+        ],
+        ...body,
+      }),
+    });
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    laidCards.widgetForQuestion.mockReturnValue('targetBand');
+    laidCards.layCoachCard.mockResolvedValue(band);
+    const ai = await import('ai');
+    vi.mocked(ai.convertToModelMessages).mockResolvedValue([
+      { role: 'user', content: [{ type: 'text', text: 'Jusqu’où pousser ?' }] },
+    ]);
+    // An answer that ends, so the chunks sent can be read to the last.
+    vi.mocked(ai.toUIMessageStream).mockImplementation(
+      (() => new ReadableStream({ start: (controller) => controller.close() })) as never,
+    );
+  });
+
+  afterEach(async () => {
+    const ai = await import('ai');
+    vi.mocked(ai.convertToModelMessages).mockResolvedValue([]);
+    vi.mocked(ai.toUIMessageStream).mockImplementation((() => new ReadableStream()) as never);
+  });
+
+  async function modelCall() {
+    const { streamText } = await import('ai');
+    return vi.mocked(streamText).mock.calls[0]?.[0] as {
+      system: string;
+      activeTools?: string[];
+      messages: Array<{ role: string; content: Array<{ text: string }> }>;
+    };
+  }
+
+  async function chunksSent() {
+    const ai = await import('ai');
+    const [call] = vi.mocked(ai.createUIMessageStreamResponse).mock.calls;
+    const reader = (call?.[0] as { stream: ReadableStream }).stream.getReader();
+    const chunks: Array<{ type: string; data?: unknown; toolName?: string }> = [];
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      chunks.push(next.value);
+    }
+    return chunks;
+  }
+
+  it('reads the card the question calls for and lays it before the model’s first word', async () => {
+    const ai = await import('ai');
+    vi.mocked(ai.toUIMessageStream).mockImplementation(
+      (() =>
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: 'text-start', id: 't1' });
+            controller.enqueue({ type: 'text-delta', id: 't1', delta: 'Reste dans ta bande.' });
+            controller.enqueue({ type: 'text-end', id: 't1' });
+            // The model calls a card tool anyway: its card is not drawn over the laid one.
+            controller.enqueue({
+              type: 'tool-input-available',
+              toolCallId: 'c1',
+              toolName: 'explainTargetBand',
+            });
+            controller.enqueue({ type: 'tool-output-available', toolCallId: 'c1' });
+            controller.close();
+          },
+        })) as never,
+    );
+    const { POST } = await importRoute();
+
+    expect((await POST(cardRequest())).status).toBe(200);
+    const chunks = await chunksSent();
+
+    expect(laidCards.layCoachCard).toHaveBeenCalledWith('targetBand', 'athlete-1');
+    expect(chunks.slice(0, 3).map((chunk) => chunk.type)).toEqual([
+      'start',
+      'data-card',
+      'text-start',
+    ]);
+    expect(chunks[1]!.data).toEqual(band);
+    expect(chunks.some((chunk) => chunk.type.startsWith('tool-'))).toBe(false);
+  });
+
+  it('tells the coach of the card under the question, and leaves the prompt as it was', async () => {
+    const { POST } = await importRoute();
+    await POST(cardRequest());
+    const withCard = await modelCall();
+    vi.clearAllMocks();
+    laidCards.widgetForQuestion.mockReturnValue(null);
+    await POST(cardRequest());
+    const without = await modelCall();
+
+    const note = withCard.messages.at(-1)!.content.at(-1)!.text;
+    expect(note).toContain("« Cible d'effort »");
+    expect(note).toContain('Fenêtre du jour : **8–12**');
+    // Same system prompt and same tools either way: the provider's cached prefix still serves.
+    expect(withCard.system).toBe(without.system);
+    expect(withCard.activeTools).toEqual(without.activeTools);
+    expect(without.messages.at(-1)!.content).toHaveLength(1);
+  });
+
+  it('leaves a client that does not draw laid cards exactly as before', async () => {
+    const { POST } = await importRoute();
+    await POST(cardRequest({}));
+
+    expect(laidCards.widgetForQuestion).not.toHaveBeenCalled();
+    expect(laidCards.layCoachCard).not.toHaveBeenCalled();
+    expect((await modelCall()).messages.at(-1)!.content).toHaveLength(1);
+    expect((await chunksSent()).some((chunk) => chunk.type === 'data-card')).toBe(false);
+  });
+
+  it('answers in words alone when the card has nothing to show', async () => {
+    laidCards.layCoachCard.mockResolvedValue(null);
+    const { POST } = await importRoute();
+
+    expect((await POST(cardRequest())).status).toBe(200);
+
+    expect((await modelCall()).messages.at(-1)!.content).toHaveLength(1);
+    expect((await chunksSent()).some((chunk) => chunk.type === 'data-card')).toBe(false);
+  });
+
+  it('reads no card for a turn the guard refuses to answer with one, nor for a photo', async () => {
+    const { POST } = await importRoute();
+    await POST(
+      new Request('http://localhost/api/coach/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          widgets: 1,
+          messages: [
+            {
+              id: 'm-1',
+              role: 'user',
+              parts: [
+                { type: 'file', mediaType: 'image/jpeg', url: 'data:image/jpeg;base64,AAAA' },
+                { type: 'text', text: 'Ma douleur au genou' },
+              ],
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(laidCards.layCoachCard).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing of the card to an athlete the guard refuses', async () => {
+    const { requirePro } = await import('@sharpit/server/lib/access/require-pro');
+    vi.mocked(requirePro).mockResolvedValueOnce(
+      NextResponse.json({ error: 'pro_required' }, { status: 402 }),
+    );
+    const { streamText } = await import('ai');
+    const { POST } = await importRoute();
+
+    expect((await POST(cardRequest())).status).toBe(402);
+    expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it('tells the coach of a card laid on an earlier turn', async () => {
+    const { convertToModelMessages } = await import('ai');
+    const { POST } = await importRoute();
+    await POST(cardRequest());
+    const { convertDataPart } = vi.mocked(convertToModelMessages).mock.calls[0]![1] as {
+      convertDataPart: (part: { type: string; data: unknown }) => unknown;
+    };
+
+    expect(convertDataPart({ type: 'data-card', data: band })).toEqual({
+      type: 'text',
+      text: expect.stringContaining('Fenêtre du jour : **8–12**'),
+    });
+    expect(convertDataPart({ type: 'data-card', data: { card: { kind: 'x' } } })).toBeUndefined();
+  });
+});
+
 describe('a tool the turn did not offer (ADR-219)', () => {
   it('is hidden with every chunk of its call, and only it', async () => {
     const { isInactiveToolChunk } = await importRoute();
@@ -1039,6 +1234,31 @@ describe('a tool the turn did not offer (ADR-219)', () => {
     expect(isInactiveToolChunk({ type: 'text-delta' }, active, hidden)).toBe(false);
     expect(
       isInactiveToolChunk(chunk('tool-input-start', 'c3', 'updatePlannedSession'), null, hidden),
+    ).toBe(false);
+  });
+
+  it('hides a card tool on a turn whose card is laid, even when every tool is offered', async () => {
+    const { isInactiveToolChunk } = await importRoute();
+    const hidden = new Set<string>();
+    const laidOut = ['explainDayScores'];
+    const call = { type: 'tool-input-start', toolCallId: 'c1', toolName: 'explainDayScores' };
+
+    expect(isInactiveToolChunk(call, null, hidden, laidOut)).toBe(true);
+    expect(
+      isInactiveToolChunk(
+        { type: 'tool-output-available', toolCallId: 'c1' },
+        null,
+        hidden,
+        laidOut,
+      ),
+    ).toBe(true);
+    expect(
+      isInactiveToolChunk(
+        { ...call, toolCallId: 'c2', toolName: 'logFoods' },
+        null,
+        hidden,
+        laidOut,
+      ),
     ).toBe(false);
   });
 });

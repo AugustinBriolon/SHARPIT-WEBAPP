@@ -1,0 +1,17 @@
+{
+  "type": "data-card",
+  "id": "card",
+  "data": {
+    "schemaVersion": 1,
+    "card": {
+      "kind": "trainingLoad",
+      "trainingDayId": "2026-12-20",
+      "fitness": 62,
+      "fatigue": 71,
+      "form": -9,
+      "formSeries": [4, 2, -1, -5, -8, -3, 1, 5, 7, 3, -2, -6, -9],
+      "calibrating": false
+    },
+    "markdown": "## Charge au 2026-12-20"
+  }
+}

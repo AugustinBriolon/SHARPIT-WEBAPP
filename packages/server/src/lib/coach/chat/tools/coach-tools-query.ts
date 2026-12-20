@@ -1,5 +1,5 @@
 import { tool } from 'ai';
-import { addDays, format, startOfDay, subDays } from 'date-fns';
+import { addDays, startOfDay } from 'date-fns';
 import { z } from 'zod';
 import {
   googleCalendarGateFromPrefs,
@@ -12,27 +12,18 @@ import {
 } from '@sharpit/server/lib/integrations/google/google-sync';
 import { isOAuthAccountConnected } from '@sharpit/server/lib/integrations/shared/connection-status';
 import { loadResolvedSourcePrefs } from '@sharpit/server/lib/integrations/source-prefs-store';
-import { getHealthEntries, getPlannedSessions } from '@sharpit/server/lib/queries';
+import { getPlannedSessions } from '@sharpit/server/lib/queries';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
 import {
   formatScenarioComparisonForCoach,
   loadScenarioComparisonForCoach,
 } from '@sharpit/server/lib/presentation/scenario/scenario-comparison';
 import { parseStrengthPrescription } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
-import { getOrBuildAthleteSnapshot } from '@sharpit/server/lib/athlete-state/snapshot-service';
-import { loadV1DayScores } from '@sharpit/server/lib/presentation/v1/day-scores';
 import {
-  formatCompareSleepVsReadinessMarkdown,
-  formatExplainDayScoresMarkdown,
-  formatExplainTargetBandMarkdown,
-} from '@sharpit/server/lib/coach/chat/tools/coach-insights-format';
-import { coachDataCardOutput } from '@sharpit/app/lib/coach/chat/cards/coach-data-cards';
-import {
-  dayScoresCard,
-  roundedBand,
-  roundedScore,
-} from '@sharpit/server/lib/coach/chat/tools/coach-insights-cards';
-import { trainingDayIdNow } from '@sharpit/server/lib/athlete-state/freshness-service';
+  readDayScoresCard,
+  readSleepVsReadinessCard,
+  readTargetBandCard,
+} from '@sharpit/server/lib/coach/chat/widgets/coach-widget-cards';
 
 function buildListPlannedSessionsTool(athleteId: string) {
   return tool({
@@ -164,18 +155,7 @@ function buildExplainDayScoresTool(athleteId: string) {
         .optional()
         .describe('Jour yyyy-MM-dd (défaut = aujourd’hui).'),
     }),
-    execute: async ({ trainingDayId }) => {
-      const dayId = trainingDayId ?? trainingDayIdNow();
-      const [scores, snapshot] = await Promise.all([
-        loadV1DayScores(athleteId, dayId),
-        getOrBuildAthleteSnapshot(athleteId, dayId),
-      ]);
-      const readiness = snapshot.readiness ?? null;
-      return coachDataCardOutput(
-        formatExplainDayScoresMarkdown({ trainingDayId: dayId, scores, readiness }),
-        dayScoresCard(dayId, scores, readiness),
-      );
-    },
+    execute: ({ trainingDayId }) => readDayScoresCard(athleteId, trainingDayId),
   });
 }
 
@@ -189,27 +169,7 @@ function buildCompareSleepVsReadinessTool(athleteId: string) {
         .optional()
         .describe('Fenêtre en jours (défaut 7).'),
     }),
-    execute: async ({ windowDays = 7 }) => {
-      const ref = new Date();
-      const entries = await getHealthEntries(athleteId, windowDays + 1, ref);
-      const cutoff = subDays(startOfDay(ref), windowDays - 1);
-      const points = entries
-        .filter((entry) => entry.date >= cutoff)
-        .map((entry) => ({
-          trainingDayId: format(entry.date, 'yyyy-MM-dd'),
-          sleepMinutes: entry.sleepMinutes ?? null,
-          readiness: entry.recoveryScore ?? null,
-        }))
-        .sort((a, b) => a.trainingDayId.localeCompare(b.trainingDayId));
-      return coachDataCardOutput(formatCompareSleepVsReadinessMarkdown(points, windowDays), {
-        kind: 'sleepVsReadiness',
-        windowDays,
-        points: points.map((point) => ({
-          ...point,
-          readiness: roundedScore(point.readiness),
-        })),
-      });
-    },
+    execute: ({ windowDays }) => readSleepVsReadinessCard(athleteId, windowDays),
   });
 }
 
@@ -224,33 +184,11 @@ function buildExplainTargetBandTool(athleteId: string) {
         .optional()
         .describe('Jour yyyy-MM-dd (défaut = aujourd’hui).'),
     }),
-    execute: async ({ trainingDayId }) => {
-      const dayId = trainingDayId ?? trainingDayIdNow();
-      const [scores, snapshot] = await Promise.all([
-        loadV1DayScores(athleteId, dayId),
-        getOrBuildAthleteSnapshot(athleteId, dayId),
-      ]);
-      if (!scores.targetBand) {
-        return {
-          ok: false as const,
-          error: "Cible d'effort indisponible pour ce jour (données insuffisantes).",
-        };
-      }
-      const readiness = snapshot.readiness ?? null;
-      return coachDataCardOutput(
-        formatExplainTargetBandMarkdown({
-          trainingDayId: dayId,
-          band: scores.targetBand,
-          readiness,
-        }),
-        {
-          kind: 'targetBand',
-          trainingDayId: dayId,
-          band: roundedBand(scores.targetBand),
-          readiness: roundedScore(readiness),
-        },
-      );
-    },
+    execute: async ({ trainingDayId }) =>
+      (await readTargetBandCard(athleteId, trainingDayId)) ?? {
+        ok: false as const,
+        error: "Cible d'effort indisponible pour ce jour (données insuffisantes).",
+      },
   });
 }
 
