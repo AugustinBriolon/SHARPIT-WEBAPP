@@ -25,11 +25,6 @@
       "skillPath": "skills/animation-vocabulary/SKILL.md",
       "computedHash": "39319fc9a33c15be08666b3685f58666f042ff36bb902b7814c0834a5ba99df4"
     },
-    "anti-ui-slop": {
-      "source": "uizze.com",
-      "sourceType": "well-known",
-      "computedHash": "b26657f2e6bdd1160f4d439dbeb864bccff0a8e7df3a35eedbdeffc534300e20"
-    },
     "apple-design": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
