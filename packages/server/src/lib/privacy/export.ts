@@ -54,6 +54,7 @@ export const EXPORT_COVERED_MODELS: readonly string[] = [
   'HikeMetrics',
   'StrengthSet',
   'DailyHealth',
+  'DayHeart',
   'DailyNutrition',
   'BodyCompositionMeasurement',
   'Goal',
@@ -288,6 +289,7 @@ export async function buildAthleteExportJson(athleteId: string) {
   const [
     activities,
     dailyHealth,
+    dayHearts,
     dailyNutrition,
     bodyComposition,
     goals,
@@ -320,6 +322,7 @@ export async function buildAthleteExportJson(athleteId: string) {
       take: 5000,
     }),
     prisma.dailyHealth.findMany({ where: { athleteId }, orderBy: { date: 'desc' }, take: 2000 }),
+    prisma.dayHeart.findMany({ where: { athleteId }, orderBy: { date: 'desc' }, take: 2000 }),
     prisma.dailyNutrition.findMany({
       where: { athleteId },
       orderBy: { date: 'desc' },
@@ -435,6 +438,7 @@ export async function buildAthleteExportJson(athleteId: string) {
       health: {
         analysisEvidenceSnapshots: healthEvidenceExport,
         dailyHealth,
+        dayHearts,
         bodyComposition,
         physicalNotes,
         healthGrounds,

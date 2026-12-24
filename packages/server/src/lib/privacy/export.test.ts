@@ -13,6 +13,7 @@ vi.mock('@sharpit/db/client', () => ({
     },
     activity: { findMany: (...args: unknown[]) => findManyMock(...args) },
     dailyHealth: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    dayHeart: { findMany: (...args: unknown[]) => findManyMock(...args) },
     dailyNutrition: { findMany: (...args: unknown[]) => findManyMock(...args) },
     foodLogEntry: { findMany: (...args: unknown[]) => findManyMock(...args) },
     foodProduct: { findMany: (...args: unknown[]) => findManyMock(...args) },

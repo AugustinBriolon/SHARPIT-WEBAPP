@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
 import { onProviderSyncCompleted } from '@sharpit/server/lib/athlete-state/orchestrator';
+import { writeGarminDayHeart } from '@sharpit/server/lib/body/day-heart';
 import { persistStream } from '@sharpit/server/lib/streams/streams';
 import type { GarminDailyHealth } from '@sharpit/server/lib/integrations/garmin/garmin';
 import { processActivityFiles } from '@sharpit/server/lib/integrations/garmin/garmin-activity-files';
@@ -83,6 +84,13 @@ async function processHealth(athleteId: string, summaryType: string, items: Json
     const day = map(item);
     if (day && (await writeGarminHealthDay(athleteId, day)) === 'updated') {
       updated += 1;
+    }
+    if (summaryType === 'dailies' && day) {
+      // Drawn by the app only: it never wakes the Core, and its failure never loses the day.
+      await writeGarminDayHeart(athleteId, day.date, item.timeOffsetHeartRateSamples).catch(
+        (error: unknown) =>
+          console.error('[garmin-push] day heart', { name: (error as Error)?.name }),
+      );
     }
   }
   return { imported: 0, updated, observationCount: updated, activityIds: [] as string[] };

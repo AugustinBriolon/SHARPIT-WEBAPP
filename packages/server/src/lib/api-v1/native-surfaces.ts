@@ -122,6 +122,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'health/overview', methods: ['GET'] },
   { path: 'sensitive-zones', methods: ['GET'] },
   { path: 'body/series', methods: ['GET'] },
+  { path: 'body/heart', methods: ['GET'] },
   { path: 'pro', methods: ['GET'] },
   { path: 'billing/apple/app-account-token', methods: ['POST'] },
   { path: 'billing/apple/verify', methods: ['POST'] },

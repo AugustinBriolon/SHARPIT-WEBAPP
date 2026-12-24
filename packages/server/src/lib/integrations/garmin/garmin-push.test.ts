@@ -14,6 +14,7 @@ const sync = {
   updateGarminPermissions: vi.fn(),
   writeGarminHealthDay: vi.fn(),
 };
+const writeGarminDayHeart = vi.fn();
 const ingestGarminActivities = vi.fn();
 const onProviderSyncCompleted = vi.fn();
 
@@ -29,6 +30,7 @@ vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-sync', () => ({
   ingestGarminActivities,
 }));
 vi.mock('@sharpit/server/lib/athlete-state/orchestrator', () => ({ onProviderSyncCompleted }));
+vi.mock('@sharpit/server/lib/body/day-heart', () => ({ writeGarminDayHeart }));
 vi.mock('@sharpit/server/lib/streams/streams', () => ({ persistStream: vi.fn() }));
 vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-files', () => ({
   processActivityFiles,
@@ -36,6 +38,7 @@ vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-files', () => (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  writeGarminDayHeart.mockResolvedValue(undefined);
   inbox.create.mockImplementation(({ data }) => Promise.resolve({ id: `row-${data.summaryType}` }));
   inbox.findMany.mockResolvedValue([]);
 });
@@ -94,6 +97,24 @@ describe('processGarminPushRow', () => {
     await processGarminPushRow('r');
 
     expect(onProviderSyncCompleted).not.toHaveBeenCalled();
+  });
+
+  it('keeps the heart of the day, and the day itself when that fails', async () => {
+    sync.getGarminAccountByUserId.mockResolvedValue({ athleteId: 'athlete-1' });
+    sync.writeGarminHealthDay.mockResolvedValue('unchanged');
+    writeGarminDayHeart.mockRejectedValue(new Error('down'));
+    const samples = { '15': 54 };
+    row('dailies', [
+      { userId: 'u1', calendarDate: '2026-12-24', steps: 1, timeOffsetHeartRateSamples: samples },
+    ]);
+    const { processGarminPushRow } = await import('./garmin-push');
+
+    await processGarminPushRow('r');
+
+    expect(writeGarminDayHeart).toHaveBeenCalledWith('athlete-1', '2026-12-24', samples);
+    expect(inbox.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { processedAt: expect.any(Date) } }),
+    );
   });
 
   it('drops data for a Garmin user no athlete is linked to', async () => {

@@ -232,15 +232,15 @@ model Activity {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([athleteId, stravaId])
+  @@unique([athleteId, garminId])
+  @@unique([athleteId, appleHealthId])
   @@index([date])
   @@index([type])
   @@index([hikeTripId])
   @@index([athleteId])
   @@index([athleteId, mergedIntoId])
   @@index([goalId])
-  @@unique([athleteId, stravaId])
-  @@unique([athleteId, garminId])
-  @@unique([athleteId, appleHealthId])
 }
 
 enum AccessTier {
@@ -396,10 +396,10 @@ model AthleteProfile {
   lastMorningPushDate String?
 
   /// APNs device tokens for native push notifications (SHARPIT-APP).
-  deviceTokens DeviceToken[]
+  deviceTokens       DeviceToken[]
   /// Push-to-start tokens of the app's Live Activities (ADR-182).
   liveActivityTokens LiveActivityToken[]
-  feedback     AthleteFeedback[]
+  feedback           AthleteFeedback[]
 
   /// SharpIt Pro entitlements (Apple, Stripe, manual) — `tier` is derived from them.
   subscriptions Subscription[]
@@ -413,6 +413,7 @@ model AthleteProfile {
   analysisRuns                AnalysisRun[]
   hikeTrips                   HikeTrip[]
   dailyHealth                 DailyHealth[]
+  dayHearts                   DayHeart[]
   bodyCompositionMeasurements BodyCompositionMeasurement[]
   goals                       Goal[]
   trainingPlans               TrainingPlan[]
@@ -1091,6 +1092,18 @@ model DailyHealth {
 
   @@unique([athleteId, date])
   @@index([athleteId])
+}
+
+/// The heart through a day, a mean every ten minutes from midnight on the athlete's clock, 0 where
+/// the watch read nothing (ADR-223).
+model DayHeart {
+  athleteId String
+  athlete   AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  date      DateTime       @db.Date
+  bpm       Int[]          @db.SmallInt
+  updatedAt DateTime       @updatedAt
+
+  @@id([athleteId, date])
 }
 
 enum BodyCompositionSource {
