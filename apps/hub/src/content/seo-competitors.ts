@@ -32,7 +32,7 @@ export type CompetitorData = {
 export const COMPETITORS: Record<string, CompetitorData> = {
   runna: {
     slug: 'runna',
-    updatedAt: '2026-11-26',
+    updatedAt: '2026-12-16',
     name: 'Runna',
     metaTitle: 'Alternative à Runna : un plan qui se répare quand tu rates une séance',
     metaDescription:
@@ -156,7 +156,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   trainingpeaks: {
     slug: 'trainingpeaks',
-    updatedAt: '2026-12-09',
+    updatedAt: '2026-12-16',
     name: 'TrainingPeaks',
     metaTitle: 'Alternative à TrainingPeaks : un plan qui se recale sans coach',
     metaDescription:
@@ -222,7 +222,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   tridot: {
     slug: 'tridot',
-    updatedAt: '2026-12-09',
+    updatedAt: '2026-12-24',
     name: 'TriDot',
     metaTitle: 'Alternative à TriDot : un coach triathlon IA en français',
     metaDescription:
@@ -257,7 +257,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       },
       {
         feature: 'Plateformes',
-        sharpit: 'iPhone, et un carnet web',
+        sharpit: 'iPhone et iPad, et un carnet web',
         competitor: 'iPhone et Android',
         winner: 'competitor',
       },

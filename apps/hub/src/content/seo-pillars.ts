@@ -25,7 +25,7 @@ export type PillarData = {
 };
 
 const [FREE, PRO] = LANDING_PRICING.tiers;
-const PRICE_ANSWER = `${FREE.name} pour tes données et tes séances. ${PRO.name} pour le coach et le plan qui se répare : ${PRO.price}, sans engagement.`;
+const PRICE_ANSWER = `${FREE.name} pour tes données et tes séances, avec une semaine écrite par le coach tous les 30 jours. ${PRO.name} pour le coach et le plan qui se répare : ${PRO.price}, sans engagement.`;
 const WATCH_ANSWER =
   'Il te faut une source de séances : Apple Watch (par Apple Santé), Garmin ou Strava. Pour les mesures du matin : Apple Santé, Garmin ou Withings.';
 
@@ -34,7 +34,7 @@ const WATCH_ANSWER =
 export const PILLARS: Record<string, PillarData> = {
   'coach-triathlon': {
     slug: 'coach-triathlon',
-    updatedAt: '2026-12-09',
+    updatedAt: '2026-12-24',
     sport: 'Triathlon',
     metaTitle: 'Coach triathlon en ligne : l’application qui répare ton plan',
     metaDescription:
@@ -131,7 +131,7 @@ export const PILLARS: Record<string, PillarData> = {
   },
   'coach-running': {
     slug: 'coach-running',
-    updatedAt: '2026-12-09',
+    updatedAt: '2026-12-24',
     sport: 'Course à pied',
     metaTitle: 'Coach running en ligne : un plan de course qui s’adapte',
     metaDescription:
@@ -228,7 +228,7 @@ export const PILLARS: Record<string, PillarData> = {
   },
   'coach-velo': {
     slug: 'coach-velo',
-    updatedAt: '2026-12-09',
+    updatedAt: '2026-12-24',
     sport: 'Vélo',
     metaTitle: 'Coach vélo en ligne : un plan cyclisme qui s’adapte',
     metaDescription:

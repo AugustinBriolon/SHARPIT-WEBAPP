@@ -8,11 +8,11 @@ import type { RoundupData } from '../seo-roundups';
 
 // English pages mirror French ones fact for fact; product actions use the app's English labels
 // (« Catch up on my week », « Key session », « Lighten »). Prices stay in euros, as the store shows.
-const DATE = '2026-12-09';
+const DATE = '2026-12-24';
 const PRICE = '€12.99 a month or €99.99 a year';
 const WATCH =
   'You need a source of workouts: Apple Watch (through Apple Health), Garmin or Strava. For morning measurements: Apple Health, Garmin or Withings.';
-const PRICE_ANSWER = `Free for your data and workouts. SharpIt Pro for the coach and the plan that repairs itself: ${PRICE}, no commitment.`;
+const PRICE_ANSWER = `Free for your data and workouts, with one week written by the coach every 30 days. SharpIt Pro for the coach and the plan that repairs itself: ${PRICE}, no commitment.`;
 
 export type EnPage<T> = T & { frPath: string };
 
@@ -54,14 +54,17 @@ export const EN_ABOUT = {
   facts: [
     { label: 'What it is', value: 'An AI endurance coaching app' },
     { label: 'Sports', value: 'Triathlon, running, cycling, swimming and strength' },
-    { label: 'Platform', value: 'iPhone, on the App Store. No Android app.' },
+    { label: 'Platform', value: 'iPhone and iPad, on the App Store. No Android app.' },
     { label: 'Availability', value: 'Public release on the App Store, not a beta.' },
     { label: 'Languages', value: 'App in English and French. This site is mostly in French.' },
     {
       label: 'Connected sources',
       value: 'Garmin, Strava, Apple Health, Withings and Google Calendar',
     },
-    { label: 'Price', value: `Free for your data. SharpIt Pro: ${PRICE}.` },
+    {
+      label: 'Price',
+      value: `Free for your data, with one week written by the coach every 30 days. SharpIt Pro: ${PRICE}.`,
+    },
     {
       label: 'Plan checks',
       value: `${RULES} fixed rules check every session before it enters your plan.`,
@@ -403,7 +406,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       },
       {
         feature: 'Platforms',
-        sharpit: 'iPhone, plus a web logbook',
+        sharpit: 'iPhone and iPad, plus a web logbook',
         competitor: 'iPhone and Android',
         winner: 'competitor',
       },
@@ -462,7 +465,7 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
         'Garmin, Apple Health, Strava, Withings and Google Calendar connected. In English and French.',
       ],
       weaknesses: [
-        'iPhone only, no Android app.',
+        'iPhone and iPad only, no Android app.',
         'AI coach and plan are part of Pro.',
         'Garmin: data arrives from the day you connect, without history.',
         'A young app with a small community.',
@@ -541,7 +544,7 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
     {
       question: 'Is there a free AI triathlon coach?',
       answer:
-        'Garmin Triathlon Coach comes with a compatible Garmin watch. In SharpIt, the logbook, measurements and the morning proposal are free; the plan and the coach are in Pro, at €12.99 a month.',
+        'Garmin Triathlon Coach comes with a compatible Garmin watch. In SharpIt, the logbook, measurements and the morning proposal are free, with one coach-written week every 30 days; the full plan and the coach are in Pro, at €12.99 a month.',
     },
     {
       question: 'Can an app prepare an Ironman?',

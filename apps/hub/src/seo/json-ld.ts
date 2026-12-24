@@ -55,7 +55,7 @@ function website(): JsonLdNode {
   };
 }
 
-/** The iPhone app, with its three real prices. */
+/** The iPhone and iPad app, with its three real prices. */
 export function mobileApplication(): JsonLdNode {
   return {
     '@type': 'MobileApplication',
@@ -64,9 +64,9 @@ export function mobileApplication(): JsonLdNode {
     url: SITE_ORIGIN,
     installUrl: LANDING_LINKS.download,
     sameAs: [LANDING_LINKS.download],
-    operatingSystem: 'iOS',
+    operatingSystem: 'iOS, iPadOS',
     applicationCategory: 'HealthApplication',
-    inLanguage: 'fr',
+    inLanguage: ['fr', 'en'],
     description:
       'Coach d’endurance par IA pour le triathlon, la course, le vélo et la natation : un plan construit vers ta course, relu chaque matin et recalé quand une séance saute.',
     publisher: { '@id': ORGANIZATION_ID },

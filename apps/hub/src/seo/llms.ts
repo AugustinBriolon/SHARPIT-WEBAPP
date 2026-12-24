@@ -23,7 +23,7 @@ export function llmsTxt(): string {
   return [
     '# SharpIt',
     '',
-    '> SharpIt est une application iPhone de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Elle construit la semaine vers la course de l’athlète, la relit chaque matin avec les mesures de sa montre et recale le plan quand une séance saute. Application en français et en anglais, site en français.',
+    '> SharpIt est une application iPhone et iPad de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Elle construit la semaine vers la course de l’athlète, la relit chaque matin avec les mesures de sa montre et recale le plan quand une séance saute. Application en français et en anglais, site en français avec ses pages principales en anglais.',
     '',
     `- Prix : ${free.name} ${free.price} (${free.body}) ${pro.name} : ${pro.price}. ${pro.body}`,
     ...LANDING_FAQ.items.map((item) => `- ${item.question} ${item.answer}`),

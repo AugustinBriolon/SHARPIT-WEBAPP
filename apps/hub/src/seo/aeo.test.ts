@@ -49,6 +49,7 @@ describe('the home JSON-LD', () => {
     const faq = graph.find((node) => node['@type'] === 'FAQPage');
     expect(JSON.stringify(app)).toMatch(/"0\.00".*"12\.99".*"99\.99"/);
     expect(JSON.stringify(app)).toContain('"installUrl":"https://apps.apple.com/');
+    expect(app).toMatchObject({ operatingSystem: 'iOS, iPadOS', inLanguage: ['fr', 'en'] });
     expect(JSON.stringify(faq)).toContain(LANDING_FAQ.items[0].question);
   });
 });

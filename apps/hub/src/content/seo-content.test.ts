@@ -35,6 +35,18 @@ describe('the SEO pages copy', () => {
     expect(copy).not.toMatch(/\b13 règles|Augmenter|à 7h|Bi-directionnelle/);
   });
 
+  it('says iPad and the free monthly week wherever it says the platform and the price', () => {
+    const english = JSON.stringify([EN_ABOUT, EN_PILLARS, EN_COMPETITORS, EN_ROUNDUP]);
+    expect(copy).not.toMatch(/iPhone seulement|iPhone, et un carnet web/);
+    expect(english).not.toMatch(/iPhone only|iPhone, plus a web/);
+    for (const page of [ABOUT, ...Object.values(PILLARS)]) {
+      expect(JSON.stringify(page)).toContain('une semaine écrite par le coach tous les 30 jours');
+    }
+    for (const page of [EN_ABOUT, ...Object.values(EN_PILLARS)]) {
+      expect(JSON.stringify(page)).toContain('one week written by the coach every 30 days');
+    }
+  });
+
   it('carries no em dash, invented figure or disparaging word', () => {
     expect(copy).not.toMatch(/—|< 2 %|95 %|10 à 20 fois|30 %|catastrophique|punitive|boîte noire/i);
     expect(copy).not.toMatch(/indépendant|honnête|rebutant|sans blesser|protège votre corps/i);

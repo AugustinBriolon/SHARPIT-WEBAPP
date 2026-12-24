@@ -52,6 +52,10 @@ describe('landing copy', () => {
     expect(LANDING_HERO.downloadNote).toContain('sans carte bancaire');
   });
 
+  it('lists the free coach week, which free-week.ts opens every thirty days', () => {
+    expect(LANDING_PRICING.tiers[0].body).toContain('tous les 30 jours');
+  });
+
   it('shows the yearly Pro price per month, rounded to the cent', () => {
     expect(LANDING_PRO_YEARLY_PER_MONTH).toBe('8,33\u00a0€');
     expect(LANDING_PRICING.tiers[1].price).toBe(

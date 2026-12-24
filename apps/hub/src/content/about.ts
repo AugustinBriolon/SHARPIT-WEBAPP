@@ -9,7 +9,7 @@ export const ABOUT_PUBLISHER = 'Augustin Briolon';
 
 // Every line repeats a fact the landing, the help or the privacy page already publishes.
 export const ABOUT = {
-  updatedAt: '2026-12-09',
+  updatedAt: '2026-12-24',
   metaTitle: 'À propos de SharpIt, le coach d’endurance pour iPhone',
   metaDescription:
     'SharpIt est une application iPhone de coach d’endurance par IA pour le triathlon, la course, le vélo et la natation. Qui l’édite, ce qu’elle fait, ce qu’elle coûte.',
@@ -18,16 +18,20 @@ export const ABOUT = {
   facts: [
     { label: 'Ce que c’est', value: 'Une application de coach d’endurance par IA' },
     { label: 'Sports', value: 'Triathlon, course, vélo, natation et renforcement' },
-    { label: 'Plateforme', value: 'iPhone, sur l’App Store. Pas d’application Android.' },
+    { label: 'Plateforme', value: 'iPhone et iPad, sur l’App Store. Pas d’application Android.' },
     { label: 'Disponibilité', value: 'Version publique sur l’App Store, pas une bêta.' },
-    { label: 'Langues', value: 'Application en français et en anglais. Site en français.' },
+    {
+      label: 'Langues',
+      value:
+        'Application en français et en anglais. Site en français, pages principales en anglais.',
+    },
     {
       label: 'Sources reliées',
       value: 'Garmin, Strava, Apple Santé, Withings et Google Agenda',
     },
     {
       label: 'Prix',
-      value: `${LANDING_PRICING.tiers[0].name} pour tes données. ${LANDING_PRICING.tiers[1].name} : ${LANDING_PRICING.tiers[1].price}.`,
+      value: `${LANDING_PRICING.tiers[0].name} pour tes données, avec une semaine écrite par le coach tous les 30 jours. ${LANDING_PRICING.tiers[1].name} : ${LANDING_PRICING.tiers[1].price}.`,
     },
     {
       label: 'Contrôles du plan',

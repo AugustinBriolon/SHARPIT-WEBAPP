@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const METHODE: HelpCategory = {
   slug: 'methode',
-  updatedAt: '2026-12-09',
+  updatedAt: '2026-12-16',
   title: 'La méthode',
   description:
     'Comment SharpIt passe de tes mesures à une décision, et ce qu’il fait quand il doute.',

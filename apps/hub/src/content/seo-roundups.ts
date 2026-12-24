@@ -29,7 +29,7 @@ export type RoundupData = {
 export const ROUNDUPS: Record<string, RoundupData> = {
   'meilleures-applications-plan-entrainement-running': {
     slug: 'meilleures-applications-plan-entrainement-running',
-    updatedAt: '2026-11-26',
+    updatedAt: '2026-12-16',
     metaTitle: 'Les 7 meilleures applications de plan d’entraînement running en 2026',
     metaDescription:
       'Comparatif par l’équipe SharpIt, critères publiés : Garmin Coach, Campus Coach, Runna, TrainingPeaks… Trouve l’application qui colle à ta pratique.',
@@ -165,7 +165,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
   },
   'meilleures-applications-coach-triathlon-ia': {
     slug: 'meilleures-applications-coach-triathlon-ia',
-    updatedAt: '2026-12-09',
+    updatedAt: '2026-12-24',
     metaTitle: 'Les 5 meilleures applications de coach triathlon par IA en 2026',
     metaDescription:
       'Comparatif par l’équipe SharpIt, critères publiés : SharpIt, TriDot, Humango, Garmin Triathlon Coach, TrainingPeaks. Distances, montres, adaptation du plan.',
@@ -195,7 +195,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
           'Garmin, Apple Santé, Strava, Withings et Google Agenda reliés. En français et en anglais.',
         ],
         weaknesses: [
-          'iPhone seulement, pas d’application Android.',
+          'iPhone et iPad seulement, pas d’application Android.',
           'Coach IA et plan réservés à Pro.',
           'Garmin : les données arrivent à partir de la connexion, sans historique.',
           'Application récente, petite communauté.',
@@ -279,7 +279,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
       {
         question: 'Existe-t-il un coach triathlon IA gratuit ?',
         answer:
-          'Garmin Triathlon Coach est inclus avec une montre Garmin compatible. Chez SharpIt, le journal, les mesures et la proposition du matin sont gratuits ; le plan et le coach sont dans Pro, à 12,99 € par mois.',
+          'Garmin Triathlon Coach est inclus avec une montre Garmin compatible. Chez SharpIt, le journal, les mesures et la proposition du matin sont gratuits, avec une semaine écrite par le coach tous les 30 jours ; le plan complet et le coach sont dans Pro, à 12,99 € par mois.',
       },
       {
         question: 'Une application peut-elle préparer un Ironman ?',

@@ -22,7 +22,7 @@ import {
 export const SITE_ORIGIN = 'https://sharpit.app';
 
 /** Last real edit of the landing's copy, as YYYY-MM-DD. Bump it with the landing. */
-export const HOME_UPDATED_AT = '2026-12-08';
+export const HOME_UPDATED_AT = '2026-12-24';
 
 /** A public page and, when its copy carries one, the date it last changed. */
 export type PublicPage = { path: string; updatedAt?: string };

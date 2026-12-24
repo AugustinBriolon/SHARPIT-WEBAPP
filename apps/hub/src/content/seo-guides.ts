@@ -26,7 +26,7 @@ export type GuideData = {
 export const GUIDES: Record<string, GuideData> = {
   'rattraper-seance-course-a-pied-sans-se-blesser': {
     slug: 'rattraper-seance-course-a-pied-sans-se-blesser',
-    updatedAt: '2026-11-26',
+    updatedAt: '2026-12-16',
     metaTitle: 'Comment rattraper une séance de course à pied ratée sans se blesser',
     metaDescription:
       'Séance manquée ? La règle pour réorganiser ta semaine d’entraînement sans te surcharger ni accumuler de fatigue inutile.',

@@ -176,7 +176,7 @@ export const LANDING_PRICING = {
     {
       name: 'Gratuit',
       price: '0 €',
-      body: 'Ton journal, tes séances et toutes tes mesures, quelle que soit la source. La proposition du matin, calculée sur tes données.',
+      body: 'Ton journal, tes séances et toutes tes mesures, quelle que soit la source. La proposition du matin, calculée sur tes données. Une semaine écrite par le coach tous les 30 jours.',
     },
     {
       name: 'SharpIt Pro',
@@ -219,7 +219,7 @@ export const LANDING_FAQ = {
     {
       question: 'Comment commencer ?',
       answer:
-        'Télécharge SharpIt sur l’App Store et connecte-toi avec Apple ou Google : ton compte se crée à la première connexion. Pour regarder avant, la démo ouvre le carnet web sur un compte d’exemple.',
+        'Télécharge SharpIt sur l’App Store et réponds aux questions sur ta course : le coach écrit ta première semaine, puis tu crées ton compte avec Apple ou Google pour la garder. Pour regarder avant, la démo ouvre le carnet web sur un compte d’exemple.',
     },
   ] satisfies LandingQuestion[],
 } as const;
