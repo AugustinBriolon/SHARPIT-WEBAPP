@@ -11,6 +11,10 @@ const freshness = vi.hoisted(() => ({
 
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => auth);
 vi.mock('@sharpit/server/lib/strength/muscle-freshness-override', () => freshness);
+vi.mock('@sharpit/server/lib/athlete-time-zone', async (original) => ({
+  ...(await original<typeof import('@sharpit/server/lib/athlete-time-zone')>()),
+  athleteTimeZone: vi.fn(async () => 'Europe/Paris'),
+}));
 
 const { GET, PUT } = await import('./handler');
 
@@ -40,11 +44,18 @@ describe('GET /api/v1/muscle-freshness', () => {
     );
   });
 
-  it('reads today now when no day is given', async () => {
-    const res = await GET(request());
-    const body = await res.json();
-    expect(body.trainingDayId).toBe(new Date().toISOString().slice(0, 10));
-    expect(new Date(body.asOf).getTime()).toBeLessThanOrEqual(Date.now());
+  it('reads today now, on the clock the sessions are stored on', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-24T08:20:00Z') });
+    try {
+      // 9:20 in Paris: the run started at 8:34 there, stored as 08:34Z, is behind, not ahead.
+      const body = await (await GET(request())).json();
+      expect(body).toMatchObject({
+        trainingDayId: '2026-12-24',
+        asOf: '2026-12-24T09:20:00.000Z',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects a malformed day', async () => {

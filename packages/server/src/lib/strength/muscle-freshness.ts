@@ -2,6 +2,10 @@ import { isWarmup } from '@sharpit/app/lib/validators/activity';
 import type { ActivityType } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
 import { resolveStrengthSetMedia } from '@sharpit/app/lib/exercises';
+import {
+  computeFosterSessionLoad,
+  fosterSessionLoadToTss,
+} from '@sharpit/core/training/foster-session-load';
 import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
 
 /**
@@ -64,6 +68,8 @@ export type FreshnessEnduranceSession = {
   date: Date;
   load: number | null;
   durationSec: number | null;
+  /** How hard the athlete says it was, for a session that came without a load. */
+  rpe?: number | null;
 };
 
 /** How far back fatigue and the athlete's biggest day are read. */
@@ -115,14 +121,17 @@ const SECONDARY_BY_TARGET: Record<Muscle, Muscle[]> = {
   abductors: [],
 };
 
-/** Hard sets per TSS point each endurance sport puts on the muscles it uses. */
+/**
+ * Hard sets per TSS point each endurance sport puts on the muscles it uses. A run costs the legs
+ * about twice what a ride of the same load does: every stride brakes the body (ADR-222).
+ */
 const ENDURANCE_SETS_PER_TSS: Partial<Record<ActivityType, Partial<Record<Muscle, number>>>> = {
-  RUN: { quads: 1 / 30, calves: 1 / 25, hamstrings: 1 / 40, glutes: 1 / 50 },
+  RUN: { quads: 1 / 14, calves: 1 / 12, hamstrings: 1 / 20, glutes: 1 / 24 },
   BIKE: { quads: 1 / 35, glutes: 1 / 50, hamstrings: 1 / 80, calves: 1 / 100 },
   SWIM: { lats: 1 / 40, delts: 1 / 40, triceps: 1 / 60, 'upper back': 1 / 60 },
   HIKE: { quads: 1 / 50, calves: 1 / 60, glutes: 1 / 60 },
 };
-/** TSS of an hour at an easy pace, for a session that came without a load. */
+/** TSS of an hour at an easy pace, for a session that came without a load nor a feeling. */
 const EASY_TSS_PER_HOUR = 50;
 
 const MUSCLE_IDS = new Set<string>(MUSCLES);
@@ -161,9 +170,19 @@ export function strengthStimuli(block: FreshnessStrengthBlock): MuscleStimulus[]
   ];
 }
 
+function enduranceTss({ load, durationSec, rpe }: FreshnessEnduranceSession): number {
+  const seconds = durationSec ?? 0;
+  if (load !== null) {
+    return load;
+  }
+  return rpe
+    ? fosterSessionLoadToTss(computeFosterSessionLoad(seconds, rpe))
+    : (seconds / 3600) * EASY_TSS_PER_HOUR;
+}
+
 /** The fatigue an endurance session puts on the muscles its sport uses; a triathlon splits it. */
 export function enduranceStimuli(session: FreshnessEnduranceSession): MuscleStimulus[] {
-  const tss = session.load ?? ((session.durationSec ?? 0) / 3600) * EASY_TSS_PER_HOUR;
+  const tss = enduranceTss(session);
   if (tss <= 0) {
     return [];
   }

@@ -80,7 +80,7 @@ describe('enduranceStimuli', () => {
       durationSec: 3600,
     });
     expect(run.map((s) => s.muscle).sort()).toEqual(['calves', 'glutes', 'hamstrings', 'quads']);
-    expect(run.find((s) => s.muscle === 'quads')?.hardSets).toBeCloseTo(2);
+    expect(run.find((s) => s.muscle === 'quads')?.hardSets).toBeCloseTo(60 / 14);
     const swim = enduranceStimuli({
       type: 'SWIM',
       date: day('2026-11-20'),
@@ -126,6 +126,31 @@ describe('computeMuscleFreshness', () => {
     const scored = freshness(ride(75), asOf).quads;
     expect(scored.state).toBe('fatigued');
     expect(scored.freshnessPct).toBeLessThan(80);
+  });
+
+  it('reads the legs as tired hours after a run that came without a load', () => {
+    // The athlete's run of 2026-12-24: 44 min at RPE 6, no load from the watch.
+    const history = [
+      ...enduranceStimuli({
+        type: 'RUN',
+        date: day('2026-12-20'),
+        load: null,
+        durationSec: 1500,
+        rpe: 2,
+      }),
+      ...enduranceStimuli({
+        type: 'RUN',
+        date: new Date('2026-12-24T08:34:30Z'),
+        load: null,
+        durationSec: 2640,
+        rpe: 6,
+      }),
+    ];
+    const legs = freshness(history, new Date('2026-12-24T12:00:00Z'));
+    expect(legs.calves.state).toBe('fatigued');
+    expect(legs.quads.state).toBe('fatigued');
+    expect(legs.glutes.freshnessPct).toBeGreaterThan(legs.calves.freshnessPct);
+    expect(legs.pectorals.freshnessPct).toBe(100);
   });
 
   it('ignores sessions after the day read and before the window', () => {
