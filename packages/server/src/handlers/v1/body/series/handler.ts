@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import {
-  BODY_METRIC_KEYS,
-  isBodyMetricKey,
+  SERIES_METRIC_KEYS,
   isBodySeriesRange,
+  isSeriesMetricKey,
   projectV1BodySeries,
 } from '@sharpit/server/lib/body/body-v1';
 import { loadBodySeriesInputs } from '@sharpit/server/lib/body/body-v1-data';
@@ -13,9 +13,9 @@ export async function GET(request: NextRequest) {
   const metric = request.nextUrl.searchParams.get('metric');
   const range = request.nextUrl.searchParams.get('range') ?? '90d';
 
-  if (!isBodyMetricKey(metric)) {
+  if (!isSeriesMetricKey(metric)) {
     return NextResponse.json(
-      { error: `metric est requis parmi : ${BODY_METRIC_KEYS.join(', ')}` },
+      { error: `metric est requis parmi : ${SERIES_METRIC_KEYS.join(', ')}` },
       { status: 400 },
     );
   }

@@ -55,6 +55,37 @@ export const BODY_METRIC_UNITS: Record<BodyMetricKey, string> = {
   swimCss: 's/100m',
 };
 
+/**
+ * What each day also holds, served as a series only: the overview's metrics and their order stay
+ * those the shipped apps know (ADR-221).
+ */
+export const DAY_METRIC_UNITS = {
+  sleepMin: 'min',
+  stress: '/100',
+  steps: 'steps',
+} as const;
+export type DayMetricKey = keyof typeof DAY_METRIC_UNITS;
+export type SeriesMetricKey = BodyMetricKey | DayMetricKey;
+
+const DAY_METRIC_FIELDS = {
+  sleepMin: 'sleepMinutes',
+  stress: 'stress',
+  steps: 'totalSteps',
+} as const satisfies Record<DayMetricKey, keyof DailyRow>;
+
+export const SERIES_METRIC_KEYS: readonly SeriesMetricKey[] = [
+  ...BODY_METRIC_KEYS,
+  ...(Object.keys(DAY_METRIC_UNITS) as DayMetricKey[]),
+];
+
+function isDayMetricKey(key: string): key is DayMetricKey {
+  return Object.hasOwn(DAY_METRIC_UNITS, key);
+}
+
+export function isSeriesMetricKey(value: string | null): value is SeriesMetricKey {
+  return value !== null && (SERIES_METRIC_KEYS as readonly string[]).includes(value);
+}
+
 export const BODY_SERIES_RANGES = { '30d': 30, '90d': 90, '1y': 365, all: null } as const;
 export type BodySeriesRange = keyof typeof BODY_SERIES_RANGES;
 
@@ -91,6 +122,9 @@ export type DailyRow = {
   hrvBaselineLow: number | null;
   hrvBaselineHigh: number | null;
   weightKg: number | null;
+  sleepMinutes?: number | null;
+  stress?: number | null;
+  totalSteps?: number | null;
 };
 
 export type ProfileThresholds = {
@@ -156,7 +190,7 @@ export type V1BodyOverview = {
 
 export type V1BodySeries = {
   apiVersion: 1;
-  metric: BodyMetricKey;
+  metric: SeriesMetricKey;
   unit: string;
   range: BodySeriesRange;
   points: Array<{ date: string; value: number }>;
@@ -514,10 +548,12 @@ function compositionPoints(key: CompositionKey, rows: CompositionRow[]): SeriesP
   };
 }
 
-function dailyPoints(daily: DailyRow[], field: 'hrv' | 'restingHr' | 'weightKg'): SeriesPoints {
+type DailyField = 'hrv' | 'restingHr' | 'weightKg' | (typeof DAY_METRIC_FIELDS)[DayMetricKey];
+
+function dailyPoints(daily: DailyRow[], field: DailyField): SeriesPoints {
   return {
     points: daily
-      .filter((row) => row[field] !== null)
+      .filter((row) => (row[field] ?? null) !== null)
       .map((row) => ({ date: dayString(row.date), value: round(row[field]!) })),
   };
 }
@@ -571,7 +607,10 @@ function dailyOrProfilePoints(key: BodyMetricKey, inputs: BodyInputs): SeriesPoi
   };
 }
 
-function seriesPoints(key: BodyMetricKey, inputs: BodyInputs): SeriesPoints {
+function seriesPoints(key: SeriesMetricKey, inputs: BodyInputs): SeriesPoints {
+  if (isDayMetricKey(key)) {
+    return dailyPoints(inputs.daily, DAY_METRIC_FIELDS[key]);
+  }
   if (key === 'weight') {
     const scale = compositionPoints('weight', inputs.composition);
     return scale.points.length > 0 ? scale : dailyPoints(inputs.daily, 'weightKg');
@@ -590,7 +629,7 @@ function seriesPoints(key: BodyMetricKey, inputs: BodyInputs): SeriesPoints {
  * range by the loader; this only shapes them.
  */
 export function projectV1BodySeries(
-  metric: BodyMetricKey,
+  metric: SeriesMetricKey,
   range: BodySeriesRange,
   inputs: BodyInputs,
 ): V1BodySeries {
@@ -604,7 +643,7 @@ export function projectV1BodySeries(
   return {
     apiVersion: 1,
     metric,
-    unit: BODY_METRIC_UNITS[metric],
+    unit: isDayMetricKey(metric) ? DAY_METRIC_UNITS[metric] : BODY_METRIC_UNITS[metric],
     range,
     points,
     ...(baseline ? { baseline } : {}),

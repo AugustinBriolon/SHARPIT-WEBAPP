@@ -24,12 +24,36 @@ describe('GET /api/v1/body/series', () => {
 
   it('rejects an unknown metric', async () => {
     const { GET } = await import('./handler');
-    expect((await GET(request('?metric=steps'))).status).toBe(400);
+    expect((await GET(request('?metric=mood'))).status).toBe(400);
   });
 
   it('rejects an unknown range', async () => {
     const { GET } = await import('./handler');
     expect((await GET(request('?metric=weight&range=2w'))).status).toBe(400);
+  });
+
+  it('serves the nights a day holds, and skips the days without one', async () => {
+    loadBodySeriesInputs.mockResolvedValue({
+      composition: [],
+      daily: [
+        { date: new Date('2026-12-23'), sleepMinutes: 431 },
+        { date: new Date('2026-12-22'), sleepMinutes: null },
+        { date: new Date('2026-12-21'), sleepMinutes: 396 },
+      ],
+      dailySource: 'garmin',
+      profile: null,
+      snapshots: [],
+    });
+    const { GET } = await import('./handler');
+    const response = await GET(request('?metric=sleepMin&range=90d'));
+    expect(await response.json()).toMatchObject({
+      metric: 'sleepMin',
+      unit: 'min',
+      points: [
+        { date: '2026-12-21', value: 396 },
+        { date: '2026-12-23', value: 431 },
+      ],
+    });
   });
 
   it('loads the requested range and returns the v1 series', async () => {
