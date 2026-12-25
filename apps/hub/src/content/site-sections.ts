@@ -130,7 +130,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     label: 'Alternatives',
     metaTitle: 'Alternatives aux applications d’entraînement · SharpIt',
     metaDescription:
-      'Runna, Campus Coach, TrainingPeaks, TriDot : ce que chacune fait bien, et ce que SharpIt fait autrement.',
+      'Runna, Campus Coach, TrainingPeaks, TriDot, Transition, Theron, Athletica, MOTTIV : ce que chacune fait bien, et ce que SharpIt fait autrement.',
     h1: 'Alternatives',
     lead: 'Ce que chaque application fait bien, et ce que SharpIt fait autrement.',
     items: () =>

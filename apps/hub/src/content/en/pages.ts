@@ -8,10 +8,10 @@ import type { RoundupData } from '../seo-roundups';
 
 // English pages mirror French ones fact for fact; product actions use the app's English labels
 // (« Catch up on my week », « Key session », « Lighten »). Prices stay in euros, as the store shows.
-const DATE = '2026-12-24';
+const DATE = '2026-12-25';
 const PRICE = '€12.99 a month or €99.99 a year';
 const WATCH =
-  'You need a source of workouts: Apple Watch (through Apple Health), Garmin or Strava. For morning measurements: Apple Health, Garmin or Withings.';
+  'No, you can enter your sessions by hand. With a watch, they arrive on their own: Apple Watch (through Apple Health), Garmin or Strava. For the morning proposal to read your night, connect Apple Health or Garmin.';
 const PRICE_ANSWER = `Free for your data and workouts, with one week written by the coach every 30 days. SharpIt Pro for the coach and the plan that repairs itself: ${PRICE}, no commitment.`;
 
 export type EnPage<T> = T & { frPath: string };
@@ -45,7 +45,7 @@ export const EN_MORNING = {
 export const EN_ABOUT = {
   path: '/en',
   frPath: '/a-propos',
-  updatedAt: DATE,
+  updatedAt: '2026-12-24',
   metaTitle: 'SharpIt, the AI endurance coach for iPhone',
   metaDescription:
     'SharpIt is an iPhone app that coaches triathlon, running, cycling and swimming with AI: who makes it, what it does, what it costs.',
@@ -309,6 +309,95 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
       { label: 'About SharpIt', href: '/en' },
     ],
   },
+  'morning-training-decision': {
+    slug: 'morning-training-decision',
+    frPath: '/decision-du-matin',
+    updatedAt: DATE,
+    sport: 'Today’s session',
+    navLabel: 'Do today’s session or ease it?',
+    metaTitle: 'Do today’s session or ease it? The morning decision',
+    metaDescription:
+      'Short night, low HRV, heavy legs: how to decide each morning whether to do, ease or push the planned session, and how SharpIt proposes it.',
+    h1: 'Do today’s session or ease it? One decision every morning',
+    tagline: 'Your night, HRV and load, read against your own normal before you train.',
+    directAnswer:
+      'To decide in the morning, compare your night, HRV and resting heart rate with your own normal, then look at your recent load. Everything is in your normal: do the session. One signal is down: keep the intensity and do less work. You have not recovered, or your HRV has been low for several days: take the hard work out. SharpIt does this reading every morning on iPhone and iPad, without a subscription, and proposes to lighten, push or keep the session. Nothing changes without your consent.',
+    calloutText: `Three reasons at most and a confidence level. To push a session, the proposal must also pass the plan’s ${RULES} fixed rules.`,
+    blocks: [
+      {
+        title: 'What is read before deciding',
+        body: 'Your physical state and the zones you have flagged, your fatigue, your form today, the outdoor conditions and your progression. Your morning measurements are compared with your last fourteen days, never with an average. When two readings disagree, the more careful one wins.',
+      },
+      {
+        title: 'When the session gets lighter',
+        body: 'One signal is down: a hard session keeps its intensity, with about 40 % less work. You have not recovered, or your HRV has been low for several days: the hard work comes out and the session is a quarter shorter.',
+      },
+      {
+        title: 'When the session gets harder',
+        body: 'Everything must be in your range, and your last hard session at least two days old. Tempo blocks then go into your easy outing, without making it longer. Without HRV from the past weeks, nothing is added.',
+      },
+      {
+        title: 'When nothing moves',
+        body: 'If the difference is too small to matter, SharpIt proposes nothing. A race is never changed. When data is missing, the verdict says it is uncertain. The decision comes from fixed rules: two identical mornings give the same one.',
+      },
+    ],
+    rows: [
+      {
+        topic: 'One signal down',
+        fixedPlan: 'The planned session stays the same',
+        sharpit: 'Intensity kept, about 40 % less work',
+      },
+      {
+        topic: 'HRV low for several days',
+        fixedPlan: 'Yours to interpret',
+        sharpit: 'Hard work out, session a quarter shorter',
+      },
+      {
+        topic: 'Everything in your normal',
+        fixedPlan: 'The planned session stays the same',
+        sharpit: 'Session kept, or a few tempo blocks in an easy outing',
+      },
+      {
+        topic: 'The reasons',
+        fixedPlan: 'None: the plan does not read your night',
+        sharpit: 'Three at most, with a confidence level',
+      },
+      {
+        topic: 'Your final say',
+        fixedPlan: 'You follow or improvise',
+        sharpit: 'Lighten, push or keep the plan',
+      },
+    ],
+    faq: [
+      {
+        question: 'My HRV is low this morning. Should I do my session?',
+        answer:
+          'One low value says little: SharpIt treats a gap under 5 % as noise. If it stays low for several days, or if your night and resting heart rate point the same way, swap the hard work for easy work. Pain or illness calls for medical advice: SharpIt is a training tool, not a medical device.',
+      },
+      {
+        question: 'I slept badly. Should I skip the session?',
+        answer:
+          'Not necessarily. One short night is more a reason to do less than to cancel. An easy session can often stay; a hard one gets shorter or moves.',
+      },
+      {
+        question: 'Is the morning proposal free?',
+        answer: `Yes, it is computed from your data without a subscription. ${PRICE_ANSWER}`,
+      },
+      { question: 'Do I need a watch?', answer: WATCH },
+      {
+        question: 'What if I disagree?',
+        answer:
+          'Choose to keep the plan: nothing changes. Your answer is kept with the advice and what followed.',
+      },
+    ],
+    related: [
+      { label: 'Online triathlon coach', href: '/en/triathlon-coach' },
+      { label: 'Online running coach', href: '/en/running-coach' },
+      { label: 'AI triathlon coach apps compared', href: '/en/best-ai-triathlon-coach-apps' },
+      { label: 'AI running coach apps compared', href: '/en/best-ai-running-coach-apps' },
+      { label: 'About SharpIt', href: '/en' },
+    ],
+  },
 };
 
 export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
@@ -357,7 +446,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       {
         feature: 'Athlete subscription',
         sharpit: PRICE,
-        competitor: 'Premium at $19.95 a month or $134.99 a year (pricing page, 9 December 2026)',
+        competitor: 'Premium at $19.95 a month or $134.99 a year (pricing page, 25 December 2026)',
         winner: 'draw',
       },
     ],
@@ -413,7 +502,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       {
         feature: 'Price',
         sharpit: PRICE,
-        competitor: '€14.99 to €89 a month, €199 with a coach (pricing page, 9 December 2026)',
+        competitor: '€14.99 to €89 a month, €199 with a coach (pricing page, 25 December 2026)',
         winner: 'draw',
       },
     ],
@@ -430,19 +519,304 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       },
     ],
   },
+  // Same sources and reading date as the French entries in seo-competitors.ts.
+  transition: {
+    slug: 'transition',
+    frPath: '/alternatives/transition',
+    updatedAt: DATE,
+    name: 'Transition',
+    metaTitle: 'Transition alternative: an AI triathlon coach that shows its reasons',
+    metaDescription:
+      'Transition covers iOS, Android and the web. SharpIt, on iPhone and iPad, shows its reasons every morning and keeps a version without a subscription.',
+    h1: 'Transition alternative: an AI triathlon coach that shows its reasons',
+    tagline: 'Two AI coaches for triathletes, two ways to decide.',
+    directAnswer: `Transition is an AI triathlon coach on iOS, Android and the web, from sprint to full distance, at $19 a month or $139 a year after a 30-day trial. It proposes an adjusted plan when you miss key sessions. SharpIt does the same on iPhone and iPad: three reasons at most every morning, a confidence level and ${RULES} published fixed rules. The logbook, the morning proposal and one week every 30 days need no subscription.`,
+    honestCompetitorStrengths: [
+      'An iOS, Android and web app, announced in 30 languages.',
+      'An adjusted plan proposed after missed key sessions, accepted in one tap.',
+      'Many connected devices: Garmin, Apple Watch, COROS, Suunto, Wahoo, Zwift, Oura and WHOOP.',
+    ],
+    sharpitSolution: `SharpIt publishes its ${RULES} rules and shows what weighed on the morning decision. Without a subscription you keep your data, the morning proposal and one week written by the coach every 30 days.`,
+    comparisonRows: [
+      {
+        feature: 'Missed key session',
+        sharpit: '« Catch up on my week », you approve each change (Pro)',
+        competitor: 'Adjusted plan proposed, accepted in one tap',
+        winner: 'draw',
+      },
+      {
+        feature: 'Morning reading',
+        sharpit: 'Night, HRV, resting heart rate and load, three reasons at most',
+        competitor: 'HRV, resting heart rate and sleep',
+        winner: 'draw',
+      },
+      {
+        feature: 'Plan rules',
+        sharpit: `${RULES} fixed rules, published one by one`,
+        competitor: 'Not detailed on the pages we read',
+        winner: 'draw',
+      },
+      {
+        feature: 'Platforms',
+        sharpit: 'iPhone and iPad, plus a web logbook',
+        competitor: 'iOS, Android and web',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Connected devices',
+        sharpit: 'Garmin, Apple Health, Strava, Withings',
+        competitor: 'Garmin, Apple Watch, COROS, Suunto, Wahoo, Zwift, Strava, Oura, WHOOP',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Without a subscription',
+        sharpit: 'Your data, the morning proposal and one week every 30 days',
+        competitor: '30-day trial',
+        winner: 'sharpit',
+      },
+      {
+        feature: 'Price',
+        sharpit: PRICE,
+        competitor: '$19 a month or $139 a year in the US (Transition site, 25 December 2026)',
+        winner: 'draw',
+      },
+    ],
+    faq: [
+      {
+        question: 'Transition or SharpIt for a first triathlon?',
+        answer:
+          'Both prepare a sprint. Transition fits better on Android, or with COROS, Suunto or Wahoo. SharpIt fits better if you want to understand each change and start without a subscription on iPhone.',
+      },
+      { question: 'Do I need a watch with SharpIt?', answer: WATCH },
+      {
+        question: 'Who should choose Transition?',
+        answer:
+          'The triathlete on Android or the web, or whose watch is neither a Garmin nor an Apple Watch.',
+      },
+    ],
+  },
+  theron: {
+    slug: 'theron',
+    frPath: '/alternatives/theron',
+    updatedAt: DATE,
+    name: 'Theron',
+    metaTitle: 'Theron alternative: a triathlon coach that asks for your consent',
+    metaDescription:
+      'Theron recalculates the plan by itself after a missed session. SharpIt proposes the change, with its reasons, and waits for your consent.',
+    h1: 'Theron alternative: your plan is repaired, and you keep the final say',
+    tagline: 'The same problem, a missed session. Two different answers.',
+    directAnswer: `Theron is an adaptive triathlon coach that recalculates your schedule by itself when you miss a session and lowers the intensity when HRV or sleep is low. It costs $19.99 a month or $119.99 a year in the US, after a 30-day trial. SharpIt reads the same signals but proposes the change: three reasons at most, a confidence level, ${RULES} fixed rules, and nothing moves without your consent.`,
+    honestCompetitorStrengths: [
+      'A swim, bike, run and strength plan, from sprint to full distance, bricks included.',
+      'Session export to Apple Watch, Garmin, COROS and Rouvy.',
+      'An app in seven languages.',
+    ],
+    sharpitSolution:
+      'SharpIt does not change your week for you. « Catch up on my week » (Pro) shows the new end of the week, and you accept or refuse each change. In the morning you can lighten, push or keep the session.',
+    comparisonRows: [
+      {
+        feature: 'Missed session',
+        sharpit: 'New end of week proposed, you approve (Pro)',
+        competitor: 'Future schedule recalculated automatically',
+        winner: 'draw',
+      },
+      {
+        feature: 'HRV and sleep',
+        sharpit: 'Proposal to lighten, push or keep',
+        competitor: 'Intensity lowered when recovery is low',
+        winner: 'draw',
+      },
+      {
+        feature: 'Sending to the watch',
+        sharpit: 'Garmin: runs, rides and swims (Pro)',
+        competitor: 'Apple Watch, Garmin, COROS and Rouvy',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Languages',
+        sharpit: 'English and French',
+        competitor: 'Seven languages',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Without a subscription',
+        sharpit: 'Your data, the morning proposal and one week every 30 days',
+        competitor: '30-day trial',
+        winner: 'sharpit',
+      },
+      {
+        feature: 'Price',
+        sharpit: PRICE,
+        competitor:
+          '$19.99 a month or $119.99 a year in the US; about €17.99 a month in the eurozone (Theron site, 25 December 2026)',
+        winner: 'sharpit',
+      },
+    ],
+    faq: [
+      {
+        question: 'Which one if I often miss sessions?',
+        answer:
+          'Theron if you want the plan to redo itself. SharpIt if you want to see the change and approve it.',
+      },
+      { question: 'Do I need a watch with SharpIt?', answer: WATCH },
+      {
+        question: 'Who should choose Theron?',
+        answer:
+          'The triathlete who trains with an Apple Watch or a COROS and wants sessions sent to it.',
+      },
+    ],
+  },
+  athletica: {
+    slug: 'athletica',
+    frPath: '/alternatives/athletica',
+    updatedAt: DATE,
+    name: 'Athletica',
+    metaTitle: 'Athletica alternative: an AI coach that proposes, you approve',
+    metaDescription:
+      'Athletica covers triathlon, cycling, rowing and HYROX. SharpIt, on iPhone and iPad, ties the morning decision to a change you approve.',
+    h1: 'Athletica alternative: from the explanation to a change you approve',
+    tagline: 'Training science, explained and applied to today’s session.',
+    directAnswer: `Athletica is a training platform built on sport science: triathlon, duathlon, running, cycling, rowing and HYROX, at $19.90 a month or $189 a year. Its workouts adjust to your performance and recovery, and its AI coach explains without modifying the plan. SharpIt, on iPhone and iPad, proposes every morning to keep, lighten or push the session, then applies the change if you accept it. ${RULES} fixed rules check the plan.`,
+    honestCompetitorStrengths: [
+      'A documented method, with plenty of content on physiology.',
+      'Sports SharpIt does not plan: rowing, HYROX, cross-country skiing.',
+      'Web, iOS and Android, with Garmin, Strava, COROS, Wahoo and Concept2.',
+    ],
+    sharpitSolution:
+      'With SharpIt, the conversation can reach the plan: the coach (Pro) proposes a change, the guardrails check it and you accept it or not. In the morning, the proposal comes with its reasons.',
+    comparisonRows: [
+      {
+        feature: 'Role of the AI coach',
+        sharpit: 'Proposes plan changes that you approve (Pro)',
+        competitor: 'Explains and suggests, without modifying the plan',
+        winner: 'sharpit',
+      },
+      {
+        feature: 'Session adjustment',
+        sharpit: 'Morning proposal and « Catch up on my week » (Pro)',
+        competitor: 'From your performance and recovery',
+        winner: 'draw',
+      },
+      {
+        feature: 'Sports',
+        sharpit: 'Triathlon, running, cycling, swimming and strength',
+        competitor: 'Triathlon, duathlon, running, cycling, rowing, HYROX, cross-country skiing',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Platforms',
+        sharpit: 'iPhone and iPad, plus a web logbook',
+        competitor: 'Web, iOS and Android',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Price',
+        sharpit: PRICE,
+        competitor:
+          '$19.90 a month, $99 for six months or $189 a year (pricing page, 25 December 2026)',
+        winner: 'draw',
+      },
+    ],
+    faq: [
+      {
+        question: 'Does Athletica’s AI coach change the plan?',
+        answer:
+          'No, its site says so: the coach does not automatically modify your training. Workouts adjust through another system. In SharpIt, the coach can propose a change, and you approve it.',
+      },
+      { question: 'Do I need a watch with SharpIt?', answer: WATCH },
+      {
+        question: 'Who should choose Athletica?',
+        answer: 'The athlete who enjoys physiology, or who prepares rowing or HYROX.',
+      },
+    ],
+  },
+  mottiv: {
+    slug: 'mottiv',
+    frPath: '/alternatives/mottiv',
+    updatedAt: DATE,
+    name: 'MOTTIV',
+    metaTitle: 'MOTTIV alternative: a triathlon plan that reads your night',
+    metaDescription:
+      'MOTTIV offers a plan written by coaches, free for one race. SharpIt reads your night and load every morning and proposes to adjust the session.',
+    h1: 'MOTTIV alternative: a plan that reads your night before your session',
+    tagline: 'A plan written by coaches on one side, a decision every morning on the other.',
+    directAnswer: `MOTTIV offers triathlon and running plans written by human coaches, with a free version for one race at a time. Premium, at $19.99 a month or $179.99 a year, adds unlimited races and device connections. SharpIt starts from your measurements: it reads your night and load every morning, proposes to adjust the session and repairs the week when a session is missed. ${RULES} fixed rules check every session.`,
+    honestCompetitorStrengths: [
+      'A free personalised plan for one race at a time.',
+      'Guided strength and mobility workouts, and nutrition suggestions.',
+      'Plans written by coaches for running, triathlon, duathlon and swimrun.',
+    ],
+    sharpitSolution:
+      'SharpIt connects your sources even without a subscription, and uses them every morning: keep, lighten or push the session. With Pro, the full plan is built towards your race and repaired when you miss a session.',
+    comparisonRows: [
+      {
+        feature: 'Free plan',
+        sharpit: 'One week written by the coach every 30 days',
+        competitor: 'A full plan for one race at a time',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Devices without a subscription',
+        sharpit: 'Garmin, Apple Health, Strava, Withings',
+        competitor: 'No, connections need Premium',
+        winner: 'sharpit',
+      },
+      {
+        feature: 'Reading of sleep and HRV',
+        sharpit: 'Yes, every morning',
+        competitor: 'Not mentioned on the pages we read',
+        winner: 'sharpit',
+      },
+      {
+        feature: 'Who writes the plan',
+        sharpit: 'A rule engine and an AI coach',
+        competitor: 'Human coaches',
+        winner: 'draw',
+      },
+      {
+        feature: 'Platforms',
+        sharpit: 'iPhone and iPad, plus a web logbook',
+        competitor: 'iOS and Android',
+        winner: 'competitor',
+      },
+      {
+        feature: 'Price',
+        sharpit: PRICE,
+        competitor:
+          'Free, or Premium at $19.99 a month or $179.99 a year (pricing page, 25 December 2026)',
+        winner: 'draw',
+      },
+    ],
+    faq: [
+      {
+        question: 'Is MOTTIV really free?',
+        answer: 'Yes, for one race at a time. Device connections and unlimited races need Premium.',
+      },
+      {
+        question: 'Does SharpIt have a free plan?',
+        answer:
+          'One week written by the coach every 30 days, on top of your data and the morning proposal. The full plan is in Pro, at €12.99 a month.',
+      },
+      {
+        question: 'Who should choose MOTTIV?',
+        answer:
+          'The beginner who wants a full plan without paying and does not need to connect a watch.',
+      },
+    ],
+  },
 };
 
 export const EN_ROUNDUP: EnPage<RoundupData> = {
   slug: 'best-ai-triathlon-coach-apps',
   frPath: '/comparatifs/meilleures-applications-coach-triathlon-ia',
   updatedAt: DATE,
-  metaTitle: 'The 5 best AI triathlon coach apps in 2026',
+  metaTitle: 'The 9 best AI triathlon coach apps in 2026',
   metaDescription:
-    'A comparison by the SharpIt team, criteria published: SharpIt, TriDot, Humango, Garmin Triathlon Coach, TrainingPeaks. Distances, watches, plan adaptation.',
-  h1: 'The 5 best AI triathlon coach apps in 2026',
+    'Compared by the SharpIt team, criteria published: TriDot, Transition, Theron, Humango, Athletica, MOTTIV, Garmin. Prices read on 25 December 2026.',
+  h1: 'The 9 best AI triathlon coach apps in 2026',
   tagline:
     'Written by the SharpIt team. We rank ourselves first: here are our criteria, judge for yourself.',
-  directAnswer: `In 2026, five apps build a triathlon plan that adapts: SharpIt, TriDot, Humango, Garmin Triathlon Coach and TrainingPeaks. SharpIt (that is us, iPhone, English and French) reads your week every morning, repairs it when a session is missed and checks every session against ${RULES} fixed rules; Pro costs €12.99 a month. TriDot suits the athlete who wants race predictions. Humango covers sprint to full distance with many watches. Garmin Triathlon Coach comes with a compatible Garmin watch, from sprint to half. TrainingPeaks remains the tool for working with a human coach.`,
+  directAnswer: `In 2026, nine apps prepare a triathlon with a plan that adjusts or with a coach: SharpIt, TriDot, Transition, Theron, Humango, Athletica, Garmin Triathlon Coach, MOTTIV and TrainingPeaks. SharpIt (that is us, iPhone and iPad, English and French) reads your night every morning, repairs the week when a session is missed and checks every session against ${RULES} fixed rules; Pro costs €12.99 a month. TriDot suits race predictions. Transition and Humango also run on Android. Theron recalculates the plan by itself. Garmin Triathlon Coach comes with a compatible watch, and MOTTIV has a free plan.`,
   selectionCriteria: [
     'Does the plan repair itself after a missed session, and does it ask for your consent?',
     'Reading of morning recovery (sleep, heart rate, HRV).',
@@ -477,7 +851,7 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
       rank: 2,
       name: 'TriDot',
       bestFor: 'Triathletes who love numbers and race predictions',
-      pricing: 'Paid subscription, several plans including one with a coach (price on their site)',
+      pricing: '€14.99 to €89 a month, €199 with a coach',
       strengths: [
         'Claims an engine fed by more than 20 years of athlete data.',
         'Race prediction and pacing (RaceX), session execution score (TrainX).',
@@ -491,27 +865,69 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
     },
     {
       rank: 3,
-      name: 'Humango',
-      bestFor: 'Triathletes outside the iPhone, or with Polar, Suunto or COROS',
-      pricing: 'Paid subscription (price on their site)',
+      name: 'Transition',
+      bestFor: 'Triathletes on Android or the web, or with COROS, Suunto or Wahoo',
+      pricing: '$19 a month or $139 a year, 30-day trial',
       strengths: [
-        'Plans from sprint to full distance, Xterra included.',
-        'The plan adapts after a missed session, illness or fatigue.',
-        'Garmin, Apple Health, Strava, Wahoo, Polar, Suunto and COROS connected.',
-        'Race-day pacing plan.',
+        'iOS, Android and web, announced in 30 languages.',
+        'After missed key sessions, an adjusted plan is proposed and accepted in one tap.',
+        'Reads HRV, resting heart rate and sleep.',
       ],
-      weaknesses: ['Paid subscription.'],
-      verdict: 'The widest in watches and distances.',
+      weaknesses: ['Subscription after the 30-day trial.'],
+      verdict: 'The widest in platforms among the AI coaches built for triathlon.',
     },
     {
       rank: 4,
+      name: 'Theron',
+      bestFor: 'Triathletes who want a plan recalculated with nothing to approve',
+      pricing: '$19.99 a month or $119.99 a year, 30-day trial',
+      strengths: [
+        'The schedule recalculates by itself after a missed session.',
+        'Intensity drops when HRV or sleep is low.',
+        'Exports to Apple Watch, Garmin, COROS and Rouvy.',
+      ],
+      weaknesses: [
+        'Subscription after the 30-day trial.',
+        'The plan changes without asking for your consent.',
+      ],
+      verdict: 'The closest to SharpIt, for those who prefer automatic to approved.',
+    },
+    {
+      rank: 5,
+      name: 'Humango',
+      bestFor: 'Triathletes on Android, or with Polar or Suunto',
+      pricing: '$16.99 a month for one sport, $28.99 for triathlon',
+      strengths: [
+        'Plans from sprint to full distance.',
+        'The plan adapts after a missed session, travel or fatigue.',
+        'Garmin, Apple Health, Strava, Wahoo, Polar and Suunto connected.',
+        'A mode for human coaches who follow several athletes.',
+      ],
+      weaknesses: ['Triathlon needs the more expensive plan.'],
+      verdict: 'A flexible choice when your schedule keeps changing.',
+    },
+    {
+      rank: 6,
+      name: 'Athletica',
+      bestFor: 'Athletes who enjoy physiology',
+      pricing: '$19.90 a month, $99 for six months or $189 a year, two-week trial',
+      strengths: [
+        'Plans of 8 to 24 weeks, from sprint to full distance.',
+        'Workouts adjusted to your performance and recovery.',
+        'Also covers rowing, HYROX and duathlon.',
+      ],
+      weaknesses: ['The AI coach explains but does not modify the plan.'],
+      verdict: 'To understand your training as much as follow it.',
+    },
+    {
+      rank: 7,
       name: 'Garmin Triathlon Coach',
       bestFor: 'Owners of a compatible Garmin watch, from sprint to half',
       pricing: 'Included with a compatible Garmin watch',
       strengths: [
         'Sprint, olympic and half plans, adjusted to your race and measurements.',
         'The plan adjusts when you miss a session.',
-        'Sessions sent to the watch, with no other subscription.',
+        'Bike-to-run bricks about every other week.',
       ],
       weaknesses: [
         'Only for compatible Garmin watches.',
@@ -520,10 +936,27 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
       verdict: 'Enough for a first sprint or half with a recent Garmin.',
     },
     {
-      rank: 5,
+      rank: 8,
+      name: 'MOTTIV',
+      bestFor: 'Beginners who want a full plan without paying',
+      pricing: 'Free for one race at a time, Premium at $19.99 a month or $179.99 a year',
+      strengths: [
+        'Plans written by human coaches.',
+        'A free version with a personalised plan.',
+        'Strength, mobility and nutrition included.',
+      ],
+      weaknesses: [
+        'Device connections need Premium.',
+        'No reading of HRV or sleep mentioned on the pages we read.',
+      ],
+      verdict: 'The best free start, without an AI coach.',
+    },
+    {
+      rank: 9,
       name: 'TrainingPeaks',
       bestFor: 'Triathletes followed by a human coach',
-      pricing: 'Limited free version, paid Premium, plans sold separately',
+      pricing:
+        'Free basic account, Premium at $19.95 a month or $134.99 a year, plans sold separately',
       strengths: [
         'A worldwide standard for load analysis (TSS, ATL, CTL).',
         'A platform built for working with a coach.',
@@ -539,17 +972,138 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
     {
       question: 'Which triathlon app repairs the plan after a missed session?',
       answer:
-        'SharpIt Pro (« Catch up on my week », with your consent), Humango and Garmin Triathlon Coach all say their plan adjusts after a missed session. On TrainingPeaks, your coach or you move the session.',
+        'SharpIt Pro (« Catch up on my week », with your consent), Transition, Theron, Humango and Garmin Triathlon Coach all say their plan adjusts after a missed session. Theron and Garmin do it by themselves; SharpIt and Transition propose the change. On TrainingPeaks, your coach or you move the session.',
     },
     {
       question: 'Is there a free AI triathlon coach?',
       answer:
-        'Garmin Triathlon Coach comes with a compatible Garmin watch. In SharpIt, the logbook, measurements and the morning proposal are free, with one coach-written week every 30 days; the full plan and the coach are in Pro, at €12.99 a month.',
+        'MOTTIV has a free plan for one race at a time, written by coaches, and Garmin Triathlon Coach comes with a compatible Garmin watch. In SharpIt, the logbook, measurements and the morning proposal are free, with one coach-written week every 30 days; the full plan and the coach are in Pro, at €12.99 a month.',
     },
     {
       question: 'Can an app prepare an Ironman?',
       answer:
-        'TriDot and Humango offer plans up to the full distance. SharpIt prepares sprint, olympic, 70.3 and Ironman. Garmin Triathlon Coach lists sprint, olympic and half.',
+        'SharpIt, TriDot, Transition, Theron, Humango, Athletica and MOTTIV all offer plans up to the full distance. Garmin Triathlon Coach lists sprint, olympic and half.',
+    },
+  ],
+};
+
+export const EN_RUNNING_ROUNDUP: EnPage<RoundupData> = {
+  slug: 'best-ai-running-coach-apps',
+  frPath: '/comparatifs/meilleures-applications-plan-entrainement-running',
+  updatedAt: DATE,
+  metaTitle: 'The 6 best AI running coach apps in 2026',
+  metaDescription:
+    'Compared by the SharpIt team, criteria published: Runna, RunMotion Coach, AI Endurance, Garmin Run Coach, Nike Run Club. Prices read on 25 December 2026.',
+  h1: 'The 6 best AI running coach apps in 2026',
+  tagline:
+    'Written by the SharpIt team. We rank ourselves first: here are our criteria, judge for yourself.',
+  directAnswer: `In 2026, the right running app depends on what goes wrong in your week. If sessions get missed and nights are short, SharpIt (that is us, iPhone and iPad) proposes a change every morning for free, and repairs the week with Pro at €12.99 a month. Runna has plans from elite coaches for 5K to ultra. RunMotion Coach has a free plan for your goal and covers trail. AI Endurance forecasts your race and reads HRV. Garmin Run Coach comes with a compatible watch, and Nike Run Club is free with audio-guided runs.`,
+  selectionCriteria: [
+    'Does the plan repair itself after a missed session, and does it ask for your consent?',
+    'Reading of morning recovery (sleep, heart rate, HRV).',
+    'Distances covered, from 5K to marathon and beyond.',
+    'Connected watches and sources (Garmin, Apple Watch, Strava).',
+    'What stays free, and price clarity.',
+  ],
+  apps: [
+    {
+      rank: 1,
+      name: 'SharpIt',
+      bestFor: 'Runners preparing a race with a busy week, with or without triathlon',
+      pricing: `Free (data and one week every 30 days) · Pro ${PRICE}, no commitment`,
+      strengths: [
+        'A plan that repairs itself when a session is missed; nothing changes without your consent (Pro).',
+        'One decision every morning, three reasons at most and a confidence level.',
+        `${RULES} rules checked before every session.`,
+        'Running, cycling, swimming and strength in one plan.',
+      ],
+      weaknesses: [
+        'iPhone and iPad only, no Android app.',
+        'No audio guidance.',
+        'Garmin: data arrives from the day you connect, without history.',
+        'A young app with a small community.',
+      ],
+      verdict: 'For the runner whose week often goes off track.',
+    },
+    {
+      rank: 2,
+      name: 'Runna',
+      bestFor: 'Runners who want plans from elite coaches, from 5K to ultra',
+      pricing: '$19.99 a month or $119.99 a year, 7-day trial',
+      strengths: [
+        'Plans built by elite coaches, adapted to your performance.',
+        'Syncs with Apple Watch, Garmin, COROS, Fitbit, Suunto and Strava.',
+        'Strength routines and human support included.',
+      ],
+      weaknesses: ['Running first: no combined swim, bike and run plan on the pages we read.'],
+      verdict: 'A complete choice if running is your only sport.',
+    },
+    {
+      rank: 3,
+      name: 'RunMotion Coach',
+      bestFor: 'Road and trail runners who want to start free',
+      pricing: 'Free plan, Premium at $19.99 a month or $119.99 a year, 7-day trial',
+      strengths: [
+        'A free personalised plan for road, trail or wellness.',
+        'From 5K to ultra trail, with hills and marathon pace.',
+        'Sends workouts to Apple Watch, Garmin, COROS, Suunto and Polar (Premium).',
+      ],
+      weaknesses: ['The plan that adjusts to your fitness is part of Premium.'],
+      verdict: 'A good start for trail runners.',
+    },
+    {
+      rank: 4,
+      name: 'AI Endurance',
+      bestFor: 'Data-minded runners who also cycle or race triathlon',
+      pricing: '€18 a month or €180 a year, 14-day trial',
+      strengths: [
+        'A race forecast from a model trained on your own workouts.',
+        'Reads overnight HRV and resting heart rate, and proposes an easier workout.',
+        'Web, iOS and Android, with many connected watches.',
+      ],
+      weaknesses: ['Subscription after the 14-day trial.'],
+      verdict: 'The most detailed for athletes who like models and forecasts.',
+    },
+    {
+      rank: 5,
+      name: 'Garmin Run Coach',
+      bestFor: 'Owners of a compatible Garmin watch',
+      pricing: 'Included with a compatible Garmin watch',
+      strengths: [
+        'Workouts that adapt to your performance and recovery.',
+        'Nothing else to install or pay.',
+      ],
+      weaknesses: ['Only for compatible Garmin watches.'],
+      verdict: 'Enough for many runners who already own the watch.',
+    },
+    {
+      rank: 6,
+      name: 'Nike Run Club',
+      bestFor: 'Running for pleasure, guided by voice',
+      pricing: 'Free',
+      strengths: [
+        'Audio-guided runs by coaches and athletes.',
+        'Ready-made plans, up to the marathon.',
+      ],
+      weaknesses: ['No reading of recovery mentioned on its App Store page.'],
+      verdict: 'The friendliest way to start running.',
+    },
+  ],
+  faq: [
+    {
+      question: 'Which running app adjusts the plan when I miss a workout?',
+      answer:
+        'SharpIt Pro proposes a new end of week with « Catch up on my week » and waits for your consent. Runna proposes to realign the plan after more than three missed workouts. RunMotion Coach reorganises the plan when you edit your week, in Premium. In AI Endurance, you ask the coach to move or skip a workout and confirm the change.',
+    },
+    {
+      question: 'Is there a free AI running coach?',
+      answer:
+        'RunMotion Coach has a free plan for your goal, and Nike Run Club is free with ready-made plans. SharpIt keeps the logbook, the morning proposal and one coach-written week every 30 days free; the full plan and the coach are in Pro.',
+    },
+    {
+      question: 'Can an app replace a human running coach?',
+      answer:
+        'For many amateurs, an app that adjusts the plan is enough. A human coach remains useful for an elite goal or after an injury.',
     },
   ],
 };
@@ -570,7 +1124,7 @@ export const EN_PAGES: readonly {
   ...Object.values(EN_PILLARS).map((p) => ({
     path: `/en/${p.slug}`,
     frPath: p.frPath,
-    title: `${p.sport} coach`,
+    title: p.navLabel ?? `${p.sport} coach`,
     updatedAt: p.updatedAt,
   })),
   {
@@ -578,6 +1132,12 @@ export const EN_PAGES: readonly {
     frPath: EN_ROUNDUP.frPath,
     title: 'Best AI triathlon coach apps',
     updatedAt: EN_ROUNDUP.updatedAt,
+  },
+  {
+    path: `/en/${EN_RUNNING_ROUNDUP.slug}`,
+    frPath: EN_RUNNING_ROUNDUP.frPath,
+    title: 'Best AI running coach apps',
+    updatedAt: EN_RUNNING_ROUNDUP.updatedAt,
   },
   ...Object.values(EN_COMPETITORS).map((c) => ({
     path: `/en/alternatives/${c.slug}`,

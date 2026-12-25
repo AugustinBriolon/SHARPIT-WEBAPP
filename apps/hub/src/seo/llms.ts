@@ -28,7 +28,7 @@ export function llmsTxt(): string {
     `- Prix : ${free.name} ${free.price} (${free.body}) ${pro.name} : ${pro.price}. ${pro.body}`,
     ...LANDING_FAQ.items.map((item) => `- ${item.question} ${item.answer}`),
     '',
-    '## Coachs par sport',
+    '## Coachs par sport et décision du matin',
     '',
     ...Object.values(PILLARS).map((p) => link(p.h1, `/${p.slug}`, p.metaDescription)),
     '',

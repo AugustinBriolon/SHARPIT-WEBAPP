@@ -5,13 +5,13 @@ import { COMPETITORS } from './seo-competitors';
 import { publicPaths } from '@/seo/site';
 import { GUIDES } from './seo-guides';
 import { guideLinks } from './published-articles';
-import { PILLARS } from './seo-pillars';
+import { PILLARS, WATCH_ANSWER } from './seo-pillars';
 import { TOOLS } from './seo-tools';
 import { GLOSSARY } from './seo-glossary';
 import { PLANS } from './seo-plans';
 import { RACES } from './seo-races';
 import { frenchDay, raceMilestones } from '@/tools/race-calendar';
-import { EN_ABOUT, EN_COMPETITORS, EN_PILLARS, EN_ROUNDUP } from './en/pages';
+import { EN_ABOUT, EN_COMPETITORS, EN_PILLARS, EN_ROUNDUP, EN_RUNNING_ROUNDUP } from './en/pages';
 import { ROUNDUPS } from './seo-roundups';
 
 const copy = JSON.stringify([
@@ -36,7 +36,13 @@ describe('the SEO pages copy', () => {
   });
 
   it('says iPad and the free monthly week wherever it says the platform and the price', () => {
-    const english = JSON.stringify([EN_ABOUT, EN_PILLARS, EN_COMPETITORS, EN_ROUNDUP]);
+    const english = JSON.stringify([
+      EN_ABOUT,
+      EN_PILLARS,
+      EN_COMPETITORS,
+      EN_ROUNDUP,
+      EN_RUNNING_ROUNDUP,
+    ]);
     expect(copy).not.toMatch(/iPhone seulement|iPhone, et un carnet web/);
     expect(english).not.toMatch(/iPhone only|iPhone, plus a web/);
     for (const page of [ABOUT, ...Object.values(PILLARS)]) {
@@ -44,6 +50,28 @@ describe('the SEO pages copy', () => {
     }
     for (const page of [EN_ABOUT, ...Object.values(EN_PILLARS)]) {
       expect(JSON.stringify(page)).toContain('one week written by the coach every 30 days');
+    }
+  });
+
+  it('asks no watch, and promises the morning reading from sources that send nights only', () => {
+    const watch = [WATCH_ANSWER, EN_PILLARS['triathlon-coach'].faq[1].answer].join(' ');
+    expect(watch).not.toContain('Withings');
+    expect(watch).toContain('à la main');
+    expect(watch).toContain('by hand');
+  });
+
+  it('compares the apps answer engines name, in both languages', () => {
+    for (const name of ['Transition', 'Theron', 'Athletica', 'MOTTIV']) {
+      const slug = name.toLowerCase();
+      expect(COMPETITORS[slug].name).toBe(name);
+      expect(EN_COMPETITORS[slug].frPath).toBe(`/alternatives/${slug}`);
+      for (const roundup of [ROUNDUPS['meilleures-applications-coach-triathlon-ia'], EN_ROUNDUP]) {
+        expect(roundup.apps.map((app) => app.name)).toContain(name);
+      }
+    }
+    for (const roundup of [...Object.values(ROUNDUPS), EN_ROUNDUP, EN_RUNNING_ROUNDUP]) {
+      expect(roundup.apps.map((app) => app.rank)).toEqual(roundup.apps.map((_, i) => i + 1));
+      expect(roundup.h1).toContain(String(roundup.apps.length));
     }
   });
 
@@ -82,7 +110,13 @@ describe('the SEO pages copy', () => {
   });
 
   it('says the English pages in the app’s own words and keeps their facts', () => {
-    const english = JSON.stringify([EN_ABOUT, EN_PILLARS, EN_COMPETITORS, EN_ROUNDUP]);
+    const english = JSON.stringify([
+      EN_ABOUT,
+      EN_PILLARS,
+      EN_COMPETITORS,
+      EN_ROUNDUP,
+      EN_RUNNING_ROUNDUP,
+    ]);
     expect(english).not.toMatch(/—/);
     expect(english).toContain(`${LANDING_GATE_RULE_COUNT} fixed rules`);
     expect(english).toContain('Catch up on my week');

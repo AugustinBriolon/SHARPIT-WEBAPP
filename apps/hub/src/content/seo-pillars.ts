@@ -10,6 +10,8 @@ export type PillarData = {
   updatedAt: string;
   /** The sport as the breadcrumb and the share card say it. */
   sport: string;
+  /** The footer's words, when the page is not « Coach <sport> ». */
+  navLabel?: string;
   metaTitle: string;
   metaDescription: string;
   h1: string;
@@ -26,15 +28,15 @@ export type PillarData = {
 
 const [FREE, PRO] = LANDING_PRICING.tiers;
 const PRICE_ANSWER = `${FREE.name} pour tes données et tes séances, avec une semaine écrite par le coach tous les 30 jours. ${PRO.name} pour le coach et le plan qui se répare : ${PRO.price}, sans engagement.`;
-const WATCH_ANSWER =
-  'Il te faut une source de séances : Apple Watch (par Apple Santé), Garmin ou Strava. Pour les mesures du matin : Apple Santé, Garmin ou Withings.';
+export const WATCH_ANSWER =
+  'Non, tu peux saisir tes séances à la main. Avec une montre, elles arrivent seules : Apple Watch (par Apple Santé), Garmin ou Strava. Pour que la proposition du matin lise ta nuit, relie Apple Santé ou Garmin.';
 
 // Every claim describes what ships (landing copy, help centre, Gate). Competitors are not named here:
 // the alternatives and comparisons pages carry those claims, with their sources.
 export const PILLARS: Record<string, PillarData> = {
   'coach-triathlon': {
     slug: 'coach-triathlon',
-    updatedAt: '2026-12-24',
+    updatedAt: '2026-12-25',
     sport: 'Triathlon',
     metaTitle: 'Coach triathlon en ligne : l’application qui répare ton plan',
     metaDescription:
@@ -123,6 +125,7 @@ export const PILLARS: Record<string, PillarData> = {
       { label: 'Les enchaînements dans SharpIt', href: '/aide/plan/enchainements' },
       { label: 'Les séances clés', href: '/aide/plan/seances-cles' },
       { label: 'Les garde-fous du plan', href: '/aide/plan/garde-fous' },
+      { label: 'Faire ou alléger ta séance du jour', href: '/decision-du-matin' },
       {
         label: 'Rattraper une séance ratée sans se blesser',
         href: '/guides/rattraper-seance-course-a-pied-sans-se-blesser',
@@ -131,7 +134,7 @@ export const PILLARS: Record<string, PillarData> = {
   },
   'coach-running': {
     slug: 'coach-running',
-    updatedAt: '2026-12-24',
+    updatedAt: '2026-12-25',
     sport: 'Course à pied',
     metaTitle: 'Coach running en ligne : un plan de course qui s’adapte',
     metaDescription:
@@ -228,7 +231,7 @@ export const PILLARS: Record<string, PillarData> = {
   },
   'coach-velo': {
     slug: 'coach-velo',
-    updatedAt: '2026-12-24',
+    updatedAt: '2026-12-25',
     sport: 'Vélo',
     metaTitle: 'Coach vélo en ligne : un plan cyclisme qui s’adapte',
     metaDescription:
@@ -295,6 +298,105 @@ export const PILLARS: Record<string, PillarData> = {
       { label: 'Relire une séance', href: '/aide/activite/relire-une-seance' },
       { label: 'Tes records', href: '/aide/activite/records' },
       { label: 'Connecter Strava', href: '/aide/sources/strava' },
+    ],
+  },
+  'decision-du-matin': {
+    slug: 'decision-du-matin',
+    updatedAt: '2026-12-25',
+    sport: 'Séance du jour',
+    navLabel: 'Séance du jour',
+    metaTitle: 'Faire ou alléger ta séance du jour : la décision du matin',
+    metaDescription:
+      'Nuit courte, VFC basse, jambes lourdes : comment décider chaque matin de faire, alléger ou augmenter la séance prévue, et comment SharpIt te le propose.',
+    h1: 'Faire ou alléger ta séance du jour\u00a0? La décision, chaque matin',
+    tagline: 'Ta nuit, ta VFC et ta charge, lues face à ta propre normale avant de t’entraîner.',
+    directAnswer:
+      'Pour décider le matin, compare ta nuit, ta VFC et ta fréquence cardiaque au repos à ta propre normale, puis regarde ta charge récente. Tout est dans ta normale : fais la séance. Un signal est en retrait : garde l’intensité et fais moins de travail. Tu n’as pas récupéré, ou ta VFC est basse depuis plusieurs jours : enlève le travail dur. SharpIt fait cette lecture chaque matin sur iPhone et iPad, sans abonnement, et te propose d’alléger, d’augmenter ou de garder la séance. Rien ne change sans ton accord.',
+    calloutText: `Trois raisons au plus et un niveau de confiance. Pour augmenter une séance, la proposition doit aussi passer les ${LANDING_GATE_RULE_COUNT} règles fixes du plan.`,
+    blocks: [
+      {
+        title: 'Ce qui est lu avant de décider',
+        body: 'Ton état physique et les zones que tu as déclarées, ta fatigue, ta forme du jour, les conditions extérieures et ta progression. Tes mesures du matin sont comparées à tes quatorze derniers jours, jamais à une moyenne. Quand deux lectures se contredisent, la plus prudente l’emporte.',
+      },
+      {
+        title: 'Quand la séance s’allège',
+        body: 'Un signal est en retrait : une séance dure garde son intensité, avec environ 40 % de travail en moins. Tu n’as pas récupéré, ou ta VFC est basse depuis plusieurs jours : le travail dur sort de la séance, plus courte d’un quart.',
+      },
+      {
+        title: 'Quand la séance augmente',
+        body: 'Tout doit être dans ton repère, et ta dernière séance dure doit avoir au moins deux jours. Des blocs au tempo entrent alors dans ta sortie facile, sans l’allonger. Sans ta VFC des dernières semaines, rien n’est ajouté.',
+      },
+      {
+        title: 'Quand rien ne bouge',
+        body: 'Si la différence est trop petite pour compter, SharpIt ne propose rien. Une course n’est jamais modifiée. Quand les données manquent, le verdict est dit incertain. La décision sort de règles fixes : deux matins identiques donnent la même.',
+      },
+    ],
+    rows: [
+      {
+        topic: 'Un signal en retrait',
+        fixedPlan: 'La séance prévue reste la même',
+        sharpit: 'Intensité gardée, environ 40 % de travail en moins',
+      },
+      {
+        topic: 'VFC basse depuis plusieurs jours',
+        fixedPlan: 'À toi de l’interpréter',
+        sharpit: 'Le travail dur sort, séance plus courte d’un quart',
+      },
+      {
+        topic: 'Tout est dans ta normale',
+        fixedPlan: 'La séance prévue reste la même',
+        sharpit: 'Séance gardée, ou quelques blocs au tempo dans une sortie facile',
+      },
+      {
+        topic: 'Les raisons',
+        fixedPlan: 'Aucune : le plan ne lit pas ta nuit',
+        sharpit: 'Trois au plus, avec un niveau de confiance',
+      },
+      {
+        topic: 'Ton dernier mot',
+        fixedPlan: 'Tu suis ou tu improvises',
+        sharpit: 'Alléger, augmenter ou garder le plan',
+      },
+    ],
+    faq: [
+      {
+        question: 'Ma VFC est basse ce matin, je fais ma séance ?',
+        answer:
+          'Une seule valeur basse dit peu : SharpIt traite un écart de moins de 5 % comme du bruit. Si elle reste basse plusieurs jours, ou si ta nuit et ta fréquence cardiaque au repos vont dans le même sens, remplace le travail dur par du facile. Une douleur ou une maladie demande un avis médical : SharpIt est un outil d’entraînement, pas un dispositif médical.',
+      },
+      {
+        question: 'J’ai mal dormi, faut-il annuler la séance ?',
+        answer:
+          'Pas forcément. Une nuit courte seule amène plutôt à réduire le travail qu’à tout annuler. Une séance facile peut souvent rester, une séance dure se raccourcit ou se décale.',
+      },
+      {
+        question: 'La proposition du matin est-elle gratuite ?',
+        answer: `Oui, elle est calculée sur tes données sans abonnement. ${PRICE_ANSWER}`,
+      },
+      { question: 'Faut-il une montre ?', answer: WATCH_ANSWER },
+      {
+        question: 'Et si je ne suis pas d’accord ?',
+        answer:
+          'Touche « Garder le plan » : rien ne change. Ta réponse est gardée avec le conseil et ce qui a suivi.',
+      },
+    ],
+    guides: [
+      'vfc-basse-le-matin-courir-ou-pas',
+      'courir-avec-des-courbatures',
+      'frequence-cardiaque-au-repos-elevee',
+      'sommeil-et-performance-sportive',
+      'surentrainement-signes-et-symptomes',
+    ],
+    related: [
+      { label: 'La proposition du matin dans l’app', href: '/aide/plan/proposition-du-matin' },
+      { label: 'Comment le verdict du jour est décidé', href: '/aide/methode/verdict-du-jour' },
+      { label: 'Les vingt garde-fous du plan', href: '/aide/plan/garde-fous' },
+      { label: 'VFC : définition et repères', href: '/lexique/vfc' },
+      {
+        label: 'Les applications de coach triathlon comparées',
+        href: '/comparatifs/meilleures-applications-coach-triathlon-ia',
+      },
+      { label: 'Coach triathlon en ligne', href: '/coach-triathlon' },
     ],
   },
 };

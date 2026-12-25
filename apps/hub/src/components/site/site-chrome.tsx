@@ -160,7 +160,7 @@ function FrenchFooterLinks() {
         {Object.values(PILLARS).map((pillar) => (
           <li key={pillar.slug}>
             <Link className={FOOTER_LINK} href={`/${pillar.slug}`}>
-              Coach {pillar.sport.toLowerCase()}
+              {pillar.navLabel ?? `Coach ${pillar.sport.toLowerCase()}`}
             </Link>
           </li>
         ))}
