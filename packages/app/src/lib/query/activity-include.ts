@@ -67,6 +67,8 @@ export const activityListSelect = {
   duration: true,
   load: true,
   rpe: true,
+  sport: true,
+  measures: true,
   feeling: true,
   weather: true,
   notes: true,

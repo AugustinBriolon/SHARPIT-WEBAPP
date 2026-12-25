@@ -1,5 +1,9 @@
 import type { IActivity } from '@flow-js/garmin-connect/dist/garmin/types/activity';
 import { ActivityType, Prisma } from '@prisma/client';
+import {
+  garminMeasures,
+  garminSportKey,
+} from '@sharpit/server/lib/integrations/garmin/garmin-sport';
 import { mergedSource, sourceIncludes } from '@sharpit/server/lib/activity/list/activity-dedup';
 
 export interface GarminActivityEvaluation {
@@ -61,7 +65,7 @@ const GARMIN_TYPE_RULES: Array<{ matches: (key: string) => boolean; type: Activi
   },
   {
     matches: (k) =>
-      k.includes('run') ||
+      (k.includes('run') && !k.startsWith('wheelchair')) ||
       k === 'trail_running' ||
       k === 'treadmill_running' ||
       k === 'street_running' ||
@@ -72,7 +76,8 @@ const GARMIN_TYPE_RULES: Array<{ matches: (key: string) => boolean; type: Activi
   {
     matches: (k) =>
       k === 'hiking' ||
-      k === 'walking' ||
+      k.endsWith('walking') ||
+      k === 'rucking' ||
       k === 'mountaineering' ||
       k === 'hike' ||
       (k.includes('hike') && !k.includes('run')) ||
@@ -83,6 +88,9 @@ const GARMIN_TYPE_RULES: Array<{ matches: (key: string) => boolean; type: Activi
     matches: (k) =>
       k.includes('cycl') ||
       k.includes('bike') ||
+      k.includes('biking') ||
+      k.includes('mtb') ||
+      k === 'bmx' ||
       k.includes('ride') ||
       k === 'cycling' ||
       k === 'virtual_ride' ||
@@ -355,6 +363,8 @@ export function buildGarminActivityData(
     notes: evaluation.notes,
     source: 'garmin',
     garminId: String(activity.activityId),
+    sport: garminSportKey(activity.activityType?.typeKey),
+    measures: garminMeasures(activity),
   };
 
   attachGarminSportMetrics({ base, activity, type, load });
@@ -386,6 +396,8 @@ export function garminEnrichmentUpdate(
     rpe: evaluation.rpe ?? undefined,
     feeling: evaluation.feeling ?? undefined,
     notes: evaluation.notes ?? undefined,
+    sport: garminSportKey(activity.activityType?.typeKey) ?? undefined,
+    measures: garminMeasures(activity),
   };
 
   attachGarminEnrichmentMetrics(data, activity, type, load);

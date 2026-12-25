@@ -50,7 +50,7 @@ const GARMIN_SPORT_RULES: SportTypeRule[] = [
   { matches: (k) => k === 'trail_running', sport: 'TRAIL_RUN' },
   {
     matches: (k) =>
-      k.includes('run') ||
+      (k.includes('run') && !k.startsWith('wheelchair')) ||
       k === 'treadmill_running' ||
       k === 'street_running' ||
       k === 'track_running' ||
@@ -58,13 +58,15 @@ const GARMIN_SPORT_RULES: SportTypeRule[] = [
     sport: 'RUN',
   },
   {
-    matches: (k) => k === 'mountain_biking' || k === 'gravel_cycling' || k === 'mtb',
+    matches: (k) => k === 'mountain_biking' || k === 'gravel_cycling' || k.includes('mtb'),
     sport: 'MTB',
   },
   {
     matches: (k) =>
       k.includes('cycl') ||
       k.includes('bike') ||
+      k.includes('biking') ||
+      k === 'bmx' ||
       k.includes('ride') ||
       k === 'virtual_ride' ||
       k === 'indoor_cycling',

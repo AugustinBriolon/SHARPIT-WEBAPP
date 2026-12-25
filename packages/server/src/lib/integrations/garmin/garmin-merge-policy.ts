@@ -28,7 +28,10 @@ export function garminMergePatch(
   leads: boolean,
 ): Prisma.ActivityUpdateInput {
   if (!leads) {
-    return fillMissingActivityUpdate(existing, enrichment, { always: ['garminId', 'source'] });
+    return fillMissingActivityUpdate(existing, enrichment, {
+      // Only Garmin fills the last two: there is nothing of another source's to keep.
+      always: ['garminId', 'source', 'sport', 'measures'],
+    });
   }
   const patch: Record<string, unknown> = { ...enrichment };
   for (const key of ATHLETE_OWNED_KEYS) {

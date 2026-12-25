@@ -186,6 +186,10 @@ model Activity {
   notes    String?
   weather  String?
   load     Float?
+  /// The exact sport the watch recorded (`soccer`, `trail_running`), for display only (ADR-224).
+  sport    String?
+  /// What the watch measured, whatever the sport (`ActivityMeasures`); display only.
+  measures Json?
 
   athleteId String
   athlete   AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
