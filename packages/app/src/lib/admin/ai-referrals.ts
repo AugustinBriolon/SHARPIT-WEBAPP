@@ -18,7 +18,9 @@ export function summarizeAiReferrals(
 ): AdminAiReferrals {
   const ranked = <K extends string>(key: (row: (typeof rows)[number]) => K) => {
     const totals = new Map<K, number>();
-    for (const row of rows) totals.set(key(row), (totals.get(key(row)) ?? 0) + row.visits);
+    for (const row of rows) {
+      totals.set(key(row), (totals.get(key(row)) ?? 0) + row.visits);
+    }
     return [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   };
   return {
