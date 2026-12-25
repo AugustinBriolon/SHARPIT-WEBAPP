@@ -22,10 +22,17 @@ import {
 export const SITE_ORIGIN = 'https://sharpit.app';
 
 /** Last real edit of the landing's copy, as YYYY-MM-DD. Bump it with the landing. */
-export const HOME_UPDATED_AT = '2026-12-24';
+export const HOME_UPDATED_AT = '2026-12-25';
 
-/** A public page and, when its copy carries one, the date it last changed. */
-export type PublicPage = { path: string; updatedAt?: string };
+/** The day each legal page's own « Dernière mise à jour » line names; site.test.ts holds the two together. */
+export const LEGAL_UPDATED_AT = {
+  '/privacy': '2026-12-14',
+  '/privacy/en': '2026-12-14',
+  '/terms': '2026-12-09',
+} as const;
+
+/** A public page and the date it last changed. */
+export type PublicPage = { path: string; updatedAt: string };
 
 /** Every public, indexable page of the apex. The sitemap is this list and nothing else. */
 export function publicPages(): PublicPage[] {
@@ -56,10 +63,7 @@ export function publicPages(): PublicPage[] {
     ...roundups.map((r) => ({ path: `/comparatifs/${r.slug}`, updatedAt: r.updatedAt })),
     ...competitors.map((c) => ({ path: `/alternatives/${c.slug}`, updatedAt: c.updatedAt })),
     ...EN_PAGES.map((page) => ({ path: page.path, updatedAt: page.updatedAt })),
-    // Legal pages date themselves inside their markdown, in prose; no machine date to give.
-    { path: '/privacy' },
-    { path: '/privacy/en' },
-    { path: '/terms' },
+    ...Object.entries(LEGAL_UPDATED_AT).map(([path, updatedAt]) => ({ path, updatedAt })),
   ];
 }
 

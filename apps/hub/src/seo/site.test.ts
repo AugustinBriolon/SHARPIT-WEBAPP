@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import robots, { NAMED_CRAWLERS } from '@/app/robots';
 import sitemap from '@/app/sitemap';
 import { EN_PAGES } from '@/content/en/pages';
-import { publicPaths } from './site';
+import { LEGAL_UPDATED_AT, publicPaths } from './site';
 
 describe('the apex sitemap', () => {
   it('lists each public page once, on the apex, without the handoff or sign-in', () => {
@@ -29,9 +30,23 @@ describe('the apex sitemap', () => {
       expect(String(lastModified), url).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(String(lastModified) <= today, url).toBe(true);
     }
-    expect(
-      sitemap().find((e) => e.url === 'https://sharpit.app/terms')?.lastModified,
-    ).toBeUndefined();
+    expect(dated.length).toBe(sitemap().length);
+  });
+
+  it('dates each legal page as its own « Dernière mise à jour » line does', () => {
+    const files = {
+      '/privacy': ['PRIVACY_PAGE_FR_V0.md', 'fr-FR'],
+      '/privacy/en': ['PRIVACY_PAGE_EN_V0.md', 'en-GB'],
+      '/terms': ['TERMS_PAGE_FR_V0.md', 'fr-FR'],
+    } as const;
+    for (const [path, day] of Object.entries(LEGAL_UPDATED_AT)) {
+      const [file, locale] = files[path as keyof typeof files];
+      const written = new Date(day).toLocaleDateString(locale, {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      });
+      expect(readFileSync(`content/legal/${file}`, 'utf8'), path).toContain(`:** ${written}`);
+    }
   });
 
   it('names the AI answer engines and lets them read the same pages as everyone', () => {

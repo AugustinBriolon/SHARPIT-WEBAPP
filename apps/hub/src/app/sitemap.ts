@@ -11,7 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const languages = languageAlternates(path);
     return {
       url: path === '/' ? SITE_ORIGIN : `${SITE_ORIGIN}${path}`,
-      ...(updatedAt && { lastModified: updatedAt }),
+      lastModified: updatedAt,
       ...(languages && { alternates: { languages } }),
     };
   });

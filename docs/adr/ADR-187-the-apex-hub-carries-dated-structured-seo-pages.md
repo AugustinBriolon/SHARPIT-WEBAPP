@@ -1,6 +1,6 @@
 # ADR-187: The apex hub carries dated, structured SEO pages
 
-**Status:** Accepted
+**Status:** Accepted, amended 2026-12-25 (legal pages carry a date; a page for the morning decision)
 **Date:** 2026-12-09
 **Author:** Augustin Briolon (with Claude Code)
 **Related:** ADR-051 (apex hub), ADR-148 (landing skin), the SEO/GEO brief (`docs/aeo/brief-seo-geo.html`)
@@ -25,8 +25,8 @@ deploy hooks that return before the build ends, and copy must only claim what sh
 
 1. Every content record (guide, comparison, alternative, pillar, help category, about) carries a
    real `updatedAt`, taken from its git history and bumped with its copy. It is shown under the
-   title, written as sitemap `lastmod` and as `Article.dateModified`. Legal pages stay undated:
-   their date lives in prose.
+   title, written as sitemap `lastmod` and as `Article.dateModified`. Legal pages were left undated
+   until the 2026-12-25 amendment below.
 2. One builder, `apps/hub/src/seo/json-ld.ts`, makes every page's graph: the same `Organization`
    and `WebSite` first, then the page's `Article`, `BreadcrumbList`, `FAQPage`, `ItemList` or
    `MobileApplication`. `JsonLdScript` inlines it with `<` escaped.
@@ -122,3 +122,28 @@ records fit better; a second content pipeline.
 - If Search Console shows sitemap dates ignored or pages crawled late after IndexNow, revisit
   the daily cadence.
 - Re-read competitor pages every quarter, or when their pricing changes.
+
+---
+
+## Amendment, 2026-12-25
+
+**What was observed.** On 24 December a web search limited to sharpit.app returned three pages, among
+them `/terms` as it read during the beta. IndexNow submits only dated URLs, so a legal page could change
+and never be announced. The 16 December copy change (18 to 20 rules) had not moved any page date either,
+and IndexNow announced nothing after 17 December.
+
+**What changes.**
+
+1. Legal pages carry a date: `LEGAL_UPDATED_AT` in `apps/hub/src/seo/site.ts`, the day their own « Dernière
+   mise à jour » line names. `site.test.ts` fails when the two differ. Every sitemap URL now has a `lastmod`.
+2. The pillar template also serves a question rather than a sport: `/decision-du-matin` and
+   `/en/morning-training-decision`. `navLabel` gives the footer its words. Answer engines sent that question
+   to competitors, and no page of ours answered it.
+3. Transition, Theron, Athletica and MOTTIV get an alternative page in both languages and enter the triathlon
+   comparison: they are the apps ChatGPT recommended. English gains a running comparison.
+4. A shared constant printed on many pages, such as the rule count, changes each of them: their dates move
+   with it.
+
+**Options considered.** Reading the legal date from the markdown at build time was rejected: the sitemap and
+the link graph read a synchronous list, and a test keeps two values equal at less cost. Submitting undated
+URLs every day was rejected: IndexNow asks for changed URLs only.
