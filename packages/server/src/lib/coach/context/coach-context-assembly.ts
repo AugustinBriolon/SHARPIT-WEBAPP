@@ -820,7 +820,15 @@ export function assembleCoachContextPayload(
     physical,
     trainingZones,
     /** What to do with each declared zone (ADR-068), the same block for chat, briefing and plans. */
-    zoneTrainingRules: formatZoneTrainingRules(trainingZones, refDate),
+    zoneTrainingRules: formatZoneTrainingRules(
+      // The athlete's own words, read as data and never as an instruction.
+      trainingZones.map((zone) => ({
+        ...zone,
+        title: athleteText(zone.title),
+        description: zone.description ? athleteText(zone.description) : null,
+      })),
+      refDate,
+    ),
     /** ADR-124: health grounds and the rules each stage brings; details are athlete text. */
     healthGrounds: formatHealthGroundsForCoach(
       healthGrounds.map((ground) => ({

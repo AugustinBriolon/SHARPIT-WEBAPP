@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { awaitRequest } from '@sharpit/app/lib/next/await-request';
 import { projectSensitiveZones } from '@sharpit/app/lib/physical-health/sensitive-zones-v1';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
+import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { loadSensitiveZoneInputs } from '@sharpit/server/lib/physical-health/sensitive-zones-data';
 
 /**
@@ -16,7 +17,7 @@ export async function GET() {
     const athleteId = await getCurrentAthleteId();
     const now = new Date();
     const inputs = await loadSensitiveZoneInputs(athleteId, now);
-    return NextResponse.json(projectSensitiveZones({ ...inputs, now }));
+    return NextResponse.json(projectSensitiveZones({ ...inputs, now, locale: currentLocale() }));
   } catch (error) {
     console.error('[api/v1/sensitive-zones]', error);
     return NextResponse.json(

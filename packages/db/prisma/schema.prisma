@@ -1334,6 +1334,10 @@ model PhysicalNote {
   /// What the athlete can still do, as last declared — drives the training strategy (ADR-068).
   functionalImpact FunctionalImpact?
 
+  /// The exercise programme the athlete follows for it, and since when (ADR-232).
+  programmeId        String?
+  programmeStartedAt DateTime?
+
   startDate  DateTime  @default(now())
   resolvedAt DateTime?
 

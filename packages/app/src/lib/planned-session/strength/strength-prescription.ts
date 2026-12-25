@@ -6,7 +6,7 @@ import {
   type MovementIntent,
   type MovementPattern,
 } from '@sharpit/app/lib/exercises/movement-taxonomy';
-import { resolveExerciseMedia } from '@sharpit/app/lib/exercises/resolve';
+import { resolveStrengthSetMedia } from '@sharpit/app/lib/exercises/resolve';
 import { resolveMovement } from '@sharpit/app/lib/exercises/movement-taxonomy';
 
 /** Resolved Garmin Connect identity persisted with the prescription set. */
@@ -135,6 +135,13 @@ export const coachStrengthSetSchema = z.object({
     .optional()
     .describe('Repos chronométré en secondes si restMode=time. Ignoré si lap.'),
   notes: z.string().trim().max(240).nullable().optional().describe('Consigne courte optionnelle.'),
+  // A programme's exercise carries its own id: a near name would be another movement (ADR-232).
+  exerciseCatalogId: z
+    .string()
+    .trim()
+    .max(32)
+    .nullish()
+    .describe('Rempli par SharpIt. Toujours null.'),
 });
 
 export const coachStrengthPrescriptionSchema = z
@@ -291,7 +298,7 @@ function coachSetToNormalized(set: NormalizableSet, order: number) {
     exercise,
     // Resolved at write time: the persisted id is the only stable handle later
     // consumers have, and matching a French label gets harder, never easier.
-    exerciseCatalogId: resolveExerciseMedia(exercise)?.catalogId ?? null,
+    exerciseCatalogId: resolveStrengthSetMedia({ ...set, exercise })?.catalogId ?? null,
     sets: set.sets,
     reps: set.reps,
     order,

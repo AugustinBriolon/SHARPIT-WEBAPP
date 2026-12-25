@@ -30,7 +30,10 @@ export type EngineStrengthSet = {
   weightKg: null;
   restMode: 'lap';
   restSec: null;
-  notes: null;
+  notes: string | null;
+  /** Set for a programme's exercise, known by its id (ADR-232). */
+  exerciseCatalogId?: string;
+  perSide?: boolean;
 };
 
 /** Intensity factor of an effort: load = hours × IF² × 100, the TSS convention. */

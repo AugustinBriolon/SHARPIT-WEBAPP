@@ -47,6 +47,9 @@ export type ZoneCondition = {
   /** A declared zone's readings: the next-morning check and the said moments read them (ADR-214). */
   checkins?: readonly ZoneCheckin[];
   description?: string | null;
+  /** The exercise programme followed for it (ADR-232). */
+  programmeId?: string | null;
+  programmeStartedAt?: Date | string | null;
 };
 
 export type SensitiveZone = {
@@ -68,25 +71,39 @@ const REGION_GROUPS: ReadonlyArray<{
   groups: readonly CatalogBodyPart[];
 }> = [
   {
-    match: ['ischio', 'cuisse', 'quadriceps', 'adducteur', 'psoas', 'fessier', 'hanche'],
+    match: [
+      ...['ischio', 'cuisse', 'quadriceps', 'adducteur', 'psoas', 'fessier', 'hanche'],
+      ...['hamstring', 'thigh', 'adductor', 'groin', 'glute', 'hip'],
+    ],
     groups: ['upper legs'],
   },
-  { match: ['genou', 'rotule', 'patellaire'], groups: ['upper legs', 'lower legs'] },
+  { match: ['genou', 'rotule', 'patellaire', 'knee'], groups: ['upper legs', 'lower legs'] },
   {
-    match: ['mollet', 'achille', 'tibia', 'cheville', 'pied', 'plantaire', 'orteil'],
+    match: [
+      ...['mollet', 'achille', 'tibia', 'cheville', 'pied', 'plantaire', 'orteil', 'talon'],
+      ...['calf', 'shin', 'ankle', 'foot', 'heel'],
+    ],
     groups: ['lower legs'],
   },
-  { match: ['bassin', 'sacro', 'abdo', 'gainage', 'core', 'oblique'], groups: ['waist'] },
   {
-    match: ['lombaire', 'sciatique', 'dos', 'rachis', 'dorsale', 'thoracique', 'trapeze'],
+    match: ['bassin', 'sacro', 'abdo', 'abdominaux', 'gainage', 'core', 'oblique', 'pelvis', 'abs'],
+    groups: ['waist'],
+  },
+  {
+    match: [
+      ...['lombaire', 'sciatique', 'dos', 'rachis', 'dorsale', 'thoracique', 'trapeze'],
+      ...['back', 'sciatic', 'traps'],
+    ],
     groups: ['back'],
   },
-  { match: ['epaule', 'coiffe', 'deltoide', 'acromio'], groups: ['shoulders'] },
-  // Before the neck: « coude » contains « cou ».
-  { match: ['coude', 'poignet', 'avant-bras', 'main'], groups: ['lower arms'] },
-  { match: ['cou', 'nuque', 'cervicale'], groups: ['neck'] },
-  { match: ['bras', 'biceps', 'triceps'], groups: ['upper arms'] },
-  { match: ['pectoraux', 'poitrine', 'thorax', 'sternum'], groups: ['chest'] },
+  { match: ['epaule', 'coiffe', 'deltoide', 'acromio', 'shoulder'], groups: ['shoulders'] },
+  {
+    match: ['coude', 'poignet', 'avant-bras', 'main', 'elbow', 'wrist', 'forearm', 'hand'],
+    groups: ['lower arms'],
+  },
+  { match: ['cou', 'nuque', 'cervicale', 'neck'], groups: ['neck'] },
+  { match: ['bras', 'biceps', 'triceps', 'arm'], groups: ['upper arms'] },
+  { match: ['pectoraux', 'poitrine', 'thorax', 'sternum', 'chest'], groups: ['chest'] },
 ];
 
 const SYMPTOMATIC = new Set(['PAIN', 'INJURY']);
@@ -99,13 +116,28 @@ export function normalizeRegion(value: string): string {
     .trim();
 }
 
+/**
+ * Whole words, not letters: « courbature » is no neck and « maintenant » no hand (ADR-231). A long
+ * word also stands for what starts with it: « ischio » for « ischio-jambiers ».
+ */
+function namesRegion(normalized: string, word: string): boolean {
+  const plain = ` ${normalized.replace(/[^a-z0-9]+/g, ' ')} `;
+  const name = ` ${word.replace(/-/g, ' ')}`;
+  return (
+    ['', 's', 'x'].some((plural) => plain.includes(`${name}${plural} `)) ||
+    (word.length > 4 && plain.includes(name))
+  );
+}
+
 /** Catalog groups a region loads. Empty when nothing matches — never guess. */
 export function catalogGroupsForRegion(region: string | null | undefined): CatalogBodyPart[] {
   if (!region) {
     return [];
   }
   const normalized = normalizeRegion(region);
-  const entry = REGION_GROUPS.find(({ match }) => match.some((word) => normalized.includes(word)));
+  const entry = REGION_GROUPS.find(({ match }) =>
+    match.some((word) => namesRegion(normalized, word)),
+  );
   return entry ? [...entry.groups] : [];
 }
 

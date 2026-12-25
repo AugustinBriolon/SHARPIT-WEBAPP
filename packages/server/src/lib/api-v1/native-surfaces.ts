@@ -122,6 +122,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'body/overview', methods: ['GET'] },
   { path: 'health/overview', methods: ['GET'] },
   { path: 'sensitive-zones', methods: ['GET'] },
+  { path: 'sensitive-zones/reading', methods: ['POST'] },
   { path: 'body/series', methods: ['GET'] },
   { path: 'body/heart', methods: ['GET'] },
   { path: 'pro', methods: ['GET'] },

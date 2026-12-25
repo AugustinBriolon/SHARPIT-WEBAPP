@@ -4406,5 +4406,11 @@
   "{0} min de vélo": "{0} min of cycling",
   "{0} min de vélo et {1}": "{0} min of cycling and {1}",
   "Hier, tu as fait {0}.": "Yesterday you did {0}.",
-  "Moins de séries et des charges plus légères : tes jambes récupèrent.": "Fewer sets and lighter weights: your legs are recovering."
+  "Moins de séries et des charges plus légères : tes jambes récupèrent.": "Fewer sets and lighter weights: your legs are recovering.",
+  "Je n’ai pas reconnu de douleur ni de partie du corps.": "I did not recognise a pain or a body part.",
+  "Écris par exemple « genou droit douloureux ».": "Write for example “sore right knee”.",
+  "Je ne connais pas cet endroit du corps.": "I do not know this part of the body.",
+  "Choisis-le dans la liste.": "Pick it from the list.",
+  "Je n’arrive pas à lire ta note.": "I cannot read your note.",
+  "Écris-la avec des mots simples.": "Write it in simple words."
 }

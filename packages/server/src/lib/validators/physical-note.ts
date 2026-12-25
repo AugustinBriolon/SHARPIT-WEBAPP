@@ -6,6 +6,7 @@ import {
   PhysicalStatus,
 } from '@prisma/client';
 import { z } from 'zod';
+import { programmeById } from '@sharpit/app/lib/physical-health/programmes/catalog';
 
 /**
  * Every field reaches the coach's prompt: caps keep one note from inflating each coach call.
@@ -44,7 +45,14 @@ const baseSchema = z.object({
 });
 
 export const createPhysicalNoteSchema = baseSchema;
-export const updatePhysicalNoteSchema = baseSchema.partial();
+export const updatePhysicalNoteSchema = baseSchema.partial().extend({
+  /** The programme followed for the zone; null stops it (ADR-232). */
+  programmeId: z
+    .string()
+    .refine((id) => !!programmeById(id), 'Programme inconnu')
+    .nullable()
+    .optional(),
+});
 
 export const createCheckinSchema = z.object({
   severity: optionalSeverity,

@@ -4,6 +4,7 @@ import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
 import { exerciseLoadProfile } from '@sharpit/app/lib/physical-health/exercise-load-profile';
+import { programmeSets, withProgrammes } from './programme-sets';
 import {
   exerciseZoneConflict,
   sportZoneConflicts,
@@ -1632,8 +1633,14 @@ function strengthBuilt(input: Engine, slot: Slot, role: 'strength' | 'mobility')
   const { focus } = slot;
   const mobilityFocus: MobilityFocus = focus === 'spine' ? 'spine' : 'hips';
   const strengthFocus: StrengthFocus = focus === 'lower' || focus === 'upper' ? focus : 'full';
-  const sets =
-    role === 'mobility' ? mobilitySession(mobilityFocus) : athleteStrength(input, strengthFocus);
+  const sets = withProgrammes(
+    role === 'mobility' ? mobilitySession(mobilityFocus) : athleteStrength(input, strengthFocus),
+    programmeSets(input.gate.trainingZones ?? [], {
+      role,
+      now: input.gate.now ?? input.start,
+      locale: input.locale,
+    }),
+  );
   const minutes = strengthMinutes(sets);
   return {
     slot,

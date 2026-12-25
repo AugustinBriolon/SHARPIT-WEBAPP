@@ -36,6 +36,14 @@ import {
   type ZoneStrategy,
 } from '@sharpit/app/lib/physical-health/zone-follow-up';
 
+import type { AthleteLocale } from '@sharpit/shared/locale';
+import { programmeById } from '@sharpit/app/lib/physical-health/programmes/catalog';
+import { proposedProgrammes } from '@sharpit/app/lib/physical-health/programmes/match';
+import {
+  presentProgramme,
+  type V1Programme,
+} from '@sharpit/app/lib/physical-health/programmes/programme-v1';
+
 export type ZoneNoteCheckin = {
   id: string;
   date: Date;
@@ -63,6 +71,9 @@ export type ZoneNote = {
   affectsTraining: boolean;
   startDate: Date;
   resolvedAt: Date | null;
+  /** ADR-232; absent on rows read before it. */
+  programmeId?: string | null;
+  programmeStartedAt?: Date | null;
   checkins: ZoneNoteCheckin[];
 };
 
@@ -123,6 +134,10 @@ export type V1SensitiveZone = {
   alarm: 'during-effort' | 'at-rest' | 'overnight-rise' | null;
   /** The last morning read against the session before it: settled, rose, or not read. */
   overnight: 'settled' | 'rose' | null;
+  /** The exercise programme followed for it (ADR-232); null when none is. */
+  programme: V1Programme | null;
+  /** What may be followed for it, for the athlete to recognise; empty once one is. */
+  proposals: V1Programme[];
 };
 
 export type V1SensitiveZones = {
@@ -213,11 +228,36 @@ function zoneAlarm(note: ZoneNote, now: Date): V1SensitiveZone['alarm'] {
   );
 }
 
+function zoneProgrammes(
+  note: ZoneNote,
+  now: Date,
+  locale: AthleteLocale,
+): Pick<V1SensitiveZone, 'programme' | 'proposals'> {
+  if (note.status === 'RESOLVED') {
+    return { programme: null, proposals: [] };
+  }
+  const followed = programmeById(note.programmeId);
+  if (followed) {
+    const startedAt = note.programmeStartedAt ?? now;
+    return {
+      programme: presentProgramme(followed, note, { startedAt, now, locale }),
+      proposals: [],
+    };
+  }
+  return {
+    programme: null,
+    proposals: proposedProgrammes(note).map((programme) =>
+      presentProgramme(programme, note, { startedAt: null, now, locale }),
+    ),
+  };
+}
+
 export function projectSensitiveZone(
   note: ZoneNote,
   sessions: readonly AuditableSession[],
   now: Date,
   sessionTitles: ReadonlyMap<string, string> = new Map(),
+  locale: AthleteLocale = 'fr',
 ): V1SensitiveZone {
   const strategy = zoneStrategy(note, now);
   const words = zoneStrategyWords(note, now);
@@ -251,6 +291,7 @@ export function projectSensitiveZone(
     timeline: zoneTimeline(note.checkins, sessionTitles),
     alarm: zoneAlarm(note, now),
     overnight: overnightCheck(note.checkins),
+    ...zoneProgrammes(note, now, locale),
   };
 }
 
@@ -261,6 +302,7 @@ export function projectSensitiveZones(input: {
   /** Every session a reading points at, and the recent ones offered to tie a new reading to. */
   linkedSessions?: readonly V1ZoneSession[];
   recentSessions?: readonly V1ZoneSession[];
+  locale?: AthleteLocale;
 }): V1SensitiveZones {
   const titles = new Map(
     [...(input.linkedSessions ?? []), ...(input.recentSessions ?? [])].map((s) => [s.id, s.title]),
@@ -268,7 +310,7 @@ export function projectSensitiveZones(input: {
   return {
     apiVersion: 1,
     zones: input.notes
-      .map((note) => projectSensitiveZone(note, input.sessions, input.now, titles))
+      .map((note) => projectSensitiveZone(note, input.sessions, input.now, titles, input.locale))
       .sort(byFollowUpOrder),
     bodyParts: [...COMMON_BODY_PARTS],
     recentSessions: [...(input.recentSessions ?? [])],

@@ -3,6 +3,7 @@ import { syncPhysicalConditionObservation } from '@sharpit/server/lib/observatio
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { syncConditionFromNote } from '@sharpit/server/lib/physical-health/sync-condition';
 import { createPhysicalNote, getPhysicalNotes } from '@sharpit/server/lib/queries';
+import { declarationProblem } from '@sharpit/app/lib/physical-health/programmes/read-declaration';
 import { createPhysicalNoteSchema } from '@sharpit/server/lib/validators/physical-note';
 
 export async function GET() {
@@ -29,6 +30,11 @@ export async function POST(request: NextRequest) {
         { error: 'Données invalides', details: parsed.error.flatten() },
         { status: 400 },
       );
+    }
+    // What the plan reads must be real (ADR-231).
+    const problem = declarationProblem(parsed.data);
+    if (problem) {
+      return NextResponse.json({ error: problem.message, field: problem.field }, { status: 422 });
     }
     const note = await createPhysicalNote(
       athleteId,

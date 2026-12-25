@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     "./data/exercises-catalog.json": "./src/data/exercises-catalog.json",
+    "./data/rehab-programmes.json": "./src/data/rehab-programmes.json",
     "./data/movement-taxonomy.json": "./src/data/movement-taxonomy.json",
     "./lib/exercises": "./src/lib/exercises/index.ts",
     "./lib/practiced-sports": "./src/lib/practiced-sports/index.ts",

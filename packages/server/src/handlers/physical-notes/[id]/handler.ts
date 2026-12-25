@@ -12,6 +12,7 @@ import {
   updatePhysicalNote,
 } from '@sharpit/server/lib/queries';
 import { updatePhysicalNoteSchema } from '@sharpit/server/lib/validators/physical-note';
+import { declarationProblem } from '@sharpit/app/lib/physical-health/programmes/read-declaration';
 import type { z } from 'zod';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -27,6 +28,17 @@ function applyResolvedAtPatch(
   if (parsed.status && parsed.status !== 'RESOLVED') {
     (data as { resolvedAt?: Date | null }).resolvedAt = null;
   }
+}
+
+/** Only the words that change are judged: a zone written before the check stays editable. */
+function changedWords(
+  parsed: z.infer<typeof updatePhysicalNoteSchema>,
+  existing: { title: string; bodyPart: string | null; description: string | null },
+) {
+  const changed = (['title', 'bodyPart', 'description'] as const).filter(
+    (field) => parsed[field] !== existing[field],
+  );
+  return Object.fromEntries(changed.map((field) => [field, parsed[field]]));
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
@@ -47,7 +59,18 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Note introuvable' }, { status: 404 });
     }
 
+    const problem = declarationProblem(changedWords(parsed.data, existing));
+    if (problem) {
+      return NextResponse.json({ error: problem.message, field: problem.field }, { status: 422 });
+    }
+
     const data = { ...parsed.data } as Parameters<typeof updatePhysicalNote>[2];
+    const { programmeId } = parsed.data;
+    if (programmeId !== undefined && programmeId !== existing.programmeId) {
+      (data as { programmeStartedAt?: Date | null }).programmeStartedAt = programmeId
+        ? new Date()
+        : null;
+    }
     applyResolvedAtPatch(data, parsed.data, existing);
 
     const nextStatus = parsed.data.status;
