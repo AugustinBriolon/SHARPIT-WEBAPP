@@ -238,7 +238,11 @@ export async function loadV1DayScores(
     prefetched?.healthEntries
       ? Promise.resolve(prefetched.healthEntries)
       : getHealthEntries(athleteId, 14, refDate),
-    loadDailyTrainingStressEntries(athleteId, { refDate }),
+    // Fourteen days are read of it: the whole history was loaded for them.
+    loadDailyTrainingStressEntries(athleteId, {
+      refDate,
+      since: new Date(refDate.getTime() - 16 * 86_400_000),
+    }),
   ]);
 
   const byDay = new Map(healthEntries.map((entry) => [trainingDayKey(entry.date), entry] as const));

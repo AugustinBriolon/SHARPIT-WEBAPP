@@ -6,8 +6,8 @@ import {
 import { slicePmcWindow } from '@sharpit/app/lib/training/pmc/pmc';
 import type { PmcPoint } from '@sharpit/app/lib/training/pmc/pmc-history';
 import {
-  loadAthletePmcPoints,
-  loadDailyTrainingStressEntries,
+  loadAthleteLoad,
+  type loadDailyTrainingStressEntries,
 } from '@sharpit/server/lib/training/pmc/pmc-server';
 import { resolve } from '@sharpit/app/lib/french';
 import {
@@ -365,10 +365,7 @@ export async function buildEffortViewModel(
   }
 
   const refDate = new Date(`${trainingDayId}T12:00:00.000Z`);
-  const [pmcPoints, dailyStress] = await Promise.all([
-    loadAthletePmcPoints(athleteId, { refDate }),
-    loadDailyTrainingStressEntries(athleteId, { refDate }),
-  ]);
+  const { points: pmcPoints, daily: dailyStress } = await loadAthleteLoad(athleteId, { refDate });
 
   // Same source as the PMC chart above it, so the ACWR gauge and the fitness curve
   // cannot disagree about the same week.

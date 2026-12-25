@@ -338,14 +338,19 @@ export async function enrichGoalsWithProgress<T extends Goal>(
   athleteId: string,
   goals: T[],
 ): Promise<(EnrichedGoal<T> & RaceGoalStanding)[]> {
-  const hasPerformance = goals.some((goal) => {
-    const cfg = parseGoalMetricConfig(goal.metricKey);
-    return cfg?.template === 'performance';
-  });
+  // Races alone read no activity here: a year of them was loaded on every read of the season and
+  // of the day, for goals that hold no figure to follow.
+  const templates = new Set(
+    goals.flatMap((goal) =>
+      goal.kind === 'METRIC' ? [parseGoalMetricConfig(goal.metricKey)?.template] : [],
+    ),
+  );
 
   const [periodActivities, performanceActivities] = await Promise.all([
-    loadActivitiesForGoals(athleteId),
-    hasPerformance
+    templates.has('period')
+      ? loadActivitiesForGoals(athleteId)
+      : Promise.resolve([] as ActivityRow[]),
+    templates.has('performance')
       ? loadAllActivitiesForPerformance(athleteId)
       : Promise.resolve([] as ActivityRow[]),
   ]);

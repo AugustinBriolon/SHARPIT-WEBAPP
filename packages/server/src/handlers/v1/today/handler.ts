@@ -77,14 +77,21 @@ function isAroundToday(trainingDayId: string, now: Date = new Date()): boolean {
  * Today's morning proposal: written as soon as the night is read (the check-in refines it
  * later), only read for any other day. Best effort: a failure costs the card, not the screen.
  */
-async function loadMorningProposal(athleteId: string, trainingDayId: string) {
+async function loadMorningProposal(
+  athleteId: string,
+  trainingDayId: string,
+  snapshotRead: ReturnType<typeof getOrBuildAthleteSnapshot>,
+) {
   try {
+    const athleteSnapshot = await snapshotRead;
     // An activity that arrived with the opening of the app, paired or not a moment ago.
-    if (isAroundToday(trainingDayId)) {
-      await reviseDayAfterOffPlan(athleteId, trainingDayId);
+    // Today only: yesterday's sessions are no longer to be changed.
+    if (trainingDayId === todayIsoDate()) {
+      await reviseDayAfterOffPlan(athleteId, trainingDayId, { athleteSnapshot });
     }
     const presentation = isAroundToday(trainingDayId)
-      ? (await ensureMorningRecalibration(athleteId, trainingDayId)).presentation
+      ? (await ensureMorningRecalibration(athleteId, trainingDayId, { athleteSnapshot }))
+          .presentation
       : await getMorningRecalibrationPresentation(athleteId, trainingDayId);
     const checkInDone = presentation ? await isMorningCheckInDone(athleteId, trainingDayId) : true;
     return { presentation, checkInDone };
@@ -118,14 +125,14 @@ export async function GET(request: NextRequest) {
       await autoLinkTodayActivities(athleteId, trainingDayId);
     }
     timing.mark('link');
-    const morning = await loadMorningProposal(athleteId, trainingDayId);
-    timing.mark('morning');
-    const morningRecalibration = morning.presentation;
     const refDate = referenceDateFor(trainingDayId);
 
-    // Pre-fetch shared data in a single parallel batch so no database table is queried twice
-    const [snapshot, healthEntries, activities] = await Promise.all([
-      getOrBuildAthleteSnapshot(athleteId, trainingDayId),
+    // One parallel batch, one reading of the athlete: the morning's proposal waited alone before
+    // the rest, and read the snapshot a second time.
+    const snapshotRead = getOrBuildAthleteSnapshot(athleteId, trainingDayId);
+    const [snapshot, morning, healthEntries, activities] = await Promise.all([
+      snapshotRead,
+      loadMorningProposal(athleteId, trainingDayId, snapshotRead),
       getHealthEntries(athleteId, 14, refDate),
       // The 60 days up to the one asked for: a past day reads its own weeks, not today's.
       getActivitiesList(athleteId, {
@@ -133,6 +140,7 @@ export async function GET(request: NextRequest) {
         before: addDays(startOfDay(refDate), 1),
       }),
     ]);
+    const morningRecalibration = morning.presentation;
     timing.mark('state');
 
     const [viewModel, dayScores] = await Promise.all([

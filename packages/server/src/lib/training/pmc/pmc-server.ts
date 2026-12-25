@@ -1,4 +1,4 @@
-import { featureRepository } from '@sharpit/server/lib/engines/feature-engine';
+import { prisma } from '@sharpit/db/client';
 import { getActivitiesForPmc } from '@sharpit/server/lib/queries';
 import { toTrainingDayId, type PmcDayPoint } from '@sharpit/app/lib/training/pmc/pmc';
 import {
@@ -34,19 +34,38 @@ export async function loadAthletePmcSeries(
   athleteId: string,
   options?: LoadAthletePmcOptions,
 ): Promise<PmcDayPoint[]> {
-  const refDate = options?.refDate;
-  const activities = await getActivitiesForPmc(athleteId);
-  if (activities.length === 0) {
-    return [];
-  }
+  return seriesOf(await loadStressHistory(athleteId, options), options?.refDate);
+}
 
-  const coreSessions = await loadCoreSessionTss(
-    athleteId,
-    activities[0].date,
-    refDate ?? new Date(),
-  );
+type StressHistory = {
+  activities: Awaited<ReturnType<typeof getActivitiesForPmc>>;
+  coreSessions: CoreSessionTss[];
+};
 
-  return computeAthletePmc(activities, { refDate, coreSessions });
+/** Everything a load reading rests on: the activities and the Core's score of each. */
+async function loadStressHistory(
+  athleteId: string,
+  options?: LoadAthletePmcOptions,
+): Promise<StressHistory> {
+  // The two are asked for together: the Core's bound only has to reach past the first activity.
+  const [activities, coreSessions] = await Promise.all([
+    getActivitiesForPmc(athleteId, options?.since),
+    loadCoreSessionTss(athleteId, options?.since ?? new Date(0), options?.refDate ?? new Date()),
+  ]);
+  return { activities, coreSessions };
+}
+
+function seriesOf({ activities, coreSessions }: StressHistory, refDate?: Date): PmcDayPoint[] {
+  return activities.length === 0 ? [] : computeAthletePmc(activities, { refDate, coreSessions });
+}
+
+/** The fitness curve and the daily entries of one athlete from a single read. */
+export async function loadAthleteLoad(
+  athleteId: string,
+  options?: { refDate?: Date },
+): Promise<{ points: PmcPoint[]; daily: { load: number; date: Date }[] }> {
+  const history = await loadStressHistory(athleteId, options);
+  return { points: toPmcPoints(seriesOf(history, options?.refDate)), daily: dailyOf(history) };
 }
 
 /** Latest state only — what most callers actually need. */
@@ -77,13 +96,13 @@ export async function loadDailyTrainingStressEntries(
   athleteId: string,
   options?: LoadAthletePmcOptions,
 ): Promise<{ load: number; date: Date }[]> {
-  const refDate = options?.refDate ?? new Date();
-  const activities = await getActivitiesForPmc(athleteId, options?.since);
+  return dailyOf(await loadStressHistory(athleteId, options));
+}
+
+function dailyOf({ activities, coreSessions }: StressHistory): { load: number; date: Date }[] {
   if (activities.length === 0) {
     return [];
   }
-
-  const coreSessions = await loadCoreSessionTss(athleteId, activities[0].date, refDate);
   const dailyTss = aggregateDailyTssPreferringCore(activities, coreSessions);
 
   return [...dailyTss.entries()].map(([trainingDayId, load]) => ({
@@ -93,30 +112,31 @@ export async function loadDailyTrainingStressEntries(
   }));
 }
 
+/**
+ * Each session's load as the Core scored it, its latest version, for sessions that still exist.
+ * The database reads the one figure out of the payload: every page asks for this over the whole
+ * history, and the full payloads weighed thirty times more (ADR-230).
+ */
 async function loadCoreSessionTss(
   athleteId: string,
   from: Date,
   to: Date,
 ): Promise<CoreSessionTss[]> {
-  const records = await featureRepository.findSessionFeaturesByRange(
-    athleteId,
-    toTrainingDayId(from),
-    toTrainingDayId(to),
+  const rows = await prisma.$queryRaw<{ trainingDayId: string | null; tssScore: number | null }[]>`
+    SELECT DISTINCT ON (f."sessionObsId")
+      f."trainingDayId", (f."data"->>'tssScore')::float8 AS "tssScore"
+    FROM "FeatureSet" f
+    JOIN "Observation" o ON o."id" = f."sessionObsId" AND o."athleteId" = f."athleteId"
+    WHERE f."athleteId" = ${athleteId}
+      AND f."category" = 'SESSION'
+      AND f."status" = 'COMPUTED'
+      AND f."trainingDayId" BETWEEN ${toTrainingDayId(from)} AND ${toTrainingDayId(to)}
+    ORDER BY f."sessionObsId", f."version" DESC`;
+  // A null score means extraction could not produce one; that day falls back to
+  // the per-activity estimate rather than counting the session as zero load.
+  return rows.flatMap(({ trainingDayId, tssScore }) =>
+    trainingDayId !== null && tssScore !== null && Number.isFinite(tssScore)
+      ? [{ trainingDayId, tssScore }]
+      : [],
   );
-
-  return records.flatMap((record) => {
-    const { trainingDayId, data } = record;
-    const tssScore = data?.tssScore;
-    // A null score means extraction could not produce one; that day falls back to
-    // the per-activity estimate rather than counting the session as zero load.
-    if (
-      trainingDayId === undefined ||
-      trainingDayId === null ||
-      typeof tssScore !== 'number' ||
-      !Number.isFinite(tssScore)
-    ) {
-      return [];
-    }
-    return [{ trainingDayId, tssScore }];
-  });
 }

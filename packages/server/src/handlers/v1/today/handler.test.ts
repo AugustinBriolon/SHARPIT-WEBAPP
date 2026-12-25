@@ -264,7 +264,11 @@ describe('GET /api/v1/today', () => {
       const { GET } = await importRoute();
       await GET(new NextRequest(`http://localhost/api/v1/today?trainingDayId=${today}`));
 
-      expect(morning.ensureMorningRecalibration).toHaveBeenCalledWith('athlete-1', today);
+      expect(morning.ensureMorningRecalibration).toHaveBeenCalledWith(
+        'athlete-1',
+        today,
+        expect.anything(),
+      );
       expect(vi.mocked(buildTodayPresentationViewModel).mock.calls[0][2]).toMatchObject({
         morningRecalibration: presentation,
       });
