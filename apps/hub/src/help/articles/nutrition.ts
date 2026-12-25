@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const NUTRITION: HelpCategory = {
   slug: 'nutrition',
-  updatedAt: '2026-11-23',
+  updatedAt: '2026-12-25',
   title: 'Nutrition',
   description:
     'Noter tes repas, tes aliments et recettes, et les notes de repas dans le journal SharpIt.',
@@ -125,7 +125,7 @@ Tout se passe dans **Nutrition** : recherche, scan, recettes et objectifs. Aucun
 
 ### Priorités
 
-Dans **Paramètres › Sources de données › Priorités par catégorie**, la catégorie **Nutrition** met **SharpIt** en source principale quand tu actives le journal.
+Dans **Paramètres › Connexions › Quelle source pour quelle donnée**, la catégorie **Nutrition** met **SharpIt** en source principale quand tu actives le journal.
 
 ### Données déjà importées
 

@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const PREMIERS_PAS: HelpCategory = {
   slug: 'premiers-pas',
-  updatedAt: '2026-11-30',
+  updatedAt: '2026-12-25',
   title: 'Premiers pas',
   description: 'Ce que fait SharpIt, créer ton compte et t’y retrouver dans l’app.',
   icon: 'start',
@@ -35,11 +35,17 @@ Un outil d’aide à l’entraînement, pas un dispositif médical. Ses lectures
       slug: 'creer-ton-compte',
       title: 'Créer ton compte',
       summary:
-        'Ton compte se crée dans l’app iPhone, avec Apple ou Google. L’app se télécharge sur l’App Store.',
+        'Réponds d’abord aux questions sur ta course et lis ta première semaine. Le compte vient après, avec Apple ou Google.',
       body: `
-### Dans l’app iPhone
+### Dans l’app
 
-Télécharge SharpIt sur l’App Store, ouvre-la et connecte-toi avec **Apple** ou **Google**. Aucun mot de passe à inventer : ton compte est créé à la première connexion.
+Télécharge SharpIt sur l’App Store et ouvre-la, sur iPhone ou iPad. Tu réponds aux questions du [parcours d’accueil](/aide/premiers-pas/parcours-daccueil), tu relies tes sources et le coach écrit ta première semaine. Tu crées ensuite ton compte avec **Apple** ou **Google** pour la garder : aucun mot de passe à inventer.
+
+Sans compte, tes réponses sont effacées de nos serveurs après 48 heures.
+
+### Tu as déjà un compte
+
+Touche **J’ai déjà un compte** sur le premier écran et connecte-toi.
 
 ### Regarder avant de t’inscrire
 
@@ -54,25 +60,28 @@ Le carnet web ([web.sharpit.app](https://web.sharpit.app)) sert à relire ta sai
       slug: 'parcours-daccueil',
       title: 'Le parcours d’accueil',
       summary:
-        'À la première connexion, quelques étapes posent ce dont le coach a besoin : toi, tes sports, ton matériel, ta semaine, ton objectif, tes blessures et tes sources.',
+        'Ta course d’abord, puis toi, ta semaine et tes sources. Le coach écrit ta première semaine, et le compte vient en dernier.',
       body: `
-Chaque étape est enregistrée dès que tu la quittes. Si tu fermes l’app en route, tu reprends là où tu t’étais arrêté.
+Une question par écran. Chaque réponse est gardée au fur et à mesure. Si tu fermes l’app en route, tu reprends là où tu t’étais arrêté.
 
 ### Les étapes
 
-1. **Toi** : prénom, sexe, taille et date de naissance.
-2. **Sports** : ce que tu pratiques.
-3. **Matériel** : ce que tu as sous la main, sport par sport.
+1. **Sports** : ce que tu pratiques.
+2. **Objectif** : ce que tu vises, puis ta course, sa date et son lieu. En triathlon, tu choisis le format (Sprint, M, 70.3, Ironman), et tu peux indiquer un objectif de temps.
+3. **Toi** : prénom, sexe et date de naissance, puis ta taille et ton poids.
 4. **Ta semaine** : les jours et créneaux où tu peux t’entraîner.
-5. **Objectif** : ta course, sa date et son lieu. En triathlon, tu choisis le format (Sprint, M, 70.3, Ironman), et tu peux indiquer un objectif de temps.
-6. **Blessures** : les zones à ménager. Le coach les lit comme des [zones sensibles](/aide/sante/zones-sensibles).
-7. **Confidentialité** : les [consentements](/aide/confidentialite/consentements), si tu ne les as pas encore donnés.
-8. **Sources** : [Apple Santé](/aide/sources/apple-sante), et Garmin quand il est proposé.
-9. **Première semaine** : le coach prépare tes sept prochains jours vers ton objectif. Tu l’ajoutes à ton plan d’une touche.
+5. **Tes envies et ton matériel** : ce que tu veux suivre dans l’app, et ce que tu as sous la main.
+6. **Corps** : les zones à ménager. Le coach les lit comme des [zones sensibles](/aide/sante/zones-sensibles).
+7. **Confidentialité** : les [consentements](/aide/confidentialite/consentements).
+8. **Sources** : [Apple Santé](/aide/sources/apple-sante), [Garmin](/aide/sources/garmin), [Strava](/aide/sources/strava), [Withings](/aide/sources/withings) ou [Google Agenda](/aide/sources/google-agenda). Le coach les lit avant d’écrire.
+9. **Première semaine** : le coach prépare tes sept prochains jours vers ton objectif.
+10. **Compte** : tu le crées avec Apple ou Google pour garder ta semaine.
+
+La semaine, l’objectif, le matériel et le corps peuvent être passés.
 
 ### Sans le consentement IA
 
-La première semaine est rédigée par le coach, qui a besoin du traitement par IA. Sans ce consentement, l’accueil se termine sans semaine : tu pourras l’activer plus tard dans **Paramètres › Confidentialité**, puis demander ta semaine depuis le Plan.
+La première semaine est rédigée par le coach, qui a besoin du traitement par IA. Sans ce consentement, l’accueil se termine sans semaine : tu pourras l’activer plus tard dans **Paramètres › Confidentialité & conditions**, puis demander ta semaine depuis le Plan.
 `,
     },
     {

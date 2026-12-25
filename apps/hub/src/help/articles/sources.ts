@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const SOURCES: HelpCategory = {
   slug: 'sources',
-  updatedAt: '2026-10-24',
+  updatedAt: '2026-12-25',
   title: 'Sources connectées',
   description:
     'Garmin, Strava, Apple Santé, Withings, Google Agenda et Calendrier Apple : les connecter, choisir qui fait foi, les déconnecter.',
@@ -17,10 +17,10 @@ export const SOURCES: HelpCategory = {
 | Source | Ce qu’elle apporte | Où la connecter |
 | --- | --- | --- |
 | [Garmin](/aide/sources/garmin) | Séances, nuits, VFC, fréquence cardiaque au repos, stress, Body Battery, VO₂max | L’app iPhone |
-| [Strava](/aide/sources/strava) | Séances et activités outdoor | Le carnet web |
+| [Strava](/aide/sources/strava) | Séances et activités outdoor | L’app iPhone ou le carnet web |
 | [Apple Santé](/aide/sources/apple-sante) | Nuits, VFC, fréquence cardiaque au repos, séances ; écrit aussi nutrition et poids notés dans SharpIt | L’app iPhone |
-| [Withings](/aide/sources/withings) | Poids et composition corporelle | Le carnet web |
-| [Google Agenda](/aide/sources/google-agenda) | Créneaux occupés ; avec Pro, écriture des séances si c’est la source principale Agenda | Carnet web (connexion) ; app iPhone (calendrier d’écriture) |
+| [Withings](/aide/sources/withings) | Poids et composition corporelle | L’app iPhone ou le carnet web |
+| [Google Agenda](/aide/sources/google-agenda) | Créneaux occupés ; avec Pro, écriture des séances si c’est la source principale Agenda | L’app iPhone ou le carnet web ; calendrier d’écriture dans l’app |
 | [Calendrier Apple](/aide/sources/calendrier-apple) | Créneaux occupés depuis ton iPhone ; avec Pro, écriture des séances si c’est la source principale Agenda | L’app iPhone |
 | Journal SharpIt | Repas notés dans l’app (recherche, scan, recettes) | L’app iPhone |
 
@@ -39,7 +39,7 @@ Non. Une Apple Watch suffit, par Apple Santé. Si tu as les deux, Garmin fait fo
       body: `
 ### Le connecter
 
-Dans l’app, **Paramètres › Sources de données › +  › Garmin**, ou sur le web **Compte › Sources › Garmin › Relier**. Tu te connectes sur la page de Garmin et tu choisis ce que tu partages (activités, santé, envoi de séances). SharpIt ne voit jamais ton mot de passe Garmin.
+Dans l’app, **Paramètres › Connexions**, touche **Connecter** à côté de Garmin, ou sur le web **Compte › Sources › Garmin › Relier**. Tu te connectes sur la page de Garmin et tu choisis ce que tu partages (activités, santé, envoi de séances). SharpIt ne voit jamais ton mot de passe Garmin.
 
 ### Ce qui arrive
 
@@ -47,7 +47,7 @@ Dès la connexion, Garmin envoie à SharpIt tes **nouvelles** séances, nuits, V
 
 ### Le déconnecter
 
-**Paramètres › Sources de données › Garmin › Déconnecter** arrête la synchronisation et prévient Garmin. Tu peux aussi retirer SharpIt depuis les paramètres de ton compte Garmin Connect. Ce qui est déjà importé est conservé.
+**Paramètres › Connexions › Garmin › Déconnecter** arrête la synchronisation et prévient Garmin. Tu peux aussi retirer SharpIt depuis les paramètres de ton compte Garmin Connect. Ce qui est déjà importé est conservé.
 
 ### Une montre Garmin sans connexion directe
 
@@ -58,11 +58,11 @@ Si Garmin Connect partage tes données avec Apple Santé, ta montre arrive aussi
       slug: 'apple-sante',
       title: 'Activer Apple Santé',
       summary:
-        'Un interrupteur dans Sources de données. SharpIt lit ta dernière année, puis ce qui arrive : nuits, VFC, fréquence cardiaque au repos et séances.',
+        'Un interrupteur dans Connexions. SharpIt lit ta dernière année, puis ce qui arrive : nuits, VFC, fréquence cardiaque au repos et séances.',
       body: `
 ### L’activer
 
-**Paramètres › Sources de données › Apple Santé**, puis autorise lecture et écriture dans la fenêtre d’Apple. SharpIt lit nuits, cœur et séances, et peut écrire le total alimentaire du jour et le poids notés dans l’app.
+**Paramètres › Connexions › Apple Santé**, puis autorise lecture et écriture dans la fenêtre d’Apple. SharpIt lit nuits, cœur et séances, et peut écrire le total alimentaire du jour et le poids notés dans l’app.
 
 ### Ce qui est envoyé
 
@@ -82,34 +82,32 @@ Elles servent uniquement à ton coaching. Elles ne sont ni partagées à des fin
       slug: 'strava',
       title: 'Connecter Strava',
       summary:
-        'Strava se connecte depuis le carnet web, dans Compte › Sources. Tes activités arrivent ensuite dans SharpIt.',
+        'Strava se connecte dans l’app, dans Paramètres › Connexions, ou sur le carnet web. Tes activités arrivent ensuite dans SharpIt.',
       body: `
 ### Le connecter
 
-1. Ouvre [web.sharpit.app](https://web.sharpit.app) et connecte-toi avec le même compte que dans l’app.
-2. Va dans **Compte › Sources** et choisis **Strava**.
-3. Autorise SharpIt chez Strava.
+1. Dans l’app, ouvre **Paramètres › Connexions** et touche **Connecter** à côté de Strava.
+2. Autorise SharpIt chez Strava.
 
-La connexion passe par ton navigateur : tu peux la déconnecter depuis l’app iPhone une fois reliée.
+Tu peux aussi le faire sur [web.sharpit.app](https://web.sharpit.app), dans **Compte › Sources**, avec le même compte.
 
 ### Ce qui arrive
 
-Tes séances Strava alimentent **Activités** et peuvent devenir la source principale si tu n’as pas Garmin.
+Tes 90 derniers jours à la connexion, puis tes nouvelles séances. Elles alimentent **Activités** et peuvent devenir la source principale si tu n’as pas Garmin.
 `,
     },
     {
       slug: 'withings',
       title: 'Connecter Withings',
       summary:
-        'Withings se connecte depuis le carnet web, dans Compte › Sources. Ton poids et ta composition corporelle arrivent ensuite dans Santé.',
+        'Withings se connecte dans l’app, dans Paramètres › Connexions, ou sur le carnet web. Ton poids et ta composition corporelle arrivent ensuite dans Santé.',
       body: `
 ### Le connecter
 
-1. Ouvre [web.sharpit.app](https://web.sharpit.app) et connecte-toi avec le même compte que dans l’app.
-2. Va dans **Compte › Sources** et choisis **Withings**.
-3. Autorise SharpIt chez Withings.
+1. Dans l’app, ouvre **Paramètres › Connexions** et touche **Connecter** à côté de Withings.
+2. Autorise SharpIt chez Withings.
 
-La connexion passe par ton navigateur : c’est pourquoi elle ne se fait pas encore dans l’app.
+Tu peux aussi le faire sur [web.sharpit.app](https://web.sharpit.app), dans **Compte › Sources**, avec le même compte.
 
 ### Ce qui arrive
 
@@ -120,13 +118,13 @@ Poids, masse grasse, graisse viscérale, muscle, dans **Santé › Corps**. Les 
       slug: 'google-agenda',
       title: 'Connecter Google Agenda',
       summary:
-        'Google Agenda se connecte depuis le carnet web. Tes créneaux occupés alimentent le coach ; avec Pro, SharpIt peut aussi y écrire tes séances si tu le mets source principale Agenda.',
+        'Google Agenda se connecte dans l’app ou sur le carnet web. Tes créneaux occupés alimentent le coach ; avec Pro, SharpIt peut aussi y écrire tes séances si tu le mets source principale Agenda.',
       body: `
 ### Le connecter
 
-Sur [web.sharpit.app](https://web.sharpit.app), **Compte › Sources › Google Agenda**, puis autorise SharpIt chez Google.
+Dans l’app, ouvre **Paramètres › Connexions** et touche **Connecter** à côté de Google Agenda, puis autorise SharpIt chez Google. Sur [web.sharpit.app](https://web.sharpit.app), c’est dans **Compte › Sources**.
 
-Dans l’app iPhone, **Paramètres › Sources de données › Priorités › Agenda**, choisis le **calendrier d’écriture** Google si tu l’utilises comme source principale.
+Dans l’app iPhone, **Paramètres › Connexions › Quelle source pour quelle donnée › Agenda**, choisis le **calendrier d’écriture** Google si tu l’utilises comme source principale.
 
 ### Ce que ça change
 
@@ -149,7 +147,7 @@ Tu peux activer les deux : une seule source principale écrit ; l’autre contri
       body: `
 ### Le connecter
 
-**Paramètres › Sources de données › Calendrier Apple**, autorise l’accès au calendrier iOS, puis règle **Priorités › Agenda** : active la source, choisis-la comme principale si tu veux que SharpIt y écrive, et sélectionne le **calendrier d’écriture** (par défaut un calendrier « SharpIt »).
+**Paramètres › Connexions › Calendrier Apple**, autorise l’accès au calendrier iOS, puis règle **Quelle source pour quelle donnée › Agenda** : active la source, choisis-la comme principale si tu veux que SharpIt y écrive, et sélectionne le **calendrier d’écriture** (par défaut un calendrier « SharpIt »).
 
 ### Ce que ça change
 
@@ -170,7 +168,7 @@ Les deux peuvent rester activés : **une seule** source principale écrit ; l’
       summary:
         'Quand deux sources mesurent la même chose, la source principale fait foi et les autres comblent ce qui lui manque. Tu la choisis par catégorie.',
       body: `
-Ouvre **Paramètres › Sources de données › Priorités par catégorie**.
+Ouvre **Paramètres › Connexions › Quelle source pour quelle donnée**.
 
 ### Par catégorie de données
 
@@ -212,11 +210,11 @@ Le serveur synchronise régulièrement tes sources, et relit ton état seulement
       slug: 'deconnecter-une-source',
       title: 'Déconnecter une source',
       summary:
-        'Depuis sa ligne dans Sources de données. SharpIt te dit ce qui s’arrête et ce qui reste, puis révoque l’accès chez le fournisseur.',
+        'Depuis sa ligne dans Connexions. SharpIt te dit ce qui s’arrête et ce qui reste, puis révoque l’accès chez le fournisseur.',
       body: `
 ### Comment faire
 
-**Paramètres › Sources de données**, touche la source, puis **Déconnecter**. Une confirmation te dit ce qui s’arrête et ce qui reste.
+**Paramètres › Connexions**, touche la source, puis **Déconnecter**. Une confirmation te dit ce qui s’arrête et ce qui reste.
 
 ### Ce qui se passe
 
@@ -224,7 +222,7 @@ L’accès est révoqué chez le fournisseur. Les données déjà reçues resten
 
 ### Apple Santé
 
-Désactive son interrupteur dans Sources de données. Pour retirer l’autorisation de lecture elle-même, passe par les réglages de Santé sur ton iPhone.
+Désactive son interrupteur dans Connexions. Pour retirer l’autorisation de lecture elle-même, passe par les réglages de Santé sur ton iPhone.
 `,
     },
   ],

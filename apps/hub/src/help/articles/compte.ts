@@ -3,7 +3,7 @@ import type { HelpCategory } from '../types';
 
 export const COMPTE: HelpCategory = {
   slug: 'compte',
-  updatedAt: '2026-12-03',
+  updatedAt: '2026-12-25',
   title: 'Compte et SharpIt Pro',
   description: 'Ton profil, l’abonnement Pro, les widgets, les notifications et le calendrier.',
   icon: 'account',
@@ -70,11 +70,11 @@ Prénom et nom, sexe, taille, date de naissance. Chaque champ s’enregistre seu
 
 ### Seuils d’entraînement
 
-Tes seuils (fréquence cardiaque, puissance, allures) sont dans **Paramètres › Entraînement › Seuils d’entraînement**. SharpIt peut te proposer de les mettre à jour depuis tes records, ou les importer de Garmin. Tu gardes ou écartes chaque proposition avant d’appliquer.
+Tes seuils (fréquence cardiaque, puissance, allures) sont dans **Paramètres › Seuils et repères**. SharpIt peut te proposer de les mettre à jour depuis tes records, ou les importer de Garmin. Tu gardes ou écartes chaque proposition avant d’appliquer.
 
 ### Sports et matériel
 
-**Paramètres › Sports & équipement** reprend les choix de l’accueil.
+**Paramètres › Matériel** reprend les choix de l’accueil.
 
 ### Se déconnecter
 
@@ -137,7 +137,7 @@ SharpIt n’envoie pas de notification pour te faire revenir, ni de série à ne
       body: `
 ### Où le régler
 
-**Paramètres › Sources de données › Calendrier Apple**, puis **Priorités › Agenda** : active la source, mets-la **principale** si tu veux que SharpIt y écrive, et choisis le **calendrier d’écriture** (souvent un calendrier « SharpIt »).
+**Paramètres › Connexions › Calendrier Apple**, puis **Quelle source pour quelle donnée › Agenda** : active la source, mets-la **principale** si tu veux que SharpIt y écrive, et choisis le **calendrier d’écriture** (souvent un calendrier « SharpIt »).
 
 Tu peux aussi utiliser [Google Agenda](/aide/sources/google-agenda) comme source principale ; voir [Choisir la source principale](/aide/sources/source-principale).
 

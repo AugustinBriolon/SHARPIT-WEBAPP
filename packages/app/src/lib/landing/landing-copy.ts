@@ -195,7 +195,7 @@ export const LANDING_FAQ = {
     {
       question: 'Faut-il une montre connectée ?',
       answer:
-        'Il te faut une source de séances : Apple Watch (par Apple Santé), Garmin ou Strava. Pour les mesures du matin, Apple Santé, Garmin ou Withings. Garmin envoie tes séances à partir du jour où tu le connectes.',
+        'Non, tu peux saisir tes séances à la main. Avec une montre, elles arrivent seules : Apple Watch (par Apple Santé), Garmin ou Strava. Pour que la proposition du matin lise ta nuit, relie Apple Santé ou Garmin. Garmin envoie tes séances à partir du jour où tu le connectes.',
     },
     {
       question: 'Pour quels sports ?',

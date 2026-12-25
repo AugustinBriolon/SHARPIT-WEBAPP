@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const METHODE: HelpCategory = {
   slug: 'methode',
-  updatedAt: '2026-12-16',
+  updatedAt: '2026-12-25',
   title: 'La méthode',
   description:
     'Comment SharpIt passe de tes mesures à une décision, et ce qu’il fait quand il doute.',
@@ -127,7 +127,7 @@ Porte ta montre la nuit, laisse la synchronisation se faire, et fais ton check-i
 
 ### Ton historique accélère tout
 
-À la première connexion de Garmin, ton historique complet est importé : la lecture de ta charge n’attend pas cinq semaines. Avec Apple Santé, l’app envoie ta dernière année.
+Avec Apple Santé, l’app envoie ta dernière année, et Strava tes 90 derniers jours : la lecture de ta charge n’attend pas cinq semaines. Garmin n’envoie que ce qui arrive après la connexion.
 `,
     },
     {
