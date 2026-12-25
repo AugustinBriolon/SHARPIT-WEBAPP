@@ -11,6 +11,7 @@ import {
   type AthleteThresholds,
   type ResolvedTarget,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
+import { isFastStep } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import type {
   EnduranceDuration,
   EndurancePrescription,
@@ -108,6 +109,7 @@ export function previewEnduranceSteps(
 ): EndurancePreviewStep[] {
   const { sport } = prescription;
   const steps: EndurancePreviewStep[] = [];
+  const fastLabel = prescription.focus === 'SPRINT' ? 'Sprint' : 'Ligne droite';
 
   prescription.blocks.forEach((block, blockIndex) => {
     const inner = block.kind === 'step' ? [block.step] : block.steps;
@@ -119,7 +121,7 @@ export function previewEnduranceSteps(
       steps.push({
         key: `${blockIndex}-${stepIndex}`,
         kind: step.kind,
-        kindLabel: KIND_LABEL_FR[step.kind],
+        kindLabel: isFastStep(step) ? fastLabel : KIND_LABEL_FR[step.kind],
         group: `${blockIndex}`,
         repeat,
         durationLabel: formatDurationLabel(step.duration),

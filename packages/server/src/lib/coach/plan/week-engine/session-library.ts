@@ -17,9 +17,16 @@ export type EngineStep = {
   minutes: number;
   effort?: Effort;
   stroke?: 'free' | 'mixed' | 'drill';
+  /** Nothing to hold on the watch: a sprint, a stride (ADR-234). */
+  noTarget?: boolean;
+  notes?: string;
 };
 export type EngineBlock = { times?: number; steps: EngineStep[] };
-export type EnginePrescription = { blocks: EngineBlock[]; poolLengthM?: number };
+export type EnginePrescription = {
+  blocks: EngineBlock[];
+  poolLengthM?: number;
+  focus?: 'SPRINT';
+};
 
 export type EngineStrengthSet = {
   exercise: string;

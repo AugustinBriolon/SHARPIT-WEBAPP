@@ -28,7 +28,8 @@ import {
   resolvedRecently,
 } from '@sharpit/app/lib/physical-health/zone-follow-up';
 import { MAX_RELAPSE_WATCH_DAYS } from '@sharpit/app/lib/physical-health/zone-thresholds';
-import { addDays, endOfDay, startOfDay } from 'date-fns';
+import { addDays, endOfDay, format, startOfDay } from 'date-fns';
+import { speedWorkOf } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { prisma } from '@sharpit/db/client';
 import { dedupeNutritionRowsByDay } from '@sharpit/app/lib/nutrition/food-log/nutrition-source';
 import type { DisplayMode } from '@sharpit/app/lib/preferences/display-mode';
@@ -173,13 +174,34 @@ export async function getFeltEfforts(athleteId: string, since: Date) {
       date: { gte: since },
       plannedSession: { is: { intensity: { in: ['TEMPO', 'THRESHOLD', 'VO2MAX'] } } },
     },
-    select: { type: true, rpe: true, plannedSession: { select: { intensity: true } } },
+    select: {
+      type: true,
+      rpe: true,
+      plannedSession: { select: { intensity: true, endurancePrescription: true } },
+    },
   });
   return rows.map(({ type, rpe, plannedSession }) => ({
     type,
     rpe: rpe!,
-    intensity: plannedSession?.intensity ?? null,
+    // A sprint session feels light by design: it says nothing of the athlete's hard work (ADR-234).
+    intensity:
+      speedWorkOf(plannedSession?.endurancePrescription) === 'SPRINT'
+        ? null
+        : (plannedSession?.intensity ?? null),
   }));
+}
+
+/** Runs done that held strides or sprints, oldest first (ADR-234). */
+export async function getSpeedWorkDone(athleteId: string, from: Date, to: Date) {
+  const rows = await prisma.plannedSession.findMany({
+    where: { athleteId, type: 'RUN', completed: true, date: { gte: from, lt: to } },
+    select: { date: true, endurancePrescription: true },
+    orderBy: { date: 'asc' },
+  });
+  return rows.flatMap(({ date, endurancePrescription }) => {
+    const kind = speedWorkOf(endurancePrescription);
+    return kind ? [{ date: format(date, 'yyyy-MM-dd'), kind }] : [];
+  });
 }
 
 /** The athlete's runs, rides and swims between two dates, as the week engine reads them (ADR-217). */

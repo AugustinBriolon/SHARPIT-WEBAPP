@@ -3,6 +3,7 @@ import {
   weekdayLabel,
   type AvailabilitySport,
   type DayPlan,
+  type SprintChoice,
   type TrainingAvailability,
   type Weekday,
 } from '@sharpit/app/lib/training-availability/types';
@@ -13,6 +14,14 @@ const SPORT_LABELS_FR: Record<AvailabilitySport, string> = {
   SWIM: 'natation',
   STRENGTH: 'renforcement',
   MOBILITY: 'mobilité',
+};
+
+/** What the plan writes by itself (ADR-234): the coach explains it, and never adds sprints of its own. */
+const SPRINT_LINES: Record<SprintChoice, string> = {
+  strides:
+    'Vitesse : l’athlète a demandé des lignes droites en fin de footing. Le plan les place ; n’ajoute pas de sprints.',
+  hills:
+    'Vitesse : l’athlète a demandé des sprints courts en côte, après quelques séances de lignes droites. Le plan les place à la place d’une séance dure ; n’en ajoute jamais.',
 };
 
 function hoursLine({ earliestStart, latestEnd }: TrainingAvailability): string | null {
@@ -57,6 +66,7 @@ export function describeStructuredWeek(availability: TrainingAvailability): stri
   const gap = availability.minHoursBetweenSessions;
   return [
     hoursLine(availability),
+    availability.sprints ? SPRINT_LINES[availability.sprints] : null,
     ...WEEKDAYS_MONDAY_FIRST.map((day) => dayLine(day, availability.days?.[`${day}`])),
     gap ? `Deux séances le même jour : au moins ${gap} h d'écart.` : null,
   ].filter((line): line is string => line !== null);

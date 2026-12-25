@@ -195,6 +195,10 @@ export function trimWork(
   intensity: SessionIntensity | null,
   keep: number,
 ): EndurancePrescription | null {
+  // Fewer sprints is not a lighter morning: the legs still go all the way (ADR-234).
+  if (prescription.focus === 'SPRINT') {
+    return null;
+  }
   const { sport } = prescription;
   let trimmed = false;
   const shorten = (step: EnduranceStep): EnduranceStep => {
@@ -249,6 +253,7 @@ export function flattenToEasy(input: {
   const { target } = defaultTargetForIntensity(sport, to);
   const steady: EndurancePrescription = {
     ...prescription,
+    focus: undefined,
     blocks: [
       ...edge('warmup').map(plain),
       plain(timed('interval', durationMin, target)),

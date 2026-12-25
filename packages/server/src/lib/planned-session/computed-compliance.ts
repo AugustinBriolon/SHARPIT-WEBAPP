@@ -61,6 +61,8 @@ export type SessionDurations = {
   actualDurationSec: number | null;
   /** Timed cool-down in the plan; its skipped minutes weigh less than the work's (ADR-191). */
   plannedCooldownSec?: number | null;
+  /** Sprints are fully recovered from: more rest than planned is the session done well (ADR-234). */
+  isSprint?: boolean;
 };
 
 /**
@@ -76,6 +78,9 @@ export function sessionDurationReading(durations: SessionDurations): Reading | n
     return null;
   }
   const plannedSec = plannedDurationMin * 60;
+  if (durations.isSprint && actualDurationSec > plannedSec) {
+    return { score: 100, gap: 0 };
+  }
   const shortfall = Math.max(0, plannedSec - actualDurationSec);
   const forgiven = Math.min(shortfall, plannedCooldownSec ?? 0) * (1 - COOLDOWN_SHORTFALL_WEIGHT);
   return ratioReading(actualDurationSec + forgiven, plannedSec);

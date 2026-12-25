@@ -43,6 +43,17 @@ describe('computeSessionCompliance', () => {
     });
   });
 
+  it('never counts a longer recovery against a sprint session (ADR-234)', () => {
+    const sprints = { ...BASE, intensityPct: null, intensity: 'VO2MAX' as const, isSprint: true };
+    expect(computeSessionCompliance({ ...sprints, actualDurationSec: 75 * 60 })).toMatchObject({
+      complianceScore: 100,
+      verdict: 'AS_PLANNED',
+    });
+    expect(computeSessionCompliance({ ...sprints, actualDurationSec: 30 * 60 })?.verdict).toBe(
+      'SHORTER',
+    );
+  });
+
   it('reads a ride cut by a quarter as shorter, and says by how much', () => {
     const reading = computeSessionCompliance({ ...BASE, actualDurationSec: 45 * 60 });
     expect(reading?.verdict).toBe('SHORTER');

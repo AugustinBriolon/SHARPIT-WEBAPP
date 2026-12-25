@@ -33,6 +33,7 @@ const NAMED_SIDES: Array<[RegExp, Side]> = [
   [/\b(?:seuil|threshold)\b/i, 'hard'],
   [/\b(?:vma|vo2)/i, 'hard'],
   [/\bfractionn/i, 'hard'],
+  [/\bsprints?\b/i, 'hard'],
 ];
 
 /** True when the text names an intensity on the other side of the line from this one. */

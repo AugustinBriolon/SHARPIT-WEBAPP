@@ -47,6 +47,7 @@ import {
 } from '@sharpit/server/lib/planned-session/session-steps';
 import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
 import { formatStepGuide } from '@sharpit/app/lib/planned-session/endurance/endurance-guide';
+import { speedWorkOf } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { effectiveEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/endurance-session';
 import { resolveZone2PaceSecPerKm } from '@sharpit/app/lib/training/reference-paces';
 import {
@@ -518,6 +519,10 @@ function buildSessionAnalysisPrompt(input: {
   const strengthBlock = input.strengthCompliance
     ? `\n# Conformité muscu (calcul déterministe)\n${formatStrengthCompliance(input.strengthCompliance)}\n`
     : '';
+  const sprintBlock =
+    speedWorkOf(input.planned.endurancePrescription) === 'SPRINT'
+      ? `\n# Séance de sprints courts\nAucune allure cible : les sprints durent quelques secondes, la montre ne sait pas les juger. Juge la séance sur ce qui a été fait et sur le ressenti. Une récupération plus longue que prévu est une bonne chose, jamais un écart.\n`
+      : '';
   return `# Séance PRÉVUE
 ${describePlanned(input.planned, { ftpW: input.ftpW, thresholds: input.thresholds })}
 
@@ -526,7 +531,7 @@ ${describeActual(input.planned.activity!, input.athleteDescription, {
   ftpW: input.ftpW,
   workSummary: input.workSummary,
   runWork: input.runWork,
-})}${strengthBlock}
+})}${strengthBlock}${sprintBlock}
 # Suivi physique actif de l'athlète
 ${describePhysicalNotes(input.physicalNotes)}`;
 }
@@ -667,6 +672,7 @@ async function computedCompliance(
     plannedDurationMin: planned.durationMin,
     actualDurationSec: activity.duration,
     plannedCooldownSec: plannedCooldownSec(planned, athleteThresholds(profile)),
+    isSprint: speedWorkOf(planned.endurancePrescription) === 'SPRINT',
     intensity: planned.intensity,
     intensityPct: power && ftpW ? (power / ftpW) * 100 : null,
     work:

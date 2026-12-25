@@ -11,6 +11,7 @@ import { isSet } from '@sharpit/shared/value';
 import { z } from 'zod';
 import {
   enduranceSportFromActivityType,
+  isFastStep,
   NO_TARGET,
   STEP_MAX_SECONDS,
   STEP_MIN_SECONDS,
@@ -45,10 +46,12 @@ const coachEnduranceStepSchema = z
       ),
     minutes: z
       .number()
-      .min(0.5)
+      .min(STEP_MIN_SECONDS / 60)
       .max(360)
       .optional()
-      .describe('Durée en minutes. Renseigne minutes OU meters, jamais les deux.'),
+      .describe(
+        'Durée en minutes (0.25 = 15 s, 0.15 = 9 s). Renseigne minutes OU meters, jamais les deux.',
+      ),
     meters: z
       .number()
       .int()
@@ -64,6 +67,12 @@ const coachEnduranceStepSchema = z
       .optional()
       .describe(
         "Intensité visée pour CETTE étape. L'app en dérive la fourchette chiffrée depuis les seuils de l'athlète — n'écris jamais d'allure, de watts ni de pourcentage toi-même. Omettre sur un rest.",
+      ),
+    noTarget: z
+      .boolean()
+      .optional()
+      .describe(
+        "true = aucune cible sur la montre : un sprint ou une ligne droite de quelques secondes, qu'aucune allure ne peut guider.",
       ),
     stroke: swimStrokeSchema
       .optional()
@@ -112,6 +121,12 @@ export const coachEndurancePrescriptionSchema = z
       .max(100)
       .optional()
       .describe('Longueur du bassin en mètres. Natation uniquement.'),
+    focus: z
+      .enum(['SPRINT'])
+      .optional()
+      .describe(
+        'SPRINT = séance de sprints courts (8 à 10 s, récupération complète), à intensité VO2MAX. Omettre sinon.',
+      ),
   })
   .describe(
     "Déroulé structuré d'une séance d'endurance (montre Garmin). Pour RUN, BIKE et SWIM. Omettre pour STRENGTH.",
@@ -200,7 +215,7 @@ function stepTarget(
   sessionIntensity: SessionIntensity | null,
 ): EnduranceTarget {
   const effort = step.effort ?? sessionIntensity;
-  if (UNGUIDED_KINDS.has(step.kind) || !isSet(effort)) {
+  if (step.noTarget || UNGUIDED_KINDS.has(step.kind) || !isSet(effort)) {
     return NO_TARGET;
   }
   return defaultTargetForIntensity(sport, effort).target;
@@ -213,7 +228,7 @@ function coherentNotes(
 ): string | null {
   const notes = step.notes?.trim() || null;
   const effort = step.effort ?? sessionIntensity;
-  if (!notes || UNGUIDED_KINDS.has(step.kind) || !isSet(effort)) {
+  if (!notes || step.noTarget || UNGUIDED_KINDS.has(step.kind) || !isSet(effort)) {
     return notes;
   }
   return contradictsIntensity(notes, effort) ? null : notes;
@@ -258,13 +273,15 @@ function appendCoachBlock(
 function buildStoredPrescription(
   sport: EnduranceSport,
   blocks: EnduranceBlock[],
-  poolLengthM: number | null | undefined,
+  authored: CoachEndurancePrescription,
 ): EndurancePrescription {
+  const { poolLengthM, focus } = authored;
   return {
     version: 1,
     sport,
     ...(sport === 'SWIM' && isSet(poolLengthM) ? { poolLengthM } : {}),
     blocks: blocks.slice(0, 30),
+    ...(focus ? { focus } : {}),
   };
 }
 
@@ -306,7 +323,7 @@ export function normalizeCoachEndurancePrescription(input: {
     return null;
   }
 
-  return buildStoredPrescription(sport, blocks, input.prescription.poolLengthM);
+  return buildStoredPrescription(sport, blocks, input.prescription);
 }
 
 const KIND_LABEL_FR: Record<EnduranceStepKind, string> = {
@@ -326,8 +343,12 @@ function formatDuration(duration: EnduranceDuration): string {
       ? `${duration.meters} m`
       : `${Math.round(duration.meters / 100) / 10} km`;
   }
-  const minutes = Math.round(duration.seconds / 60);
-  return minutes >= 1 ? `${minutes} min` : `${duration.seconds} s`;
+  const minutes = Math.floor(duration.seconds / 60);
+  const seconds = duration.seconds % 60;
+  if (minutes === 0) {
+    return `${seconds} s`;
+  }
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${String(seconds).padStart(2, '0')}`;
 }
 
 const STROKE_LABEL_FR: Record<SwimStroke, string> = {
@@ -357,10 +378,14 @@ const INTENSITY_LABEL_FR: Partial<Record<SessionIntensity, string>> = {
  */
 const ROLE_NAMED_KINDS = new Set<EnduranceStepKind>(['warmup', 'cooldown', 'rest']);
 
-function formatStep(step: EnduranceStep, sport: EnduranceSport): string {
+function formatStep(step: EnduranceStep, sport: EnduranceSport, isSprint: boolean): string {
   // The stroke is what a pool set is about, so it replaces the generic step label.
   if (step.stroke) {
     return [formatDuration(step.duration), STROKE_LABEL_FR[step.stroke]].join(' ');
+  }
+
+  if (isFastStep(step)) {
+    return [formatDuration(step.duration), isSprint ? 'sprint' : 'vite et relâché'].join(' ');
   }
 
   const intensity = ROLE_NAMED_KINDS.has(step.kind)
@@ -380,12 +405,13 @@ function formatStep(step: EnduranceStep, sport: EnduranceSport): string {
  */
 export function formatEndurancePrescriptionSummary(prescription: EndurancePrescription): string {
   const { sport } = prescription;
+  const isSprint = prescription.focus === 'SPRINT';
   return prescription.blocks
     .map((block) => {
       if (block.kind === 'step') {
-        return formatStep(block.step, sport);
+        return formatStep(block.step, sport, isSprint);
       }
-      const inner = block.steps.map((step) => formatStep(step, sport)).join(' + ');
+      const inner = block.steps.map((step) => formatStep(step, sport, isSprint)).join(' + ');
       return `${block.iterations}× (${inner})`;
     })
     .join(' · ');

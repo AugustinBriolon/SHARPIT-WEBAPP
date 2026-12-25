@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { AthleteThresholds } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
 import {
+  previewEnduranceSteps,
   previewStepSets,
   type EndurancePreviewStep,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-preview';
@@ -19,6 +21,39 @@ function step(key: string, group: string, repeat = 1): EndurancePreviewStep {
     notes: null,
   };
 }
+
+describe('previewEnduranceSteps', () => {
+  it('names a sprint and a stride for what they are, in seconds (ADR-234)', () => {
+    const read = (focus?: 'SPRINT') =>
+      previewEnduranceSteps(
+        {
+          version: 1,
+          sport: 'RUN',
+          ...(focus ? { focus } : {}),
+          blocks: [
+            {
+              kind: 'repeat',
+              iterations: 4,
+              steps: [
+                {
+                  kind: 'interval',
+                  duration: { type: 'time', seconds: 8 },
+                  target: { metric: 'none' },
+                },
+              ],
+            },
+          ],
+        },
+        {} as AthleteThresholds,
+      )[0];
+    expect(read('SPRINT')).toMatchObject({
+      kindLabel: 'Sprint',
+      durationLabel: '8 s',
+      targetLabel: null,
+    });
+    expect(read().kindLabel).toBe('Ligne droite');
+  });
+});
 
 describe('previewStepSets', () => {
   it('keeps a block and its recovery together, repeated as one set', () => {

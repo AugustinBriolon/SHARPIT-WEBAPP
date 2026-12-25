@@ -8,6 +8,7 @@ import {
   MAX_SESSIONS_PER_WEEK,
   MIN_SESSIONS_PER_WEEK,
   orderWeekdays,
+  SPRINT_CHOICES,
   type AvailabilitySport,
   type DayPlan,
   type TimeWindow,
@@ -133,6 +134,7 @@ export function normalizeTrainingAvailability(raw: unknown): TrainingAvailabilit
     targetSessionsPerWeek?: unknown;
     availableWeekdays?: unknown;
     intensity?: unknown;
+    sprints?: unknown;
   };
   const availability: TrainingAvailability = {
     version: 1,
@@ -142,6 +144,10 @@ export function normalizeTrainingAvailability(raw: unknown): TrainingAvailabilit
   // An unknown word reads as undeclared, like an out-of-range count.
   if (isTrainingIntensity(record.intensity)) {
     availability.intensity = record.intensity;
+  }
+  const sprints = SPRINT_CHOICES.find((choice) => choice === record.sprints);
+  if (sprints) {
+    availability.sprints = sprints;
   }
   return { ...availability, ...parseStructuredWeek(raw as Record<string, unknown>) };
 }

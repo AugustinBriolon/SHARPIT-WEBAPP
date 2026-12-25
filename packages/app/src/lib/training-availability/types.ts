@@ -55,6 +55,13 @@ export function isTrainingIntensity(value: unknown): value is TrainingIntensity 
   return typeof value === 'string' && (TRAINING_INTENSITIES as readonly string[]).includes(value);
 }
 
+/**
+ * Speed work the athlete asked for (ADR-234), never placed unasked: strides at the end of an easy
+ * run, or strides first and then short hill sprints once they are earned.
+ */
+export const SPRINT_CHOICES = ['strides', 'hills'] as const;
+export type SprintChoice = (typeof SPRINT_CHOICES)[number];
+
 export const MIN_SESSIONS_PER_WEEK = 1;
 export const MAX_SESSIONS_PER_WEEK = 14;
 
@@ -106,6 +113,8 @@ export type TrainingAvailability = {
   days?: Partial<Record<`${Weekday}`, DayPlan>>;
   /** Two sessions on one day stand at least this many hours apart. */
   minHoursBetweenSessions?: number;
+  /** Speed work asked for; absent, the plan holds none. */
+  sprints?: SprintChoice;
 };
 
 /** « 07:30 » → 450; null when it is not a time of day. */

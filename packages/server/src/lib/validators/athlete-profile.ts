@@ -8,6 +8,7 @@ import { PRACTICED_SPORTS } from '@sharpit/app/lib/practiced-sports';
 import {
   MAX_SESSIONS_PER_WEEK,
   MIN_SESSIONS_PER_WEEK,
+  SPRINT_CHOICES,
   TRAINING_INTENSITIES,
   AVAILABILITY_SPORTS,
   DAY_LENGTHS,
@@ -118,6 +119,7 @@ export const athleteTrainingAvailabilitySchema = z.object({
     .nullable(),
   availableWeekdays: z.array(z.number().int().min(0).max(6)),
   intensity: z.enum(TRAINING_INTENSITIES).optional(),
+  sprints: z.enum(SPRINT_CHOICES).optional(),
   // The structured week (ADR-152): accepted as sent, normalised before it is written
   // (`sanitizeTrainingAvailabilityForPersist` drops what it cannot read).
   earliestStart: clockTime.optional(),

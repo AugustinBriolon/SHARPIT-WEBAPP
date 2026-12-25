@@ -63,6 +63,13 @@ import { strengthDose } from './strength-dose';
 import { movementKey, strengthLog } from './strength-progression';
 import type { EquipmentItemId } from '@sharpit/app/lib/equipment/catalog';
 import type { LiftDay } from '@sharpit/server/lib/strength/exercise-history';
+import {
+  hillSprintSession,
+  sprintCount,
+  sprintsEarned,
+  withStrides,
+  type SpeedAsk,
+} from './sprints';
 import { paceLabel, type SportHistories } from './sport-history';
 import type { TrainingBackground } from '@sharpit/app/lib/training-background/types';
 
@@ -133,6 +140,8 @@ export type EngineProfile = {
   histories?: SportHistories;
   /** The hard sessions of the last six weeks, as they felt. */
   feltEfforts?: readonly FeltEffort[];
+  /** Sprints or strides, only when asked for (ADR-234). */
+  speed?: SpeedAsk | null;
   /** What the athlete said of their practice (ADR-218), for the level when nothing was recorded. */
   background?: TrainingBackground | null;
 };
@@ -352,6 +361,10 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
     : null;
   // A hike the Gate would not take leaves the week as it is without one: its load is not lost.
   const sessions = hiked?.some((b) => b.session.type === 'HIKE') ? hiked : plain();
+  return weekOf(input, plan, withSpeedWork(input, plan.light, sessions));
+}
+
+function weekOf(input: Engine, plan: Dose, sessions: Built[]): EngineWeek {
   const keys = sessions.filter((s) => s.role === 'hard' || s.role === 'long').length;
   return {
     summary: weekSummary({
@@ -373,6 +386,134 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
     }),
     targetLoad: plan.target,
   };
+}
+
+/** Days before the goal race with nothing new in the legs. */
+const NO_SPRINT_BEFORE_RACE = 14;
+const NO_STRIDES_PHASES = new Set<PlanPhase>(['RACE']);
+
+/**
+ * Speed work the athlete asked for (ADR-234), put on a week already settled: hill sprints in the
+ * place of a hard run when all allows them, else strides at the end of an easy run, else nothing.
+ * The Gate reads the week again, and a refusal leaves it as it was.
+ */
+function withSpeedWork(input: Engine, light: boolean, built: Built[]): Built[] {
+  const speed = input.profile?.speed;
+  const { prefs } = input;
+  const run = prefs.histories.RUN;
+  if (
+    !speed ||
+    !run?.regular ||
+    run.source !== 'recorded' ||
+    prefs.level === 'novice' ||
+    prefs.capacity !== 'FULL' ||
+    input.gate.medicalClearanceOwed ||
+    zoneLoaded(prefs, 'RUN') ||
+    zoneEasing(prefs, 'RUN')
+  ) {
+    return built;
+  }
+  const isAccepted = (week: Built[]) =>
+    evaluate(input, week).sessions.every((session) => session.status !== 'REJECTED');
+  const sprinted = light ? null : withHillSprints(input, speed, built);
+  if (sprinted && isAccepted(sprinted)) {
+    return sprinted;
+  }
+  const strided = withStridesIn(input, speed, built);
+  return strided && isAccepted(strided) ? strided : built;
+}
+
+function withHillSprints(input: Engine, speed: SpeedAsk, built: Built[]): Built[] | null {
+  const { phase, prefs, start, races } = input;
+  const inSeason = phase === 'BASE' || (phase === 'BUILD' && weekIndexOf(start) % 2 === 0);
+  const hard = built.filter((b) => PLAN_GATE_HIGH_INTENSITY.has(b.session.intensity));
+  if (!inSeason || !sprintsEarned(speed) || hard.length < 2) {
+    return null;
+  }
+  const gap = prefs.masters ? 2 : 1;
+  const isNear = (a: Built, b: Built, days: number) =>
+    Math.abs(a.session.dayOffset - b.session.dayOffset) <= days;
+  const place = hard.find((b) => {
+    const date = addDays(start, b.session.dayOffset);
+    const raceSoon = races.some((race) => {
+      const days = Math.round((new Date(`${race}T00:00:00`).getTime() - date.getTime()) / 864e5);
+      return days >= 0 && days <= NO_SPRINT_BEFORE_RACE;
+    });
+    return (
+      b.session.type === 'RUN' &&
+      !b.session.brick &&
+      !b.slot.extra &&
+      !b.slot.day.tired &&
+      !raceSoon &&
+      !built.some(
+        (other) =>
+          other !== b && (other.role === 'hard' || other.role === 'long') && isNear(other, b, gap),
+      ) &&
+      // Legs loaded the day before, or the same day, do not sprint.
+      !built.some(
+        (other) =>
+          other.session.type === 'STRENGTH' &&
+          other.role === 'strength' &&
+          [0, 1].includes(b.session.dayOffset - other.session.dayOffset),
+      )
+    );
+  });
+  if (!place) {
+    return null;
+  }
+  const date = dayKey(addDays(start, place.session.dayOffset));
+  const session = hillSprintSession(sprintCount(speed.done, prefs.level, date), input.locale);
+  const [, longest] = boundsOf(place.slot);
+  if (session.minutes > longest) {
+    return null;
+  }
+  const sprints: Built = {
+    ...place,
+    session: {
+      ...place.session,
+      intensity: 'VO2MAX',
+      title: session.title,
+      durationMin: session.minutes,
+      load: session.load,
+      rationale: session.rationale,
+      endurancePrescription: session.prescription,
+    },
+  };
+  return built.map((b) => (b === place ? sprints : b));
+}
+
+function withStridesIn(input: Engine, speed: SpeedAsk, built: Built[]): Built[] | null {
+  if (input.phase && NO_STRIDES_PHASES.has(input.phase)) {
+    return null;
+  }
+  const afterKey = (b: Built) =>
+    built.some(
+      (other) =>
+        (other.role === 'hard' || other.role === 'long') &&
+        b.session.dayOffset - other.session.dayOffset === 1,
+    );
+  for (const b of built) {
+    const isEasyRun =
+      b.role === 'easy' &&
+      b.session.type === 'RUN' &&
+      b.session.intensity === 'ENDURANCE' &&
+      !b.slot.extra &&
+      !b.slot.day.tired &&
+      !b.slot.day.reduced;
+    const prescription =
+      isEasyRun && !afterKey(b) && b.session.endurancePrescription
+        ? withStrides(b.session.endurancePrescription, speed.done, input.locale)
+        : null;
+    if (prescription) {
+      const session = {
+        ...b.session,
+        endurancePrescription: prescription,
+        load: prescriptionLoad(prescription),
+      };
+      return built.map((other) => (other === b ? { ...b, session } : other));
+    }
+  }
+  return null;
 }
 
 /** Weeks before a B race that train for it rather than for the season alone. */

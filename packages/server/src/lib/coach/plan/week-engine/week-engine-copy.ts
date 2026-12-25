@@ -208,6 +208,47 @@ export function runWalkTitle(
   return locale === 'fr' ? `Course · Marche-course ${label}` : `Run · Run-walk ${label}`;
 }
 
+const SPRINT_TEXT = {
+  fr: {
+    title: (count: number, seconds: number) => `Course · Sprints en côte ${count} × ${seconds} s`,
+    why: 'Séance clé : quelques secondes très vite, bien récupérées. Léger pour le cœur, dur pour les muscles.',
+    jog: 'Trot très facile, un peu plus vif sur la fin',
+    drills:
+      'Gammes, 2 × 20 m de chaque, retour en marchant : griffés, pas sautés, montées de genoux, talons-fesses',
+    buildUp: 'Accélération progressive : 70 %, puis 80 %, puis 90 %',
+    walk: 'Marche',
+    sprint:
+      'En côte douce et sèche, vite et grand, sans forcer. Arrête la série dès qu’un muscle tire ou que tu vas nettement moins loin',
+    walkDown: 'Redescends en marchant. Pas prêt ? Mets la montre en pause',
+    home: 'Trot très facile ou marche',
+    stride: 'Vite et relâché, sur du plat, jamais à fond',
+  },
+  en: {
+    title: (count: number, seconds: number) => `Run · Hill sprints ${count} × ${seconds} s`,
+    why: 'Key session: a few seconds very fast, fully recovered. Light for the heart, hard for the muscles.',
+    jog: 'Very easy jog, a little brisker at the end',
+    drills: 'Drills, 2 × 20 m each, walk back: ankling, skips, high knees, butt kicks',
+    buildUp: 'Build up: 70%, then 80%, then 90%',
+    walk: 'Walk',
+    sprint:
+      'On a gentle, dry hill, fast and tall, not straining. End the set if a muscle pulls or you cover clearly less ground',
+    walkDown: 'Walk back down. Not ready? Pause the watch',
+    home: 'Very easy jog or walk',
+    stride: 'Fast and relaxed, on flat ground, never all-out',
+  },
+} as const;
+
+/** The words of a hill sprint session: what to do, and when to stop (ADR-234). */
+export function sprintCopy(locale: AthleteLocale) {
+  return SPRINT_TEXT[locale];
+}
+
+/** The words of the strides that end an easy run. */
+export function strideCopy(locale: AthleteLocale) {
+  const { stride, walk } = SPRINT_TEXT[locale];
+  return { stride, walk };
+}
+
 /** Why a long outing holds blocks at the race's effort. */
 export function longRaceRationale(locale: AthleteLocale, blocks: string): string {
   return TEXT[locale].longRace(blocks);

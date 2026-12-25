@@ -12,7 +12,7 @@ import { trainingLoadAt } from '@sharpit/server/lib/plan-gate/week-key';
 import { athleteLevel, LEVEL_RULES, type AthleteLevel } from './coach-knowledge';
 import { zoneConditionsOf } from './week-preferences';
 import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
-import { longShareCap, type EnginePrescription } from './session-library';
+import { longShareCap, prescriptionMinutes, type EnginePrescription } from './session-library';
 import {
   intensityShare,
   PAIN_SESSION_MAX,
@@ -178,7 +178,13 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
       'A hard session carries enough work to train, and not more than the athlete can take.',
     judge: ({ input, week }) => {
       const { dose } = LEVEL_RULES[levelOf(input)];
-      const hard = week.sessions.filter((s) => HARD(s.intensity) && s.endurancePrescription);
+      // Sprints are measured in seconds: their own checks follow.
+      const hard = week.sessions.filter(
+        (s) =>
+          HARD(s.intensity) &&
+          s.endurancePrescription &&
+          s.endurancePrescription.focus !== 'SPRINT',
+      );
       return verdict(
         hard.length > 0,
         hard.every((s) => {
@@ -400,6 +406,44 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
       const rising = w3 > 0 && w2 > w3 * 1.05 && w1 > w2 * 1.05;
       const load = week.sessions.reduce((sum, s) => sum + s.load, 0);
       return verdict(rising, load <= w1 * 0.85);
+    },
+  },
+  {
+    id: 'sprint-prepared',
+    principle:
+      'Sprints come after 25 minutes of preparation, short, few, and fully recovered from (ADR-234).',
+    judge: ({ week }) => {
+      const sprints = week.sessions.filter((s) => s.endurancePrescription?.focus === 'SPRINT');
+      return verdict(
+        sprints.length > 0,
+        sprints.length === 1 &&
+          sprints.every((s) => {
+            const { blocks } = s.endurancePrescription!;
+            const at = blocks.findIndex((block) => block.steps.some((e) => e.kind === 'interval'));
+            const before = prescriptionMinutes({ blocks: blocks.slice(0, at) });
+            const [sprint, rest] = blocks[at].steps;
+            return (
+              before >= 25 &&
+              sprint.minutes <= 10 / 60 &&
+              rest.minutes >= 2 &&
+              (blocks[at].times ?? 1) <= 10
+            );
+          }),
+      );
+    },
+  },
+  {
+    id: 'sprint-spacing',
+    principle:
+      'A sprint takes the place of a hard run: another hard session stays in the week, and none is next to it.',
+    judge: ({ week }) => {
+      const sprint = week.sessions.find((s) => s.endurancePrescription?.focus === 'SPRINT');
+      const others = week.sessions.filter((s) => s !== sprint && HARD(s.intensity));
+      return verdict(
+        !!sprint,
+        others.length > 0 &&
+          others.every((s) => Math.abs(s.dayOffset - (sprint?.dayOffset ?? 0)) > 1),
+      );
     },
   },
   {

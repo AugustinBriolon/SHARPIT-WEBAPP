@@ -16,7 +16,9 @@ import {
   getPlannedSessionsForCoach,
   getEnduranceLogForEngine,
   getFeltEfforts,
+  getSpeedWorkDone,
 } from '@sharpit/server/lib/queries';
+import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
 import type { EngineProfile, WeekEngineInput } from './week-engine';
 import type { FeltEffort } from './felt-effort';
@@ -82,8 +84,12 @@ function engineProfile(
   profile: Profile | null,
   goal: EngineProfile['goal'],
   focus: string | null,
-  histories: SportHistories,
-  logged: { feltEfforts: FeltEffort[]; liftDays: LiftDay[] },
+  practice: {
+    histories: SportHistories;
+    feltEfforts: FeltEffort[];
+    liftDays: LiftDay[];
+    speed: EngineProfile['speed'];
+  },
 ): EngineProfile {
   const equipment = normalizeAthleteEquipment(profile?.equipment ?? null);
   return {
@@ -99,8 +105,7 @@ function engineProfile(
     bedtimeMin: profile?.sleepBedtimeTargetMin ?? null,
     goal,
     focus,
-    histories,
-    ...logged,
+    ...practice,
     background: normalizeTrainingBackground(profile?.trainingBackground ?? null),
   };
 }
@@ -223,6 +228,15 @@ export async function readAthleteForWeek(
     normalizeTrainingBackground(profile?.trainingBackground ?? null),
   );
 
+  // Read only for the athletes who asked for speed work (ADR-234).
+  const { sprints } = normalizeTrainingAvailability(profile?.trainingAvailability ?? null);
+  const speed = sprints
+    ? {
+        choice: sprints,
+        done: await getSpeedWorkDone(athleteId, addDays(start, -HISTORY_DAYS), start),
+      }
+    : null;
+
   const { races, primaryRace } = buildGoalsContext(goals, start);
   const goal = seasonGoal(goals, start, request.goalId ?? null);
   return {
@@ -258,9 +272,11 @@ export async function readAthleteForWeek(
         completed: session.completed,
       })),
       locale: currentLocale(),
-      profile: engineProfile(profile, goal, request.focus ?? null, histories, {
+      profile: engineProfile(profile, goal, request.focus ?? null, {
+        histories,
         feltEfforts: felt,
         liftDays,
+        speed,
       }),
     },
   };

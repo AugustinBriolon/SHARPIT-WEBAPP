@@ -109,6 +109,10 @@ export function withPotentiation(
   prescription: EndurancePrescription,
   intensity: SessionIntensity | null,
 ): EndurancePrescription {
+  // A sprint session brings its own drills and build-ups (ADR-234).
+  if (prescription.focus === 'SPRINT') {
+    return prescription;
+  }
   const strides = intensity ? STRIDES[prescription.sport][intensity] : undefined;
   const warmup = warmupToCarve(prescription.blocks);
   if (!strides || !warmup) {

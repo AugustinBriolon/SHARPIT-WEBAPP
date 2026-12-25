@@ -21,6 +21,12 @@ describe('normalizeTrainingAvailability', () => {
     ).toEqual({ version: 1, targetSessionsPerWeek: 4, availableWeekdays: [2, 4, 6] });
   });
 
+  it('keeps the speed work asked for, and drops a word it does not know (ADR-234)', () => {
+    const asked = { version: 1, targetSessionsPerWeek: 4, availableWeekdays: [2, 4] };
+    expect(normalizeTrainingAvailability({ ...asked, sprints: 'hills' }).sprints).toBe('hills');
+    expect(normalizeTrainingAvailability({ ...asked, sprints: 'flat out' })).toEqual(asked);
+  });
+
   // An athlete who predates the column must still get a coach prompt.
   it('degrades anything unreadable to nothing declared', () => {
     for (const raw of [null, undefined, 'nope', 42, []]) {

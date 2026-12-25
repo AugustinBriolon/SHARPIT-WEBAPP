@@ -13,7 +13,10 @@ import type {
   EndurancePrescription,
   EnduranceStep,
 } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
-import { endurancePlannedSeconds } from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
+import {
+  endurancePlannedSeconds,
+  isFastStep,
+} from '@sharpit/app/lib/planned-session/endurance/endurance-prescription';
 import { intensityFromTarget } from '@sharpit/app/lib/planned-session/endurance/endurance-targets';
 import { intensityLabels } from '@sharpit/app/lib/planned-session/sessions';
 
@@ -80,10 +83,24 @@ function describeWhole(prescription: EndurancePrescription, intensity: SessionIn
   return seconds > 0 ? `${label} ${formatClock(seconds)}` : label;
 }
 
+/** « Sprints 8×8 s »: no pace, no effort, only what is repeated (ADR-234). */
+function describeSprints(prescription: EndurancePrescription): string {
+  const sprints = prescription.blocks.find(
+    (block) => block.kind === 'repeat' && block.steps.some(isFastStep),
+  );
+  const fast = sprints?.kind === 'repeat' ? sprints.steps.find(isFastStep) : undefined;
+  return sprints?.kind === 'repeat' && fast
+    ? `Sprints ${sprints.iterations}×${formatDuration(fast.duration)}`
+    : 'Sprints';
+}
+
 export function workoutNameFromStructure(
   prescription: EndurancePrescription,
   intensity: SessionIntensity | null,
 ): string | null {
+  if (prescription.focus === 'SPRINT') {
+    return describeSprints(prescription);
+  }
   const work = prescription.blocks.flatMap((block) =>
     (block.kind === 'step' ? [block.step] : block.steps)
       .map((step) =>

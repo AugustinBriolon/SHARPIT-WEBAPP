@@ -44,7 +44,11 @@ describe('stepGuide', () => {
   });
 
   it('gives strides a feel and no ceiling, since they are meant to be fast', () => {
-    const guide = stepGuide({ kind: 'warmup', duration: { type: 'time', seconds: 20 } }, 'RUN', THRESHOLDS);
+    const guide = stepGuide(
+      { kind: 'warmup', duration: { type: 'time', seconds: 20 } },
+      'RUN',
+      THRESHOLDS,
+    );
 
     expect(guide).toEqual({ ceiling: null, feel: 'RPE 7–8 · vite et relâché, jamais à fond' });
   });

@@ -265,7 +265,9 @@ function adaptEndurance(
     intensity: moved.intensity,
     thresholds,
   });
-  if (doseBefore.stress <= 0 || !isTangible(lever, doseBefore, doseAfter)) {
+  // Sprints given up for an easy run weigh the same on paper, and spare the muscles (ADR-234).
+  const sparesSprints = before.focus === 'SPRINT' && moved.prescription.focus !== 'SPRINT';
+  if (doseBefore.stress <= 0 || (!sparesSprints && !isTangible(lever, doseBefore, doseAfter))) {
     return null;
   }
   const removedMin = (doseBefore.totalSec - doseAfter.totalSec) / 60;

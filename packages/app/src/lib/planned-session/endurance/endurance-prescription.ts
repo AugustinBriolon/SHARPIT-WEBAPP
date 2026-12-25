@@ -98,6 +98,11 @@ export const endurancePrescriptionSchema = z.object({
   /** SWIM only — Garmin requires it to render a pool workout. */
   poolLengthM: z.coerce.number().min(10).max(100).nullable().optional(),
   blocks: z.array(enduranceBlockSchema).min(1).max(30),
+  /**
+   * SPRINT: a few seconds at full speed, fully recovered (ADR-234). Hard for the muscles, light for
+   * the heart: it is a VO2MAX session for the Gate, and nothing reads its pace or its load as one.
+   */
+  focus: z.enum(['SPRINT']).optional(),
 });
 export type EndurancePrescription = z.infer<typeof endurancePrescriptionSchema>;
 
@@ -116,6 +121,33 @@ export function parseEndurancePrescription(raw: unknown): EndurancePrescription 
     return null;
   }
   return parsed.data;
+}
+
+/** The fast steps no target holds: a sprint, or a stride at the end of an easy run. */
+const FAST_STEP_MAX_SECONDS = 30;
+export function isFastStep(step: EnduranceStep): boolean {
+  return (
+    step.kind === 'interval' &&
+    step.target.metric === 'none' &&
+    step.duration.type === 'time' &&
+    step.duration.seconds <= FAST_STEP_MAX_SECONDS
+  );
+}
+
+/** What a stored session asks of the athlete's speed (ADR-234): sprints, strides, or neither. */
+export function speedWorkOf(raw: unknown): 'SPRINT' | 'STRIDES' | null {
+  const prescription = parseEndurancePrescription(raw);
+  if (!prescription) {
+    return null;
+  }
+  if (prescription.focus === 'SPRINT') {
+    return 'SPRINT';
+  }
+  return prescription.blocks.some(
+    (block) => block.kind === 'repeat' && block.steps.some(isFastStep),
+  )
+    ? 'STRIDES'
+    : null;
 }
 
 /** Flatten blocks into executable steps, repeat groups expanded. */
