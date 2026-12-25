@@ -1,6 +1,5 @@
 import { prisma } from '@sharpit/db/client';
 import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
-import { athleteText } from '@sharpit/server/lib/ai/athlete-text';
 
 /** One logged block of sets, with the day it was done. */
 export type StrengthSetRow = {
@@ -13,6 +12,7 @@ export type StrengthSetRow = {
   notes: string | null;
   /** WARMUP | DROP | FAILURE, null for a working set (ADR-163). */
   kind?: string | null;
+  rpe?: number | null;
   date: Date;
 };
 
@@ -159,6 +159,7 @@ async function loadStrengthSetRows(athleteId: string): Promise<StrengthSetRow[]>
       durationSec: true,
       notes: true,
       kind: true,
+      rpe: true,
       activity: { select: { date: true } },
     },
     // Newest first and, within a session, its last block first: `last` is what was finished on
@@ -238,48 +239,56 @@ export async function loadExerciseSessions(
   return summarizeExerciseSessions(await loadStrengthSetRows(athleteId), name);
 }
 
-/** Exercises given to the plan generator: enough to cover a programme, short in the prompt. */
-const COACH_HISTORY_LIMIT = 25;
+/** What one day of an exercise came to: its heaviest working sets and how they felt. */
+export type LiftDay = {
+  /** yyyy-MM-dd */
+  date: string;
+  exercise: string;
+  exerciseCatalogId: string | null;
+  sets: number;
+  /** The fewest repetitions done at the day's load: what every set held. */
+  reps: number;
+  weightKg: number | null;
+  durationSec: number | null;
+  /** The hardest the athlete rated those sets, null when unrated. */
+  rpe: number | null;
+};
 
-function figures(sets: number | null, reps: number | null, weightKg: number | null): string {
-  const volume = sets !== null ? `${sets}×${reps}` : `${reps} rép.`;
-  return weightKg !== null && weightKg > 0 ? `${volume} à ${weightKg} kg` : volume;
-}
-
-function historyLine(entry: StrengthExerciseHistory): string {
-  const { last, best } = entry;
-  const lastText =
-    last.durationSec !== null && last.durationSec > 0
-      ? `${last.sets}×${last.durationSec} s`
-      : figures(last.sets, last.reps, last.weightKg);
-  const bestText =
-    best.weightKg !== null
-      ? `, meilleur ${figures(null, best.reps, best.weightKg)}`
-      : best.durationSec !== null
-        ? `, meilleur ${best.durationSec} s`
-        : '';
-  const cue = entry.athleteNote ? ` — consigne de l’athlète ${athleteText(entry.athleteNote)}` : '';
-  return `- ${entry.name} : dernière fois ${lastText} (${last.date})${bestText}, ${entry.sessions} séance(s)${cue}`;
-}
-
-/**
- * What the athlete actually lifted, for the plan generator: without it every strength
- * session was prescribed from nothing and no load could progress from the last one.
- * Empty when nothing was logged.
- */
-export function formatStrengthHistoryBlock(history: readonly StrengthExerciseHistory[]): string {
-  if (history.length === 0) {
-    return '';
+/** The working sets at the day's top load, folded into one line a day and exercise. */
+export function summarizeLiftDays(rows: readonly StrengthSetRow[]): LiftDay[] {
+  const byDay = new Map<string, StrengthSetRow[]>();
+  for (const row of rows) {
+    // A drop set is lighter by design, a warm-up is not work (ADR-163).
+    if (row.kind === 'WARMUP' || row.kind === 'DROP') {
+      continue;
+    }
+    const key = `${row.date.toISOString().slice(0, 10)}|${exerciseKey(row.exercise)}`;
+    byDay.set(key, [...(byDay.get(key) ?? []), row]);
   }
-  return [
-    '\n\n## Historique de renfo (chiffres réellement faits)',
-    '- Pour un exercice listé, pars de la dernière séance : même charge si elle date de plus de 3 semaines, sinon +2,5 à 5 % ou +1 à 2 répétitions. Ne dépasse jamais le meilleur de plus de 5 %. Un exercice absent de la liste se prescrit sans charge chiffrée.',
-    ...history.slice(0, COACH_HISTORY_LIMIT).map(historyLine),
-  ].join('\n');
+  return [...byDay.values()].map((blocks) => {
+    const top = Math.max(...blocks.map((block) => block.weightKg ?? 0));
+    const work = blocks.filter((block) => (block.weightKg ?? 0) === top);
+    const efforts = work.flatMap((block) => {
+      const rpe = block.rpe ?? (block.kind === 'FAILURE' ? 10 : null);
+      return rpe === null ? [] : [rpe];
+    });
+    const holds = work.flatMap((block) => (block.durationSec ? [block.durationSec] : []));
+    return {
+      date: work[0].date.toISOString().slice(0, 10),
+      exercise: work[0].exercise,
+      exerciseCatalogId: work[0].exerciseCatalogId,
+      sets: work.reduce((sum, block) => sum + block.sets, 0),
+      reps: Math.min(...work.map((block) => block.reps)),
+      weightKg: top > 0 ? top : null,
+      durationSec: holds.length > 0 ? Math.min(...holds) : null,
+      rpe: efforts.length > 0 ? Math.max(...efforts) : null,
+    };
+  });
 }
 
-export async function loadStrengthHistoryBlock(athleteId: string): Promise<string> {
-  return formatStrengthHistoryBlock(await loadExerciseHistory(athleteId));
+/** What the week engine starts the next loads from. */
+export async function loadLiftDays(athleteId: string): Promise<LiftDay[]> {
+  return summarizeLiftDays(await loadStrengthSetRows(athleteId));
 }
 
 /** The heaviest load lifted on each exercise, by normalised name — what the plan gate checks. */

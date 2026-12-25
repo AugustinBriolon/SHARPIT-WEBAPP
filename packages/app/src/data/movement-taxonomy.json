@@ -27,6 +27,9 @@
       "id": "squat-gobelet",
       "labels": [
         "Squat gobelet",
+        "Gobelet squat",
+        "Kettlebell goblet squat",
+        "Dumbbell goblet squat",
         "Goblet squat",
         "Squat avec kettlebell",
         "Squat avec haltère",
@@ -84,7 +87,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "fente",
       "labels": ["Fente", "Fentes", "Fente avant", "Lunge"],
@@ -157,7 +159,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "souleve-de-terre",
       "labels": ["Soulevé de terre avec barre", "Soulevé de terre", "Deadlift"],
@@ -240,7 +241,6 @@
       "unilateral": false,
       "skillLimited": true
     },
-
     {
       "id": "souleve-de-terre-une-jambe",
       "labels": [
@@ -256,7 +256,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "hip-thrust",
       "labels": [
@@ -299,7 +298,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "clamshell",
       "labels": ["Clamshell avec élastique", "Clamshell", "Coquillage"],
@@ -333,7 +331,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "developpe-couche",
       "labels": ["Développé couché", "Développé couché avec barre", "Bench press"],
@@ -389,7 +386,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "developpe-militaire",
       "labels": [
@@ -428,7 +424,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "rowing-barre",
       "labels": ["Rowing barre", "Rowing", "Tirage horizontal", "Barbell row"],
@@ -484,7 +479,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "traction",
       "labels": ["Traction", "Tractions", "Traction pronation", "Pull-up"],
@@ -529,7 +523,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "mollet-debout",
       "labels": [
@@ -547,7 +540,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "curl",
       "labels": ["Curl", "Curl biceps", "Flexion des biceps", "Biceps curl"],
@@ -592,7 +584,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "planche",
       "labels": ["Planche", "Posture de la planche", "Gainage", "Gainage ventral", "Plank"],
@@ -670,7 +661,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "bird-dog",
       "labels": ["Bras et jambe opposés en équilibre", "Bird dog", "Chien d'arrêt"],
@@ -693,7 +683,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "planche-laterale",
       "labels": ["Planche latérale", "Gainage latéral", "Side plank"],
@@ -716,7 +705,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "crunch",
       "labels": ["Crunch", "Abdominaux", "Redressement assis", "Sit-up", "3/4 sit-up"],
@@ -783,7 +771,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "crunch-bicyclette",
       "labels": ["Crunch bicyclette", "Bicycle crunch"],
@@ -828,7 +815,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "squat-saute",
       "labels": ["Squat sauté", "Squats sautés", "Squats sautés ouverts", "Jump squat"],
@@ -862,7 +848,6 @@
       "unilateral": false,
       "skillLimited": false
     },
-
     {
       "id": "jumping-jack",
       "labels": ["Écartés-sautés", "Jumping jack", "Jumping jacks"],
@@ -896,7 +881,6 @@
       "unilateral": true,
       "skillLimited": false
     },
-
     {
       "id": "etirement-90-90",
       "labels": ["Étirement 90/90", "90/90"],
@@ -1063,6 +1047,94 @@
       "intent": "MOBILITY",
       "modality": "NONE",
       "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "leg-curl-glisse",
+      "labels": ["Leg curl glissé", "Sliding leg curl"],
+      "pattern": "KNEE_FLEXION",
+      "intent": "STRENGTH",
+      "modality": "BODYWEIGHT_LOADABLE",
+      "leverageFactor": 0.4,
+      "centrality": 0.4,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "leg-curl-machine",
+      "labels": ["Leg curl allongé", "Leg curl", "Lying leg curl"],
+      "pattern": "KNEE_FLEXION",
+      "intent": "STRENGTH",
+      "modality": "MACHINE_STACK",
+      "leverageFactor": null,
+      "centrality": 1,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "nordic-hamstring",
+      "labels": ["Nordic hamstring", "Nordic curl"],
+      "pattern": "KNEE_FLEXION",
+      "intent": "STRENGTH",
+      "modality": "BODYWEIGHT_LOADABLE",
+      "leverageFactor": 0.7,
+      "centrality": 0.7,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "mollet-assis",
+      "labels": ["Mollet assis", "Mollets assis", "Seated calf raise"],
+      "pattern": "CALF_RAISE",
+      "intent": "STRENGTH",
+      "modality": "EXTERNAL_ABSOLUTE",
+      "leverageFactor": null,
+      "centrality": 0.5,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "mollet-une-jambe",
+      "labels": ["Mollet debout sur une jambe", "Single leg calf raise"],
+      "pattern": "CALF_RAISE",
+      "intent": "STRENGTH",
+      "modality": "BODYWEIGHT_LOADABLE",
+      "leverageFactor": 0.9,
+      "centrality": 0.8,
+      "unilateral": true,
+      "skillLimited": false
+    },
+    {
+      "id": "planche-copenhague",
+      "labels": ["Planche de Copenhague", "Copenhagen plank"],
+      "pattern": "HIP_ADDUCTION",
+      "intent": "CORE",
+      "modality": "BODYWEIGHT_FIXED",
+      "leverageFactor": 0.5,
+      "centrality": 0,
+      "unilateral": true,
+      "skillLimited": false
+    },
+    {
+      "id": "rotation-externe-epaule",
+      "labels": ["Rotation externe d'épaule", "Shoulder external rotation"],
+      "pattern": "SHOULDER_ROTATION",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0.5,
+      "unilateral": true,
+      "skillLimited": false
+    },
+    {
+      "id": "sauts-de-cheville",
+      "labels": ["Sauts de cheville", "Pogos", "Pogo jumps"],
+      "pattern": "CALF_RAISE",
+      "intent": "PLYOMETRIC",
+      "modality": "BODYWEIGHT_FIXED",
+      "leverageFactor": 1,
       "centrality": 0,
       "unilateral": false,
       "skillLimited": false

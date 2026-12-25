@@ -13,6 +13,16 @@ function freshness(stimuli: Parameters<typeof computeMuscleFreshness>[0], asOf: 
   return Object.fromEntries(computeMuscleFreshness(stimuli, asOf).map((m) => [m.muscle, m]));
 }
 
+it('reads the muscle from the movement when the catalog has no picture of it', () => {
+  const muscleOf = (exercise: string) =>
+    strengthStimuli({ exercise, exerciseCatalogId: null, sets: 3, rpe: 8, date: new Date() })[0]
+      ?.muscle;
+  expect(muscleOf('Exercice de mollet debout')).toBe('calves');
+  expect(muscleOf('Développé militaire')).toBe('delts');
+  expect(muscleOf('Pallof press')).toBe('abs');
+  expect(muscleOf('Rotation thoracique')).toBeUndefined();
+});
+
 describe('strengthStimuli', () => {
   it('loads the target in full and its recruits at half', () => {
     expect(bench(day('2026-11-20'))).toEqual([

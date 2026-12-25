@@ -75,6 +75,12 @@ export const strengthCompletenessRule: PlanGateRule = (
 
 /** How far above the athlete's best a prescribed load may go, the generator's own rule. */
 export const MAX_LOAD_ABOVE_BEST = 1.05;
+/** The smallest step a pair of dumbbells takes: 5 % of 8 kg is a load nobody sells. */
+const MIN_LOAD_STEP_KG = 1;
+
+export function highestPrescribable(bestKg: number): number {
+  return Math.max(bestKg * MAX_LOAD_ABOVE_BEST, bestKg + MIN_LOAD_STEP_KG);
+}
 
 /**
  * A prescribed load stays within reach of what the athlete has lifted.
@@ -93,7 +99,7 @@ export const strengthLoadRule: PlanGateRule = (
 
   const above = proposal.strengthPrescription.sets.flatMap((set) => {
     const best = bests[exerciseKey(set.exercise)];
-    return best && set.weightKg && set.weightKg > best * MAX_LOAD_ABOVE_BEST
+    return best && set.weightKg && set.weightKg > highestPrescribable(best)
       ? [`${set.exercise} à ${set.weightKg} kg (meilleur ${best} kg)`]
       : [];
   });

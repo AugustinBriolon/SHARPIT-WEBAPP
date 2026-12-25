@@ -333,6 +333,23 @@ describe(`every generated week (${WEEKS} drawn athletes)`, () => {
     ).toEqual([]);
   });
 
+  it('names each exercise of a strength session once, and lifts nothing in the week of a race', () => {
+    expect(
+      counterexamples(({ drawn, week }) =>
+        week.sessions.every((s) => {
+          const sets = s.strengthPrescription?.sets ?? [];
+          const strengthOnly = !week.sessions.some((other) => other.type !== 'STRENGTH');
+          return (
+            new Set(sets.map((set) => set.exercise)).size === sets.length &&
+            (drawn.input.phase !== 'RACE' ||
+              strengthOnly ||
+              sets.every((set) => set.intent === 'MOBILITY'))
+          );
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('loads no protected zone in a strength session', () => {
     expect(
       counterexamples(({ drawn, week }) => {

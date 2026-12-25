@@ -9,7 +9,10 @@ import {
   isWithinInterval,
   startOfWeek,
 } from 'date-fns';
-import { estimateActivityLoad } from '@sharpit/app/lib/training/load/activity-load';
+import {
+  estimateActivityLoad,
+  STRENGTH_LOAD_PER_MIN,
+} from '@sharpit/app/lib/training/load/activity-load';
 import type { ClientActivity, ClientPlannedSession } from '@sharpit/app/lib/query/types';
 
 const WEEK_OPTS = { weekStartsOn: 1 as const };
@@ -18,7 +21,7 @@ const PLANNED_LOAD_FACTOR: Record<ActivityType, number> = {
   RUN: 1.0,
   BIKE: 0.85,
   SWIM: 1.1,
-  STRENGTH: 0.7,
+  STRENGTH: STRENGTH_LOAD_PER_MIN,
   TRIATHLON: 0.95,
   HIKE: 0.8,
   OTHER: 0.75,

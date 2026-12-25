@@ -3,6 +3,10 @@ import type { ActivityType } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
 import { resolveStrengthSetMedia } from '@sharpit/app/lib/exercises';
 import {
+  resolveMovement,
+  type MovementPattern,
+} from '@sharpit/app/lib/exercises/movement-taxonomy';
+import {
   computeFosterSessionLoad,
   fosterSessionLoadToTss,
 } from '@sharpit/core/training/foster-session-load';
@@ -121,6 +125,33 @@ const SECONDARY_BY_TARGET: Record<Muscle, Muscle[]> = {
   abductors: [],
 };
 
+/** The muscle a movement family works most, for an exercise the catalog has no picture of. */
+const TARGET_BY_PATTERN: Record<MovementPattern, Muscle> = {
+  SQUAT: 'quads',
+  SQUAT_UNILATERAL: 'quads',
+  HINGE: 'hamstrings',
+  HINGE_UNILATERAL: 'hamstrings',
+  HIP_EXTENSION: 'glutes',
+  HIP_ABDUCTION: 'abductors',
+  HIP_ADDUCTION: 'adductors',
+  KNEE_FLEXION: 'hamstrings',
+  HORIZONTAL_PUSH: 'pectorals',
+  VERTICAL_PUSH: 'delts',
+  HORIZONTAL_PULL: 'upper back',
+  VERTICAL_PULL: 'lats',
+  CALF_RAISE: 'calves',
+  ELBOW_FLEXION: 'biceps',
+  ELBOW_EXTENSION: 'triceps',
+  SHOULDER_ABDUCTION: 'delts',
+  SHOULDER_ROTATION: 'delts',
+  CARRY: 'forearms',
+  CORE_ANTI_EXTENSION: 'abs',
+  CORE_ANTI_ROTATION: 'abs',
+  CORE_ANTI_LATERAL: 'abs',
+  CORE_FLEXION: 'abs',
+  CORE_ROTATION: 'abs',
+};
+
 /**
  * Hard sets per TSS point each endurance sport puts on the muscles it uses. A run costs the legs
  * about twice what a ride of the same load does: every stride brakes the body (ADR-222).
@@ -155,7 +186,13 @@ export function strengthStimuli(block: FreshnessStrengthBlock): MuscleStimulus[]
   if (/stretch|étirement|etirement/i.test(block.exercise)) {
     return [];
   }
-  const target = resolveStrengthSetMedia(block)?.target;
+  const movement = resolveMovement(block);
+  if (movement?.intent === 'MOBILITY') {
+    return [];
+  }
+  const pictured = resolveStrengthSetMedia(block)?.target;
+  const target =
+    isMuscle(pictured) || !movement?.pattern ? pictured : TARGET_BY_PATTERN[movement.pattern];
   if (!isMuscle(target) || block.sets <= 0) {
     return [];
   }

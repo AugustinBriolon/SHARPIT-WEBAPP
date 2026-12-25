@@ -78,10 +78,14 @@ vi.mock('@sharpit/server/lib/ai/usage', () => ({
   recordAiUsage: vi.fn(),
 }));
 
-vi.mock('@sharpit/server/lib/planned-session/strength/strength-session-template', () => ({
-  formatStrengthSessionRules: () => '',
-  formatStrengthFrequencyRule: () => '',
-}));
+vi.mock(
+  '@sharpit/server/lib/planned-session/strength/strength-session-template',
+  async (original) => ({
+    ...(await original<object>()),
+    formatStrengthSessionRules: () => '',
+    formatStrengthFrequencyRule: () => '',
+  }),
+);
 
 vi.mock('@sharpit/server/lib/queries', () => ({
   getAthleteProfile: vi.fn(),

@@ -47,6 +47,8 @@ export const strengthPrescriptionSetSchema = z.object({
    */
   restMode: strengthRestModeSchema.optional().nullable(),
   notes: z.string().trim().max(240).optional().nullable(),
+  /** Exercises sharing a letter are done in turn, one set of each (ADR-233). Null: done alone. */
+  group: z.string().trim().min(1).max(4).optional().nullable(),
   order: z.coerce.number().int().min(0).max(200),
   garmin: strengthPrescriptionGarminSchema.optional().nullable(),
 });
@@ -142,6 +144,16 @@ export const coachStrengthSetSchema = z.object({
     .max(32)
     .nullish()
     .describe('Rempli par SharpIt. Toujours null.'),
+  group: z
+    .string()
+    .trim()
+    .min(1)
+    .max(4)
+    .nullable()
+    .optional()
+    .describe(
+      'Superset : la même lettre (A, B…) sur deux exercices consécutifs enchaînés série par série. Seulement deux exercices qui ne chargent pas les mêmes muscles. null sinon.',
+    ),
 });
 
 export const coachStrengthPrescriptionSchema = z
@@ -286,6 +298,7 @@ function coachSetDetails(set: NormalizableSet, restMode: StrengthRestMode) {
     restMode,
     restSec: restMode === 'time' ? (set.restSec ?? 90) : null,
     notes: set.notes ?? null,
+    group: set.group ?? null,
   };
 }
 

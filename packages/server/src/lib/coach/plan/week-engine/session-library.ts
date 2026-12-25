@@ -1,5 +1,6 @@
 import type { SessionIntensity } from '@prisma/client';
 import type { MovementPattern } from '@sharpit/app/lib/exercises/movement-taxonomy';
+import { STRENGTH_LOAD_PER_MIN } from '@sharpit/app/lib/training/load/activity-load';
 import { estimateStrengthPrescriptionMinutes } from '@sharpit/server/lib/planned-session/strength/strength-session-template';
 
 /**
@@ -22,18 +23,21 @@ export type EnginePrescription = { blocks: EngineBlock[]; poolLengthM?: number }
 
 export type EngineStrengthSet = {
   exercise: string;
-  intent: 'STRENGTH' | 'CORE' | 'MOBILITY';
+  intent: 'STRENGTH' | 'CORE' | 'MOBILITY' | 'PLYOMETRIC';
   pattern: MovementPattern | null;
   sets: number;
   reps: number;
   durationSec: number | null;
-  weightKg: null;
-  restMode: 'lap';
-  restSec: null;
+  weightKg: number | null;
+  /** Reps and hold are per side. */
+  perSide?: boolean | null;
+  restMode: 'lap' | 'time';
+  restSec: number | null;
   notes: string | null;
+  /** Exercises sharing a letter are done in turn. */
+  group?: string | null;
   /** Set for a programme's exercise, known by its id (ADR-232). */
   exerciseCatalogId?: string;
-  perSide?: boolean;
 };
 
 /** Intensity factor of an effort: load = hours × IF² × 100, the TSS convention. */
@@ -46,8 +50,6 @@ const INTENSITY_FACTOR: Record<Effort, number> = {
 };
 /** Warm-ups, recoveries and cool-downs are easy by definition. */
 const EASY_STEP_FACTOR = 0.6;
-/** Strength costs the legs less than its minutes of running would. */
-const STRENGTH_LOAD_PER_MIN = 0.5;
 
 type RepShape = { rep: number; recovery: number; maxReps: number; restKind: 'recovery' | 'rest' };
 
@@ -335,134 +337,15 @@ const set = (
   reps,
   durationSec,
   weightKg: null,
+  perSide: null,
   restMode: 'lap',
   restSec: null,
   notes: null,
+  group: null,
 });
 
 export type StrengthFocus = 'full' | 'lower' | 'upper';
 export type MobilityFocus = 'hips' | 'spine';
-
-/**
- * The blocks of `strength-session-template` in order — activation, targeted work, loaded
- * strength, core, stretching — with exercises from the movement taxonomy, at the gym or at home.
- * Three sessions a coach rotates (ADR-207): the whole body for an endurance athlete, then the legs
- * and the upper body apart, so two sessions of a week are never the same one.
- */
-export function strengthSession(
-  atGym: boolean,
-  focus: StrengthFocus = 'full',
-): EngineStrengthSet[] {
-  if (focus === 'upper') {
-    return [
-      set('Rotation thoracique', 'MOBILITY', null, [1, 10]),
-      set('Étirement chat et vache', 'MOBILITY', null, [1, 10]),
-      set('Tirage face', 'STRENGTH', 'HORIZONTAL_PULL', [3, 15]),
-      atGym
-        ? set('Développé militaire', 'STRENGTH', 'VERTICAL_PUSH', [3, 8])
-        : set('Pompe piquée', 'STRENGTH', 'VERTICAL_PUSH', [3, 8]),
-      atGym
-        ? set('Rowing haltère', 'STRENGTH', 'HORIZONTAL_PULL', [4, 8])
-        : set('Tirage australien', 'STRENGTH', 'HORIZONTAL_PULL', [4, 8]),
-      set('Pompe', 'STRENGTH', 'HORIZONTAL_PUSH', [3, 12]),
-      set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
-      set('Pallof press', 'CORE', 'CORE_ANTI_ROTATION', [3, 10]),
-      set('Planche', 'CORE', 'CORE_ANTI_EXTENSION', [3, 0, 45]),
-      set("Étirement posture de l'enfant", 'MOBILITY', null, [1, 0, 60]),
-      set('Étirement des obliques', 'MOBILITY', null, [1, 0, 60]),
-    ];
-  }
-  if (focus === 'lower') {
-    return [
-      set('Cercles de hanche', 'MOBILITY', null, [1, 10]),
-      set('Balancement des jambes avant et arrière', 'MOBILITY', null, [1, 10]),
-      set('Monster walk', 'STRENGTH', 'HIP_ABDUCTION', [3, 15]),
-      set('Exercice de mollet debout', 'STRENGTH', 'CALF_RAISE', [3, 15]),
-      atGym
-        ? set('Soulevé de terre roumain', 'STRENGTH', 'HINGE', [4, 8])
-        : set('Glute Bridge', 'STRENGTH', 'HIP_EXTENSION', [4, 15]),
-      set('Montée sur banc', 'STRENGTH', 'SQUAT_UNILATERAL', [3, 10]),
-      atGym
-        ? set('Squat gobelet', 'STRENGTH', 'SQUAT', [4, 8])
-        : set('Squat', 'STRENGTH', 'SQUAT', [4, 15]),
-      set('Fente', 'STRENGTH', 'SQUAT_UNILATERAL', [3, 10]),
-      set('Planche latérale', 'CORE', 'CORE_ANTI_LATERAL', [3, 0, 40]),
-      set('Étirement des ischio-jambiers', 'MOBILITY', null, [1, 0, 60]),
-      set('Étirement fessier', 'MOBILITY', null, [1, 0, 60]),
-    ];
-  }
-  return [
-    set('Cercles de hanche', 'MOBILITY', null, [1, 10]),
-    set('Balancement des jambes avant et arrière', 'MOBILITY', null, [1, 10]),
-    set('Clamshell avec élastique', 'STRENGTH', 'HIP_ABDUCTION', [3, 15]),
-    set('Exercice de mollet debout', 'STRENGTH', 'CALF_RAISE', [3, 15]),
-    atGym
-      ? set('Soulevé de terre une jambe', 'STRENGTH', 'HINGE_UNILATERAL', [3, 8])
-      : set('Extension de hanche sur une jambe', 'STRENGTH', 'HIP_EXTENSION', [3, 12]),
-    set('Fente bulgare', 'STRENGTH', 'SQUAT_UNILATERAL', [3, 8]),
-    atGym
-      ? set('Squat gobelet', 'STRENGTH', 'SQUAT', [4, 6])
-      : set('Squat', 'STRENGTH', 'SQUAT', [4, 15]),
-    atGym
-      ? set('Rowing haltère', 'STRENGTH', 'HORIZONTAL_PULL', [3, 10])
-      : set('Pompe', 'STRENGTH', 'HORIZONTAL_PUSH', [3, 12]),
-    set('Planche latérale', 'CORE', 'CORE_ANTI_LATERAL', [3, 0, 40]),
-    set('Étirement du mollet', 'MOBILITY', null, [1, 0, 60]),
-    set('Étirement fléchisseur de la hanche en fente', 'MOBILITY', null, [1, 0, 60]),
-  ];
-}
-
-/** The movements a longer session adds, by focus, placed before the stretches. */
-export function withExtraExercises(
-  sets: EngineStrengthSet[],
-  focus: StrengthFocus,
-  atGym: boolean,
-  count: number,
-): EngineStrengthSet[] {
-  if (count <= 0) {
-    return sets;
-  }
-  const extras: Record<StrengthFocus, EngineStrengthSet[]> = {
-    full: [
-      set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
-      atGym
-        ? set('Hip thrust', 'STRENGTH', 'HIP_EXTENSION', [3, 10])
-        : set('Glute Bridge', 'STRENGTH', 'HIP_EXTENSION', [3, 15]),
-    ],
-    lower: [
-      set('Chaise', 'STRENGTH', 'SQUAT', [3, 0, 45]),
-      set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
-    ],
-    upper: [
-      atGym
-        ? set('Traction assistée', 'STRENGTH', 'VERTICAL_PULL', [3, 6])
-        : set('Planche avec élévation de bras', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
-      set('Crunch bicyclette', 'CORE', 'CORE_ROTATION', [3, 15]),
-    ],
-  };
-  const stretches = sets.slice(-2);
-  return [...sets.slice(0, -2), ...extras[focus].slice(0, count), ...stretches];
-}
-
-/** A level's sets on the loaded exercises: one fewer for a novice. */
-export function withLevelSets(sets: EngineStrengthSet[], delta: number): EngineStrengthSet[] {
-  return delta === 0
-    ? sets
-    : sets.map((entry) =>
-        entry.intent === 'STRENGTH' ? { ...entry, sets: Math.max(2, entry.sets + delta) } : entry,
-      );
-}
-
-/** Work that leaves a sore limb out: what replaces an exercise loading a protected zone. */
-export function zoneSafeSets(): EngineStrengthSet[] {
-  return [
-    set('Dead Bug', 'CORE', 'CORE_ANTI_EXTENSION', [3, 10]),
-    set('Pallof press', 'CORE', 'CORE_ANTI_ROTATION', [3, 10]),
-    set('Bras et jambe opposés en équilibre', 'CORE', 'CORE_ANTI_ROTATION', [3, 10]),
-    set('Tirage face', 'STRENGTH', 'HORIZONTAL_PULL', [3, 12]),
-    set('Planche', 'CORE', 'CORE_ANTI_EXTENSION', [3, 0, 45]),
-  ];
-}
 
 /** Range work held long enough to count as mobility, not as a warm-up: hips and legs, or the spine. */
 export function mobilitySession(focus: MobilityFocus = 'hips'): EngineStrengthSet[] {

@@ -1,4 +1,5 @@
 import { isSet } from '@sharpit/shared/value';
+import { resolveMovement } from '@sharpit/app/lib/exercises/movement-taxonomy';
 /**
  * Shape of a strength / prehab session: how many exercises a duration actually
  * holds, and which blocks must be present.
@@ -82,9 +83,12 @@ const MIN_STRUCTURED_MINUTES = 35;
 export const WEEKLY_STRENGTH_TARGET = 2;
 export const LIGHT_WEEK_STRENGTH_TARGET = 1;
 
+/** The shortest session that counts as renfo: a taper's or a light week's still lifts. */
+const MIN_COUNTED_MINUTES = 25;
+
 /** A short mobility filler is not renfo: only a structured session counts toward the weekly dose. */
 export function isStructuredStrengthSession(durationMin: number | null | undefined): boolean {
-  return isSet(durationMin) && durationMin >= MIN_STRUCTURED_MINUTES;
+  return isSet(durationMin) && durationMin >= MIN_COUNTED_MINUTES;
 }
 const DEFAULT_SESSION_MINUTES = 45;
 
@@ -110,7 +114,8 @@ export function planStrengthSessionShape(
 ): StrengthSessionShape {
   const minutes = isSet(durationMin) && durationMin > 0 ? durationMin : DEFAULT_SESSION_MINUTES;
   const target = Math.round(minutes / MINUTES_PER_EXERCISE);
-  const minExercises = Math.max(3, target - 2);
+  // Heavy sets take their rest: past forty minutes the work deepens more than it multiplies.
+  const minExercises = Math.max(3, target - (minutes > 40 ? 3 : 2));
   const maxExercises = Math.max(minExercises, target + 2);
 
   if (minutes < MIN_STRUCTURED_MINUTES) {
@@ -129,12 +134,21 @@ export function planStrengthSessionShape(
 }
 
 type EstimatableSet = {
+  exercise?: string;
+  perSide?: boolean | null;
   sets: number;
   reps: number;
   durationSec?: number | null;
   restSec?: number | null;
   restMode?: string | null;
 };
+
+/** Reps and holds are per side (ADR-121): a one-sided exercise works twice as long as it reads. */
+function sidesOf(set: EstimatableSet): number {
+  const perSide =
+    set.perSide ?? (set.exercise ? resolveMovement({ exercise: set.exercise })?.unilateral : false);
+  return perSide ? 2 : 1;
+}
 
 function setSeconds(set: EstimatableSet): number {
   const workSec =
@@ -145,7 +159,7 @@ function setSeconds(set: EstimatableSet): number {
     set.restMode === 'time' && isSet(set.restSec) && set.restSec > 0
       ? set.restSec
       : DEFAULT_LAP_REST_SEC;
-  return Math.max(1, set.sets) * (workSec + restSec) + TRANSITION_SEC;
+  return Math.max(1, set.sets) * (workSec * sidesOf(set) + restSec) + TRANSITION_SEC;
 }
 
 /** Rough wall-clock length of a prescription, in minutes. */
@@ -259,7 +273,7 @@ export function auditMobilitySession(
 
 /** Weekly strength dose rule, shared by the plan generator and the chat coach. */
 export function formatStrengthFrequencyRule(): string {
-  return `- Renfo préventif (impératif dès qu'un sport d'endurance est pratiqué, que le renfo soit coché ou non) : ${WEEKLY_STRENGTH_TARGET} séances STRENGTH structurées (≥ ${MIN_STRUCTURED_MINUTES} min) par semaine, ${LIGHT_WEEK_STRENGTH_TARGET} seule en semaine de récupération, d'affûtage ou de course, aucune sous contrainte voyage MOBILITY_ONLY/NONE ou capacité REST_ONLY. Une mobilité courte ne compte pas comme renfo. Chaque séance charge les tendons du sport, avec une progression d'une semaine à l'autre : mollets/Achille, rotulien et ischios pour la course ; quadriceps, fessiers et lombaires pour le vélo ; coiffe des rotateurs et omoplates pour la natation. Place-la après une séance facile, ou le soir d'une séance dure (≥ 6 h après), jamais la veille d'une séance clé ; 48 h entre deux séances sur les mêmes muscles.`;
+  return `- Renfo préventif (impératif dès qu'un sport d'endurance est pratiqué, que le renfo soit coché ou non) : ${WEEKLY_STRENGTH_TARGET} séances STRENGTH structurées (≥ ${MIN_STRUCTURED_MINUTES} min) par semaine, ${LIGHT_WEEK_STRENGTH_TARGET} seule en semaine de récupération, d'affûtage, ou une fois le travail spécifique de la course commencé (BUILD, PEAK), aucune la semaine de la course ni sous contrainte voyage MOBILITY_ONLY/NONE ou capacité REST_ONLY. Une mobilité courte ne compte pas comme renfo. Chaque séance charge les tendons du sport, avec une progression d'une semaine à l'autre : mollets/Achille, rotulien et ischios pour la course ; quadriceps, fessiers et lombaires pour le vélo ; coiffe des rotateurs et omoplates pour la natation. Place-la après une séance facile, ou le soir d'une séance dure (≥ 6 h après), jamais la veille d'une séance clé ; 48 h entre deux séances sur les mêmes muscles.`;
 }
 
 /** Compact FR rules block injected in coach prompts. */
@@ -269,8 +283,10 @@ export function formatStrengthSessionRules(): string {
     '## Séances STRENGTH (renfo / prévention)',
     `- Structure obligatoire, dans cet ordre : ${blocks}`,
     "- Chaque exercice sert l'objectif déclaré. Pour un objectif de force ou de skill (muscle-up, traction, squat, handstand…), la force et les progressions spécifiques de ce geste sont le cœur de la séance ; la mobilité et les étirements visent les articulations qu'il sollicite.",
-    "- Le nombre d'exercices suit durationMin (~1 exercice par 4 min) : 30 min ≈ 6-10, 45 min ≈ 9-13, 60 min ≈ 13-17. Une séance de 3 à 5 exercices au-delà de 20 min est un échec.",
+    "- Le nombre d'exercices suit durationMin (~1 exercice par 4 min) : 30 min ≈ 6-10, 45 min ≈ 8-13, 60 min ≈ 12-17. Une séance de 3 à 5 exercices au-delà de 20 min est un échec.",
     "- Prévention articulaire, seulement pour une zone sensible déclarée dans le contexte : couvre toute la chaîne autour (agonistes, antagonistes, stabilisateurs), avec du travail unilatéral et au moins un exercice excentrique. Sans zone sensible, n'invente pas de pathologie : le travail tendineux du sport reste la base.",
+    '- Combine en supersets (même lettre `group`) deux exercices consécutifs qui ne chargent pas les mêmes muscles : poussée et tirage, jambes et haut du corps. Jamais deux exercices du même muscle, ni deux qui fatiguent le dos ou la prise, ni un gainage dur avec un mouvement lourd. Sauts d’abord, puis le lourd, les accessoires, le gainage.',
+    '- Écris dans la note de chaque exercice de force les répétitions à garder en réserve (3 en début de cycle, 2 ensuite).',
     '- Libellés FR proches du catalogue Garmin Connect — vérifie avec searchWatchExercises quand tu hésites, sinon la montre affichera un nom générique.',
     "- Pour CHAQUE exercice, déclare intent et pattern : c'est ce qui permet de vérifier qu'un étirement n'est pas compté comme une mise en charge, et qu'aucune zone sensible n'est chargée. Un étirement ou un auto-massage est intent=MOBILITY, pattern=null.",
     ...MOBILITY_SESSION_RULES,

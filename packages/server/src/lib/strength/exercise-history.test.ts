@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   attachAthleteNotes,
   exerciseKey,
-  formatStrengthHistoryBlock,
   summarizeExerciseHistory,
   summarizeExerciseSessions,
+  summarizeLiftDays,
   type StrengthSetRow,
 } from './exercise-history';
 
@@ -76,25 +76,6 @@ describe('summarizeExerciseHistory', () => {
   });
 });
 
-describe('formatStrengthHistoryBlock', () => {
-  it('says nothing when nothing was logged', () => {
-    expect(formatStrengthHistoryBlock([])).toBe('');
-  });
-
-  it('gives the generator the last and best figures of each exercise', () => {
-    const block = formatStrengthHistoryBlock(
-      summarizeExerciseHistory([
-        row({ weightKg: 70, reps: 5, date: new Date('2026-10-01T10:00:00Z') }),
-        row({}),
-        row({ exercise: 'Gainage', weightKg: null, reps: 1, durationSec: 45 }),
-      ]),
-    );
-    expect(block).toContain('Développé couché : dernière fois 3×8 à 60 kg (2026-11-01)');
-    expect(block).toContain('meilleur 5 rép. à 70 kg');
-    expect(block).toContain('Gainage : dernière fois 3×45 s');
-  });
-});
-
 describe('attachAthleteNotes', () => {
   it('puts a standing note on its exercise whatever the accents and case', () => {
     const history = attachAthleteNotes(
@@ -105,15 +86,6 @@ describe('attachAthleteNotes', () => {
       'Omoplates serrées',
     );
     expect(history.find((e) => e.name === 'Gainage')?.athleteNote).toBeNull();
-  });
-
-  it('hands the note to the plan generator as athlete text', () => {
-    const block = formatStrengthHistoryBlock(
-      attachAthleteNotes(summarizeExerciseHistory([row({})]), [
-        { exerciseKey: exerciseKey('Développé couché'), note: 'Épaule droite : pas sous 90°' },
-      ]),
-    );
-    expect(block).toContain('consigne de l’athlète ⟦Épaule droite : pas sous 90°⟧');
   });
 });
 
@@ -179,5 +151,23 @@ describe('a warm-up block', () => {
     expect(day.blocks.map((block) => block.kind)).toEqual(['WARMUP', null]);
     expect(day.bestWeightKg).toBe(60);
     expect(day.volumeKg).toBe(960);
+  });
+});
+
+describe('summarizeLiftDays', () => {
+  it('keeps the top working sets of a day, the fewest repetitions and the hardest effort', () => {
+    const [day, ...rest] = summarizeLiftDays([
+      row({ kind: 'WARMUP', weightKg: 80 }),
+      row({ sets: 2, reps: 8, rpe: 7 }),
+      row({ sets: 1, reps: 6, rpe: 9 }),
+      row({ kind: 'DROP', weightKg: 40, reps: 15 }),
+      row({ weightKg: 50, reps: 12 }),
+    ]);
+    expect(rest).toEqual([]);
+    expect(day).toMatchObject({ date: '2026-11-01', sets: 3, reps: 6, weightKg: 60, rpe: 9 });
+  });
+
+  it('reads a set to failure as the limit', () => {
+    expect(summarizeLiftDays([row({ kind: 'FAILURE' })])[0]?.rpe).toBe(10);
   });
 });

@@ -3,12 +3,8 @@ import { differenceInCalendarDays, startOfWeek } from 'date-fns';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
-import { exerciseLoadProfile } from '@sharpit/app/lib/physical-health/exercise-load-profile';
 import { programmeSets, withProgrammes } from './programme-sets';
-import {
-  exerciseZoneConflict,
-  sportZoneConflicts,
-} from '@sharpit/app/lib/physical-health/sensitive-zones';
+import { sportZoneConflicts } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import { enduranceActivityTypesForPracticed } from '@sharpit/app/lib/practiced-sports/filter';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import type { TravelDiscipline } from '@sharpit/app/lib/travel-context/disciplines';
@@ -32,12 +28,8 @@ import {
   repeatLabel,
   strengthLoad,
   strengthMinutes,
-  strengthSession,
-  zoneSafeSets,
   minutesForWork,
   longShareCap,
-  withExtraExercises,
-  withLevelSets,
   type MobilityFocus,
   type StrengthFocus,
   type Effort,
@@ -66,6 +58,11 @@ import {
   type Preferences,
 } from './week-preferences';
 import { effortBias, type FeltEffort } from './felt-effort';
+import { buildStrengthSession, type StrengthAthlete } from './strength-builder';
+import { strengthDose } from './strength-dose';
+import { movementKey, strengthLog } from './strength-progression';
+import type { EquipmentItemId } from '@sharpit/app/lib/equipment/catalog';
+import type { LiftDay } from '@sharpit/server/lib/strength/exercise-history';
 import { paceLabel, type SportHistories } from './sport-history';
 import type { TrainingBackground } from '@sharpit/app/lib/training-background/types';
 
@@ -113,6 +110,9 @@ export type EngineProfile = {
   birthDate?: string | null;
   /** Where strength happens and what the athlete owns (`AthleteProfile.equipment`). */
   strengthVenue?: 'gym' | 'home' | 'both' | 'bodyweight' | null;
+  ownedEquipment?: readonly EquipmentItemId[];
+  /** What was lifted, day by day: the next loads start from it (ADR-233). */
+  liftDays?: readonly LiftDay[];
   /** Thresholds known per sport: without one, the hard work stays at an effort felt, not measured. */
   thresholds?: { run: boolean; bike: boolean; swim: boolean };
   defaultPoolLengthM?: number | null;
@@ -191,6 +191,8 @@ type Slot = {
   cap?: number | null;
   /** Which strength or mobility session of the rotation this is. */
   focus?: StrengthFocus | MobilityFocus;
+  /** Strength on the eve of a hard or long session: nothing for the legs. */
+  sparesLegs?: boolean;
   /** The shortest this session runs: the reference floor, scaled down for a lighter level. */
   floor?: number;
   /** The brick this slot is a leg of; the run leg starts as the ride ends. */
@@ -942,11 +944,12 @@ function widest(pool: readonly Day[], count: number, long: Day | null, minGap: n
   return [];
 }
 
-/** Strength off the hard and long days, apart from each other, never on the eve of a hard one. */
+/** Strength off the hard and long days, apart from each other, never on the eve of either. */
 function strengthDaysOf(
   chosen: readonly Day[],
   taken: ReadonlySet<Day>,
   hard: readonly Day[],
+  long: Day | null,
   count: number,
 ): Day[] {
   const picked: Day[] = [];
@@ -956,6 +959,7 @@ function strengthDaysOf(
     (day.prefers.includes('STRENGTH') ? 4 : 0) +
     (day.hardOk ? 0 : 2) -
     (hard.some((h) => h.offset === day.offset + 1) ? 6 : 0) -
+    (long?.offset === day.offset + 1 ? 4 : 0) -
     (picked.some((p) => Math.abs(p.offset - day.offset) <= 1) ? 3 : 0);
   while (picked.length < count) {
     const [next] = free
@@ -1100,6 +1104,7 @@ function placeSlots(
     chosen,
     new Set([...(long ? [long] : []), ...hardDays]),
     hardDays,
+    long,
     dose.strength,
   );
   const strengthSet = new Set(strengthDays);
@@ -1244,7 +1249,7 @@ function placeSlots(
   const ordered = slots.sort(
     (a, b) => a.day.offset - b.day.offset || Number(!!a.extra) - Number(!!b.extra),
   );
-  return rotated(prefs, ordered).map((slot) => {
+  return rotated(input, ordered).map((slot) => {
     if (!isEndurance(slot.type)) {
       return slot;
     }
@@ -1475,30 +1480,66 @@ function levelCap(prefs: Preferences, slot: Slot): number {
 }
 
 /**
- * Which session of the rotation each strength or mobility day holds (ADR-207). An endurance
- * athlete alternates the whole body and the upper body; a strength athlete rotates legs, upper
- * body and whole body, so no two days running train the same muscles; mobility alternates the
- * hips and the spine. An athlete of mobility alone gets range work on every day.
+ * Which session of the rotation each strength day holds (ADR-207, ADR-233). A day apart from the
+ * others takes the whole body, the legs or the upper body in turn; two days running split legs and
+ * upper body, never the same muscles twice; the eve of a hard or long session leaves the legs out.
  */
-function rotated(prefs: Preferences, slots: Slot[]): Slot[] {
-  const strength: StrengthFocus[] = prefs.strengthOnly
-    ? ['lower', 'upper', 'full']
-    : ['full', 'upper'];
-  const mobility: MobilityFocus[] = ['hips', 'spine'];
-  let strengthIndex = 0;
-  let mobilityIndex = 0;
-  return slots.map((slot) => {
-    // Range work for an athlete of mobility alone, and on a day kept short and easy: no lifting
-    // on the eve of a race.
-    const lifts = slot.role === 'strength' && !prefs.mobilityOnly && !slot.day.reduced;
-    const role = slot.role === 'strength' && !lifts ? 'mobility' : slot.role;
-    if (role === 'strength') {
-      return { ...slot, focus: strength[strengthIndex++ % strength.length] };
+function strengthFocuses(prefs: Preferences, slots: readonly Slot[]): Map<Slot, StrengthFocus> {
+  const turn: StrengthFocus[] = prefs.strengthOnly ? ['lower', 'upper', 'full'] : ['full', 'upper'];
+  const days = [...slots].sort((a, b) => a.day.offset - b.day.offset);
+  const focuses = new Map<Slot, StrengthFocus>();
+  days.forEach((slot, index) => {
+    const touches = (other: Slot | undefined) =>
+      other !== undefined && Math.abs(other.day.offset - slot.day.offset) <= 1;
+    const before = touches(days[index - 1]) ? focuses.get(days[index - 1]) : undefined;
+    if (slot.sparesLegs && before !== 'upper') {
+      focuses.set(slot, 'upper');
+    } else if (before || touches(days[index + 1])) {
+      focuses.set(slot, before === 'lower' ? 'upper' : 'lower');
+    } else {
+      focuses.set(slot, turn[index % turn.length]);
     }
-    if (role === 'mobility') {
+  });
+  return focuses;
+}
+
+/**
+ * What each strength or mobility day holds. Mobility alternates the hips and the spine. An athlete
+ * of mobility alone gets range work on every day, and so does the week of a race.
+ */
+function rotated(input: Engine, slots: Slot[]): Slot[] {
+  const { prefs } = input;
+  const mobility: MobilityFocus[] = ['hips', 'spine'];
+  const isRaceWeek = input.phase === 'RACE' && !prefs.strengthOnly;
+  const isEve = (slot: Slot) =>
+    slots.some(
+      (other) =>
+        (other.role === 'hard' || other.role === 'long') &&
+        other.day.offset === slot.day.offset + 1,
+    );
+  // A week's only strength session keeps its legs: left out every week, they would never be loaded.
+  const isOnly = slots.filter((slot) => slot.role === 'strength').length < 2;
+  const marked = slots.map((slot) => {
+    if (slot.role !== 'strength') {
+      return slot;
+    }
+    // No lifting on a day kept short and easy either: the eve of a race.
+    return prefs.mobilityOnly || slot.day.reduced || isRaceWeek
+      ? { ...slot, role: 'mobility' as const }
+      : { ...slot, sparesLegs: !isOnly && isEve(slot) };
+  });
+  const focuses = strengthFocuses(
+    prefs,
+    marked.filter((slot) => slot.role === 'strength'),
+  );
+  let mobilityIndex = 0;
+  return marked.map((slot) => {
+    if (slot.role === 'strength') {
+      return { ...slot, focus: focuses.get(slot) };
+    }
+    if (slot.role === 'mobility') {
       return {
         ...slot,
-        role,
         intensity: 'RECOVERY',
         focus: mobility[mobilityIndex++ % mobility.length],
       };
@@ -1585,61 +1626,83 @@ function extraRationale(input: Engine, slot: Slot): string | undefined {
   return slot.extra === 'double' ? copy.doubleWhy : undefined;
 }
 
-/**
- * The strength session for this athlete: at the gym when they said so (or have lifted loads),
- * at home otherwise; an exercise loading a protected zone gives way to one that leaves it out.
- */
-/**
- * Strength follows the season (ADR-229): technique and volume in the base, heavier and shorter sets
- * in the build, two short sets to keep it near the race (Rønnestad & Mujika 2014). Machines and
- * bars only: a push-up does not get heavier by being done less.
- */
-const STRENGTH_BY_PHASE: Partial<Record<PlanPhase, { reps: number; sets: number }>> = {
-  BUILD: { reps: 5, sets: 0 },
-  PEAK: { reps: 4, sets: -1 },
-  TAPER: { reps: 4, sets: -2 },
-};
-
-function periodised(sets: EngineStrengthSet[], phase: PlanPhase | null): EngineStrengthSet[] {
-  const change = phase ? STRENGTH_BY_PHASE[phase] : undefined;
-  return sets.map((set) =>
-    change && set.intent === 'STRENGTH' && set.reps > 0 && set.reps <= 10
-      ? { ...set, reps: change.reps, sets: Math.max(2, set.sets + change.sets) }
-      : set,
-  );
+/** What the strength session is built from: the place, the gear, the loads lifted, the zones. */
+function strengthAthlete(input: Engine): StrengthAthlete {
+  const { venue, zones, easing, rules, level } = input.prefs;
+  const practiced = input.gate.practicedSports as readonly string[];
+  const lifted = input.profile?.liftDays ?? bestsAsDays(input);
+  return {
+    venue: venue ?? null,
+    owned: input.profile?.ownedEquipment ?? [],
+    log: strengthLog(lifted),
+    zones,
+    easing,
+    isNovice: level === 'novice',
+    setsDelta: rules.strengthSets,
+    extras: rules.strengthExtras,
+    runs: practiced.includes('run') || practiced.includes('triathlon'),
+  };
 }
 
-function athleteStrength(input: Engine, focus: StrengthFocus): EngineStrengthSet[] {
-  const { venue, zones } = input.prefs;
-  const atGym = venue
-    ? venue === 'gym' || venue === 'both'
-    : Object.keys(input.gate.strengthBestKg ?? {}).length > 0;
-  const { rules } = input.prefs;
-  const leveled = withLevelSets(
-    withExtraExercises(strengthSession(atGym, focus), focus, atGym, rules.strengthExtras),
-    rules.strengthSets,
+/** Without the days themselves, the Gate's bests say what the athlete can lift, not when. */
+function bestsAsDays(input: Engine): LiftDay[] {
+  return Object.entries(input.gate.strengthBestKg ?? {}).map(([exercise, weightKg]) => ({
+    date: dayKey(addDays(input.start, -DAYS_BEFORE_UNDATED)),
+    exercise,
+    exerciseCatalogId: null,
+    sets: 1,
+    reps: 1,
+    weightKg,
+    durationSec: null,
+    rpe: null,
+  }));
+}
+/** Older than any load kept: an undated best opens the gym, it does not set a load. */
+const DAYS_BEFORE_UNDATED = 365;
+
+/** Past an hour a strength session takes from the endurance it serves. */
+const STRENGTH_MAX_MINUTES = 60;
+
+/** `reserved`: minutes a programme's exercises take of the session (ADR-232). */
+function athleteStrength(
+  input: Engine,
+  slot: Slot,
+  focus: StrengthFocus,
+  reserved: number,
+): EngineStrengthSet[] {
+  return buildStrengthSession(
+    {
+      focus,
+      dose: strengthDose(input.gate, input.start, input.phase),
+      sparesLegs: slot.sparesLegs ?? false,
+      addsLegs: !input.prefs.strengthOnly,
+      start: input.start,
+      maxMinutes: Math.min(slot.day.maxMinutes ?? Infinity, STRENGTH_MAX_MINUTES) - reserved,
+      locale: input.locale,
+    },
+    strengthAthlete(input),
+    strengthMinutes,
   );
-  const sets = atGym ? periodised(leveled, input.phase) : leveled;
-  const loads = (set: EngineStrengthSet) =>
-    exerciseZoneConflict(exerciseLoadProfile(set), zones) !== null;
-  if (zones.length === 0) {
-    return sets;
-  }
-  const substitutes = zoneSafeSets().filter((set) => !loads(set));
-  return sets.flatMap((set) => (loads(set) ? substitutes.splice(0, 1) : [set]));
 }
 
 function strengthBuilt(input: Engine, slot: Slot, role: 'strength' | 'mobility'): Built {
   const { focus } = slot;
   const mobilityFocus: MobilityFocus = focus === 'spine' ? 'spine' : 'hips';
   const strengthFocus: StrengthFocus = focus === 'lower' || focus === 'upper' ? focus : 'full';
+  const added = programmeSets(input.gate.trainingZones ?? [], {
+    role,
+    now: input.gate.now ?? input.start,
+    locale: input.locale,
+  });
+  const own =
+    role === 'mobility'
+      ? mobilitySession(mobilityFocus)
+      : athleteStrength(input, slot, strengthFocus, strengthMinutes(added));
+  // The session may already hold a programme's exercise: it is done once.
+  const held = new Set(own.map((set) => movementKey(set.exercise)));
   const sets = withProgrammes(
-    role === 'mobility' ? mobilitySession(mobilityFocus) : athleteStrength(input, strengthFocus),
-    programmeSets(input.gate.trainingZones ?? [], {
-      role,
-      now: input.gate.now ?? input.start,
-      locale: input.locale,
-    }),
+    own,
+    added.filter((set) => !held.has(movementKey(set.exercise, set.exerciseCatalogId))),
   );
   const minutes = strengthMinutes(sets);
   return {

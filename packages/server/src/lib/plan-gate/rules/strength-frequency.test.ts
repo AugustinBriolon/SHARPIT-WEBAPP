@@ -54,6 +54,19 @@ describe('strengthFrequencyRule', () => {
     expect(strengthFrequencyRule(context, [strength('2026-07-21')])).toEqual([]);
   });
 
+  it('asks for one past the base, and none in the week of the race', () => {
+    const inPhase = (phase: 'BASE' | 'BUILD' | 'RACE') =>
+      baseContext({
+        planWindow: fullWeek,
+        planWeeks: [{ weekStart: new Date('2026-07-20T00:00:00'), phase, targetLoad: 200 }],
+      });
+    const run = baseProposal({ date: '2026-07-21' });
+
+    expect(strengthFrequencyRule(inPhase('BASE'), [strength('2026-07-21')])).toHaveLength(1);
+    expect(strengthFrequencyRule(inPhase('BUILD'), [strength('2026-07-21')])).toEqual([]);
+    expect(strengthFrequencyRule(inPhase('RACE'), [run])).toEqual([]);
+  });
+
   it('skips targeted adaptations, partial weeks, strength-only athletes and rest-only days', () => {
     const none: never[] = [];
     expect(strengthFrequencyRule(baseContext(), none)).toEqual([]);

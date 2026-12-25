@@ -18,7 +18,7 @@ Strength training does not fit naturally into the PMC model. The PMC was designe
 
 ## Strength Load Estimation
 
-**Implementation:** `LOAD_FACTOR.STRENGTH = 0.7 TSS/min` in `src/lib/training/activity-load.ts`
+**Implementation:** `STRENGTH_LOAD_PER_MIN = 0.7` in `packages/app/src/lib/training/load/activity-load.ts`, for a planned session and for a done one that carries neither heart rate nor effort
 
 This factor was estimated based on typical metabolic cost of moderate-intensity strength training relative to moderate-intensity running. It has no published source and carries low confidence (see `training-load.md`).
 
@@ -61,7 +61,7 @@ The evidence is particularly strong for running economy improvements from heavy 
 | TAPER               | Minimal (<1 session/week)    | Full neuromuscular freshness for race               |
 | RACE                | None                         |                                                     |
 
-This periodization logic is not yet implemented in SHARPIT's training plan generator.
+The week engine doses strength by phase, loads it from the athlete's log and pairs exercises ([ADR-233](../docs/adr/ADR-233-strength-is-dosed-loaded-and-paired.md)). Strength and endurance load are still tracked together.
 
 ---
 

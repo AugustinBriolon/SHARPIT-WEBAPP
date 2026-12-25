@@ -4,6 +4,14 @@
  * More-specific keys must win over short generics (e.g. "squat sans charge" vs "squat").
  */
 export const EXERCISE_ALIASES: Readonly<Record<string, string>> = {
+  // Lower leg, hamstrings, adductors and cuff: the movements the week engine adds (ADR-233)
+  'exercice de mollet debout': '1373',
+  'mollet debout sur une jambe': '1376',
+  'mollet assis': '1379',
+  'leg curl allonge': '0586',
+  'nordic hamstring': '0696',
+  'planche de copenhague': '1775',
+  "rotation externe d'epaule": '0235',
   // Bench
   'bench press': '0025',
   'barbell bench press': '0025',

@@ -12,12 +12,17 @@ import type {
   RuleFinding,
 } from '@sharpit/app/lib/plan-gate/types';
 
-/** A week the window barely touches is not the generator's to fill. */
-const LIGHT_PHASES = new Set(['TAPER', 'RACE']);
+/** Past the base, one session keeps the strength built in it; the race's own week lifts nothing. */
+const TARGET_BY_PHASE: Partial<Record<string, number>> = {
+  BUILD: LIGHT_WEEK_STRENGTH_TARGET,
+  PEAK: LIGHT_WEEK_STRENGTH_TARGET,
+  TAPER: LIGHT_WEEK_STRENGTH_TARGET,
+  RACE: 0,
+};
 
 /**
  * A generated week must carry the strength dose that protects tendons (ADR-112):
- * two structured sessions, one in a taper or race week. Mobility fillers do not count.
+ * two structured sessions in the base, one past it, none in the race week (ADR-233). Mobility fillers do not count.
  */
 export const strengthFrequencyRule: PlanLevelGateRule = (
   context: GateContext,
@@ -39,8 +44,7 @@ export const strengthFrequencyRule: PlanLevelGateRule = (
   const findings: RuleFinding[] = [];
   for (const key of judgedWeeks(context.planWindow)) {
     const phase = context.planWeeks.find((w) => weekKeyOf(w.weekStart) === key)?.phase;
-    const target =
-      phase && LIGHT_PHASES.has(phase) ? LIGHT_WEEK_STRENGTH_TARGET : WEEKLY_STRENGTH_TARGET;
+    const target = (phase && TARGET_BY_PHASE[phase]) ?? WEEKLY_STRENGTH_TARGET;
     const count = counts.get(key) ?? 0;
     if (count < target) {
       findings.push({

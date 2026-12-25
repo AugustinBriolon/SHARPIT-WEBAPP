@@ -41,6 +41,13 @@ describe('estimateStrengthPrescriptionMinutes', () => {
     expect(estimateStrengthPrescriptionMinutes([{ sets: 3, reps: 12 }])).toBe(5);
   });
 
+  it('counts both sides of a one-sided exercise', () => {
+    const lunge = { exercise: 'Fente bulgare', sets: 3, reps: 10 };
+    // 3 × (30 s a side, twice, + 45 s of rest) + 30 s
+    expect(estimateStrengthPrescriptionMinutes([lunge])).toBe(6);
+    expect(estimateStrengthPrescriptionMinutes([{ ...lunge, perSide: false }])).toBe(4);
+  });
+
   it('uses the prescribed hold time for isometrics', () => {
     expect(
       estimateStrengthPrescriptionMinutes([

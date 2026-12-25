@@ -38,6 +38,9 @@ export interface ActivityForAnalytics {
  * @see docs/models/TRAINING_STRESS_MODEL.md
  * @see knowledge/training-load.md
  */
+/** Strength load a minute, planned or done: one figure, or the plan and the week done disagree. */
+export const STRENGTH_LOAD_PER_MIN = 0.7;
+
 const LOAD_FACTOR: Record<ActivityType, number> = {
   /** Run: 1.0 TSS/min (mean tempo/threshold intensity for a typical session) */
   RUN: 1.0,
@@ -46,7 +49,7 @@ const LOAD_FACTOR: Record<ActivityType, number> = {
   /** Swim: 1.1 TSS/min (metabolically harder at equivalent perceived effort) */
   SWIM: 1.1,
   /** Strength: 0.7 TSS/min (inter-set rest, intermittent load) */
-  STRENGTH: 0.7,
+  STRENGTH: STRENGTH_LOAD_PER_MIN,
   /** Multisport race: conservative fallback when Garmin only reports the whole session. */
   TRIATHLON: 0.95,
   /** Hike: 0.8 TSS/min (sustained but submaximal, variable pack weight). */

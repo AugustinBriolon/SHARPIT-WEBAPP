@@ -17,7 +17,7 @@ vi.mock('@sharpit/server/lib/health/activity-status-service', () => ({
 
 vi.mock('@sharpit/server/lib/strength/exercise-history', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  loadStrengthHistoryBlock: vi.fn(async () => ''),
+  loadLiftDays: vi.fn(async () => []),
   loadStrengthBestKg: vi.fn(async () => ({})),
 }));
 

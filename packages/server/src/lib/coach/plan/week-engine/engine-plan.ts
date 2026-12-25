@@ -20,6 +20,7 @@ import {
 import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
 import type { EngineProfile, WeekEngineInput } from './week-engine';
 import type { FeltEffort } from './felt-effort';
+import { loadLiftDays, type LiftDay } from '@sharpit/server/lib/strength/exercise-history';
 import { normalizeTrainingBackground } from '@sharpit/app/lib/training-background/types';
 import {
   HISTORY_DAYS,
@@ -82,12 +83,13 @@ function engineProfile(
   goal: EngineProfile['goal'],
   focus: string | null,
   histories: SportHistories,
-  feltEfforts: FeltEffort[],
+  logged: { feltEfforts: FeltEffort[]; liftDays: LiftDay[] },
 ): EngineProfile {
   const equipment = normalizeAthleteEquipment(profile?.equipment ?? null);
   return {
     birthDate: profile?.birthDate ? dayKey(profile.birthDate) : null,
     strengthVenue: equipment.strengthVenue,
+    ownedEquipment: equipment.owned,
     thresholds: {
       run: Boolean(profile?.runThresholdPaceSecPerKm || profile?.lthr || profile?.maxHr),
       bike: Boolean(profile?.ftpW || profile?.lthr || profile?.maxHr),
@@ -98,7 +100,7 @@ function engineProfile(
     goal,
     focus,
     histories,
-    feltEfforts,
+    ...logged,
     background: normalizeTrainingBackground(profile?.trainingBackground ?? null),
   };
 }
@@ -173,36 +175,38 @@ export async function readAthleteForWeek(
   const now = new Date();
   const { start, days } = request;
   const timer = createSourceTimer();
-  const [{ context, snapshot }, history, profile, goals, logged, felt] = await Promise.all([
-    timer.time(
-      'gateContext',
-      buildGateContext({
-        athleteId,
-        trainingDayId: computeTrainingDayId(start > now ? now : start),
-        proposals: [],
-        goalId: request.goalId,
-        planWindow: { start, days },
-        asked: [...request.asked],
-        now,
-        restedReading: true,
-        timer,
-      }),
-    ),
-    timer.time(
-      'history',
-      getPlannedSessionsForCoach(athleteId, {
-        from: addDays(start, -HISTORY_DAYS),
-        to: addDays(start, -1),
-      }),
-    ),
-    timer.time('engineProfile', getAthleteProfile(athleteId)),
-    timer.time('goals', getGoals(athleteId)),
-    timer.time(
-      'sessions',
-      getEnduranceLogForEngine(athleteId, addDays(start, -HISTORY_DAYS), start),
-    ),
-    timer.time('feltEfforts', getFeltEfforts(athleteId, addDays(start, -FELT_DAYS))),
-  ]);
+  const [{ context, snapshot }, history, profile, goals, logged, felt, liftDays] =
+    await Promise.all([
+      timer.time(
+        'gateContext',
+        buildGateContext({
+          athleteId,
+          trainingDayId: computeTrainingDayId(start > now ? now : start),
+          proposals: [],
+          goalId: request.goalId,
+          planWindow: { start, days },
+          asked: [...request.asked],
+          now,
+          restedReading: true,
+          timer,
+        }),
+      ),
+      timer.time(
+        'history',
+        getPlannedSessionsForCoach(athleteId, {
+          from: addDays(start, -HISTORY_DAYS),
+          to: addDays(start, -1),
+        }),
+      ),
+      timer.time('engineProfile', getAthleteProfile(athleteId)),
+      timer.time('goals', getGoals(athleteId)),
+      timer.time(
+        'sessions',
+        getEnduranceLogForEngine(athleteId, addDays(start, -HISTORY_DAYS), start),
+      ),
+      timer.time('feltEfforts', getFeltEfforts(athleteId, addDays(start, -FELT_DAYS))),
+      timer.time('liftDays', loadLiftDays(athleteId)),
+    ]);
   // Minutes and pace, which a phone records as well as a watch (ADR-217); a sport nothing
   // recorded is read from what the athlete said (ADR-218).
   const recorded = recordedHistories(
@@ -254,7 +258,10 @@ export async function readAthleteForWeek(
         completed: session.completed,
       })),
       locale: currentLocale(),
-      profile: engineProfile(profile, goal, request.focus ?? null, histories, felt),
+      profile: engineProfile(profile, goal, request.focus ?? null, histories, {
+        feltEfforts: felt,
+        liftDays,
+      }),
     },
   };
 }
