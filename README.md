@@ -294,9 +294,11 @@ absolute numbers at push time, against the thresholds in force that day. A sessi
 weeks ahead therefore leaves with current numbers, and one already on the watch is flagged
 when a reference it depends on moves ([ADR-016](./docs/adr/ADR-016-endurance-prescription-relative-targets.md)).
 
-**Around the steps.** Every generated week holds two structured, tendon-focused strength sessions
-(one in a taper or race week), for every endurance athlete
-([ADR-112](./docs/adr/ADR-112-every-endurance-plan-carries-two-strength-sessions.md)). Each run, ride
+**Around the steps.** Every endurance athlete who trains four times a week or more gets strength: one
+session, two from seven a week outside the race's own work, none in the week of the race
+([ADR-112](./docs/adr/ADR-112-every-endurance-plan-carries-two-strength-sessions.md)). Its sets follow
+the season, its loads start from what the athlete last lifted, its exercises fit the gear they own and
+alternate in pairs ([ADR-233](./docs/adr/ADR-233-strength-is-dosed-loaded-and-paired.md)). Each run, ride
 and swim reads with a joint warm-up before and optional, targeted stretches after — the sport's
 library dosed by the session's intensity and completed for the athlete's declared zones, or the
 coach's own — shown in the app, never sent to the watch
