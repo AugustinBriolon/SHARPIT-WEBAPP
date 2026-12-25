@@ -47,7 +47,7 @@ describe('the athlete level', () => {
 
   it('gives each level the efforts and doses it can take', () => {
     expect(effortFor('novice', 'VO2MAX')).toBe('TEMPO');
-    expect(effortFor('intermediate', 'VO2MAX')).toBe('THRESHOLD');
+    expect(effortFor('intermediate', 'VO2MAX')).toBe('VO2MAX');
     expect(effortFor('elite', 'VO2MAX')).toBe('VO2MAX');
     const levels = ['novice', 'intermediate', 'advanced', 'elite'] as const;
     for (const effort of ['TEMPO', 'THRESHOLD', 'VO2MAX'] as const) {

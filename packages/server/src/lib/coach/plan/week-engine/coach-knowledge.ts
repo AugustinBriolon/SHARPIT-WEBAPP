@@ -106,7 +106,8 @@ export const LEVEL_RULES: Record<AthleteLevel, LevelRules> = {
     brickRunMin: 0,
   },
   intermediate: {
-    efforts: ['TEMPO', 'THRESHOLD'],
+    // Short hard repeats too (ADR-228): their dose is small, and a year without them is dull.
+    efforts: ['TEMPO', 'THRESHOLD', 'VO2MAX'],
     maxHard: 2,
     dose: { TEMPO: [20, 45], THRESHOLD: [16, 40], VO2MAX: [10, 24] },
     lengthScale: 0.85,

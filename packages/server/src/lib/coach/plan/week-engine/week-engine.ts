@@ -208,7 +208,8 @@ const PHASE_LOAD: Record<PlanPhase, number> = {
 };
 const LIGHT_PHASES = new Set<PlanPhase>(['TAPER', 'RACE']);
 const HARD_BY_PHASE: Record<PlanPhase | 'NONE', Effort[]> = {
-  BASE: ['TEMPO', 'THRESHOLD'],
+  // Far from a race the efforts take turns, short hard repeats among them (ADR-228).
+  BASE: ['VO2MAX', 'TEMPO', 'THRESHOLD'],
   BUILD: ['THRESHOLD', 'VO2MAX'],
   PEAK: ['VO2MAX', 'THRESHOLD'],
   TAPER: ['THRESHOLD'],
@@ -286,7 +287,10 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
       dailyTrainingStress: trimmedStress(full.gate.dailyTrainingStress, full.start, full.days),
     },
   };
-  const prefs = readPreferences(asked);
+  const read = readPreferences(asked);
+  const weekIndex = Math.floor(asked.start.getTime() / (7 * 86_400_000));
+  // Long repeats one fortnight, short ones the next: the same effort, another session.
+  const prefs = { ...read, rules: { ...read.rules, shortRepeats: weekIndex % 2 === 0 } };
   const input: Engine = {
     ...asked,
     prefs,
@@ -616,7 +620,11 @@ function hardCount(input: Engine, sessions: number, light: boolean, hardAlready:
   if ((intensity === 'max' && sessions >= 6) || (input.prefs.focus.harder && !light)) {
     hard = Math.min(sessions - 1, hard + 1);
   }
-  if (intensity === 'easy' || light || hasRace) {
+  // A light week of the plan keeps one hard session, short: the volume rests, not the intensity.
+  const isDeload = input.gate.planWeeks.some(
+    (week) => week.isDeload && weekKey(week.weekStart) === weekKey(input.start),
+  );
+  if (intensity === 'easy' || light || hasRace || isDeload) {
     hard = Math.min(hard, 1);
   }
   // Limited or worse: the Gate takes the intensity away, so the week holds none; reduced, one
@@ -844,6 +852,9 @@ function strengthDaysOf(
 /** The least of the week's endurance sessions a sport of the race takes. */
 const RACE_SPORT_SHARE = 0.25;
 
+/** Enough to pass a sport a little better kept, never one the athlete does keep. */
+const SPORT_TURN_BONUS = 0.3;
+
 type SportBook = {
   share: Map<EnduranceType, number>;
   adherence: Map<EnduranceType, number>;
@@ -982,8 +993,15 @@ function placeSlots(
 
   const phaseHard = HARD_BY_PHASE[input.phase ?? 'NONE'];
   const weekIndex = Math.floor(input.start.getTime() / (7 * 86_400_000));
-  const hardEfforts =
-    weekIndex % 2 === 0 || phaseHard.length < 2 ? phaseHard : [phaseHard[1], phaseHard[0]];
+  // Each week starts one further in the phase's list, so no two weeks running repeat a session.
+  const turn = weekIndex % phaseHard.length;
+  const hardEfforts = [...phaseHard.slice(turn), ...phaseHard.slice(0, turn)];
+  // Out of step with the efforts, so that no sport keeps the same one all season.
+  const sportTurn = weekIndex + Math.floor(weekIndex / phaseHard.length);
+  const hardSports = endurance.filter(
+    (type) => prefs.raceSports.includes(type) && prefs.histories[type]?.regular !== false,
+  );
+  const sportOfTheWeek = hardSports.length > 1 ? hardSports[sportTurn % hardSports.length] : null;
 
   const slots: Slot[] = [];
   if (long) {
@@ -1013,8 +1031,14 @@ function placeSlots(
     // The race's sport carries the quality when the race is a single sport and in sight.
     const score = (type: EnduranceType) =>
       (book.adherence.get(type) ?? 0) +
-      (type === prefs.goalSport ? (prefs.goalFocused ? 1 : 0.1) : 0);
-    const ranked = [...options(day)].sort((a, b) => score(b) - score(a) || deficit(b) - deficit(a));
+      (type === prefs.goalSport ? (prefs.goalFocused ? 1 : 0.1) : 0) +
+      // The week's quality moves from one sport of the race to the next (ADR-228).
+      (type === sportOfTheWeek ? SPORT_TURN_BONUS : 0);
+    // A sport another hard day cannot do without is left to it: not two hard runs in one week.
+    const reserved = (type: EnduranceType) =>
+      hardDays.some((other) => other !== day && options(other).every((only) => only === type));
+    const rank = (type: EnduranceType) => score(type) - (reserved(type) ? 1 : 0);
+    const ranked = [...options(day)].sort((a, b) => rank(b) - rank(a) || deficit(b) - deficit(a));
     const varied = ranked.find(
       (type) =>
         type !== lastHard &&
@@ -1579,7 +1603,7 @@ function polarized(input: Engine, built: Built[], easyMinutes: number): Built[] 
     const work = week.reduce((sum, b) => sum + workOf(b), 0);
     const hard = week.filter((b) => b.role === 'hard').sort((a, b) => workOf(a) - workOf(b));
     // The week keeps one quality session whatever its volume; « intensive » allows a quarter.
-    if (total < 120 || work <= total * intensityShare(input) || hard.length <= 1) {
+    if (total < 120 || work <= total * intensityShare(input, total) || hard.length <= 1) {
       return week;
     }
     const [shortest] = hard;
@@ -1599,7 +1623,7 @@ function polarized(input: Engine, built: Built[], easyMinutes: number): Built[] 
 function trimmedToFloors(input: Engine, built: Built[]): Built[] {
   const total = built.reduce((sum, b) => sum + b.session.durationMin, 0);
   const work = built.reduce((sum, b) => sum + workOf(b), 0);
-  if (total < 120 || work <= total * intensityShare(input)) {
+  if (total < 120 || work <= total * intensityShare(input, total)) {
     return built;
   }
   const { rules } = input.prefs;
@@ -1622,9 +1646,12 @@ function trimmedToFloors(input: Engine, built: Built[]): Built[] {
   });
 }
 
-/** The share of endurance time hard work may take: a fifth, a quarter for « intensive ». */
-export function intensityShare(input: WeekEngineInput): number {
-  return input.gate.declaredWeek?.intensity === 'max' ? 0.25 : 0.2;
+/** Under five hours a week, time is short and the easy days leave room for more. */
+const SHORT_WEEK_MIN = 300;
+
+/** The share of endurance time hard work may take: a fifth, a quarter for « intensive » or a short week. */
+export function intensityShare(input: WeekEngineInput, weekMinutes: number): number {
+  return input.gate.declaredWeek?.intensity === 'max' || weekMinutes < SHORT_WEEK_MIN ? 0.25 : 0.2;
 }
 
 /** The long session clearly the longest: easy outings stop short of it (ADR-205). */

@@ -132,6 +132,7 @@ function buildGateContextPayload(input: {
           weekStart: w.weekStart,
           phase: w.phase,
           targetLoad: w.targetLoad,
+          isDeload: w.isDeload,
         }))
       : [],
     busyBlocks,

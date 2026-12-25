@@ -50,7 +50,13 @@ export type GateContext = {
   readonly existingSessions: readonly GateExistingSession[];
   readonly goal: { horizon: GoalHorizon | null; targetDate: Date | null } | null;
   /** Weeks of the active TrainingPlan overlapping the proposal window, if any. */
-  readonly planWeeks: readonly { weekStart: Date; phase: PlanPhase; targetLoad: number }[];
+  readonly planWeeks: readonly {
+    weekStart: Date;
+    phase: PlanPhase;
+    targetLoad: number;
+    /** A light week of the season; absent in legacy fixtures. */
+    isDeload?: boolean;
+  }[];
   /** null when no calendar is connected — calendar-conflict rule is skipped, not warned. */
   readonly busyBlocks: readonly { dayKey: string; start: string; end: string }[] | null;
   readonly athleteProfile: { hasThresholds: boolean } | null;

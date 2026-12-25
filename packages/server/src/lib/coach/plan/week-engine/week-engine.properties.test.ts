@@ -400,7 +400,7 @@ describe(`every generated week (${WEEKS} drawn athletes)`, () => {
             .filter((s) => HARD(s.intensity))
             .map((s) => workMinutes(s.endurancePrescription)),
         );
-        return work + smallest > total * intensityShare(drawn.input);
+        return work + smallest > total * intensityShare(drawn.input, total);
       }),
     ).toEqual([]);
   });

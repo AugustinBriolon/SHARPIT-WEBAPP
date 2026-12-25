@@ -159,7 +159,7 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
   {
     id: 'polarized-80-20',
     principle:
-      'Most of the time easy: with two quality sessions or more, work above endurance is at most a fifth of endurance time (a quarter for an athlete who asked for « intensive »).',
+      'Most of the time easy: with two quality sessions or more, work above endurance is at most a fifth of endurance time (a quarter for an athlete who asked for « intensive », or under five hours).',
     judge: ({ input, week }) => {
       // A hike is easy time on the feet: it counts on the easy side (ADR-211).
       const total =
@@ -169,7 +169,7 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
         0,
       );
       const hard = endurance(week).filter((s) => HARD(s.intensity)).length;
-      return verdict(total >= 120 && hard > 1, work <= total * intensityShare(input) + 5);
+      return verdict(total >= 120 && hard > 1, work <= total * intensityShare(input, total) + 5);
     },
   },
   {

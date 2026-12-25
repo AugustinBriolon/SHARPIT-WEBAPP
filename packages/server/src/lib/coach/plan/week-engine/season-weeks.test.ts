@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from 'date-fns';
-import { baseContext } from '@sharpit/server/lib/plan-gate/test-fixtures';
+import { baseContext, decisionState } from '@sharpit/server/lib/plan-gate/test-fixtures';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
 import { buildWeek, type WeekEngineInput } from './week-engine';
 
@@ -12,6 +12,7 @@ function triathlete(load: number, gate: Partial<GateContext> = {}): WeekEngineIn
     start: START,
     days: 7,
     gate: baseContext({
+      decision: decisionState({ overallVerdict: 'TRAIN_HARD', confidenceTier: 'HIGH' } as never),
       practicedSports: ['run', 'bike', 'swim', 'triathlon', 'strength'],
       declaredSessionsPerWeek: 7,
       dailyTrainingStress: Array.from({ length: 42 }, (_, i) => ({
@@ -79,5 +80,42 @@ describe('a week of the season (ADR-226)', () => {
     const input = triathlete(400);
     const week = buildWeek({ ...input, races: [race.date], stepRaces: [race] });
     expect(week.targetLoad).toBe(400);
+  });
+
+  describe('intensity all season long (ADR-228)', () => {
+    const hardOf = (week: ReturnType<typeof buildWeek>) =>
+      week.sessions.filter((s) => ['TEMPO', 'THRESHOLD', 'VO2MAX'].includes(s.intensity));
+    /** Twelve weeks of base, a year before the race. */
+    const season = Array.from({ length: 12 }, (_, i) => {
+      const start = addDays(START, i * 7);
+      const input = triathlete(260, {
+        now: start,
+        declaredSessionsPerWeek: 5,
+        planWeeks: [{ weekStart: start, phase: 'BASE', targetLoad: 260 }],
+        dailyTrainingStress: Array.from({ length: 42 }, (__, d) => ({
+          date: addDays(start, -d - 1),
+          load: 260 / 7,
+        })),
+      });
+      return buildWeek({ ...input, start });
+    });
+
+    it('holds a hard session every week, however far the race is', () => {
+      expect(season.filter((week) => hardOf(week).length === 0)).toEqual([]);
+    });
+
+    it('changes effort, sport and session from week to week', () => {
+      const hard = season.flatMap(hardOf);
+      expect(new Set(hard.map((s) => s.intensity)).size).toBe(3);
+      expect(new Set(hard.map((s) => s.type)).size).toBeGreaterThanOrEqual(2);
+      expect(new Set(hard.map((s) => s.title)).size).toBeGreaterThanOrEqual(6);
+    });
+
+    it('keeps one hard session in a light week', () => {
+      const light = triathlete(200, {
+        planWeeks: [{ weekStart: START, phase: 'BASE', targetLoad: 200, isDeload: true }],
+      });
+      expect(hardOf(buildWeek(light))).toHaveLength(1);
+    });
   });
 });

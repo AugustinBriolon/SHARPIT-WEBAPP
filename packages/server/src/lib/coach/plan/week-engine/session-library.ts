@@ -67,11 +67,23 @@ const REP_SHAPES: Record<EnduranceType, Partial<Record<Effort, RepShape>>> = {
 };
 
 /** How a level bends the reference repeats: shorter ones for a novice, more of them for an elite. */
-export type RepTuning = { repScale: number; extraReps: number };
+export type RepTuning = {
+  repScale: number;
+  extraReps: number;
+  /** VO2max in repeats of about a minute rather than three or four (ADR-228). */
+  shortRepeats?: boolean;
+};
 const REFERENCE: RepTuning = { repScale: 1, extraReps: 0 };
 
+/** The same work cut three times shorter: one minute hard, one easy, as many as hold in it. */
+function shortened(shape: RepShape): RepShape {
+  return { ...shape, rep: 1, recovery: 1, maxReps: shape.maxReps * Math.min(3, shape.rep) };
+}
+
 function shapeFor(type: EnduranceType, effort: Effort, tune: RepTuning): RepShape | undefined {
-  const shape = REP_SHAPES[type][effort];
+  const reference = REP_SHAPES[type][effort];
+  const shape =
+    reference && tune.shortRepeats && effort === 'VO2MAX' ? shortened(reference) : reference;
   return (
     shape && {
       ...shape,
