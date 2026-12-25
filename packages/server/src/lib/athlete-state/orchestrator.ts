@@ -106,6 +106,16 @@ async function autoLinkAndCollectSessionIds(
   }
 }
 
+async function reviseDay(athleteId: string, trainingDayId: string): Promise<void> {
+  const { reviseDayAfterOffPlan } =
+    await import('@sharpit/server/lib/morning-recalibration/service');
+  const { presentation, created } = await reviseDayAfterOffPlan(athleteId, trainingDayId);
+  if (created && presentation) {
+    const { notifyDayRevised } = await import('@sharpit/server/lib/push/athlete-notifications');
+    await notifyDayRevised(athleteId, presentation);
+  }
+}
+
 /**
  * What a sync brought, said once the day is recomputed: « Séance dans la boîte » for the sessions
  * it counted — carrying the day's target when it reached it too — then « Cible du jour atteinte »
@@ -127,6 +137,12 @@ async function announceAfterSync(
   if (options.targetStrain) {
     await notifyTargetStrainReached(athleteId, trainingDayId).catch((error) =>
       console.error('[athlete-state/target-strain-push]', athleteId, error),
+    );
+  }
+  // A run or a match beside the plan changes what is left of the day (ADR-227).
+  if (options.newActivities) {
+    await reviseDay(athleteId, trainingDayId).catch((error) =>
+      console.error('[athlete-state/revise-day]', athleteId, error),
     );
   }
   // New activities may change what the records propose (ADR-176).

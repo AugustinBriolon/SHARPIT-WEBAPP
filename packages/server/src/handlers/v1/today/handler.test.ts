@@ -10,6 +10,7 @@ vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
 vi.mock('@sharpit/server/lib/morning-recalibration/service', () => ({
   getMorningRecalibrationPresentation: vi.fn().mockResolvedValue(null),
   ensureMorningRecalibration: vi.fn().mockResolvedValue({ presentation: null, created: false }),
+  reviseDayAfterOffPlan: vi.fn().mockResolvedValue({ presentation: null, created: false }),
   isMorningCheckInDone: vi.fn().mockResolvedValue(true),
 }));
 

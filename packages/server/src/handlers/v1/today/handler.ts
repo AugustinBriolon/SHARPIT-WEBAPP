@@ -13,6 +13,7 @@ import {
   ensureMorningRecalibration,
   getMorningRecalibrationPresentation,
   isMorningCheckInDone,
+  reviseDayAfterOffPlan,
 } from '@sharpit/server/lib/morning-recalibration/service';
 import { buildTodayPresentationViewModel } from '@sharpit/server/lib/presentation/today/today';
 import { projectV1Consistency } from '@sharpit/server/lib/presentation/v1/consistency';
@@ -78,6 +79,10 @@ function isAroundToday(trainingDayId: string, now: Date = new Date()): boolean {
  */
 async function loadMorningProposal(athleteId: string, trainingDayId: string) {
   try {
+    // An activity that arrived with the opening of the app, paired or not a moment ago.
+    if (isAroundToday(trainingDayId)) {
+      await reviseDayAfterOffPlan(athleteId, trainingDayId);
+    }
     const presentation = isAroundToday(trainingDayId)
       ? (await ensureMorningRecalibration(athleteId, trainingDayId)).presentation
       : await getMorningRecalibrationPresentation(athleteId, trainingDayId);

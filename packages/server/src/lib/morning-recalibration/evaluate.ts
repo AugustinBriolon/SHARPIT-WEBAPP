@@ -21,6 +21,7 @@ import {
   type SessionToAdapt,
 } from '@sharpit/server/lib/morning-recalibration/adapt-session';
 import { supportsMoreWork } from '@sharpit/server/lib/morning-recalibration/body-signals';
+import { offPlanChoice, type OffPlan } from '@sharpit/server/lib/morning-recalibration/off-plan';
 
 export type MorningRecalibrationDirection = 'DOWN' | 'UP';
 
@@ -140,6 +141,16 @@ function isAdaptable(
   );
 }
 
+const EASING_ORDER: readonly MorningLever[] = ['TRIM_WORK', 'EASE', 'REST'];
+
+/** Of two reasons to ease, the one that takes the most off; what was done, when they agree. */
+function heavier(beside: Choice | null, body: Choice | null): Choice | null {
+  if (!beside || !body) {
+    return beside ?? body;
+  }
+  return EASING_ORDER.indexOf(body.lever) > EASING_ORDER.indexOf(beside.lever) ? body : beside;
+}
+
 /** Pure evaluator — null when the session is best left as planned. */
 export function evaluateMorningSessionRecalibration(input: {
   session: MorningRecalibrationSessionInput | null;
@@ -148,18 +159,21 @@ export function evaluateMorningSessionRecalibration(input: {
   thresholds: AthleteThresholds;
   /** False when the day or the next already holds hard work, or a rule of the plan forbids it. */
   mayRaise?: boolean;
+  /** What was done beside the plan today and yesterday (ADR-227). */
+  offPlan?: OffPlan | null;
 }): MorningRecalibrationProposal | null {
-  const { session, decision, signals, thresholds, mayRaise = true } = input;
-  if (
-    !isAdaptable(session) ||
-    !decision?.overallVerdict ||
-    decision.confidenceTier === 'INSUFFICIENT'
-  ) {
+  const { session, decision, signals, thresholds, mayRaise = true, offPlan } = input;
+  if (!isAdaptable(session)) {
     return null;
   }
-  const choice =
-    easingFor(session, decision, signals) ??
-    (mayRaise ? raiseFor(session, decision, signals) : null);
+  const beside = offPlan ? offPlanChoice(session, offPlan) : null;
+  // The body's reading needs a verdict; what the athlete just did speaks without one.
+  const isRead = decision?.overallVerdict && decision.confidenceTier !== 'INSUFFICIENT';
+  const easing = isRead ? easingFor(session, decision, signals) : null;
+  const eased = heavier(beside && down(beside.lever, beside.why), easing);
+  const raised =
+    isRead && mayRaise && !offPlan?.today.length ? raiseFor(session, decision, signals) : null;
+  const choice = eased ?? raised;
   const to = choice && adaptSession(session, choice.lever, thresholds);
   return to
     ? {

@@ -10,6 +10,7 @@ import {
   type TimedDelivery,
 } from '@sharpit/server/lib/push/quiet-hours';
 import { redis } from '@sharpit/server/lib/redis';
+import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
 import { loadWeekProgress } from '@sharpit/server/lib/planned-session/adherence/plan-adherence-service';
 import {
   nextMorningCheckFor,
@@ -243,6 +244,39 @@ export async function notifySessionsDone(
   });
   console.info('[push] session done', delivery);
   await releaseWhenUndelivered(delivery, keys);
+}
+
+const DAY_REVISED_TITLE: Record<AthleteLocale, string> = {
+  fr: '🔄 On allège la suite de ta journée',
+  en: '🔄 Let’s lighten the rest of your day',
+};
+
+/**
+ * The session left lightened after a run or a match beside the plan (ADR-227): said at once, since
+ * it may start within the hour. Nothing is written until the athlete accepts it in the app.
+ */
+export async function notifyDayRevised(
+  athleteId: string,
+  proposal: { decisionId: string; why: string },
+) {
+  const locale = await wantedIn(athleteId, 'sessionDone');
+  const key = `push:day-revised:${proposal.decisionId}`;
+  if (!locale || !(await firstTime(key, SESSION_DONE_ALERT_TTL_SECONDS))) {
+    return;
+  }
+  const delivery = await sendWhenAwake(athleteId, {
+    aps: {
+      alert: {
+        title: DAY_REVISED_TITLE[locale],
+        body: locale === 'en' ? englishCopy(proposal.why) : proposal.why,
+      },
+      sound: 'default',
+      'thread-id': 'session-done',
+    },
+    url: '/today',
+  });
+  console.info('[push] day revised', delivery);
+  await releaseWhenUndelivered(delivery, [key]);
 }
 
 const MORNING_CHECK_TITLE: Record<AthleteLocale, (zone: string) => string> = {

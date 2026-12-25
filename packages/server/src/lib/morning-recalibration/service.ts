@@ -25,6 +25,8 @@ import {
   type MorningRecalibrationProposal,
 } from '@sharpit/server/lib/morning-recalibration/evaluate';
 import { loadMorning, type Morning } from '@sharpit/server/lib/morning-recalibration/load-morning';
+import { loadOffPlan } from '@sharpit/server/lib/morning-recalibration/load-off-plan';
+import { offPlanChoice, type OffPlan } from '@sharpit/server/lib/morning-recalibration/off-plan';
 import { buildGateContext } from '@sharpit/server/lib/plan-gate/build-context';
 import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { athleteThresholds } from '@sharpit/server/lib/planned-session/session-steps';
@@ -279,6 +281,7 @@ function loadMoved({ proposal: { from, to } }: MorningCandidate): number {
 function chooseChange(
   morning: Morning,
   snapshot: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>,
+  offPlan: OffPlan | null,
 ): MorningCandidate | null {
   const candidates = morning.sessions.flatMap((session): MorningCandidate[] => {
     const proposal = evaluateMorningSessionRecalibration({
@@ -291,6 +294,7 @@ function chooseChange(
       signals: morning.signals,
       thresholds: morning.thresholds,
       mayRaise: morning.mayRaise(session),
+      offPlan,
     });
     return proposal ? [{ session, proposal }] : [];
   });
@@ -323,8 +327,9 @@ async function createMorningRecalibrationDecision(
   trainingDayId: string,
   morning: Morning,
   snapshot: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>,
+  known: { offPlan: OffPlan | null; replaced?: { id: string; status: string } | null },
 ): Promise<EnsureMorningRecalibrationResult | null> {
-  const chosen = chooseChange(morning, snapshot);
+  const chosen = chooseChange(morning, snapshot, known.offPlan);
   if (!chosen) {
     return null;
   }
@@ -338,6 +343,10 @@ async function createMorningRecalibrationDecision(
     proposal,
     session.type,
   );
+  // The older proposal leaves only once there is one to take its place.
+  if (known.replaced?.status === 'PRESENTED') {
+    await expireDecision(known.replaced.id);
+  }
 
   const decision = await createCoachingDecision(athleteId, {
     trainingDayId,
@@ -384,11 +393,10 @@ export async function ensureMorningRecalibration(
   if (!nightEvidenceReady(snapshot)) {
     return { presentation: null, created: false };
   }
-  const morning = await loadMorning(
-    athleteId,
-    trainingDayId,
-    snapshot.fatigue?.fatigueLevel ?? null,
-  );
+  const [morning, offPlan] = await Promise.all([
+    loadMorning(athleteId, trainingDayId, snapshot.fatigue?.fatigueLevel ?? null),
+    loadOffPlan(athleteId, trainingDayId),
+  ]);
   if (!morning) {
     return { presentation: null, created: false };
   }
@@ -397,6 +405,7 @@ export async function ensureMorningRecalibration(
     trainingDayId,
     morning,
     snapshot,
+    { offPlan },
   );
   return created ?? { presentation: null, created: false };
 }
@@ -414,6 +423,48 @@ export async function refreshMorningRecalibrationAfterCheckIn(
     await expireDecision(existing.id);
   }
   return ensureMorningRecalibration(athleteId, trainingDayId);
+}
+
+/**
+ * The rest of the day read again after a run or a match beside the plan (ADR-227). A proposal
+ * made before it did not know: whatever its answer, what was just done opens a new one — once
+ * per activity, and only when it takes something off a session still to do.
+ */
+export async function reviseDayAfterOffPlan(
+  athleteId: string,
+  trainingDayId: string,
+): Promise<EnsureMorningRecalibrationResult> {
+  const none = { presentation: null, created: false };
+  const offPlan = await loadOffPlan(athleteId, trainingDayId);
+  if (!offPlan?.lastArrivedAt) {
+    return none;
+  }
+  const existing = await findMorningRecalibrationDecision(athleteId, trainingDayId);
+  if (existing && existing.createdAt >= offPlan.lastArrivedAt) {
+    return none;
+  }
+  const snapshot = await getOrBuildAthleteSnapshot(athleteId, trainingDayId);
+  const morning = await loadMorning(
+    athleteId,
+    trainingDayId,
+    snapshot.fatigue?.fatigueLevel ?? null,
+  );
+  if (!morning) {
+    return none;
+  }
+  // Only what the off-plan effort changes: the body's own reading had its say this morning.
+  const touched = morning.sessions.filter((session) => offPlanChoice(session, offPlan));
+  if (touched.length === 0) {
+    return none;
+  }
+  const created = await createMorningRecalibrationDecision(
+    athleteId,
+    trainingDayId,
+    { ...morning, sessions: touched, mayRaise: () => false },
+    snapshot,
+    { offPlan, replaced: existing },
+  );
+  return created ?? none;
 }
 
 /** Whether the morning check-in is done — the proposal card invites to it until then. */

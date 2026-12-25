@@ -66,9 +66,13 @@ describe('mapGarminSportType', () => {
     expect(mapGarminSportType(typeKey)).toBe(expected);
   });
 
-  it('returns null for unsupported type keys', () => {
-    expect(mapGarminSportType('kayaking')).toBeNull();
-    expect(mapGarminSportType('')).toBeNull();
+  it('counts a sport the plan does not hold, and nothing that is no sport', () => {
+    for (const key of ['soccer', 'tennis_v2', 'kayaking', 'resort_skiing']) {
+      expect(mapGarminSportType(key)).toBe('OTHER');
+    }
+    for (const key of ['', 'breathwork', 'meditation', 'other', 'uncategorized']) {
+      expect(mapGarminSportType(key)).toBeNull();
+    }
   });
 });
 
@@ -85,9 +89,9 @@ function expectBasicGarminSession(
 }
 
 describe('garminActivityToSession', () => {
-  it('returns null for unsupported activity type', () => {
+  it('returns null for what is no sport', () => {
     const activity = buildActivity({
-      activityType: { typeKey: 'kayaking' } as IActivity['activityType'],
+      activityType: { typeKey: 'breathwork' } as IActivity['activityType'],
     });
     expect(garminActivityToSession(activity, RECEIVED_AT)).toBeNull();
   });

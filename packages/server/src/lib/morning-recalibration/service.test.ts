@@ -31,6 +31,7 @@ vi.mock('@sharpit/server/lib/queries', () => ({
   getAthleteProfile: vi.fn().mockResolvedValue(null),
   getHealthEntries: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('./load-off-plan', () => ({ loadOffPlan: vi.fn().mockResolvedValue(null) }));
 vi.mock('@sharpit/server/lib/plan-gate/build-context', () => ({
   buildGateContext: vi.fn().mockResolvedValue({ context: {} }),
 }));
@@ -213,6 +214,69 @@ describe('a day with several sessions, and a day to do more', () => {
     } as never);
 
     expect((await ensure()).presentation).toBeNull();
+  });
+});
+
+describe('the day revised after an effort beside the plan (ADR-227)', () => {
+  const at = (clock: string) => new Date(`2026-10-02T${clock}:00Z`);
+  const match = {
+    today: [{ type: 'OTHER', sport: 'soccer', minutes: 60, load: 70 }],
+    yesterday: [],
+    usualDay: 50,
+    lastArrivedAt: at('12:00'),
+  };
+  const revise = async () =>
+    (await import('./service')).reviseDayAfterOffPlan('athlete-1', '2026-10-02');
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { prisma, repo, snapshots } = await deps();
+    const { loadOffPlan } = await import('./load-off-plan');
+    vi.mocked(loadOffPlan).mockResolvedValue(match as never);
+    vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([swim] as never);
+    vi.mocked(repo.findMorningRecalibrationDecision).mockResolvedValue(null);
+    vi.mocked(snapshots.getOrBuildAthleteSnapshot).mockResolvedValue({
+      decision: { overallVerdict: 'TRAIN_HARD', confidenceTier: 'HIGH' },
+      fatigue: { trainingCapacity: 'FULL' },
+    } as never);
+  });
+
+  it.each(['PRESENTED', 'ACCEPTED', 'REJECTED'])(
+    'opens a new proposal over a morning one %s, which did not know',
+    async (status) => {
+      const { repo } = await deps();
+      const morning = { id: 'decision-old', status, createdAt: at('08:00') };
+      vi.mocked(repo.findMorningRecalibrationDecision).mockResolvedValue(morning as never);
+
+      const { created, presentation } = await revise();
+
+      expect(created).toBe(true);
+      expect(presentation?.why).toContain('60 min de foot');
+      expect(vi.mocked(repo.expireDecision).mock.calls).toEqual(
+        status === 'PRESENTED' ? [['decision-old']] : [],
+      );
+    },
+  );
+
+  it('asks once per activity', async () => {
+    const { repo } = await deps();
+    const since = { id: 'decision-new', status: 'REJECTED', createdAt: at('12:05') };
+    vi.mocked(repo.findMorningRecalibrationDecision).mockResolvedValue(since as never);
+
+    expect((await revise()).created).toBe(false);
+    expect(repo.createCoachingDecision).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of a stroll, nor with nothing left to do', async () => {
+    const { prisma, repo } = await deps();
+    const { loadOffPlan } = await import('./load-off-plan');
+    const stroll = [{ type: 'HIKE', sport: null, minutes: 20, load: 8 }];
+    vi.mocked(loadOffPlan).mockResolvedValueOnce({ ...match, today: stroll } as never);
+    expect((await revise()).created).toBe(false);
+
+    vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([] as never);
+    expect((await revise()).created).toBe(false);
+    expect(repo.createCoachingDecision).not.toHaveBeenCalled();
   });
 });
 

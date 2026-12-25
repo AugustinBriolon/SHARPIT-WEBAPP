@@ -95,6 +95,6 @@ describe('sports filed as « other » by their spelling', () => {
   it('counts a road ride as a ride for the load', () => {
     expect(mapGarminSportType('road_biking')).toBe('BIKE');
     expect(mapGarminSportType('enduro_mtb')).toBe('MTB');
-    expect(mapGarminSportType('soccer')).toBeNull();
+    expect(mapGarminSportType('soccer')).toBe('OTHER');
   });
 });

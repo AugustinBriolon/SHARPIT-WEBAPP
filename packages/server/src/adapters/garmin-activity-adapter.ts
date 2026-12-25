@@ -98,14 +98,21 @@ const GARMIN_SPORT_RULES: SportTypeRule[] = [
   },
 ];
 
+/** Recorded on the watch, no training stress: a breathing exercise is not a session. */
+const NOT_A_SPORT = /breath|meditat|relax|stress|nap|sleep|unknown|^other$|uncategorized/;
+
 /**
- * Maps Garmin's activityType.typeKey to SHARPIT's SportType.
- * Returns null for unsupported activity types (skipped by the sync).
+ * Maps Garmin's activityType.typeKey to SHARPIT's SportType. A sport the plan does not hold
+ * (a football match, a ski day) is `OTHER`: it tires the athlete all the same, and its heart rate
+ * scores it (ADR-227). Null for what is no sport at all.
  */
 export function mapGarminSportType(typeKey: string): SportType | null {
   const key = typeKey.toLowerCase();
   const rule = GARMIN_SPORT_RULES.find((candidate) => candidate.matches(key));
-  return rule?.sport ?? null;
+  if (rule) {
+    return rule.sport;
+  }
+  return key === '' || NOT_A_SPORT.test(key) ? null : 'OTHER';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
