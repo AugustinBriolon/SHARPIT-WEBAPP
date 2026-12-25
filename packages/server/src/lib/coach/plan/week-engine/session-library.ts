@@ -218,6 +218,49 @@ export function enduranceSession(
     : steadySession(type, minutes, intensity);
 }
 
+/** Race-effort blocks inside a long outing: ten minutes running, fifteen riding, easy in between. */
+const LONG_BLOCK: Partial<Record<EnduranceType, { rep: number; recovery: number }>> = {
+  RUN: { rep: 10, recovery: 5 },
+  BIKE: { rep: 15, recovery: 5 },
+};
+
+/** Shorter than this, blocks would make a hard session of it. */
+const LONG_HOLDS_FROM = 75;
+
+/**
+ * A long outing that holds the race's effort (ADR-229): easy first, then blocks at tempo when the
+ * legs are already tired, as the race asks. Null when `work` minutes do not make two blocks.
+ */
+export function longWithRaceEffort(
+  type: EnduranceType,
+  minutes: number,
+  work: number,
+): EnginePrescription | null {
+  const shape = LONG_BLOCK[type];
+  const reps = shape ? Math.floor(work / shape.rep) : 0;
+  if (!shape || reps < 2 || minutes < LONG_HOLDS_FROM) {
+    return null;
+  }
+  const lead = minutes - 15 - 10 - reps * (shape.rep + shape.recovery);
+  if (lead < 15) {
+    return null;
+  }
+  return {
+    blocks: [
+      { steps: [step(type, 'warmup', 15, 'RECOVERY')] },
+      { steps: [step(type, 'interval', lead, 'ENDURANCE')] },
+      {
+        times: reps,
+        steps: [
+          step(type, 'interval', shape.rep, 'TEMPO'),
+          step(type, 'recovery', shape.recovery, 'RECOVERY'),
+        ],
+      },
+      { steps: [step(type, 'cooldown', 10, 'RECOVERY')] },
+    ],
+  };
+}
+
 /** The most of a week's endurance time the long session takes: less as the week holds more. */
 export function longShareCap(enduranceSessions: number): number {
   return enduranceSessions >= 5 ? 0.4 : 0.5;

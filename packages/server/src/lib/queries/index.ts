@@ -155,6 +155,24 @@ export async function getActivitiesForPmc(athleteId: string, since?: Date) {
   });
 }
 
+/** Hard sessions done and rated since a day, for the engine to compare with what they asked (ADR-229). */
+export async function getFeltEfforts(athleteId: string, since: Date) {
+  const rows = await prisma.activity.findMany({
+    where: {
+      athleteId,
+      rpe: { not: null },
+      date: { gte: since },
+      plannedSession: { is: { intensity: { in: ['TEMPO', 'THRESHOLD', 'VO2MAX'] } } },
+    },
+    select: { type: true, rpe: true, plannedSession: { select: { intensity: true } } },
+  });
+  return rows.map(({ type, rpe, plannedSession }) => ({
+    type,
+    rpe: rpe!,
+    intensity: plannedSession?.intensity ?? null,
+  }));
+}
+
 /** The athlete's runs, rides and swims between two dates, as the week engine reads them (ADR-217). */
 export async function getEnduranceLogForEngine(athleteId: string, from: Date, to: Date) {
   return prisma.activity.findMany({

@@ -4393,7 +4393,7 @@
   "marche": "walking",
   "ski": "skiing",
   "ping-pong": "table tennis",
-  "Déjà {0} aujourd’hui.": "Already {0} today.",
+  "Déjà {0} dans la journée.": "Already {0} today.",
   "Hier, tes {0} étaient intenses.": "Yesterday, your {0} were intense.",
   "{0} min de {1}": "{0} min of {1}",
   "Garde un renfo court et léger, ou laisse-le.": "Keep the strength work short and light, or skip it.",
@@ -4402,5 +4402,9 @@
   "Moins de séries et des charges plus légères suffisent.": "Fewer sets and lighter weights are enough.",
   "L’intensité est faite : la sortie reste, facile et plus courte.": "The hard work is done: the outing stays, easy and shorter.",
   "La sortie reste, plus courte et en récupération.": "The outing stays, shorter and at recovery effort.",
-  "La sortie d’aujourd’hui reste, facile.": "Today’s outing stays, easy."
+  "La sortie d’aujourd’hui reste, facile.": "Today’s outing stays, easy.",
+  "{0} min de vélo": "{0} min of cycling",
+  "{0} min de vélo et {1}": "{0} min of cycling and {1}",
+  "Hier, tu as fait {0}.": "Yesterday you did {0}.",
+  "Moins de séries et des charges plus légères : tes jambes récupèrent.": "Fewer sets and lighter weights: your legs are recovering."
 }

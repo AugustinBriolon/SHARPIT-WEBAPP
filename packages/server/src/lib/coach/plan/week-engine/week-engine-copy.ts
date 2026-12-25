@@ -47,6 +47,9 @@ const TEXT = {
         ? `Séance clé : ${what}, dans le sport où tu tiens le mieux tes séances.`
         : `Séance clé : ${what}, loin des autres séances dures.`,
     longWhy: 'Séance clé : le volume long construit le moteur aérobie.',
+    moreWork: 'Tes dernières séances dures t’ont paru faciles : celle-ci en demande un peu plus.',
+    longRace: (blocks: string) =>
+      `Séance clé : ${blocks} à l’effort de ta course, sur des jambes déjà entamées.`,
     easy: 'Volume facile pour assimiler les séances clés.',
     easyAlone: 'Volume facile : l’endurance se construit à allure confortable.',
     recovery: 'Récupération active au lendemain d’une séance dure.',
@@ -85,6 +88,9 @@ const TEXT = {
         ? `Key session: ${what}, in the sport where you keep your sessions best.`
         : `Key session: ${what}, away from the other hard sessions.`,
     longWhy: 'Key session: long volume builds the aerobic engine.',
+    moreWork: 'Your last hard sessions felt easy: this one asks a little more.',
+    longRace: (blocks: string) =>
+      `Key session: ${blocks} at your race effort, on legs already worked.`,
     easy: 'Easy volume to absorb the key sessions.',
     easyAlone: 'Easy volume: endurance is built at a comfortable pace.',
     recovery: 'Active recovery the day after a hard session.',
@@ -200,4 +206,14 @@ export function runWalkTitle(
     prescription.blocks.find((block) => (block.times ?? 1) > 1) ?? prescription.blocks[1];
   const label = `${bouts?.times ?? 1} × ${bouts?.steps[0]?.minutes ?? 1}′`;
   return locale === 'fr' ? `Course · Marche-course ${label}` : `Run · Run-walk ${label}`;
+}
+
+/** Why a long outing holds blocks at the race's effort. */
+export function longRaceRationale(locale: AthleteLocale, blocks: string): string {
+  return TEXT[locale].longRace(blocks);
+}
+
+/** Why a hard session holds more work than the last ones. */
+export function moreWorkRationale(locale: AthleteLocale): string {
+  return TEXT[locale].moreWork;
 }

@@ -247,12 +247,15 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
   },
   {
     id: 'easy-is-easy',
-    principle: 'An easy, recovery or long session holds no work above endurance.',
+    principle:
+      'An easy or recovery session holds no work above endurance; a long one may hold its race’s tempo, a third of it at most.',
     judge: ({ week }) => {
       const easy = week.sessions.filter((s) => !HARD(s.intensity) && s.endurancePrescription);
+      const allowed = (s: EngineSession) =>
+        (s.type === 'RUN' || s.type === 'BIKE') && s.durationMin >= 75 ? s.durationMin * 0.36 : 0;
       return verdict(
         easy.length > 0,
-        easy.every((s) => workMinutes(s.endurancePrescription) === 0),
+        easy.every((s) => workMinutes(s.endurancePrescription) <= allowed(s)),
       );
     },
   },

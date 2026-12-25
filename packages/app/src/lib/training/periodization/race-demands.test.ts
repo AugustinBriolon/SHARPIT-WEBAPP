@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { raceDemandsFor } from './race-demands';
+import { raceDemandsFor, taperWeeksFor } from './race-demands';
 
 describe('raceDemandsFor', () => {
   it('knows what a full-distance triathlon asks', () => {
@@ -24,5 +24,15 @@ describe('raceDemandsFor', () => {
     for (const format of ['Triathlon XL', 'Triathlon S', '10 km', 'Trail · 42 km', '', null]) {
       expect(raceDemandsFor(format)).toBeNull();
     }
+  });
+});
+
+describe('taperWeeksFor', () => {
+  it('rests longer for a longer race', () => {
+    expect(['10 km', 'Triathlon S'].map(taperWeeksFor)).toEqual([1, 1]);
+    expect(['Semi-marathon', 'Triathlon M'].map(taperWeeksFor)).toEqual([2, 2]);
+    expect(['Marathon', 'Triathlon L', 'Triathlon XXL', null].map(taperWeeksFor)).toEqual([
+      3, 3, 3, 3,
+    ]);
   });
 });

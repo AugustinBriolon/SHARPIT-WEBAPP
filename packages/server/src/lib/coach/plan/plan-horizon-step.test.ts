@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { nextWeekStart, planHorizonStep, type PlanHorizonState } from './plan-horizon-step';
+import {
+  daysToWrite,
+  nextWeekStart,
+  planHorizonStep,
+  type PlanHorizonState,
+} from './plan-horizon-step';
 
 const today = '2026-10-19';
 
@@ -12,6 +17,13 @@ describe('nextWeekStart', () => {
     expect(nextWeekStart(today, '2026-10-21')).toBe('2026-10-22');
     expect(nextWeekStart(today, null)).toBe('2026-10-20');
     expect(nextWeekStart(today, today)).toBe('2026-10-20');
+  });
+
+  it('skips a weekend left free, and writes up to a Sunday (ADR-229)', () => {
+    expect(nextWeekStart('2026-10-23', '2026-10-23')).toBe('2026-10-26');
+    expect(nextWeekStart('2026-10-23', '2026-10-25')).toBe('2026-10-26');
+    expect(daysToWrite('2026-10-26')).toBe(7);
+    expect(daysToWrite('2026-10-22')).toBe(4);
   });
 });
 

@@ -4,7 +4,7 @@ import { loadAthletePmcAnchor } from '@sharpit/server/lib/training/pmc/pmc-serve
 import { generateMacroPlan, type StepRace } from '@sharpit/app/lib/training/periodization';
 import {
   raceDemandsFor,
-  type RaceDemands,
+  taperWeeksFor,
 } from '@sharpit/app/lib/training/periodization/race-demands';
 import {
   planStepRaces,
@@ -31,9 +31,17 @@ async function buildTravelAdjustedPlan(
   raceDate: Date,
   baselineCtl: number,
   stepRaces: StepRace[],
-  demands: RaceDemands | null,
+  raceFormat: string | null,
 ) {
-  const draft = generateMacroPlan({ raceDate, baselineCtl, stepRaces, demands });
+  const draft = generateMacroPlan({
+    raceDate,
+    baselineCtl,
+    stepRaces,
+    // What the target race asks of its heaviest weeks (ADR-133); null keeps the plan relative to
+    // the current load.
+    demands: raceDemandsFor(raceFormat),
+    mostTaperWeeks: taperWeeksFor(raceFormat),
+  });
   const weeks = await withTrips(athleteId, draft.weeks);
   const travelAdjusted = weeks.some(
     (w, i) => w.targetLoad !== draft.weeks[i]?.targetLoad || w.focus !== draft.weeks[i]?.focus,
@@ -99,9 +107,7 @@ export async function POST(request: Request) {
       raceDate,
       baselineCtl,
       stepRaces,
-      // What the target race asks of its heaviest weeks (ADR-133); null keeps the plan relative
-      // to the current load.
-      raceDemandsFor(goal.raceFormat),
+      goal.raceFormat,
     );
 
     await archiveActiveTrainingPlans(athleteId);

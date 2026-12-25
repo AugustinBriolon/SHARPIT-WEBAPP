@@ -44,6 +44,8 @@ export type PastWeek = {
   weekStart: Date;
   load: number;
   targetLoad: number | null;
+  /** What the sessions planned that week added up to; a week may hold less than the season asks. */
+  planned?: number;
   /** The plan asked for a light week. */
   light?: boolean;
 };
@@ -54,7 +56,11 @@ export function isOnTrack(past: readonly PastWeek[]): boolean | null {
   if (asked.length < 2) {
     return null;
   }
-  const target = asked.reduce((sum, week) => sum + week.targetLoad!, 0);
+  // Judged on what was planned: an athlete who did every session is on track, whatever the slots left out.
+  const target = asked.reduce(
+    (sum, week) => sum + Math.min(week.targetLoad!, week.planned || week.targetLoad!),
+    0,
+  );
   const share = asked.reduce((sum, week) => sum + week.load, 0) / target;
   return share >= ON_TRACK.low && share <= ON_TRACK.high;
 }

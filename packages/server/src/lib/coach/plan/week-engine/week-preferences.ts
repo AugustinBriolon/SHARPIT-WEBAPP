@@ -115,6 +115,8 @@ export type Preferences = {
   goalSport: Sport | null;
   /** Every sport the race is made of: none may leave the week, however little it is kept. */
   raceSports: readonly Sport[];
+  /** A race long enough to be held under threshold: its last months train that effort. */
+  heldRace: boolean;
   /** A single-sport race within sixteen weeks: its sport carries the quality. */
   goalFocused: boolean;
   /** The longest a long session should run, by the race's distance. */
@@ -162,6 +164,9 @@ function historyRules(histories: SportHistories, practiced: readonly string[]) {
     runWalkBout: histories.RUN ? runWalkBout(histories.RUN) : null,
   };
 }
+
+/** From a half-distance triathlon or a marathon on, the race is run at tempo, not at threshold. */
+const HELD_RACE = { runM: 30_000, bikeM: 60_000 };
 
 const GOAL_SPORTS: Record<string, Sport[]> = {
   RUN: ['RUN'],
@@ -280,6 +285,7 @@ export function readPreferences(input: {
     sportWeight,
     goalSport: raceSports[0] ?? null,
     raceSports,
+    heldRace: (goal?.runM ?? 0) >= HELD_RACE.runM || (goal?.bikeM ?? 0) >= HELD_RACE.bikeM,
     goalFocused: raceSports.length === 1 && daysToGo !== null && daysToGo >= 0 && daysToGo <= 112,
     longCap: (sport) => {
       if (sport === 'RUN' && goal?.runM) {

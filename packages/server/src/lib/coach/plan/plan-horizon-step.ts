@@ -38,14 +38,27 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-/** The day the next week would start: the day after the last planned session, never before tomorrow. */
+/** The day the next week starts: after the last planned session, never before tomorrow. */
 export function nextWeekStart(today: string, lastPlannedDay: string | null): string {
   const tomorrow = addDays(today, 1);
   if (!lastPlannedDay) {
     return tomorrow;
   }
   const after = addDays(lastPlannedDay, 1);
-  return after > tomorrow ? after : tomorrow;
+  return onTrainingWeek(after > tomorrow ? after : tomorrow);
+}
+
+const isoWeekday = (day: string) => ((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+
+/** Weeks start on Monday, as the season's do: a weekend left free is not a week (ADR-229). */
+function onTrainingWeek(day: string): string {
+  const weekday = isoWeekday(day);
+  return weekday >= 6 ? addDays(day, 8 - weekday) : day;
+}
+
+/** Days to write from `startDate`: up to that week's Sunday, so the next one starts on a Monday. */
+export function daysToWrite(startDate: string): number {
+  return 8 - isoWeekday(startDate);
 }
 
 export function planHorizonStep(input: {

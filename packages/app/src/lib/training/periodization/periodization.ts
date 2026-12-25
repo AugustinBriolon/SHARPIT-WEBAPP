@@ -51,7 +51,11 @@ interface PhaseBlock {
   weeks: number;
 }
 
-function taperWeeksForPlan(totalWeeks: number): number {
+function taperWeeksForPlan(totalWeeks: number, most: number): number {
+  return Math.min(most, taperByLength(totalWeeks));
+}
+
+function taperByLength(totalWeeks: number): number {
   if (totalWeeks <= 6) {
     return 1;
   }
@@ -91,12 +95,12 @@ function splitRemainingPhases(
 }
 
 /** Répartition des phases selon le nombre de semaines avant la course. */
-function distributePhases(totalWeeks: number): PhaseBlock[] {
+function distributePhases(totalWeeks: number, mostTaperWeeks: number): PhaseBlock[] {
   if (totalWeeks <= 0) {
     return [{ phase: 'RACE', weeks: 1 }];
   }
 
-  const taperWeeks = taperWeeksForPlan(totalWeeks);
+  const taperWeeks = taperWeeksForPlan(totalWeeks, mostTaperWeeks);
   const raceWeeks = 1;
   const remaining = Math.max(0, totalWeeks - taperWeeks - raceWeeks);
 
@@ -414,6 +418,8 @@ export function generateMacroPlan(params: {
    * athlete's current load, as before.
    */
   demands?: RaceDemands | null;
+  /** The longest taper the race deserves (`taperWeeksFor`): three weeks for the longest. */
+  mostTaperWeeks?: number;
 }): MacroPlanDraft {
   const startDate = startOfWeek(startOfDay(params.startDate ?? new Date()), WEEK_OPTS);
   const raceWeek = startOfWeek(startOfDay(params.raceDate), WEEK_OPTS);
@@ -425,7 +431,7 @@ export function generateMacroPlan(params: {
 
   const baselineCtl = Math.max(15, Math.round(params.baselineCtl));
   const baseWeeklyLoad = Math.round(baselineCtl * 7);
-  const phaseBlocks = distributePhases(totalWeeks);
+  const phaseBlocks = distributePhases(totalWeeks, params.mostTaperWeeks ?? 3);
 
   const weeks: MacroWeekDraft[] = [];
   let weekIndex = 0;

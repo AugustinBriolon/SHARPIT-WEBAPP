@@ -15,9 +15,11 @@ import {
   getGoals,
   getPlannedSessionsForCoach,
   getEnduranceLogForEngine,
+  getFeltEfforts,
 } from '@sharpit/server/lib/queries';
 import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
 import type { EngineProfile, WeekEngineInput } from './week-engine';
+import type { FeltEffort } from './felt-effort';
 import { normalizeTrainingBackground } from '@sharpit/app/lib/training-background/types';
 import {
   HISTORY_DAYS,
@@ -25,6 +27,9 @@ import {
   sportHistories,
   type SportHistories,
 } from './sport-history';
+
+/** Six weeks: long enough for three hard sessions of a sport, short enough to be today's form. */
+const FELT_DAYS = 42;
 
 const PLAN_PHASES: readonly PlanPhase[] = ['BASE', 'BUILD', 'PEAK', 'TAPER', 'RACE'];
 
@@ -77,6 +82,7 @@ function engineProfile(
   goal: EngineProfile['goal'],
   focus: string | null,
   histories: SportHistories,
+  feltEfforts: FeltEffort[],
 ): EngineProfile {
   const equipment = normalizeAthleteEquipment(profile?.equipment ?? null);
   return {
@@ -92,6 +98,7 @@ function engineProfile(
     goal,
     focus,
     histories,
+    feltEfforts,
     background: normalizeTrainingBackground(profile?.trainingBackground ?? null),
   };
 }
@@ -166,7 +173,7 @@ export async function readAthleteForWeek(
   const now = new Date();
   const { start, days } = request;
   const timer = createSourceTimer();
-  const [{ context, snapshot }, history, profile, goals, logged] = await Promise.all([
+  const [{ context, snapshot }, history, profile, goals, logged, felt] = await Promise.all([
     timer.time(
       'gateContext',
       buildGateContext({
@@ -194,6 +201,7 @@ export async function readAthleteForWeek(
       'sessions',
       getEnduranceLogForEngine(athleteId, addDays(start, -HISTORY_DAYS), start),
     ),
+    timer.time('feltEfforts', getFeltEfforts(athleteId, addDays(start, -FELT_DAYS))),
   ]);
   // Minutes and pace, which a phone records as well as a watch (ADR-217); a sport nothing
   // recorded is read from what the athlete said (ADR-218).
@@ -246,7 +254,7 @@ export async function readAthleteForWeek(
         completed: session.completed,
       })),
       locale: currentLocale(),
-      profile: engineProfile(profile, goal, request.focus ?? null, histories),
+      profile: engineProfile(profile, goal, request.focus ?? null, histories, felt),
     },
   };
 }

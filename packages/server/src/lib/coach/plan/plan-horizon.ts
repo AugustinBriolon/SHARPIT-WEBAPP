@@ -19,6 +19,7 @@ import {
   type PlanJob,
 } from '@sharpit/server/lib/coach/plan/plan-jobs';
 import {
+  daysToWrite,
   planHorizonStep,
   type PlanHorizonState,
   type PlanHorizonStep,
@@ -33,7 +34,6 @@ import { rebaseActiveSeason } from '@sharpit/server/lib/training/season/rebase-s
 
 /** The automatic week lives until it starts: three days to look, a little more for safety. */
 const HORIZON_TTL_SECONDS = 5 * 24 * 3600;
-const WEEK_DAYS = 7;
 /** Where a tap on the horizon's pushes lands: Plan, with the generator holding the week. */
 const GENERATOR_PATH = '/plan/generator';
 const PLAN_PATH = '/plan';
@@ -160,10 +160,12 @@ async function rebaseSeasonQuietly(athleteId: string, today: string): Promise<vo
 }
 
 async function generateWeek(athleteId: string, startDate: string): Promise<void> {
+  // Written on a Friday for the Monday: the season is read again first, not three days too late.
+  await rebaseSeasonQuietly(athleteId, startDate);
   const macro = await macroWeekFor(athleteId, startDate);
   const prepared = await prepareScheduledPlan(athleteId, {
     startDate: new Date(`${startDate}T00:00:00`),
-    days: WEEK_DAYS,
+    days: daysToWrite(startDate),
     goalId: macro.goalId,
     targetLoad: macro.targetLoad,
     planPhase: macro.planPhase,

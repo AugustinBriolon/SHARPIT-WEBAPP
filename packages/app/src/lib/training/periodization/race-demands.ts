@@ -54,3 +54,17 @@ const DEMANDS: readonly { format: RegExp; demands: RaceDemands }[] = [
 export function raceDemandsFor(raceFormat: string | null | undefined): RaceDemands | null {
   return DEMANDS.find(({ format }) => format.test(raceFormat ?? ''))?.demands ?? null;
 }
+
+/**
+ * The longest taper a race deserves, in weeks (Bosquet et al. 2007: two weeks do best overall):
+ * three for the longest races, two up to the half distances, one for a 10 km or a sprint, which a
+ * long rest only blunts.
+ */
+export function taperWeeksFor(raceFormat: string | null | undefined): number {
+  const format = raceFormat ?? '';
+  if (/triathlon\s+(xs|s)\b|^\s*(5|10)\s*km\b/i.test(format)) {
+    return 1;
+  }
+  const isLong = (raceDemandsFor(format)?.longRunHours ?? 3) >= 2;
+  return isLong ? 3 : 2;
+}

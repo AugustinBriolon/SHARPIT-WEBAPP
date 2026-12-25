@@ -118,4 +118,100 @@ describe('a week of the season (ADR-226)', () => {
       expect(hardOf(buildWeek(light))).toHaveLength(1);
     });
   });
+
+  describe('what a coach would refuse (ADR-229)', () => {
+    const peak = (week: number, gate: Partial<GateContext> = {}) => {
+      const start = addDays(START, week * 7);
+      const input = triathlete(650, {
+        now: start,
+        planWeeks: [{ weekStart: start, phase: 'PEAK', targetLoad: 650 }],
+        dailyTrainingStress: Array.from({ length: 42 }, (_, d) => ({
+          date: addDays(start, -d - 1),
+          load: 650 / 7,
+        })),
+        ...gate,
+      });
+      return { ...input, start };
+    };
+    const tempoIn = (session: ReturnType<typeof buildWeek>['sessions'][number]) =>
+      (session.endurancePrescription?.blocks ?? []).some((block) =>
+        block.steps.some((step) => step.kind === 'interval' && step.effort === 'TEMPO'),
+      );
+
+    it('trains a long race at its own effort, in the long outing every other week', () => {
+      const weeks = [0, 1, 2, 3].map((week) => buildWeek(peak(week)));
+      const longs = weeks.map((week) =>
+        week.sessions.filter((s) => s.intensity === 'ENDURANCE' && s.type !== 'STRENGTH'),
+      );
+      expect(longs.filter((week) => week.some(tempoIn))).toHaveLength(2);
+      expect(weeks.flatMap((week) => week.sessions).some((s) => s.intensity === 'TEMPO')).toBe(
+        true,
+      );
+    });
+
+    it('keeps intensity off the day after last week’s long ride', () => {
+      const input = peak(0);
+      const sunday = {
+        id: 'long',
+        date: addDays(START, -1),
+        type: 'BIKE' as const,
+        intensity: 'ENDURANCE' as const,
+        completed: true,
+        load: 180,
+        durationMin: 240,
+      };
+      const week = buildWeek({ ...input, gate: { ...input.gate, existingSessions: [sunday] } });
+      const monday = week.sessions.filter((s) => s.dayOffset === 0);
+      expect(monday.every((s) => ['ENDURANCE', 'RECOVERY'].includes(s.intensity))).toBe(true);
+    });
+
+    it('leaves the two days before the race short and easy', () => {
+      const input = peak(0);
+      const race = '2026-07-26'; // Sunday
+      const week = buildWeek({ ...input, races: [race] });
+      const last = week.sessions.filter((s) => s.dayOffset === 4 || s.dayOffset === 5);
+      expect(last.every((s) => s.durationMin <= 45 && s.intensity !== 'THRESHOLD')).toBe(true);
+    });
+
+    it('asks more when the hard sessions felt light', () => {
+      const input = peak(1);
+      const felt = [3, 4, 3, 4].flatMap((rpe) =>
+        (['RUN', 'BIKE', 'SWIM'] as const).map((type) => ({
+          type,
+          intensity: 'TEMPO' as const,
+          rpe,
+        })),
+      );
+      const work = (week: ReturnType<typeof buildWeek>) =>
+        week.sessions
+          .filter((s) => ['TEMPO', 'THRESHOLD', 'VO2MAX'].includes(s.intensity))
+          .reduce((sum, s) => sum + s.durationMin, 0);
+      const more = buildWeek({ ...input, profile: { ...input.profile, feltEfforts: felt } });
+      expect(work(more)).toBeGreaterThanOrEqual(work(buildWeek(input)));
+    });
+
+    it('holds the load of an athlete without a season who does everything asked', () => {
+      const daily = Array.from({ length: 42 }, (_, d) => ({
+        date: addDays(START, -d - 1),
+        load: 240 / 7,
+      }));
+      const asked: number[] = [];
+      for (let week = 0; week < 12; week += 1) {
+        const start = addDays(START, week * 7);
+        const base = triathlete(0, {
+          now: start,
+          planWeeks: [],
+          declaredSessionsPerWeek: 5,
+          dailyTrainingStress: daily,
+        });
+        const built = buildWeek({ ...base, start, profile: { ...base.profile, goal: null } });
+        asked.push(built.sessions.reduce((sum, s) => sum + s.load, 0));
+        built.sessions.forEach((s) =>
+          daily.push({ date: addDays(start, s.dayOffset), load: s.load }),
+        );
+      }
+      // It slid to 180 over the same weeks before.
+      expect(Math.max(...asked.slice(8))).toBeGreaterThanOrEqual(240 * 0.85);
+    });
+  });
 });
