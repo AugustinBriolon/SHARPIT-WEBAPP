@@ -24,15 +24,20 @@ export type ActivityLogEntry = {
 
 export type SportHistory = {
   source: 'recorded' | 'declared';
-  /** Sessions a week over the last four weeks, else over the twelve when none in four. */
+  /** Sessions a week over the last four weeks or over the twelve, the higher: a trip hides none. */
   perWeek: number;
+  /** Sessions recorded in the last four weeks; absent, declared. */
+  lately?: number;
   /** The longest of the last 30 days — or, declared, the longest held today; null when none. */
   longestRecentMin: number | null;
   /** The usual session: the median of twelve weeks, or the declared longest. */
   typicalMin: number;
   /** The pace the athlete runs at when nothing is asked, in s/km (recorded runs only). */
   usualPaceSecPerKm: number | null;
-  /** A rhythm to build on: every week of the last four and most of the twelve, or said so. */
+  /**
+   * A rhythm to build on: every week of the last four and most of the twelve — in this sport, or
+   * across all of them for a sport kept up lately (ADR-225) — or said so.
+   */
   regular: boolean;
 };
 
@@ -48,6 +53,9 @@ export const RUN_WALK_MIN = 30;
 const RECENT_DAYS = 30;
 /** Shorter than this, an activity is a warm-up or a walk to the start, not a session. */
 const COUNTED_MIN = 8;
+
+/** Sessions of a sport in four weeks for it to share the rhythm the athlete keeps across sports. */
+const KEPT_UP_SESSIONS = 3;
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
@@ -78,7 +86,8 @@ export function readSportHistory(
   const recent = sessions.filter((entry) => entry.ago <= RECENT_DAYS);
   return {
     source: 'recorded',
-    perWeek: lastFour.length > 0 ? lastFour.length / 4 : sessions.length / 12,
+    perWeek: Math.max(lastFour.length / 4, sessions.length / 12),
+    lately: lastFour.length,
     longestRecentMin: recent.length > 0 ? Math.max(...recent.map((entry) => entry.minutes)) : null,
     typicalMin: median(sessions.map((entry) => entry.minutes)) ?? 0,
     usualPaceSecPerKm: median(
@@ -89,6 +98,47 @@ export function readSportHistory(
     regular:
       [0, 1, 2, 3].every((week) => weeks.has(week)) && weeks.size >= 8 && lastFour.length >= 8,
   };
+}
+
+/**
+ * Whether the athlete trains with a rhythm, all endurance sports together: most of the last
+ * twelve weeks, the last two among them, and two sessions a week over the last four. Two weeks,
+ * not four: a trip of a fortnight does not make a beginner for a month (ADR-226).
+ */
+function keepsARhythm(log: readonly ActivityLogEntry[], start: string): boolean {
+  const today = dayNumber(start);
+  const ago = log
+    .filter((entry) => entry.minutes >= COUNTED_MIN)
+    .map((entry) => today - dayNumber(entry.date))
+    .filter((days) => days > 0 && days <= HISTORY_DAYS);
+  const weeks = new Set(ago.map((days) => Math.floor((days - 1) / 7)));
+  const lately = ago.filter((days) => days <= 28).length;
+  return weeks.has(0) && weeks.has(1) && weeks.size >= 8 && lately >= 8;
+}
+
+/**
+ * Each sport's recorded history, its rhythm read across all of them (ADR-225): a triathlete who
+ * trains four times a week in three sports is no beginner in any they keep up, though none
+ * reaches two a week alone. A sport barely touched in four weeks still starts easy.
+ */
+export function recordedHistories(
+  log: readonly (ActivityLogEntry & { type: string })[],
+  start: string,
+): SportHistories {
+  const endurance = log.filter((entry) => entry.type in SPORT_OF);
+  const together = keepsARhythm(endurance, start);
+  const histories: SportHistories = {};
+  for (const type of ['RUN', 'BIKE', 'SWIM'] as const) {
+    const history = readSportHistory(
+      endurance.filter((entry) => entry.type === type),
+      start,
+    );
+    if (history) {
+      const keptUp = (history.lately ?? 0) >= KEPT_UP_SESSIONS;
+      histories[type] = { ...history, regular: history.regular || (together && keptUp) };
+    }
+  }
+  return histories;
 }
 
 const PRACTISED: ReadonlySet<PracticeSpan> = new Set(['under_1_year', '1_3_years', 'over_3_years']);
@@ -148,7 +198,10 @@ export function sessionMax(type: EnduranceType, history: SportHistory): number {
   }
   const reference = history.longestRecentMin ?? history.typicalMin;
   const ratio = history.longestRecentMin === null ? 1 : SPIKE_RATIO;
-  return Math.max(MIN_SESSION_MIN, floor5(reference * ratio));
+  // Sessions are written by five minutes: a tenth of a short one rounds to nothing, and an
+  // outing under fifty minutes could never grow (ADR-226). Five minutes is its smallest step.
+  const step = ratio > 1 ? floor5(reference) + 5 : 0;
+  return Math.max(MIN_SESSION_MIN, floor5(reference * ratio), step);
 }
 
 /**

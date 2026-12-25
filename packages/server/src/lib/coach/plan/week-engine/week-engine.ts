@@ -1,5 +1,5 @@
 import type { ActivityType, PlanPhase, SessionIntensity } from '@prisma/client';
-import { startOfWeek } from 'date-fns';
+import { differenceInCalendarDays, startOfWeek } from 'date-fns';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { GateContext, GateProposal, GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { coldStartWeeklyLoad } from '@sharpit/app/lib/plan-gate/cold-start';
@@ -240,6 +240,8 @@ const HARD_SESSION_MIN = 40;
 export const PAIN_SESSION_MAX = 75;
 /** About the least an endurance session at its shortest carries. */
 const MIN_SESSION_LOAD = 28;
+/** Past this load a session on average, a week holds one session more than the rhythm kept. */
+const COMFORTABLE_SESSION_LOAD = 60;
 const REDUCED_DAY_MAX = 45;
 const GATE_PASSES = 16;
 
@@ -284,18 +286,20 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
       dailyTrainingStress: trimmedStress(full.gate.dailyTrainingStress, full.start, full.days),
     },
   };
-  // Unsaid, the phase is the macro-plan's for this week.
   const prefs = readPreferences(asked);
   const input: Engine = {
     ...asked,
     prefs,
     planned: { ...asked.gate, planWindow: { start: asked.start, days: asked.days } },
-    phase:
+    phase: sharpenedForStep(
+      asked,
       asked.phase ??
-      asked.gate.planWeeks.find((week) => weekKey(week.weekStart) === weekKey(asked.start))
-        ?.phase ??
-      // Else the race's: ten days out is a taper, whether or not a macro-plan says so.
-      prefs.goalPhase,
+        // Unsaid, the phase is the macro-plan's for this week.
+        asked.gate.planWeeks.find((week) => weekKey(week.weekStart) === weekKey(asked.start))
+          ?.phase ??
+        // Else the race's: ten days out is a taper, whether or not a macro-plan says so.
+        prefs.goalPhase,
+    ),
   };
   const endurance = enduranceActivityTypesForPracticed(input.gate.practicedSports)
     .filter(isEndurance)
@@ -339,6 +343,24 @@ export function buildWeek(full: WeekEngineInput): EngineWeek {
     }),
     targetLoad: plan.target,
   };
+}
+
+/** Weeks before a B race that train for it rather than for the season alone. */
+const STEP_SPECIFIC_DAYS = 28;
+
+/**
+ * A B race is prepared, not only rested for (ADR-226): the building weeks of its last month take
+ * the specific phase's work, its race week keeping its own short taper.
+ */
+function sharpenedForStep(input: WeekEngineInput, phase: PlanPhase | null): PlanPhase | null {
+  if (phase !== 'BASE' && phase !== 'BUILD') {
+    return phase;
+  }
+  const near = (input.stepRaces ?? []).some((race) => {
+    const daysToGo = differenceInCalendarDays(new Date(`${race.date}T00:00:00`), input.start);
+    return race.priority === 'B' && daysToGo >= input.days && daysToGo <= STEP_SPECIFIC_DAYS;
+  });
+  return near ? 'PEAK' : phase;
 }
 
 /** An easy run says the pace the athlete already runs at, when their runs give one (ADR-217). */
@@ -554,13 +576,13 @@ function isLight(input: Engine): boolean {
  * What the athlete's settings take off a planned load: fifty and over, a light week asked for.
  * An explicit target is theirs and stays whole.
  */
+function settingsModulation(input: Engine): number {
+  return (input.prefs.masters ? 0.9 : 1) * (input.prefs.focus.lighter ? 0.8 : 1);
+}
+
 function loadModulation(input: Engine): number {
-  return (
-    (input.prefs.masters ? 0.9 : 1) *
-    (input.prefs.focus.lighter ? 0.8 : 1) *
-    // A B race week carries its short taper and its recovery: three quarters of the load.
-    (stepRacesIn(input, 'B') > 0 ? 0.75 : 1)
-  );
+  // A B race week carries its short taper and its recovery: three quarters of the load.
+  return settingsModulation(input) * (stepRacesIn(input, 'B') > 0 ? 0.75 : 1);
 }
 
 /** The week's full load: asked, else the plan's, else the history's within what it tolerates. */
@@ -571,7 +593,8 @@ function fullLoad(input: Engine, chronic: number): number {
     return input.targetLoad;
   }
   if (planWeek) {
-    return planWeek.targetLoad * loadModulation(input);
+    // The plan's own week already takes its step race's taper off.
+    return planWeek.targetLoad * settingsModulation(input);
   }
   const fromHistory =
     chronic > 0
@@ -656,7 +679,12 @@ function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose
   // Unsaid, the rhythm the athlete keeps: the busier of their training days and their kept
   // sessions over four weeks, never under three — asking for a week is asking to train.
   const declared = gate.declaredSessionsPerWeek ?? null;
-  const wanted = declared ?? Math.max(3, Math.round(Math.max(trainedDays, keptLately) / 4));
+  const kept = Math.max(3, Math.round(Math.max(trainedDays, keptLately) / 4));
+  // A season that climbs needs more sessions, not only longer ones: one above the rhythm kept
+  // when the plan's week no longer fits in it (ADR-226).
+  const planned = gate.planWeeks.some((week) => weekKey(week.weekStart) === weekKey(start));
+  const crowded = planned && !light && full > kept * COMFORTABLE_SESSION_LOAD;
+  const wanted = declared ?? (crowded ? kept + 1 : kept);
   // Undeclared, a session must carry its share: a small budget makes fewer, not shorter, ones.
   const affordable = declared ? Infinity : Math.max(2, Math.floor(full / MIN_SESSION_LOAD));
   const asked = Math.max(
@@ -728,8 +756,12 @@ function longDayOf(days: readonly Day[], endurance: readonly EnduranceType[]): D
   const fit = days.filter(
     (day) => !day.reduced && day.length !== 'short' && endurance.some((t) => day.usable.has(t)),
   );
+  const room = (day: Day) => day.maxMinutes ?? Infinity;
+  // Several days marked long: the one with the most room, not the first of the week (ADR-225).
+  const marked = fit.filter((day) => day.length === 'long');
+  const roomiest = Math.max(...marked.map(room));
   return (
-    fit.find((day) => day.length === 'long') ??
+    marked.find((day) => room(day) === roomiest) ??
     [...fit].reverse().find((day) => day.weekday === 0 || day.weekday === 6) ??
     fit.at(-1) ??
     null
@@ -809,6 +841,9 @@ function strengthDaysOf(
   return picked;
 }
 
+/** The least of the week's endurance sessions a sport of the race takes. */
+const RACE_SPORT_SHARE = 0.25;
+
 type SportBook = {
   share: Map<EnduranceType, number>;
   adherence: Map<EnduranceType, number>;
@@ -820,6 +855,7 @@ function sportBook(
   history: readonly EngineHistoryEntry[],
   endurance: readonly EnduranceType[],
   weight: Preferences['sportWeight'],
+  raceSports: Preferences['raceSports'],
 ): SportBook {
   const share = new Map<EnduranceType, number>();
   const adherence = new Map<EnduranceType, number>();
@@ -833,6 +869,17 @@ function sportBook(
     adherence.set(type, kept);
     if (ofType.length >= 4 && (!best || adherence.get(type)! > adherence.get(best)!)) {
       best = type;
+    }
+  }
+  // Shares follow what is completed, so a sport planned less is completed less, and leaves the
+  // week for good: a race of several sports keeps a place for each (ADR-226).
+  if (raceSports.length > 1) {
+    const total = [...share.values()].reduce((a, b) => a + b, 0);
+    for (const type of endurance.filter((sport) => raceSports.includes(sport))) {
+      share.set(
+        type,
+        Math.max(share.get(type)!, total * RACE_SPORT_SHARE * Math.min(1, weight(type))),
+      );
     }
   }
   return { share, adherence, best };
@@ -880,7 +927,7 @@ function placeSlots(
 ): Slot[] {
   const chosen = withHardDays(open, chooseDays(open, dose.sessions), dose.hard);
   const { prefs } = input;
-  const book = sportBook(input.history, endurance, prefs.sportWeight);
+  const book = sportBook(input.history, endurance, prefs.sportWeight, prefs.raceSports);
   const gap = prefs.masters ? 3 : 2; // fifty and over, hard sessions stand three days apart
   const wantsLong = dose.sessions - dose.hard - dose.strength >= 1;
   let long = wantsLong ? longDayOf(chosen, endurance) : null;
@@ -1033,6 +1080,14 @@ function placeSlots(
       cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : null,
     });
   }
+  if (enduranceSlots >= SESSIONS_FOR_EVERY_SPORT) {
+    keepEveryRaceSport(prefs, slots, endurance);
+  }
+  const run = secondLong(prefs, slots, hardDays);
+  if (run) {
+    run.role = 'long';
+    run.cap = prefs.longCap('RUN');
+  }
   slots.push(...brickRun(input, slots, endurance));
   slots.push(...doubles(input, slots, dose.doubles, endurance, deficit));
   // By day, the day's first session before its brick run or its second session.
@@ -1047,6 +1102,80 @@ function placeSlots(
     const cap = levelCap(prefs, steady);
     return { ...steady, cap, floor: levelFloor(prefs, { ...steady, cap }) };
   });
+}
+
+/** Endurance sessions a week needs before each sport of the race must have one. */
+const SESSIONS_FOR_EVERY_SPORT = 4;
+
+/**
+ * A race of several sports trains each every week (ADR-226): the days' preferences and the hard
+ * sessions could leave one out. It takes a session of a sport that has two, an easy one first.
+ */
+function keepEveryRaceSport(
+  prefs: Preferences,
+  slots: Slot[],
+  endurance: readonly EnduranceType[],
+) {
+  if (prefs.raceSports.length < 2) {
+    return;
+  }
+  const count = (type: ActivityType) => slots.filter((slot) => slot.type === type).length;
+  for (const type of endurance) {
+    if (!prefs.raceSports.includes(type) || count(type) > 0 || zoneLoaded(prefs, type)) {
+      continue;
+    }
+    const [given] = slots
+      .filter((slot) => slot.role !== 'long' && slot.day.usable.has(type) && count(slot.type) > 1)
+      .filter((slot) => isEndurance(slot.type))
+      .sort((a, b) => Number(a.role === 'hard') - Number(b.role === 'hard'));
+    if (!given) {
+      continue;
+    }
+    given.type = type;
+    given.best = false;
+    given.cap = null;
+    if (given.role === 'hard') {
+      const effort = prefs.measured(type) ? given.intensity : 'TEMPO';
+      given.intensity = easedEffort(prefs, type, effort);
+    }
+  }
+}
+
+/** Endurance sessions a week needs to hold a long ride and a long run. */
+const SESSIONS_FOR_TWO_LONGS = 4;
+
+/**
+ * The long run of a race that is ridden and run (ADR-226): the long day goes to the ride, so the
+ * run had no long outing to grow. The easy run with the most room becomes it, never the day
+ * before a hard session nor on a sore zone.
+ */
+function secondLong(prefs: Preferences, slots: readonly Slot[], hardDays: readonly Day[]) {
+  const ridden = slots.some((slot) => slot.role === 'long' && slot.type === 'BIKE');
+  const enough = slots.filter((slot) => isEndurance(slot.type)).length >= SESSIONS_FOR_TWO_LONGS;
+  if (
+    !ridden ||
+    !enough ||
+    !prefs.raceSports.includes('RUN') ||
+    !prefs.raceSports.includes('BIKE')
+  ) {
+    return null;
+  }
+  if (zoneLoaded(prefs, 'RUN') || zoneEasing(prefs, 'RUN') || prefs.runWalkBout !== null) {
+    return null;
+  }
+  const room = (slot: Slot) => slot.day.maxMinutes ?? Infinity;
+  return (
+    slots
+      .filter(
+        ({ type, role, day }) =>
+          type === 'RUN' &&
+          role === 'easy' &&
+          !day.reduced &&
+          day.length !== 'short' &&
+          !hardDays.some((hard) => hard.offset === day.offset + 1),
+      )
+      .sort((a, b) => (room(b) === room(a) ? 0 : room(b) - room(a)))[0] ?? null
+  );
 }
 
 /**

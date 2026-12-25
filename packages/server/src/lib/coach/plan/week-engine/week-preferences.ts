@@ -113,6 +113,8 @@ export type Preferences = {
   sportWeight: (sport: Sport) => number;
   /** The sport the race is decided in, for the long and the hard sessions. */
   goalSport: Sport | null;
+  /** Every sport the race is made of: none may leave the week, however little it is kept. */
+  raceSports: readonly Sport[];
   /** A single-sport race within sixteen weeks: its sport carries the quality. */
   goalFocused: boolean;
   /** The longest a long session should run, by the race's distance. */
@@ -277,6 +279,7 @@ export function readPreferences(input: {
     goalPhase: daysToGo !== null && daysToGo >= 0 ? phaseToRace(daysToGo) : null,
     sportWeight,
     goalSport: raceSports[0] ?? null,
+    raceSports,
     goalFocused: raceSports.length === 1 && daysToGo !== null && daysToGo >= 0 && daysToGo <= 112,
     longCap: (sport) => {
       if (sport === 'RUN' && goal?.runM) {

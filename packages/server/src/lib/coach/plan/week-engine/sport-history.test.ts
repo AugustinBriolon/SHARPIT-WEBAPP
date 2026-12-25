@@ -16,6 +16,7 @@ import {
   declaredLevel,
   irregularSessionCount,
   readSportHistory,
+  recordedHistories,
   runWalkBout,
   sessionMax,
   sportHistories,
@@ -164,6 +165,48 @@ describe('readSportHistory', () => {
   });
 });
 
+describe('a rhythm kept across sports (ADR-226)', () => {
+  /** Three outings a week, none of a sport twice in one: 12 in four weeks, 4 of each. */
+  const triathlete = (skip: (ago: number) => boolean = () => false) =>
+    Array.from({ length: 12 }, (_, week) =>
+      (['RUN', 'BIKE', 'SWIM'] as const).map((type, i) => ({ type, ago: week * 7 + 2 + i * 2 })),
+    )
+      .flat()
+      .filter(({ ago }) => !skip(ago))
+      .map(({ type, ago }) => ({ type, date: dateAgo(ago), minutes: 50, paceSecPerKm: null }));
+
+  it('does not read a triathlete as a beginner in each sport', () => {
+    const histories = recordedHistories(triathlete(), startKey);
+    expect(histories.RUN?.regular && histories.BIKE?.regular && histories.SWIM?.regular).toBe(true);
+    // Alone, one outing a week is no rhythm: the rule still holds for a single sport.
+    expect(
+      readSportHistory(
+        triathlete().filter((entry) => entry.type === 'RUN'),
+        startKey,
+      )?.regular,
+    ).toBe(false);
+  });
+
+  it('keeps a sport barely touched lately easy', () => {
+    const log = triathlete().filter((e) => e.type !== 'RUN' || e.date < dateAgo(20));
+    expect(recordedHistories(log, startKey).RUN?.regular).toBe(false);
+    expect(recordedHistories(log, startKey).BIKE?.regular).toBe(true);
+  });
+
+  it('waits two weeks after a trip, not a month', () => {
+    const justBack = recordedHistories(
+      triathlete((ago) => ago <= 14),
+      startKey,
+    );
+    expect(justBack.BIKE?.regular).toBe(false);
+    const twoWeeksOn = recordedHistories(
+      triathlete((ago) => ago > 14 && ago <= 21),
+      startKey,
+    );
+    expect(twoWeeksOn.BIKE?.regular).toBe(true);
+  });
+});
+
 describe('the caps a history sets', () => {
   const base: SportHistory = {
     source: 'recorded',
@@ -175,7 +218,7 @@ describe('the caps a history sets', () => {
   };
 
   it('caps a session a tenth over the longest of 30 days, at the usual length after a gap', () => {
-    expect(sessionMax('RUN', base)).toBe(40); // 44 → 40, never above 1.1 ×
+    expect(sessionMax('RUN', base)).toBe(45); // 44, written by five minutes: the smallest step up
     expect(sessionMax('BIKE', { ...base, longestRecentMin: 60 })).toBe(65);
     expect(sessionMax('SWIM', { ...base, longestRecentMin: null })).toBe(35);
     expect(irregularSessionCount([{ ...base, perWeek: 0.5 }])).toBe(2);

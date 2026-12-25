@@ -29,6 +29,7 @@ import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/conse
 import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
 import { redis } from '@sharpit/server/lib/redis';
+import { rebaseActiveSeason } from '@sharpit/server/lib/training/season/rebase-season-service';
 
 /** The automatic week lives until it starts: three days to look, a little more for safety. */
 const HORIZON_TTL_SECONDS = 5 * 24 * 3600;
@@ -151,6 +152,13 @@ export const PLAN_HORIZON_COPY = {
   },
 } as const;
 
+/** A season that cannot be read again keeps its weeks: the horizon's step still runs. */
+async function rebaseSeasonQuietly(athleteId: string, today: string): Promise<void> {
+  await rebaseActiveSeason(athleteId, today).catch((error) =>
+    console.error('[plan-horizon] rebase', athleteId, error),
+  );
+}
+
 async function generateWeek(athleteId: string, startDate: string): Promise<void> {
   const macro = await macroWeekFor(athleteId, startDate);
   const prepared = await prepareScheduledPlan(athleteId, {
@@ -268,7 +276,11 @@ export async function runPlanHorizonFor(
 export async function runPlanHorizon(now: Date = new Date()) {
   const today = todayIsoDate(now);
   const summary: Record<string, number> = {};
+  const isMonday = new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
   for (const athleteId of await athletesWithRunningPlan(today)) {
+    if (isMonday) {
+      await rebaseSeasonQuietly(athleteId, today);
+    }
     const kind = await inAthleteLocale(athleteId, () => runPlanHorizonFor(athleteId, today)).catch(
       (error) => {
         console.error('[plan-horizon]', athleteId, error);

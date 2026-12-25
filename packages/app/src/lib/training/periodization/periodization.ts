@@ -161,7 +161,7 @@ const PHASE_LOAD_FACTOR: Record<PlanPhase, number> = {
   RACE: 0.25, // 25% (repos actif + course)
 };
 
-const PHASE_FOCUS: Record<PlanPhase, string> = {
+export const PHASE_FOCUS: Record<PlanPhase, string> = {
   // One short quality session a week from the start: five months with nothing above endurance
   // left the athlete with no threshold work at all. No « renforcement » here: the word made
   // `deriveWeekQuality` read every base week as a strength week.
@@ -172,8 +172,10 @@ const PHASE_FOCUS: Record<PlanPhase, string> = {
   RACE: 'Repos actif, activation légère, course',
 };
 
+export const DELOAD_FOCUS = 'Semaine de récupération — volume réduit, maintien léger';
+
 /** Training stress a typical hour is worth: the bridge between a week's hours and its load. */
-const LOAD_PER_HOUR = 55;
+export const LOAD_PER_HOUR = 55;
 
 function hoursForLoad(load: number): number {
   return Number((load / LOAD_PER_HOUR).toFixed(1));
@@ -258,9 +260,7 @@ function buildMacroWeekDraft(input: {
       phase: block.phase,
       targetLoad,
       targetHours: hoursForLoad(targetLoad),
-      focus: isDeload
-        ? 'Semaine de récupération — volume réduit, maintien léger'
-        : PHASE_FOCUS[block.phase],
+      focus: isDeload ? DELOAD_FOCUS : PHASE_FOCUS[block.phase],
       isDeload,
     },
     buildWeekCounter,
@@ -270,7 +270,15 @@ function buildMacroWeekDraft(input: {
 
 /** A non-deload week never asks more than this over the previous one. */
 export const MAX_WEEKLY_RAMP = 1.08;
+/** Toward a load held a few weeks ago, a week may take back more than it may build. */
+const REGAIN_RAMP = 1.2;
 const DELOAD_FACTOR = 0.72;
+
+/** The most a steady week asks after one of `hours`, `heldBefore` being what was held lately. */
+export function nextWeekCap(hours: number, heldBefore = 0): number {
+  const regained = Math.min(heldBefore, hours * REGAIN_RAMP);
+  return Math.max(regained, hours * MAX_WEEKLY_RAMP);
+}
 
 const GROWTH_PHASES: readonly PlanPhase[] = ['BASE', 'BUILD', 'PEAK'];
 
@@ -280,21 +288,57 @@ function formatHours(hours: number): string {
   return `${Math.floor(quarters / 4)} h${minutes ? ` ${minutes}` : ''}`;
 }
 
+/** Hours to have reached by the steady week at `index`: a step race's own peak. */
+type Waypoint = { index: number; hours: number };
+
 /**
  * Hours of the steady (non-deload) weeks, from today's volume to the race's peak on the last one:
  * a straight line, each step held under the ramp cap. Deload weeks are left out of the line, so
  * the cap holds from one steady week to the next across them. When the race is too close for
- * the peak, the line stops where the cap leaves it.
+ * the peak, the line stops where the cap leaves it. A step race on the way is a point the line
+ * passes through (ADR-226): it climbs to it first, then on to the goal's peak.
  */
-function growthHours(startHours: number, peakHours: number, weeks: number): number[] {
-  const peak = Math.max(startHours, peakHours);
-  const hours: number[] = [];
-  for (let i = 0; i < weeks; i++) {
-    const onTheLine = weeks > 1 ? startHours + ((peak - startHours) * i) / (weeks - 1) : peak;
-    const capped = i === 0 ? startHours : Math.min(onTheLine, hours[i - 1]! * MAX_WEEKLY_RAMP);
-    hours.push(capped);
+function growthHours(
+  startHours: number,
+  peakHours: number,
+  weeks: number,
+  waypoints: readonly Waypoint[] = [],
+  heldBefore = 0,
+): number[] {
+  const hours = [startHours];
+  const last = weeks - 1;
+  const stops = [
+    ...waypoints.filter((point) => point.index > 0 && point.index < last),
+    { index: last, hours: peakHours },
+  ];
+  for (const stop of stops) {
+    const from = hours.length - 1;
+    const base = hours[from]!;
+    const goal = Math.max(base, stop.hours);
+    for (let i = from + 1; i <= stop.index; i++) {
+      const onTheLine = base + ((goal - base) * (i - from)) / (stop.index - from);
+      const cap = nextWeekCap(hours[i - 1]!, heldBefore);
+      hours.push(Math.min(Math.max(onTheLine, Math.min(heldBefore, goal)), cap));
+    }
   }
-  return hours;
+  return hours.slice(0, Math.max(0, weeks));
+}
+
+/** Days a step race's own peak stands before it: its last heavy week, then its short taper. */
+const STEP_PEAK_LEAD_DAYS = 14;
+
+/** Where the line must pass for each B race whose demands are known. */
+function stepWaypoints(steady: readonly MacroWeekDraft[], races: readonly StepRace[]): Waypoint[] {
+  return races
+    .flatMap((race) => {
+      if (race.priority !== 'B' || !race.demands) {
+        return [];
+      }
+      const latest = addDays(startOfDay(race.date), -STEP_PEAK_LEAD_DAYS);
+      const index = steady.findLastIndex((week) => addDays(week.weekStart, 6) <= latest);
+      return index > 0 ? [{ index, hours: race.demands.peakWeeklyHours }] : [];
+    })
+    .sort((a, b) => a.index - b.index);
 }
 
 /**
@@ -302,16 +346,23 @@ function growthHours(startHours: number, peakHours: number, weeks: number): numb
  * deload weeks and the taper's shape stay as drafted; the taper and race weeks are read from the
  * peak actually reached. Long-session milestones are named in the focus of each growth week.
  */
-function climbTowardRace(
+export function climbTowardRace(
   weeks: MacroWeekDraft[],
   baseWeeklyLoad: number,
   demands: RaceDemands,
+  stepRaces: readonly StepRace[] = [],
+  heldBeforeHours = 0,
 ): { weeks: MacroWeekDraft[]; reachedPeakHours: number } {
   const startHours = baseWeeklyLoad / LOAD_PER_HOUR;
-  const steadyCount = weeks.filter(
-    (week) => GROWTH_PHASES.includes(week.phase) && !week.isDeload,
-  ).length;
-  const hours = growthHours(startHours, demands.peakWeeklyHours, steadyCount);
+  const steady = weeks.filter((week) => GROWTH_PHASES.includes(week.phase) && !week.isDeload);
+  const steadyCount = steady.length;
+  const hours = growthHours(
+    startHours,
+    demands.peakWeeklyHours,
+    steadyCount,
+    stepWaypoints(steady, stepRaces),
+    heldBeforeHours,
+  );
   const reachedPeakHours = hours[hours.length - 1] ?? demands.peakWeeklyHours;
   const taperTotal = weeks.filter((week) => week.phase === 'TAPER').length;
   let steadyIndex = 0;
@@ -328,8 +379,12 @@ function climbTowardRace(
       steadyIndex += 1;
       // Long sessions start at half their race-prep length and grow with the plan.
       const long = (peak: number) => formatHours((peak / 2) * (1 + progress));
-      const milestones = `Sortie longue vélo jusqu'à ${long(demands.longRideHours)}, course longue jusqu'à ${long(demands.longRunHours)}`;
-      return withHours(week, lastSteadyHours, `${week.focus} · ${milestones}`);
+      const milestones = [
+        demands.longRideHours && `Sortie longue vélo jusqu'à ${long(demands.longRideHours)}`,
+        demands.longRunHours && `course longue jusqu'à ${long(demands.longRunHours)}`,
+      ].filter(Boolean);
+      const focus = [week.focus, milestones.join(', ')].filter(Boolean).join(' · ');
+      return withHours(week, lastSteadyHours, focus);
     }
     if (week.phase === 'TAPER') {
       taperIndex += 1;
@@ -409,7 +464,9 @@ export function generateMacroPlan(params: {
   const stepSummary = stepRaces.length
     ? ` Courses intermédiaires : ${stepRaces.map(stepRaceLabel).join(', ')}.`
     : '';
-  const climb = params.demands ? climbTowardRace(weeks, baseWeeklyLoad, params.demands) : null;
+  const climb = params.demands
+    ? climbTowardRace(weeks, baseWeeklyLoad, params.demands, stepRaces)
+    : null;
   const plannedWeeks = climb?.weeks ?? weeks;
   const climbSummary = climb
     ? ` Volume porté de ${formatHours(baseWeeklyLoad / LOAD_PER_HOUR)} à ${formatHours(climb.reachedPeakHours)} par semaine${
@@ -431,7 +488,13 @@ export function generateMacroPlan(params: {
 }
 
 /** A B or C race inside the plan horizon — the plan still builds toward its A race. */
-export type StepRace = { title: string; date: Date; priority: 'B' | 'C' };
+export type StepRace = {
+  title: string;
+  date: Date;
+  priority: 'B' | 'C';
+  /** What the race itself asks of the weeks before it (ADR-226); C races ask nothing. */
+  demands?: RaceDemands | null;
+};
 
 /** B race: load −35 % over the days before (Mujika & Padilla 2003, short taper). */
 export const B_RACE_TAPER_DAYS = 5;

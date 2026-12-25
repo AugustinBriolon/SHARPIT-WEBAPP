@@ -12,16 +12,16 @@ describe('raceDemandsFor', () => {
     expect(raceDemandsFor('Ironman')).not.toBeNull();
   });
 
+  it('tells the shorter formats apart', () => {
+    expect(raceDemandsFor('Triathlon L')?.longRideHours).toBe(3.5);
+    expect(raceDemandsFor('Ironman 70.3')).toEqual(raceDemandsFor('Triathlon L'));
+    expect(raceDemandsFor('Triathlon M')?.peakWeeklyHours).toBe(8);
+    expect(raceDemandsFor('Marathon')).toMatchObject({ longRideHours: null, longRunHours: 2.5 });
+    expect(raceDemandsFor('Semi-marathon')?.longRunHours).toBe(1.75);
+  });
+
   it('answers nothing for a format it has no sourced figure for', () => {
-    for (const format of [
-      'Triathlon XL',
-      'Triathlon L',
-      'Ironman 70.3',
-      'Marathon',
-      'Trail · 42 km',
-      '',
-      null,
-    ]) {
+    for (const format of ['Triathlon XL', 'Triathlon S', '10 km', 'Trail · 42 km', '', null]) {
       expect(raceDemandsFor(format)).toBeNull();
     }
   });

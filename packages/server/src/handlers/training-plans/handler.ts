@@ -11,7 +11,6 @@ import {
   planTargetRace,
   toPrioritizedRaces,
 } from '@sharpit/app/lib/goals/goal-priority';
-import { prisma } from '@sharpit/db/client';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import {
   archiveActiveTrainingPlans,
@@ -20,8 +19,7 @@ import {
   getGoalById,
   getGoals,
 } from '@sharpit/server/lib/queries';
-import { listTravelContexts } from '@sharpit/server/lib/travel-context/service';
-import { applyTravelConstraintsToMacroWeeks } from '@sharpit/app/lib/travel-context/training-constraint';
+import { withStepDemands, withTrips } from '@sharpit/server/lib/training/season/season-inputs';
 import { z } from 'zod';
 
 const createPlanSchema = z.object({
@@ -36,17 +34,7 @@ async function buildTravelAdjustedPlan(
   demands: RaceDemands | null,
 ) {
   const draft = generateMacroPlan({ raceDate, baselineCtl, stepRaces, demands });
-  const travels = await listTravelContexts(prisma, athleteId);
-  const weeks = applyTravelConstraintsToMacroWeeks(
-    draft.weeks,
-    travels.map((t) => ({
-      startDate: t.startDate,
-      endDate: t.endDate,
-      label: t.label,
-      trainingConstraint: t.trainingConstraint,
-      allowedDisciplines: t.allowedDisciplines,
-    })),
-  );
+  const weeks = await withTrips(athleteId, draft.weeks);
   const travelAdjusted = weeks.some(
     (w, i) => w.targetLoad !== draft.weeks[i]?.targetLoad || w.focus !== draft.weeks[i]?.focus,
   );
@@ -93,7 +81,9 @@ export async function POST(request: Request) {
     const target = requestedRace ? planTargetRace(requestedRace, races) : null;
     const goal = goals.find((g) => g.id === target?.id && g.targetDate) ?? requested;
     const raceDate = startOfDay(goal.targetDate ?? requested.targetDate);
-    const stepRaces = target ? planStepRaces(target, races, startOfDay(new Date())) : [];
+    const stepRaces = target
+      ? withStepDemands(planStepRaces(target, races, startOfDay(new Date())), goals)
+      : [];
 
     if (raceDate < startOfDay(new Date())) {
       return NextResponse.json({ error: 'La date de course est passée' }, { status: 400 });

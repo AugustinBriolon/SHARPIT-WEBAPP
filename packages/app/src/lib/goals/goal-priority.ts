@@ -194,10 +194,12 @@ export function planStepRaces(
   target: PrioritizedRace,
   races: PrioritizedRace[],
   from: Date,
-): { title: string; date: Date; priority: 'B' | 'C' }[] {
+): { id: string; title: string; date: Date; priority: 'B' | 'C' }[] {
   return races.flatMap((race) => {
     const priority = effectivePriority(race, races);
     const inHorizon = race.id !== target.id && race.date >= from && race.date < target.date;
-    return inHorizon && priority !== 'A' ? [{ title: race.title, date: race.date, priority }] : [];
+    return inHorizon && priority !== 'A'
+      ? [{ id: race.id, title: race.title, date: race.date, priority }]
+      : [];
   });
 }

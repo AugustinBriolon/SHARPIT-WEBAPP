@@ -80,6 +80,7 @@ export const NATIVE_V1_SURFACES = [
  * `/api` twin). Listed so the contract stays inventoried in one place.
  */
 export const NATIVE_V1_ONLY = [
+  { path: 'training-plans/reach', methods: ['GET'] },
   { path: 'today', methods: ['GET'] },
   { path: 'health-grounds', methods: ['GET', 'PUT'] },
   { path: 'blood-tests', methods: ['GET', 'POST'] },

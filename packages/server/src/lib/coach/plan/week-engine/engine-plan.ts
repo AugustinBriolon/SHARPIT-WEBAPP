@@ -21,7 +21,7 @@ import type { EngineProfile, WeekEngineInput } from './week-engine';
 import { normalizeTrainingBackground } from '@sharpit/app/lib/training-background/types';
 import {
   HISTORY_DAYS,
-  readSportHistory,
+  recordedHistories,
   sportHistories,
   type SportHistories,
 } from './sport-history';
@@ -197,22 +197,15 @@ export async function readAthleteForWeek(
   ]);
   // Minutes and pace, which a phone records as well as a watch (ADR-217); a sport nothing
   // recorded is read from what the athlete said (ADR-218).
-  const recorded: SportHistories = {};
-  for (const type of ['RUN', 'BIKE', 'SWIM'] as const) {
-    const history = readSportHistory(
-      logged
-        .filter((entry) => entry.type === type)
-        .map((entry) => ({
-          date: format(entry.date, 'yyyy-MM-dd'),
-          minutes: (entry.duration ?? 0) / 60,
-          paceSecPerKm: entry.runMetrics?.paceSecPerKm ?? null,
-        })),
-      dayKey(start),
-    );
-    if (history) {
-      recorded[type] = history;
-    }
-  }
+  const recorded = recordedHistories(
+    logged.map((entry) => ({
+      type: entry.type,
+      date: format(entry.date, 'yyyy-MM-dd'),
+      minutes: (entry.duration ?? 0) / 60,
+      paceSecPerKm: entry.runMetrics?.paceSecPerKm ?? null,
+    })),
+    dayKey(start),
+  );
   const histories = sportHistories(
     recorded,
     normalizeTrainingBackground(profile?.trainingBackground ?? null),
