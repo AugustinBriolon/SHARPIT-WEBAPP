@@ -6,6 +6,7 @@ import { resolveNotificationPrefs } from '@sharpit/server/lib/notifications/noti
 import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
 import {
   athleteClock,
+  isQuietMinute,
   sendWhenAwake,
   type TimedDelivery,
 } from '@sharpit/server/lib/push/quiet-hours';
@@ -261,7 +262,9 @@ export async function notifyDayRevised(
 ) {
   const locale = await wantedIn(athleteId, 'sessionDone');
   const key = `push:day-revised:${proposal.decisionId}`;
-  if (!locale || !(await firstTime(key, SESSION_DONE_ALERT_TTL_SECONDS))) {
+  // Held for the morning it would speak of a day already over.
+  const isNight = isQuietMinute((await athleteClock(athleteId)).minute);
+  if (!locale || isNight || !(await firstTime(key, SESSION_DONE_ALERT_TTL_SECONDS))) {
     return;
   }
   const delivery = await sendWhenAwake(athleteId, {

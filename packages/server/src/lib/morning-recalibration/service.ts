@@ -33,6 +33,7 @@ import { athleteThresholds } from '@sharpit/server/lib/planned-session/session-s
 import { getOrBuildAthleteSnapshot } from '@sharpit/server/lib/athlete-state/snapshot-service';
 import { hasMorningWellnessCheckin } from '@sharpit/server/lib/journal/wellness-checkin';
 import { prisma } from '@sharpit/db/client';
+import { withDayLock } from '@sharpit/server/lib/day-lock';
 import { getAthleteProfile, updatePlannedSession } from '@sharpit/server/lib/queries';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
 import { nightEvidenceReady } from '@sharpit/app/lib/today/rich/morning-orientation';
@@ -433,8 +434,21 @@ export async function refreshMorningRecalibrationAfterCheckIn(
 export async function reviseDayAfterOffPlan(
   athleteId: string,
   trainingDayId: string,
+  options?: { athleteSnapshot?: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>> },
 ): Promise<EnsureMorningRecalibrationResult> {
   const none = { presentation: null, created: false };
+  // One small question first: most openings of the app find nothing left to do.
+  const open = await prisma.plannedSession.count({
+    where: {
+      athleteId,
+      date: new Date(`${trainingDayId}T00:00:00Z`),
+      completed: false,
+      activityId: null,
+    },
+  });
+  if (open === 0) {
+    return none;
+  }
   const offPlan = await loadOffPlan(athleteId, trainingDayId);
   if (!offPlan?.lastArrivedAt) {
     return none;
@@ -443,7 +457,8 @@ export async function reviseDayAfterOffPlan(
   if (existing && existing.createdAt >= offPlan.lastArrivedAt) {
     return none;
   }
-  const snapshot = await getOrBuildAthleteSnapshot(athleteId, trainingDayId);
+  const snapshot =
+    options?.athleteSnapshot ?? (await getOrBuildAthleteSnapshot(athleteId, trainingDayId));
   const morning = await loadMorning(
     athleteId,
     trainingDayId,
@@ -457,14 +472,21 @@ export async function reviseDayAfterOffPlan(
   if (touched.length === 0) {
     return none;
   }
-  const created = await createMorningRecalibrationDecision(
-    athleteId,
-    trainingDayId,
-    { ...morning, sessions: touched, mayRaise: () => false },
-    snapshot,
-    { offPlan, replaced: existing },
-  );
-  return created ?? none;
+  // The session and its details arrive as two pushes at once: one of them writes.
+  return withDayLock(`revise:${athleteId}:${trainingDayId}`, async () => {
+    const latest = await findMorningRecalibrationDecision(athleteId, trainingDayId);
+    if (latest && latest.createdAt >= offPlan.lastArrivedAt!) {
+      return none;
+    }
+    const created = await createMorningRecalibrationDecision(
+      athleteId,
+      trainingDayId,
+      { ...morning, sessions: touched, mayRaise: () => false },
+      snapshot,
+      { offPlan, replaced: latest },
+    );
+    return created ?? none;
+  });
 }
 
 /** Whether the morning check-in is done — the proposal card invites to it until then. */

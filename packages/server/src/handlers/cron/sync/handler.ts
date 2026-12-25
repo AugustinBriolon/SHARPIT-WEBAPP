@@ -16,6 +16,7 @@ import {
 import { sendMorningPushOnceNightIsRead } from '@sharpit/server/lib/push/morning-push';
 import { athleteClock, flushDeferredPushes } from '@sharpit/server/lib/push/quiet-hours';
 import { prisma } from '@sharpit/db/client';
+import { reviseDay } from '@sharpit/server/lib/athlete-state/orchestrator';
 import { mapWithConcurrency } from '@sharpit/server/lib/async/map-with-concurrency';
 import { verifyCronSecret } from '@sharpit/server/lib/cron/verify-cron-secret';
 import { replayGarminPushInbox } from '@sharpit/server/lib/integrations/garmin/garmin-push';
@@ -82,6 +83,10 @@ async function countRecentSessions(athleteId: string, today: string): Promise<vo
       analyzeAwaitingPlannedSessions(athleteId).catch((error) =>
         console.error('[cron/sync] analyze awaiting', athleteId, error),
       ),
+    );
+    // What only this sync brings, Strava's rides among them, changes the day too (ADR-227).
+    await reviseDay(athleteId, today).catch((error) =>
+      console.error('[cron/sync] revise day', athleteId, error),
     );
     if (sessionIds.length === 0) {
       return;

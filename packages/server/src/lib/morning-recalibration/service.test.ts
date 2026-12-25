@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('@sharpit/db/client', () => ({
   prisma: {
-    plannedSession: { findMany: vi.fn(), findFirst: vi.fn() },
+    plannedSession: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn().mockResolvedValue(1) },
     activity: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
@@ -30,6 +30,9 @@ vi.mock('@sharpit/server/lib/queries', () => ({
   updatePlannedSession: vi.fn().mockResolvedValue({}),
   getAthleteProfile: vi.fn().mockResolvedValue(null),
   getHealthEntries: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('@sharpit/server/lib/day-lock', () => ({
+  withDayLock: (_key: string, work: () => Promise<unknown>) => work(),
 }));
 vi.mock('./load-off-plan', () => ({ loadOffPlan: vi.fn().mockResolvedValue(null) }));
 vi.mock('@sharpit/server/lib/plan-gate/build-context', () => ({
@@ -274,8 +277,10 @@ describe('the day revised after an effort beside the plan (ADR-227)', () => {
     vi.mocked(loadOffPlan).mockResolvedValueOnce({ ...match, today: stroll } as never);
     expect((await revise()).created).toBe(false);
 
-    vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.plannedSession.count).mockResolvedValueOnce(0);
+    vi.mocked(loadOffPlan).mockClear();
     expect((await revise()).created).toBe(false);
+    expect(loadOffPlan).not.toHaveBeenCalled();
     expect(repo.createCoachingDecision).not.toHaveBeenCalled();
   });
 });

@@ -106,7 +106,12 @@ async function autoLinkAndCollectSessionIds(
   }
 }
 
-async function reviseDay(athleteId: string, trainingDayId: string): Promise<void> {
+/** The day read again once its activities are paired; said at once when it changes something. */
+export async function reviseDay(athleteId: string, trainingDayId: string): Promise<void> {
+  // The whole day, not only what this sync brought: a triathlon's legs are paired by their parent.
+  const { autoLinkActivitiesOfDay } =
+    await import('@sharpit/server/lib/planned-session/linking/session-linking');
+  await autoLinkActivitiesOfDay(athleteId, new Date(`${trainingDayId}T12:00:00`));
   const { reviseDayAfterOffPlan } =
     await import('@sharpit/server/lib/morning-recalibration/service');
   const { presentation, created } = await reviseDayAfterOffPlan(athleteId, trainingDayId);

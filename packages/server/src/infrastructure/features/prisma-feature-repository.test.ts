@@ -78,3 +78,23 @@ describe('PrismaFeatureRepository.findSessionFeaturesByRange', () => {
     expect(records.map((record) => record.sessionObsId)).toEqual(['kept']);
   });
 });
+
+describe('PrismaFeatureRepository.invalidateLoadWindow', () => {
+  it('reaches the days after the session, whose load reads it, not the days before', async () => {
+    const updateMany = vi.fn(async () => ({ count: 0 }));
+    const repo = new PrismaFeatureRepository({
+      featureSet: { updateMany },
+    } as unknown as PrismaClient);
+
+    await repo.invalidateLoadWindow('a1', '2026-12-24');
+
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          category: 'LOAD',
+          trainingDayId: { gte: '2026-12-24', lte: '2027-02-04' },
+        }),
+      }),
+    );
+  });
+});

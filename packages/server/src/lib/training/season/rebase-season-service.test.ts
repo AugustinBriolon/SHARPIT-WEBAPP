@@ -6,9 +6,11 @@ const update = vi.fn((args: unknown) => args);
 const transaction = vi.fn();
 const getActiveTrainingPlan = vi.fn();
 const loadDays = vi.fn();
+const ticked = vi.fn();
 
 vi.mock('@sharpit/db/client', () => ({
   prisma: {
+    plannedSession: { findMany: () => ticked() },
     planWeek: { update: (args: unknown) => update(args) },
     $transaction: (work: unknown) => transaction(work),
   },
@@ -49,6 +51,7 @@ const everyDay = (load: number) =>
 describe('the season drawn again on Monday', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    ticked.mockResolvedValue([]);
     getActiveTrainingPlan.mockResolvedValue({ id: 'p', goalId: 'race', baselineCtl: 34, weeks });
   });
 
@@ -81,5 +84,29 @@ describe('the season drawn again on Monday', () => {
     loadDays.mockResolvedValue(everyDay(38));
     expect(await rebaseActiveSeason('a', '2026-12-28')).toBe(false);
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['nothing was recorded at all', { days: [], plan: {} }],
+    ['its race was deleted', { days: everyDay(20), plan: { goalId: null } }],
+  ])('leaves the season alone when %s', async (_case, { days, plan }) => {
+    loadDays.mockResolvedValue(days);
+    getActiveTrainingPlan.mockResolvedValue({
+      id: 'p',
+      goalId: 'race',
+      baselineCtl: 34,
+      weeks,
+      ...plan,
+    });
+    expect(await rebaseActiveSeason('a', '2026-12-28')).toBe(false);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('counts a session ticked by hand', async () => {
+    loadDays.mockResolvedValue([]);
+    ticked.mockResolvedValue(
+      everyDay(38).map((day) => ({ ...day, completed: true, activityId: null })),
+    );
+    expect(await rebaseActiveSeason('a', '2026-12-28')).toBe(false);
   });
 });

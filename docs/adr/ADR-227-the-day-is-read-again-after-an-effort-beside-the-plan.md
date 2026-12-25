@@ -22,6 +22,6 @@ On 25 December the founder ran 26 minutes at threshold pace and played 30 minute
 
 ## Consequences
 
-- The replay of 25 December: « Déjà 26 min de course et 30 min de foot aujourd'hui. Garde un renfo court et léger, ou laisse-le. », 45 minutes down to 30.
+- The replay of 25 December: « Déjà 26 min de course et 30 min de foot dans la journée. Garde un renfo court et léger, ou laisse-le. », 45 minutes down to 30.
 - Matches now weigh on fatigue, form and the season's load. Those recorded before keep weighing nothing in the Core.
 - Not done: moving the session to another day, and dropping it in one tap. Strava and Apple Health name fewer sports.

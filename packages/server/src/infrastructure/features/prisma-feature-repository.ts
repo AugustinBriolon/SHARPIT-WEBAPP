@@ -343,8 +343,8 @@ export class PrismaFeatureRepository implements FeatureRepository {
   async invalidateLoadWindow(athleteId: string, fromTrainingDayId: string): Promise<void> {
     // Invalidate load features for all days in the 42-day window following the anchor
     // (a new session affects ACWR for 42 subsequent days)
-    const windowEnd = fromTrainingDayId;
-    const windowStart = subtractDays(fromTrainingDayId, 42);
+    const windowStart = fromTrainingDayId;
+    const windowEnd = addDays(fromTrainingDayId, 42);
 
     await this.prisma.featureSet.updateMany({
       where: {

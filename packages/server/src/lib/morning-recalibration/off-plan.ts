@@ -28,9 +28,12 @@ export type OffPlan = {
 
 /** A walk to the shops or a commute changes nothing. */
 const COUNTED_LOAD = 15;
+const COUNTED_WALK_MIN = 60;
 /** Share of a usual training day from which the session left is lightened, then only a reminder. */
 const EASED_FROM = 0.5;
 const SPARED_FROM = 1.2;
+/** Yesterday beside the plan, so many usual days: long enough to be felt, hard or not. */
+const BIG_DAY = 1.8;
 /** Load an hour above which an outing was hard, whatever it was called: threshold is 100. */
 const HARD_PER_HOUR = 70;
 const HARD_MIN_MINUTES = 20;
@@ -73,7 +76,10 @@ const TYPE_NOUNS: Record<ActivityType, string> = {
 
 const nounOf = ({ type, sport }: OffPlanEffort) => (sport && NOUNS[sport]) ?? TYPE_NOUNS[type];
 const counted = (efforts: readonly OffPlanEffort[]) =>
-  efforts.filter((effort) => effort.load >= COUNTED_LOAD);
+  efforts.filter(
+    ({ type, minutes, load }) =>
+      load >= COUNTED_LOAD && (type !== 'HIKE' || minutes >= COUNTED_WALK_MIN),
+  );
 export const isHardEffort = ({ minutes, load }: OffPlanEffort) =>
   minutes >= HARD_MIN_MINUTES && (load / minutes) * 60 >= HARD_PER_HOUR;
 
@@ -110,7 +116,7 @@ export function offPlanChoice(
   const load = today.reduce((sum, effort) => sum + effort.load, 0);
   const share = load / (offPlan.usualDay > 0 ? offPlan.usualDay : DEFAULT_USUAL_DAY);
   if (today.length > 0 && share >= EASED_FROM) {
-    const done = `Déjà ${said(today)} aujourd’hui.`;
+    const done = `Déjà ${said(today)} dans la journée.`;
     if (share >= SPARED_FROM) {
       return {
         lever: 'REST',
@@ -134,7 +140,22 @@ export function offPlanChoice(
         : `${done} La sortie reste, plus courte et en récupération.`,
     };
   }
-  const hardYesterday = counted(offPlan.yesterday).filter(isHardEffort);
+  const before = counted(offPlan.yesterday);
+  const usual = offPlan.usualDay > 0 ? offPlan.usualDay : DEFAULT_USUAL_DAY;
+  const isBig = before.reduce((sum, effort) => sum + effort.load, 0) >= usual * BIG_DAY;
+  if (isStrength && before.some(tiresLegs) && (isBig || before.some(isHardEffort))) {
+    return {
+      lever: 'EASE',
+      why: `Hier, tu as fait ${said(before)}. Moins de séries et des charges plus légères : tes jambes récupèrent.`,
+    };
+  }
+  if (isHard && isBig) {
+    return {
+      lever: 'EASE',
+      why: `Hier, tu as fait ${said(before)}. La sortie d’aujourd’hui reste, facile.`,
+    };
+  }
+  const hardYesterday = before.filter(isHardEffort);
   if (isHard && hardYesterday.length > 0) {
     return {
       lever: 'EASE',

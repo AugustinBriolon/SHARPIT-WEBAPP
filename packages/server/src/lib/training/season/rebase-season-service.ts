@@ -29,18 +29,22 @@ export function pastWeeks(
   monday: Date,
   days: readonly { date: Date; load: number }[],
   weeks: readonly { weekStart: Date; targetLoad: number; isDeload: boolean }[],
+  planned: readonly { date: Date; load: number }[] = [],
 ): PastWeek[] {
   return Array.from({ length: REBASE_LOOKBACK_WEEKS }, (_, index) => {
     const weekStart = addDays(monday, (index - REBASE_LOOKBACK_WEEKS) * 7);
     const [from, to] = [dayKeyFromDate(weekStart), dayKeyFromDate(addDays(weekStart, 7))];
-    const load = days
-      .filter(({ date }) => dayKeyFromDate(date) >= from && dayKeyFromDate(date) < to)
-      .reduce((sum, day) => sum + day.load, 0);
+    const within = (rows: typeof planned) =>
+      rows
+        .filter(({ date }) => dayKeyFromDate(date) >= from && dayKeyFromDate(date) < to)
+        .reduce((sum, day) => sum + day.load, 0);
+    const load = within(days);
     const asked = weeks.find((week) => dayKeyFromDate(week.weekStart) === from);
     return {
       weekStart,
       load,
       targetLoad: asked?.targetLoad ?? null,
+      planned: within(planned),
       light: asked?.isDeload ?? false,
     };
   });
@@ -52,17 +56,34 @@ export function pastWeeks(
  */
 export async function rebaseActiveSeason(athleteId: string, today: string): Promise<boolean> {
   const plan = await getActiveTrainingPlan(athleteId);
-  if (!plan) {
+  // Without its race a plan has no peak to climb to: it stays as it was drawn.
+  if (!plan?.goalId) {
     return false;
   }
   const monday = mondayOf(today);
-  const [goals, anchor, days] = await Promise.all([
+  const [goals, anchor, recorded, planned] = await Promise.all([
     getGoals(athleteId),
     loadAthletePmcAnchor(athleteId),
     loadDailyTrainingStressEntries(athleteId, {
       since: addDays(monday, -(REBASE_LOOKBACK_WEEKS * 7 + 1)),
     }),
+    prisma.plannedSession.findMany({
+      where: { athleteId, date: { gte: addDays(monday, -REBASE_LOOKBACK_WEEKS * 7), lt: monday } },
+      select: { date: true, load: true, completed: true, activityId: true },
+    }),
   ]);
+  // Ticked by hand with no recording behind it: trained all the same. Still to come before
+  // `monday`, when the week is written ahead: counted as planned.
+  const now = dayKeyFromDate(new Date());
+  const unrecorded = planned.filter(
+    ({ date, completed, activityId }) => !activityId && (completed || dayKeyFromDate(date) >= now),
+  );
+  const loads = (rows: typeof planned) => rows.map(({ date, load }) => ({ date, load: load ?? 0 }));
+  const days = [...recorded, ...loads(unrecorded)];
+  // A silent source is not a rest: with nothing at all to read, the season is left alone.
+  if (!days.some(({ load }) => load > 0)) {
+    return false;
+  }
   const races = toPrioritizedRaces(goals);
   const target = races.find((race) => race.id === plan.goalId);
   const rebased = rebaseSeason({
@@ -76,7 +97,7 @@ export async function rebaseActiveSeason(athleteId: string, today: string): Prom
       isDeload: week.isDeload,
     })),
     from: monday,
-    past: pastWeeks(monday, days, plan.weeks),
+    past: pastWeeks(monday, days, plan.weeks, loads(planned)),
     ctl: anchor?.ctl ?? 0,
     baselineCtl: plan.baselineCtl ?? anchor?.ctl ?? 0,
     demands: raceDemandsFor(goals.find((goal) => goal.id === plan.goalId)?.raceFormat),
