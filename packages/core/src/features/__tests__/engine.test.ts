@@ -280,3 +280,41 @@ describe('FeatureEngine fuel extraction', () => {
     expect(await featureRepository.findFuelFeatures('athlete-1', '2026-08-19')).toBeNull();
   });
 });
+
+describe('the effort said after a session (ADR-225)', () => {
+  it('scores the session again with it', async () => {
+    const featureRepository = new InMemoryFeatureRepository();
+    const observationRepository = new InMemoryObservationRepository();
+    const engine = new FeatureEngine({
+      featureRepository,
+      observationRepository,
+      contextProvider: {
+        getContext: async (): Promise<ExtractionContext> => ({
+          athleteId: 'athlete-1',
+          trainingDayId: '2026-07-05',
+          timezone: 'UTC',
+        }),
+      },
+    });
+    const session = makeSession({ sportType: 'STRENGTH', durationSec: 1800, powerData: undefined });
+    await observationRepository.save(session);
+    await engine.onObservationIngested(session);
+    const before = await featureRepository.findSessionFeatures('athlete-1', session.id);
+    expect(before?.data.tssMethod).toBe('DURATION_FACTOR');
+
+    const said = {
+      ...makeSession(),
+      id: 'said-1',
+      type: 'SUBJECTIVE',
+      externalId: undefined,
+      sessionExternalId: session.externalId,
+      rpe: 8,
+    } as never;
+    await observationRepository.save(said);
+    await engine.onObservationIngested(said);
+
+    const after = await featureRepository.findSessionFeatures('athlete-1', session.id);
+    expect(after?.data).toMatchObject({ tssMethod: 'RPE_BASED', subjectiveRpe: 8 });
+    expect(after!.data.tssScore).toBeGreaterThan(before!.data.tssScore!);
+  });
+});

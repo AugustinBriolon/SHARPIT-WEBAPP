@@ -7,6 +7,7 @@
 
 import type { DataCompleteness } from '../../digital-twin/types';
 import { isSet } from '@sharpit/shared/value';
+import { canLimitTraining } from '../../physical-health/types';
 import type { I18nItem } from '../shared/types';
 import type {
   ConditionStatus,
@@ -148,7 +149,8 @@ export function inferTrend(
 // ─────────────────────────────────────────────────────────────────────────────
 
 function inferTrainingCapacityFromSeverity(severity: number): TrainingCapacityLevel {
-  if (severity === 0) {
+  // Under one in ten the zone is quiet: the same bound as a resolved one (ADR-225).
+  if (severity < 1) {
     return 'FULL';
   }
   if (severity <= 3) {
@@ -408,20 +410,21 @@ export function buildPhysicalHealthSignals(
   conditions: readonly InferredConditionView[],
 ): PhysicalHealthSignals {
   const active = conditions.filter((c) => isActiveCondition(c.status));
-  const maxSeverity = active.length > 0 ? Math.max(...active.map((c) => c.severity)) : 0;
+  const limiting = active.filter((c) => canLimitTraining(c.type));
+  const maxSeverity = Math.max(0, ...limiting.map((c) => c.severity));
   const aggregateTrainingCapacity = worstCapacity(
-    active.map((c) => c.functionalCapacity ?? 'FULL'),
+    limiting.map((c) => c.functionalCapacity ?? 'FULL'),
   );
 
   return {
     activeConditionCount: active.length,
     maxSeverity,
     aggregateTrainingCapacity,
-    trainingBlockedByCondition: active.some(
+    trainingBlockedByCondition: limiting.some(
       (c) => c.affectsTraining && c.severity >= 5 && c.functionalCapacity !== 'FULL',
     ),
     improvingCount: active.filter((c) => c.trend === 'IMPROVING').length,
-    worseningCount: active.filter((c) => c.trend === 'WORSENING').length,
+    worseningCount: limiting.filter((c) => c.trend === 'WORSENING').length,
     recurrentCount: conditions.filter((c) => c.status === 'RECURRENT').length,
   };
 }
@@ -459,7 +462,7 @@ export function findPrimaryLimitingCondition(
   conditions: readonly InferredConditionView[],
 ): string | null {
   const active = conditions
-    .filter((c) => isActiveCondition(c.status) && c.affectsTraining)
+    .filter((c) => isActiveCondition(c.status) && c.affectsTraining && canLimitTraining(c.type))
     .sort((a, b) => b.severity - a.severity);
   return active[0]?.conditionId ?? null;
 }

@@ -88,11 +88,15 @@ export function applyPhysicalHealthSafetyOverride(
     return { verdict: 'RECOVER', safetyOverrideApplied: true };
   }
 
-  if (
-    physicalHealth.aggregateTrainingCapacity === 'REDUCED' &&
-    (verdict === 'TRAIN_HARD' || verdict === 'RACE_READY')
-  ) {
-    return { verdict: 'TRAIN_EASY', safetyOverrideApplied: true };
+  // The worse the zone, the lower the day, as the week engine reads it (ADR-225): limited takes
+  // the intensity away, reduced (three in ten at most) leaves one careful quality session.
+  if (verdict === 'TRAIN_HARD' || verdict === 'RACE_READY') {
+    if (physicalHealth.aggregateTrainingCapacity === 'LIMITED') {
+      return { verdict: 'TRAIN_EASY', safetyOverrideApplied: true };
+    }
+    if (physicalHealth.aggregateTrainingCapacity === 'REDUCED') {
+      return { verdict: 'TRAIN_SMART', safetyOverrideApplied: true };
+    }
   }
 
   return { verdict, safetyOverrideApplied: false };

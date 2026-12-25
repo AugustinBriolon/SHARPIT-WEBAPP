@@ -5,7 +5,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { ConditionRepository } from '@sharpit/core/physical-health/repository';
 import type { ConditionInferenceInput } from '@sharpit/core/inference/physical-health/types';
-import type { FunctionalImpact } from '@sharpit/core/physical-health/types';
+import { canLimitTraining, type FunctionalImpact } from '@sharpit/core/physical-health/types';
 import { withDeclaredReading, type ZoneDeclaration } from './declared-reading';
 
 function subtractDays(trainingDayId: string, days: number): string {
@@ -140,7 +140,8 @@ export class PrismaConditionRepository implements ConditionRepository {
       .map((r) => ({
         id: r.id,
         severity: r.severity,
-        affectsTraining: r.affectsTraining,
+        // A posture or mobility trait never blocks a day (ADR-225).
+        affectsTraining: r.affectsTraining && canLimitTraining(r.type),
       }));
 
     const severityHistory14d = rows.flatMap((r) =>

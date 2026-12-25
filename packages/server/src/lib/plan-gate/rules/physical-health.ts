@@ -4,6 +4,7 @@ import type {
   PlanGateRule,
   RuleFinding,
 } from '@sharpit/app/lib/plan-gate/types';
+import { canLimitTraining } from '@sharpit/core/physical-health/types';
 import { isSet } from '@sharpit/shared/value';
 import {
   quietDeclaredZones,
@@ -14,15 +15,6 @@ import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-int
 
 const HIGH_INTENSITY = PLAN_GATE_HIGH_INTENSITY;
 
-/**
- * Posture and mobility are traits to work on, not injuries: the plan prompt already tells the
- * coach not to lighten intensity for them, so the Gate must not withhold it either.
- */
-const NON_LIMITING_CONDITION_TYPES: ReadonlySet<string> = new Set([
-  'POSTURE_ISSUE',
-  'MOBILITY_LIMITATION',
-]);
-
 type PhysicalHealth = NonNullable<GateContext['physicalHealth']>;
 type Capacity = PhysicalHealth['aggregateTrainingCapacity'];
 
@@ -32,8 +24,7 @@ const BLOCKING_SEVERITY = 5;
 
 /**
  * Capacity and block as the Gate reads them: the snapshot's aggregation (worst capacity of the
- * active conditions), run again without the non-limiting ones. The frozen Core aggregates every
- * condition alike and takes its own un-serialized type, hence the copy here. A snapshot that
+ * active conditions), run again without the zones the athlete declared quiet. A snapshot that
  * lists no condition keeps its aggregate.
  */
 export function limitingSignals(
@@ -50,7 +41,7 @@ export function limitingSignals(
   const limiting = physicalHealth.conditions.filter(
     (condition) =>
       condition.status !== 'RESOLVED' &&
-      !NON_LIMITING_CONDITION_TYPES.has(condition.type) &&
+      canLimitTraining(condition.type) &&
       !quiet.some((zone) => sameZone(zone, condition)),
   );
   const capacities = limiting.map((condition) => condition.functionalCapacity ?? 'FULL');

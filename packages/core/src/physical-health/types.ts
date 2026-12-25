@@ -26,6 +26,20 @@ export type ConditionType =
   | 'RECURRING_PHYSICAL'
   | 'OTHER';
 
+/**
+ * Traits to work on, not injuries: posture and mobility never hold training back, whatever
+ * severity they were noted at (ADR-225).
+ */
+const TRAIT_TYPES: ReadonlySet<string> = new Set<ConditionType>([
+  'POSTURE_ISSUE',
+  'MOBILITY_LIMITATION',
+]);
+
+/** Whether a condition of this type may limit a session at all. */
+export function canLimitTraining(type: string): boolean {
+  return !TRAIT_TYPES.has(type);
+}
+
 /** Inferred lifecycle status — written by engine (Phase 2) or seeded at migration. */
 export type ConditionStatus =
   'NEW' | 'ACTIVE' | 'IMPROVING' | 'STABLE' | 'WORSENING' | 'RESOLVED' | 'RECURRENT';

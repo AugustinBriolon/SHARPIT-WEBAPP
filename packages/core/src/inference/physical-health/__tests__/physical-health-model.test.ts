@@ -306,3 +306,49 @@ describe('inferTrend', () => {
     expect(inferTrend(observations, ref)).toBe('IMPROVING');
   });
 });
+
+describe('what may hold training back (ADR-225)', () => {
+  const reading = (severityReported: number) => ({
+    id: 'o1',
+    observedAt: new Date('2026-07-09'),
+    symptomPresent: severityReported > 0,
+    severityReported,
+    functionalImpact: 'LIMITING' as const,
+    context: 'MANUAL' as const,
+  });
+  const run = (conditions: ConditionInferenceInput[]) =>
+    runPhysicalHealthModel({
+      athleteId: 'a1',
+      trainingDayId: '2026-07-10',
+      referenceAt: ref,
+      conditions,
+    } as never).physicalHealthState;
+
+  it.each(['POSTURE_ISSUE', 'MOBILITY_LIMITATION'] as const)(
+    'never blocks a day on a %s, however high it was noted',
+    (type) => {
+      const state = run([makeCondition({ type, observations: [reading(8)] })]);
+      expect(state).toMatchObject({
+        trainingBlockedByCondition: false,
+        aggregateTrainingCapacity: 'FULL',
+        primaryLimitingConditionId: null,
+        activeConditionCount: 1,
+      });
+    },
+  );
+
+  it('still blocks on a pain of the same height', () => {
+    const state = run([makeCondition({ observations: [reading(8)] })]);
+    expect(state.trainingBlockedByCondition).toBe(true);
+    expect(state.aggregateTrainingCapacity).toBe('UNABLE');
+  });
+
+  it('leaves the full capacity to a zone under one in ten', () => {
+    expect(run([makeCondition({ observations: [reading(0.2)] })]).aggregateTrainingCapacity).toBe(
+      'FULL',
+    );
+    expect(run([makeCondition({ observations: [reading(1)] })]).aggregateTrainingCapacity).toBe(
+      'REDUCED',
+    );
+  });
+});

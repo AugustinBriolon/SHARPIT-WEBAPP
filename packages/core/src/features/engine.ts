@@ -337,8 +337,26 @@ export class FeatureEngine {
       }
 
       await this.invalidateFeaturesForObservationType(type, athleteId, trainingDayId);
+      if (type === 'SUBJECTIVE') {
+        await this.scoreSessionWithItsEffort(observation as SubjectiveObservation);
+      }
     } catch (err) {
       console.error(`[FeatureEngine] onObservationIngested failed for ${type}:`, err);
+    }
+  }
+
+  /**
+   * The effort of a session is said after it is recorded: its load is scored again with it, or a
+   * session without power, pulse or pace kept the sport's constant for good (ADR-225).
+   */
+  private async scoreSessionWithItsEffort(said: SubjectiveObservation): Promise<void> {
+    const { athleteId, trainingDayId, sessionExternalId } = said;
+    if (!sessionExternalId || !isSet(said.rpe)) {
+      return;
+    }
+    if (await this.refreshSessionFeaturesForExternalId(athleteId, sessionExternalId)) {
+      await this.featureRepo.invalidateForTrainingDay(athleteId, trainingDayId, ['LOAD']);
+      await this.featureRepo.invalidateLoadWindow(athleteId, trainingDayId);
     }
   }
 
