@@ -140,6 +140,9 @@ export async function getActivitiesForCoach(
   });
 }
 
+/** Recorded on the watch, no training: counted, a breathing exercise added load to its day. */
+const AT_REST = ['breathwork', 'meditation'];
+
 /**
  * Every activity ever recorded, narrowest possible shape, for the PMC.
  *
@@ -149,7 +152,13 @@ export async function getActivitiesForCoach(
  */
 export async function getActivitiesForPmc(athleteId: string, since?: Date) {
   return prisma.activity.findMany({
-    where: { athleteId, ...visibleActivityWhere, ...(since ? { date: { gte: since } } : {}) },
+    where: {
+      athleteId,
+      ...visibleActivityWhere,
+      ...(since ? { date: { gte: since } } : {}),
+      // SQL drops a null from « not in »: a session without a named sport is kept by name.
+      OR: [{ sport: null }, { sport: { notIn: AT_REST } }],
+    },
     select: activityPmcSelect,
     orderBy: { date: 'asc' },
   });
