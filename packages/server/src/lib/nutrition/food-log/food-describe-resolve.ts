@@ -62,6 +62,12 @@ export async function resolveDescribedFoods(
   );
 }
 
+/**
+ * Open Food Facts is asked last, for a food no other catalog knows, and may stall for its whole
+ * twelve seconds, twice: past this the model's estimate is kept.
+ */
+const OFF_BUDGET_MS = 2_000;
+
 /** Energies this close are the same food told twice; under the gap, a ratio means nothing. */
 const PLAUSIBLE_KCAL_RATIO = 1.6;
 const PLAUSIBLE_KCAL_GAP = 25;
@@ -111,7 +117,9 @@ export async function resolveDescribedName(
   }
 
   try {
-    const off = await cacheSearchResults(await searchOffProducts(query, { limit: 5 }));
+    const budget = AbortSignal.timeout(OFF_BUDGET_MS);
+    const fetcher: typeof fetch = (url, init) => fetch(url, { ...init, signal: budget });
+    const off = await cacheSearchResults(await searchOffProducts(query, { limit: 5, fetcher }));
     const offHit = pickReliable(off, FOOD_MATCH_TIER_OFF);
     if (offHit) {
       return { product: offHit, match: 'product' };

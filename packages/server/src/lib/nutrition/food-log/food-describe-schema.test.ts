@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   coherentPer100g,
   countryCode,
   foodDescribeRequestSchema,
   foodDescribeResultSchema,
+  foodEmoji,
   MEAL_PHOTO_PREFIX,
+  partialDishes,
   portionFromPer100g,
+  readDishes,
 } from './food-describe-schema';
 import { COACH_PHOTO_LIMITS } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 
@@ -95,32 +99,89 @@ describe('portionFromPer100g', () => {
   });
 });
 
-describe('foodDescribeResultSchema', () => {
-  const item = {
-    name: 'Lasagnes',
-    searchName: 'lasagnes bolognaise',
-    grams: 350,
-    kcalPer100g: 150,
-    proteinPer100g: 8,
-    carbsPer100g: 13,
-    fatPer100g: 7,
-  };
+const lasagne = {
+  name: 'Lasagnes',
+  emoji: '🍝',
+  searchName: 'lasagnes bolognaise',
+  brand: null,
+  grams: 350,
+  kcalPer100g: 150,
+  proteinPer100g: 8,
+  carbsPer100g: 13,
+  fatPer100g: 7,
+};
 
-  it('accepts no dish at all (a photo without food), and requires a food in each dish', () => {
-    expect(foodDescribeResultSchema.safeParse({ dishes: [] }).success).toBe(true);
-    expect(
-      foodDescribeResultSchema.safeParse({ dishes: [{ name: 'Lasagnes', items: [] }] }).success,
-    ).toBe(false);
+describe('foodDescribeResultSchema', () => {
+  // Gemini refuses a schema with nested limits, silently: the gateway falls back, 10 s later.
+  it('sends the model no limit on any field', () => {
+    const sent = JSON.stringify(z.toJSONSchema(foodDescribeResultSchema));
+    expect(sent).not.toMatch(/"(min|max)(Items|Length|imum)"|"exclusiveM|"pattern"/);
   });
 
-  it('accepts several dishes, each with its own foods', () => {
-    const parsed = foodDescribeResultSchema.safeParse({
-      dishes: [
-        { name: 'Lasagnes bolognaise', items: [item] },
-        { name: 'Mousse au chocolat', items: [{ ...item, name: 'Mousse au chocolat' }] },
-      ],
+  it('accepts no dish at all: a photo without food', () => {
+    expect(foodDescribeResultSchema.safeParse({ dishes: [], country: null }).success).toBe(true);
+  });
+});
+
+describe('readDishes', () => {
+  it('holds the answer to the limits the schema no longer states', () => {
+    const [dish, ...others] = readDishes(
+      Array.from({ length: 12 }, () => ({
+        name: 'x'.repeat(200),
+        items: Array.from({ length: 12 }, () => ({
+          ...lasagne,
+          name: 'y'.repeat(200),
+          grams: 90_000,
+          kcalPer100g: 5_000,
+          proteinPer100g: -3,
+        })),
+      })),
+    );
+    expect(others).toHaveLength(7);
+    expect(dish?.name).toHaveLength(80);
+    expect(dish?.items).toHaveLength(8);
+    expect(dish?.items[0]).toMatchObject({ grams: 5_000, kcalPer100g: 900, proteinPer100g: 0 });
+    expect(dish?.items[0]?.name).toHaveLength(120);
+  });
+
+  it('drops a food without a name or a weight, and a dish left with none', () => {
+    const dishes = readDishes([
+      { name: 'Lasagnes', items: [lasagne, { ...lasagne, name: ' ' }] },
+      { name: 'Rien', items: [{ ...lasagne, grams: 0 }] },
+      { name: 'Vide', items: [] },
+    ]);
+    expect(dishes.map((dish) => dish.items.length)).toEqual([1]);
+  });
+
+  it('names an unnamed dish by its food, and searches a food by its name when none was given', () => {
+    const [dish] = readDishes([{ name: ' ', items: [{ ...lasagne, searchName: ' ' }] }]);
+    expect(dish?.name).toBe('Lasagnes');
+    expect(dish?.items[0]?.searchName).toBe('Lasagnes');
+  });
+});
+
+describe('foodEmoji', () => {
+  it('keeps one emoji, joined and presented ones too', () => {
+    for (const emoji of ['🥧', '☕️', '🍽️', '🍋‍🟩']) {
+      expect(foodEmoji(` ${emoji} `), emoji).toBe(emoji);
+    }
+  });
+
+  it('refuses words, two emojis and nothing', () => {
+    for (const value of ['quiche', '🥧🥗', '7', '', null, undefined]) {
+      expect(foodEmoji(value), String(value)).toBeNull();
+    }
+  });
+});
+
+describe('partialDishes', () => {
+  it('tells a food once its weight is whole, never one still being written', () => {
+    const writing = { name: 'Riz', emoji: '🍚', searchName: 'riz blanc cuit', grams: 3 };
+    expect(partialDishes({ dishes: [{ name: 'Lasagnes', items: [lasagne, writing] }] })).toEqual({
+      dishes: [{ name: 'Lasagnes', items: [{ name: 'Lasagnes', emoji: '🍝', grams: 350 }] }],
     });
-    expect(parsed.success).toBe(true);
+    expect(partialDishes({ dishes: [{ name: 'Riz', items: [writing] }] })).toEqual({ dishes: [] });
+    expect(partialDishes({})).toEqual({ dishes: [] });
   });
 });
 

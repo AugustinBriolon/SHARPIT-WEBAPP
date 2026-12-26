@@ -1,37 +1,128 @@
 import { z } from 'zod';
 import { COACH_PHOTO_LIMITS } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 
-/** One food line the model extracts from a free-text meal description. Values are per 100 g. */
+/**
+ * What the model answers with. No bound on any field, and none may be added: Gemini compiles the
+ * schema and refuses one with nested limits (« too many states for serving »), so every read
+ * waited ten seconds for that refusal, then for a fallback model (ADR-236). The limits are
+ * applied to the answer instead (`readDish`).
+ */
 export const foodDescribeItemSchema = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string(),
+  /** The food's picture, one emoji. */
+  emoji: z.string(),
   /** The food as a French composition table writes it: what the catalogs are searched with. */
-  searchName: z.string().trim().min(1).max(120),
+  searchName: z.string(),
   /** The restaurant or food chain the athlete names for this food; null when they name none. */
-  brand: z.string().trim().max(60).nullish(),
-  grams: z.number().finite().min(1).max(5_000),
-  kcalPer100g: z.number().finite().min(0).max(900),
-  proteinPer100g: z.number().finite().min(0).max(100),
-  carbsPer100g: z.number().finite().min(0).max(100),
-  fatPer100g: z.number().finite().min(0).max(100),
+  brand: z.string().nullable(),
+  grams: z.number(),
+  kcalPer100g: z.number(),
+  proteinPer100g: z.number(),
+  carbsPer100g: z.number(),
+  fatPer100g: z.number(),
 });
 
 /** One dish of the description — a starter, a main, a dessert — estimated on its own. */
 export const foodDescribeDishSchema = z.object({
-  /** Logged as the group's label, hence its limit (ADR-134). */
-  name: z.string().trim().min(1).max(80),
-  items: z.array(foodDescribeItemSchema).min(1).max(8),
+  name: z.string(),
+  items: z.array(foodDescribeItemSchema),
 });
 
 export const foodDescribeResultSchema = z.object({
   /** Empty when a photo shows no food: the model must be able to say so (answered 422). */
-  dishes: z.array(foodDescribeDishSchema).max(8),
+  dishes: z.array(foodDescribeDishSchema),
   /** ISO 3166-1 alpha-2 country the athlete says they ate in; null when they name no place. */
-  country: z.string().trim().nullish(),
+  country: z.string().nullable(),
 });
 
-export type FoodDescribeItem = z.infer<typeof foodDescribeItemSchema>;
-export type FoodDescribeDish = z.infer<typeof foodDescribeDishSchema>;
-export type FoodDescribeResult = z.infer<typeof foodDescribeResultSchema>;
+type AnsweredItem = z.infer<typeof foodDescribeItemSchema>;
+
+export type FoodDescribeItem = Omit<AnsweredItem, 'emoji' | 'brand'> & {
+  /** Null when the model gave no single emoji. */
+  emoji?: string | null;
+  brand?: string | null;
+};
+export type FoodDescribeDish = { name: string; items: FoodDescribeItem[] };
+export type FoodDescribeResult = { dishes: FoodDescribeDish[]; country: string | null };
+
+const MAX_DISHES = 8;
+const MAX_ITEMS_PER_DISH = 8;
+/** Logged as the group's label, hence its limit (ADR-134). */
+const MAX_DISH_NAME = 80;
+const MAX_FOOD_NAME = 120;
+
+/** The answered dishes within their limits; a food without a name or a weight is no food. */
+export function readDishes(dishes: z.infer<typeof foodDescribeDishSchema>[]): FoodDescribeDish[] {
+  return dishes
+    .map((dish) => {
+      const items = dish.items
+        .filter((item) => item.name.trim() !== '' && item.grams > 0)
+        .slice(0, MAX_ITEMS_PER_DISH)
+        .map(readItem);
+      return { name: (dish.name.trim() || (items[0]?.name ?? '')).slice(0, MAX_DISH_NAME), items };
+    })
+    .filter((dish) => dish.items.length > 0)
+    .slice(0, MAX_DISHES);
+}
+
+function readItem(item: AnsweredItem): FoodDescribeItem {
+  const name = item.name.trim().slice(0, MAX_FOOD_NAME);
+  return coherentPer100g({
+    name,
+    emoji: foodEmoji(item.emoji),
+    searchName: item.searchName.trim().slice(0, MAX_FOOD_NAME) || name,
+    brand: item.brand?.trim().slice(0, 60) || null,
+    grams: Math.min(5_000, Math.max(1, Math.round(item.grams))),
+    kcalPer100g: clamp(item.kcalPer100g, 0, 900),
+    proteinPer100g: clamp(item.proteinPer100g, 0, 100),
+    carbsPer100g: clamp(item.carbsPer100g, 0, 100),
+    fatPer100g: clamp(item.fatPer100g, 0, 100),
+  });
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(n * 10) / 10));
+}
+
+const ONE_EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v');
+
+/** The answer when it is exactly one emoji, else null: the app then reads the food's name. */
+export function foodEmoji(value: string | null | undefined): string | null {
+  const emoji = value?.trim() ?? '';
+  // « ☕️ » is « ☕ » and a presentation mark that only some emojis are listed with.
+  return ONE_EMOJI.test(emoji) || ONE_EMOJI.test(emoji.replace('\uFE0F', '')) ? emoji : null;
+}
+
+/** A food being read: what is certain while the rest of the meal is still being written. */
+export type FoodDescribePartial = {
+  dishes: { name: string; items: { name: string; emoji: string | null; grams: number }[] }[];
+};
+
+type DeepPartialAnswer = {
+  dishes?: ({ name?: string; items?: (Partial<AnsweredItem> | undefined)[] } | undefined)[];
+};
+
+/**
+ * The foods already whole in an answer still being written. A weight counts once the field after
+ * it has begun: « 3 » may be the start of « 300 ».
+ */
+export function partialDishes(answer: DeepPartialAnswer): FoodDescribePartial {
+  const dishes = (answer.dishes ?? []).slice(0, MAX_DISHES).map((dish) => ({
+    name: dish?.name ?? '',
+    items: (dish?.items ?? []).slice(0, MAX_ITEMS_PER_DISH).flatMap((item) =>
+      item?.name?.trim() && item.grams && item.kcalPer100g !== undefined
+        ? [
+            {
+              name: item.name.trim(),
+              emoji: foodEmoji(item.emoji),
+              grams: Math.max(1, Math.round(item.grams)),
+            },
+          ]
+        : [],
+    ),
+  }));
+  return { dishes: dishes.filter((dish) => dish.items.length > 0) };
+}
 
 /** How a meal photo travels: the app encodes JPEG, inline, as the coach's photos are (ADR-215). */
 export const MEAL_PHOTO_PREFIX = 'data:image/jpeg;base64,';

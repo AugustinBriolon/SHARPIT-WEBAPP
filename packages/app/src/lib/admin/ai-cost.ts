@@ -8,6 +8,11 @@ type TokenPrices = { input: number; output: number; cacheRead: number };
 
 export const AI_TOKEN_PRICES_USD: Record<string, TokenPrices> = {
   'google/gemini-3-flash': { input: 0.0000005, output: 0.000003, cacheRead: 0.00000005 },
+  'google/gemini-3.1-flash-lite': {
+    input: 0.00000025,
+    output: 0.0000015,
+    cacheRead: 0.00000003,
+  },
   'anthropic/claude-haiku-4.5': { input: 0.000001, output: 0.000005, cacheRead: 0.0000001 },
   'openai/gpt-5-mini': { input: 0.00000025, output: 0.000002, cacheRead: 0.00000003 },
   'deepseek/deepseek-v4-flash': { input: 0.00000013, output: 0.00000026, cacheRead: 0.000000028 },

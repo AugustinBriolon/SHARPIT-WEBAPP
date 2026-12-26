@@ -580,4 +580,81 @@ describe('POST /api/v1/food-log/describe', () => {
       logged.mockRestore();
     });
   });
+
+  describe('followed as it is read (ADR-236)', () => {
+    const bagel = {
+      name: 'Bagel poulet',
+      emoji: '🥯',
+      searchName: 'bagel poulet',
+      brand: 'Bagelstein',
+      grams: 250,
+      kcalPer100g: 220,
+      proteinPer100g: 11,
+      carbsPer100g: 25,
+      fatPer100g: 8,
+    };
+    const partial = { dishes: [{ name: 'Bagel', items: [{ name: 'Bagel poulet', grams: 250 }] }] };
+    const follow = async () => {
+      const { POST } = await import('./handler');
+      const request = describeRequest({ description: 'Un bagel chez Bagelstein' });
+      request.headers.set('accept', 'text/event-stream, application/json');
+      const response = await POST(request);
+      const text = await response.text();
+      const events = text
+        .split('\n\n')
+        .filter(Boolean)
+        .map((frame) => JSON.parse(frame.slice('data: '.length)));
+      return { response, events };
+    };
+
+    beforeEach(() => {
+      describeMealFromText.mockImplementation(
+        async ({ onPartial }: { onPartial?: (value: object) => void }) => {
+          onPartial?.(partial);
+          return { country: null, dishes: [{ name: 'Bagel', items: [bagel] }] };
+        },
+      );
+    });
+
+    it('tells the foods, then the meal, once when no menu is missing', async () => {
+      resolveDescribedFoods.mockResolvedValue([{ item: bagel, product: null, match: null }]);
+      const { response, events } = await follow();
+
+      expect(response.headers.get('content-type')).toContain('text/event-stream');
+      expect(events.map((event) => event.type)).toEqual(['partial', 'result']);
+      expect(events[0].value).toEqual(partial);
+      expect(events[1].value.items[0]).toMatchObject({ emoji: '🥯', grams: 250, kcal: 550 });
+      expect(resolveDescribedFoods).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the estimate before a menu is searched, then the menu', async () => {
+      const menu = { ...bagel, id: 'm1', name: 'Bagel Crispy', kcalPer100g: 300 };
+      resolveDescribedFoods.mockImplementation(async (_id, _items, _country, take) =>
+        take()
+          ? [{ item: bagel, product: menu, match: 'menu' }]
+          : [{ item: bagel, product: null, match: null }],
+      );
+      const { events } = await follow();
+
+      expect(events.map((event) => event.type)).toEqual(['partial', 'result', 'result']);
+      expect(events.slice(1).map((event) => event.value.items[0].source)).toEqual([
+        'estimate',
+        expect.not.stringMatching('estimate'),
+      ]);
+    });
+
+    it('ends on the refusal, with the status it stands for', async () => {
+      describeMealFromText.mockRejectedValue(new FoodDescribeEmptyError('Aucun aliment.'));
+      const { events } = await follow();
+      expect(events).toEqual([{ type: 'error', message: 'Aucun aliment.', status: 422 }]);
+    });
+
+    it('refuses before the stream as it does without one', async () => {
+      isProAthlete.mockResolvedValue(false);
+      const { POST } = await import('./handler');
+      const request = describeRequest({ description: 'Un bagel' });
+      request.headers.set('accept', 'text/event-stream');
+      expect((await POST(request)).status).toBe(403);
+    });
+  });
 });

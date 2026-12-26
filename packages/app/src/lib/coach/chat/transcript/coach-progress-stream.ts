@@ -15,7 +15,8 @@ export type CoachProgressEvent<TResult, TPartial> =
   | { type: 'reasoning'; delta: string }
   | { type: 'partial'; value: TPartial }
   | { type: 'result'; value: TResult }
-  | { type: 'error'; message: string };
+  /** `status`: what a refusal known only once the stream is open would have answered. */
+  | { type: 'error'; message: string; status?: number };
 
 /** SSE frame. One JSON object per `data:` line, blank line terminated. */
 export function encodeCoachProgressEvent<TResult, TPartial>(

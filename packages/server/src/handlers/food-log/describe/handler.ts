@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  COACH_PROGRESS_HEADERS,
+  encodeCoachProgressEvent,
+  type CoachProgressEvent,
+} from '@sharpit/app/lib/coach/chat/transcript/coach-progress-stream';
+import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { PRO_REQUIRED } from '@sharpit/server/lib/access/require-pro';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
@@ -13,7 +19,10 @@ import {
   type MealPhotoReservation,
   type MealPhotoTier,
 } from '@sharpit/server/lib/nutrition/food-log/meal-photo-allowance';
-import { describedMeal } from '@sharpit/server/lib/nutrition/food-log/described-meal';
+import {
+  describedMeal,
+  type DescribedMealProgress,
+} from '@sharpit/server/lib/nutrition/food-log/described-meal';
 import { describeCoachChatError } from '@sharpit/server/lib/coach/chat/coach-chat-outcome';
 import {
   countryCode,
@@ -36,6 +45,9 @@ export const PHOTO_CAP = 'photo_cap';
  * else estimated. The photo is read for this request and never stored (ADR-215). Words are Pro;
  * a photo on its own is also read for a Free athlete, three a week (ADR-216), and a Pro photo
  * comes back with the coach's reading and each food's confidence.
+ *
+ * Asked for `text/event-stream`, it tells the foods as they are read (`partial`), then the meal
+ * (`result`); a second `result` follows when a chain's menu had to be searched (ADR-236).
  */
 export async function POST(request: NextRequest) {
   let athleteId: string;
@@ -76,22 +88,73 @@ export async function POST(request: NextRequest) {
     return refusal;
   }
 
-  try {
-    const answer = await describedMeal({
-      athleteId,
-      description,
-      photo,
-      country: countryCode(parsed.data.country),
-      // What only a Pro photo read carries: the coach's reading, confidence and alternatives.
-      isProPhoto: isPro && photo !== undefined,
-      abortSignal: request.signal,
-    });
-    // Absent without a photo: JSON drops an undefined field.
-    return NextResponse.json({ ...answer, photoQuota: reservation?.quota });
-  } catch (error) {
-    await releaseMealPhoto(athleteId, reservation);
-    return describeFailure(error);
+  const read = async (progress?: DescribedMealProgress) => {
+    try {
+      const answer = await describedMeal({
+        athleteId,
+        description,
+        photo,
+        country: countryCode(parsed.data.country),
+        // What only a Pro photo read carries: the coach's reading, confidence and alternatives.
+        isProPhoto: isPro && photo !== undefined,
+        abortSignal: request.signal,
+        progress,
+      });
+      // Absent without a photo: JSON drops an undefined field.
+      return { ...answer, photoQuota: reservation?.quota };
+    } catch (error) {
+      await releaseMealPhoto(athleteId, reservation);
+      throw error;
+    }
+  };
+
+  if (request.headers.get('accept')?.includes('text/event-stream')) {
+    return followedRead(read);
   }
+  try {
+    return NextResponse.json(await read());
+  } catch (error) {
+    const { message, status } = describeFailure(error);
+    return NextResponse.json({ error: message }, { status });
+  }
+}
+
+/** The read told as it goes. A failure is the stream's last event, with the status it stands for. */
+async function followedRead(
+  read: (progress: DescribedMealProgress) => Promise<unknown>,
+): Promise<Response> {
+  // `inAppLocale` words JSON answers only: a stream words its own events.
+  const worded =
+    currentLocale() === 'en'
+      ? (await import('@sharpit/server/lib/locale/translate-copy')).englishDeep
+      : <T>(value: T) => value;
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: CoachProgressEvent<unknown, unknown>) => {
+        try {
+          controller.enqueue(encoder.encode(encodeCoachProgressEvent(worded(event))));
+        } catch {
+          // The athlete left: the request's signal stops the read, nothing is left to tell.
+        }
+      };
+      try {
+        const value = await read({
+          onPartial: (partial) => send({ type: 'partial', value: partial }),
+          onEstimate: (meal) => send({ type: 'result', value: meal }),
+        });
+        send({ type: 'result', value });
+      } catch (error) {
+        send({ type: 'error', ...describeFailure(error) });
+      }
+      try {
+        controller.close();
+      } catch {
+        // Already closed by the athlete leaving.
+      }
+    },
+  });
+  return new Response(stream, { headers: COACH_PROGRESS_HEADERS });
 }
 
 const invalidBody = () =>
@@ -157,17 +220,14 @@ function photoRefusal(
   );
 }
 
-function describeFailure(error: unknown): NextResponse {
+function describeFailure(error: unknown): { message: string; status: number } {
   if (error instanceof FoodDescribeEmptyError) {
-    return NextResponse.json({ error: error.message }, { status: 422 });
+    return { message: error.message, status: 422 };
   }
   if (error instanceof FoodDescribeUnavailableError) {
-    return NextResponse.json({ error: error.message }, { status: 503 });
+    return { message: error.message, status: 503 };
   }
   // Name and message only: a gateway error carries the request body, the photo with it.
   console.error('[api/v1/food-log/describe]', describeCoachChatError(error));
-  return NextResponse.json(
-    { error: 'Impossible de décrire ce repas. Réessaie dans un instant.' },
-    { status: 500 },
-  );
+  return { message: 'Impossible de décrire ce repas. Réessaie dans un instant.', status: 500 };
 }

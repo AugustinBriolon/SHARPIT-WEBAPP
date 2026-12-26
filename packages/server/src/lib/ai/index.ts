@@ -19,6 +19,12 @@ export const COACH_MODEL = process.env.COACH_MODEL ?? 'google/gemini-3-flash';
 export const COACH_STRUCTURED_MODEL = process.env.COACH_STRUCTURED_MODEL ?? 'google/gemini-3-flash';
 
 /**
+ * Reads a meal told in words. On the twelve golden meals read three times each (2026-12-26,
+ * ADR-236) it was right 36 times in 2.9 s; Gemini 3 Flash 35 times in 3.9 s, once doubling a pizza.
+ */
+export const MEAL_WORDS_MODEL = 'google/gemini-3.1-flash-lite';
+
+/**
  * Modèles de repli si le principal est indisponible.
  * Utilisés via providerOptions.gateway.models (failover géré par le gateway).
  */

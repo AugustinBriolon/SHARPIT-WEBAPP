@@ -1,17 +1,20 @@
 import { inAnswerLanguage } from '@sharpit/server/lib/locale/locale-context';
-import { generateText, Output } from 'ai';
+import { Output, streamText, type LanguageModelUsage } from 'ai';
+import type { z } from 'zod';
 import {
   COACH_STRUCTURED_MODEL,
   coachAnalysisGatewayOptions,
   isCoachConfigured,
+  MEAL_WORDS_MODEL,
 } from '@sharpit/server/lib/ai';
 import { recordAiUsage } from '@sharpit/server/lib/ai/usage';
 import {
-  coherentPer100g,
   countryCode,
   foodDescribeResultSchema,
   MEAL_PHOTO_PREFIX,
-  type FoodDescribeItem,
+  partialDishes,
+  readDishes,
+  type FoodDescribePartial,
   type FoodDescribeResult,
 } from './food-describe-schema';
 
@@ -26,12 +29,14 @@ Plats:
 - Une assiette composée (« steak, frites et haricots verts ») est UN plat fait de plusieurs aliments.
 - Une boisson est toujours un plat à part, jamais un aliment de l'assiette.
 - Garde l'ordre de la description. Nom du plat court, comme sur une carte (« Lasagnes bolognaise »), sans « j'ai mangé » ni moment de la journée.
-- N'ajoute aucun plat que l'athlète ne cite pas ou que sa photo ne montre pas.
+- N'ajoute aucun plat que l'athlète ne cite pas ou que sa photo ne montre pas: ni pain, ni boisson, ni accompagnement supposés.
+- Chaque plat cité apparaît une seule fois. Une description d'un seul mot (« pizza ») est un seul plat.
 
 Aliments d'un plat:
 - Un plat cuisiné connu comme un tout (lasagnes, quiche, pizza, couscous, kebab, mousse au chocolat, tiramisu) reste UNE seule ligne: ne le découpe pas en ingrédients.
 - Sinon, une ligne par aliment pesable séparément (faux-filet + frites + brocolis), sans oublier ce que le nom du plat implique: la mayonnaise de l'œuf mayo, la vinaigrette d'une salade composée, le beurre d'une tartine.
 - name: nom court de l'aliment, sans marque inventée. Pour un produit d'enseigne, son nom à la carte (« Big Mac », « Bagel crispy poulet »).
+- emoji: UN seul emoji d'Apple, celui qui montre le mieux l'aliment tel qu'il est servi. Le nom entier compte, pas son premier mot: magret → 🍗, quiche → 🥧, riz au lait → 🍮, moutarde ou mayonnaise → 🧂, pâté → 🥓, beurre de cacahuète → 🥜, haricots verts → 🫛, eau → 💧, whey → 💪. À défaut, celui de son ingrédient principal; 🍽️ si rien ne lui ressemble.
 - brand: l'enseigne de restauration (chaîne, fast-food, boulangerie ou café de chaîne) que l'athlète cite pour cet aliment, sous son nom officiel (« McDo » → « McDonald's »); null s'il n'en cite aucune. Un produit d'enseigne reste UNE seule ligne.
 - searchName: le même aliment en français, tel qu'une table de composition l'écrit, avec son état tel que mangé (« lasagnes bolognaise », « riz blanc cuit », « pâtes cuites », « steak haché cuit », « pain baguette », « œuf dur »), sans marque ni quantité. Toujours en français.
 - grams: ce qui a été mangé. Respecte les quantités données (« un œuf » = 55 g, « 2 œufs » = 110 g, « 300 g », « une demi-pizza »); sinon une portion usuelle, en restant conservateur.
@@ -106,6 +111,35 @@ function describeInput(description: string | undefined, photo: string | undefine
   };
 }
 
+type AnswerStream = {
+  partialOutputStream: AsyncIterable<Parameters<typeof partialDishes>[0]>;
+  output: PromiseLike<z.infer<typeof foodDescribeResultSchema>>;
+  usage: PromiseLike<LanguageModelUsage>;
+  response: PromiseLike<{ modelId: string }>;
+};
+
+/** Drains the answer, saying each food as soon as it is whole. */
+async function readToTheEnd(
+  answer: AnswerStream,
+  onPartial: ((partial: FoodDescribePartial) => void) | undefined,
+) {
+  let told = 0;
+  for await (const partial of answer.partialOutputStream) {
+    const read = partialDishes(partial);
+    const foods = read.dishes.reduce((sum, dish) => sum + dish.items.length, 0);
+    if (foods > told) {
+      told = foods;
+      onPartial?.(read);
+    }
+  }
+  const [output, usage, response] = await Promise.all([
+    answer.output,
+    answer.usage,
+    answer.response,
+  ]);
+  return { output, usage, servedModel: response.modelId };
+}
+
 /** A meal read from the athlete's words, a photo (ADR-215: read, never stored), or both. */
 export async function describeMealFromText(input: {
   athleteId: string;
@@ -115,61 +149,54 @@ export async function describeMealFromText(input: {
   /** The request's signal: an athlete who left stops paying for the answer. */
   abortSignal?: AbortSignal;
   /** How long the model thinks first; the bench compares levels (`bench:meal-photo`). */
-  reasoning?: 'none' | 'low';
+  reasoning?: 'none' | 'minimal' | 'low';
+  /** The foods read so far, each time one more is whole. */
+  onPartial?: (partial: FoodDescribePartial) => void;
 }): Promise<FoodDescribeResult> {
   if (!isCoachConfigured()) {
     throw new FoodDescribeUnavailableError();
   }
 
+  const model = input.photo ? COACH_STRUCTURED_MODEL : MEAL_WORDS_MODEL;
   const timeout = AbortSignal.timeout(DESCRIBE_TIMEOUT_MS);
   const startedAt = performance.now();
-  const { output, usage } = await generateText({
-    model: COACH_STRUCTURED_MODEL,
+  let failure: unknown;
+  const answer = streamText({
+    model,
     output: Output.object({ schema: foodDescribeResultSchema }),
     system: inAnswerLanguage(FOOD_DESCRIBE_SYSTEM),
     ...describeInput(input.description, input.photo),
-    // The model's default (`high`) is most of the wait; `low` already holds the schema for the
-    // menu search (menu-item-facts).
-    reasoning: input.reasoning ?? 'low',
+    // Words need no more thinking (measured with `MEAL_WORDS_MODEL`); a photo's weights are judged
+    // by eye, and no photo was measured.
+    reasoning: input.reasoning ?? (input.photo ? 'low' : 'minimal'),
     // Spans keep tokens and latency; the meal's words and photo never reach the tracing provider.
     telemetry: { functionId: 'food-describe', recordInputs: false, recordOutputs: false },
     providerOptions: coachAnalysisGatewayOptions,
     abortSignal: input.abortSignal ? AbortSignal.any([timeout, input.abortSignal]) : timeout,
+    // The stream ends on a generic error: the cause is only told here.
+    onError: ({ error }) => {
+      failure = error;
+    },
   });
-  void recordAiUsage(input.athleteId, 'meal', { ...usage, model: COACH_STRUCTURED_MODEL });
-  // Durations and counts only: a photo read took 15 to 30 s in the coach (prod, 2026-12-20).
+  const { output, usage, servedModel } = await readToTheEnd(answer, input.onPartial).catch(
+    (error: unknown) => {
+      throw failure ?? error;
+    },
+  );
+  const dishes = readDishes(output.dishes);
+  void recordAiUsage(input.athleteId, 'meal', { ...usage, model });
+  // Durations and counts only. The served model tells a fallback: for weeks every read was one,
+  // and nothing said so (ADR-236).
   console.info('[food-describe] timing', {
+    servedModel,
     ms: Math.round(performance.now() - startedAt),
     photo: input.photo ? 1 : 0,
-    dishes: output?.dishes?.length ?? 0,
+    dishes: dishes.length,
   });
 
-  if (!output?.dishes?.length) {
+  if (dishes.length === 0) {
     throw new FoodDescribeEmptyError(input.photo !== undefined);
   }
 
-  return {
-    country: countryCode(output.country),
-    dishes: output.dishes.map((dish) => ({
-      name: dish.name.trim().slice(0, 80),
-      items: dish.items.map(normalizeItem),
-    })),
-  };
-}
-
-function normalizeItem(item: FoodDescribeItem): FoodDescribeItem {
-  return coherentPer100g({
-    name: item.name.trim().slice(0, 120),
-    searchName: item.searchName.trim().slice(0, 120),
-    brand: item.brand?.trim() || null,
-    grams: Math.min(5_000, Math.max(1, Math.round(item.grams))),
-    kcalPer100g: clamp(item.kcalPer100g, 0, 900),
-    proteinPer100g: clamp(item.proteinPer100g, 0, 100),
-    carbsPer100g: clamp(item.carbsPer100g, 0, 100),
-    fatPer100g: clamp(item.fatPer100g, 0, 100),
-  });
-}
-
-function clamp(n: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Math.round(n * 10) / 10));
+  return { country: countryCode(output.country), dishes };
 }

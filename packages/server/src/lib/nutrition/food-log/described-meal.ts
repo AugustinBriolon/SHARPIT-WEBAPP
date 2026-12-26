@@ -7,7 +7,11 @@ import {
   describedSource,
 } from './food-describe-confidence';
 import { resolveDescribedFoods, type DescribeMatchSource } from './food-describe-resolve';
-import { portionFromPer100g, type FoodDescribeItem } from './food-describe-schema';
+import {
+  portionFromPer100g,
+  type FoodDescribeItem,
+  type FoodDescribePartial,
+} from './food-describe-schema';
 import { servedProduct } from './food-log-service';
 import { mealReading } from './meal-reading';
 import { loadMealReadingContext } from './meal-reading-inputs';
@@ -15,6 +19,21 @@ import { MENU_SEARCHES_PER_DESCRIBE, menuSearchAllowance } from './menu-item';
 
 /** A described meal as the app reads it: `POST /api/v1/food-log/describe` and the coach's meal card. */
 export type DescribedMeal = Awaited<ReturnType<typeof describedMeal>>;
+
+/** What a reader who follows the read is told before its end. */
+export type DescribedMealProgress = {
+  onPartial: (partial: FoodDescribePartial) => void;
+  /**
+   * The whole meal, before the chains' menus are searched on the web (up to 20 s): told only
+   * when one is to be searched. Its chain foods are estimates the final meal may correct.
+   */
+  onEstimate: (meal: ServedMeal) => void;
+};
+
+type ServedMeal = {
+  dishes: { name: string; items: ReturnType<typeof serializeDescribedItem>[] }[];
+  items: ReturnType<typeof serializeDescribedItem>[];
+};
 
 /** The meal read by the model, its foods resolved and served; throws what `describeFailure` words. */
 export async function describedMeal(input: {
@@ -25,6 +44,7 @@ export async function describedMeal(input: {
   country: string | null;
   isProPhoto: boolean;
   abortSignal: AbortSignal;
+  progress?: DescribedMealProgress;
 }) {
   const { athleteId, description, photo, isProPhoto } = input;
   // A chain is only searched when the athlete's words name it: a photo alone pays for none.
@@ -34,31 +54,56 @@ export async function describedMeal(input: {
     description,
     photo,
     abortSignal: input.abortSignal,
+    onPartial: input.progress?.onPartial,
   });
   // Where the athlete says they ate, else where their phone is set, else France.
   const country = result.country ?? input.country ?? 'FR';
-  const [dishes, diets, readingContext] = await Promise.all([
+  const resolve = (takeSearch: () => boolean) =>
     Promise.all(
       result.dishes.map(async (dish) => ({
         name: dish.name,
-        resolved: await resolveDescribedFoods(athleteId, dish.items, country, takeMenuSearch),
+        resolved: await resolveDescribedFoods(athleteId, dish.items, country, takeSearch),
       })),
-    ),
-    loadDeclaredDiet(athleteId),
+    );
+  const dietsRead = loadDeclaredDiet(athleteId);
+  const serve = (
+    dishes: Awaited<ReturnType<typeof resolve>>,
+    diets: Awaited<typeof dietsRead>,
+  ): ServedMeal => {
+    const served = dishes.map((dish) => ({
+      name: dish.name,
+      items: dish.resolved.map(({ item, product, match }) => ({
+        ...serializeDescribedItem(item, product, match, diets),
+        ...(isProPhoto ? describedTrust(item, product, match) : {}),
+      })),
+    }));
+    // `items` is the same foods flat: what the app builds before the dishes read.
+    return { dishes: served, items: served.flatMap((dish) => dish.items) };
+  };
+  /** Told what is known without the web first, then searched only if a menu is missing. */
+  const resolveTellingEstimate = async ({ onEstimate }: DescribedMealProgress) => {
+    let isMenuMissing = false;
+    const known = await resolve(() => {
+      isMenuMissing = true;
+      return false;
+    });
+    if (!isMenuMissing || !description) {
+      return known;
+    }
+    onEstimate(serve(known, await dietsRead));
+    return resolve(takeMenuSearch);
+  };
+  const [dishes, diets, readingContext] = await Promise.all([
+    input.progress ? resolveTellingEstimate(input.progress) : resolve(takeMenuSearch),
+    dietsRead,
     // Beside the food resolution, so the reading adds no wait; a failed load only drops it.
     isProPhoto ? loadMealReadingContext(athleteId).catch(() => null) : null,
   ]);
-  const served = dishes.map((dish) => ({
-    name: dish.name,
-    items: dish.resolved.map(({ item, product, match }) => ({
-      ...serializeDescribedItem(item, product, match, diets),
-      ...(isProPhoto ? describedTrust(item, product, match) : {}),
-    })),
-  }));
-  // `items` is the same foods flat: what the app builds before the dishes read.
-  const items = served.flatMap((dish) => dish.items);
-  const sentences = readingContext ? mealReading({ ...readingContext, meal: totals(items) }) : [];
-  return { dishes: served, items, ...(sentences.length > 0 ? { reading: { sentences } } : {}) };
+  const served = serve(dishes, diets);
+  const sentences = readingContext
+    ? mealReading({ ...readingContext, meal: totals(served.items) })
+    : [];
+  return { ...served, ...(sentences.length > 0 ? { reading: { sentences } } : {}) };
 }
 
 function totals(items: { kcal: number; protein: number; carbs: number }[]) {
@@ -93,9 +138,12 @@ function serializeDescribedItem(
 ) {
   const estimated = portionFromPer100g(item);
   const source = describedSource(product ? match : null);
+  // Absent when the model gave none: the app then reads the food's name.
+  const picture = item.emoji ? { emoji: item.emoji } : {};
   if (!product) {
     return {
       ...estimated,
+      ...picture,
       source,
       per100g: {
         kcal: item.kcalPer100g,
@@ -111,6 +159,7 @@ function serializeDescribedItem(
   const round1 = (n: number) => Math.round(n * 10) / 10;
   return {
     name: product.name,
+    ...picture,
     grams: estimated.grams,
     kcal: Math.round(product.kcalPer100g * factor),
     protein: round1(product.proteinPer100g * factor),
