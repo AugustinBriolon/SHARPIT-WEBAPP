@@ -622,8 +622,8 @@
         "en": "Keep. Cut breaststroke and butterfly if they over-arch your back."
       },
       "strength": {
-        "fr": "Garde, mais allège. Remonte la charge de 5 à 10 % par semaine si le dos est calme le lendemain.",
-        "en": "Keep it, but lighter. Add 5 to 10% a week if your back is calm the next day."
+        "fr": "Garde, mais allège. Remonte la charge peu à peu, si le dos est calme le lendemain.",
+        "en": "Keep it, but lighter. Add load little by little, if your back is calm the next day."
       }
     },
     "sources": [
@@ -737,8 +737,8 @@
               "en": "Seated glute stretch"
             },
             "cue": {
-              "fr": "Cheville sur l'autre genou, penche-toi un peu. Tension douce. Arrête si ça fourmille.",
-              "en": "Ankle on the other knee, lean forward slightly. Gentle pull. Stop if it tingles."
+              "fr": "Cheville sur l'autre genou, penche-toi un peu. Tension douce. Garde-le seulement si ça soulage. Arrête si ça fourmille.",
+              "en": "Ankle on the other knee, lean forward slightly. Gentle pull. Keep it only if it helps. Stop if it tingles."
             },
             "catalogId": "2567",
             "sets": 2,
@@ -2230,28 +2230,13 @@
               "en": "Spanish squat hold"
             },
             "cue": {
-              "fr": "Une sangle solide fixée devant toi passe derrière les genoux. Recule les fesses et tiens. En salle : presse ou machine à cuisses, sans bouger.",
-              "en": "A strong strap fixed in front goes behind your knees. Sit back and hold. Gym: static leg press or leg extension."
+              "fr": "Une sangle solide fixée devant toi passe derrière les genoux. Recule les fesses et tiens. En salle : presse ou machine à cuisses, sans bouger. Sans sangle : chaise contre le mur.",
+              "en": "A strong strap fixed in front goes behind your knees. Sit back and hold. Gym: static leg press or leg extension. No strap: wall sit."
             },
             "catalogId": null,
             "sets": 5,
             "reps": null,
             "seconds": 45,
-            "perSide": false
-          },
-          {
-            "name": {
-              "fr": "Chaise contre le mur",
-              "en": "Wall sit"
-            },
-            "cue": {
-              "fr": "Dos au mur, genoux pliés à un angle confortable. Tu dois sentir les cuisses travailler.",
-              "en": "Back against the wall, knees at a comfortable angle. You should feel your thighs working."
-            },
-            "catalogId": null,
-            "sets": 3,
-            "reps": null,
-            "seconds": 40,
             "perSide": false
           },
           {
@@ -2527,8 +2512,8 @@
           "en": "Work the tendon daily."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 3 séries de 15 à deux pieds à 3/10 au plus.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 3 sets of 15 on two feet at 3/10 or less."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. La raideur du matin n'augmente pas. Tu fais 3 séries de 15 à deux pieds à 3/10 au plus.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. Morning stiffness does not rise. You do 3 sets of 15 on two feet at 3/10 or less."
         },
         "perWeek": 7,
         "exercises": [
@@ -2590,8 +2575,8 @@
           "en": "Load one leg at a time, heavier over time."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 3 séries de 12 sur un pied, sans grande différence entre les côtés.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 3 sets of 12 on one foot, with little difference between sides."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. La raideur du matin n'augmente pas. Tu fais 3 séries de 12 sur un pied, sans grande différence entre les côtés.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. Morning stiffness does not rise. You do 3 sets of 12 on one foot, with little difference between sides."
         },
         "perWeek": 3,
         "exercises": [
@@ -2817,8 +2802,8 @@
           "en": "Less pressure on the heel, with a small heel lift."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 3 séries de 15 à plat à 3/10 au plus.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 3 flat sets of 15 at 3/10 or less."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. La raideur du matin n'augmente pas. Tu fais 3 séries de 15 à plat à 3/10 au plus.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. Morning stiffness does not rise. You do 3 flat sets of 15 at 3/10 or less."
         },
         "perWeek": 7,
         "exercises": [
@@ -2880,8 +2865,8 @@
           "en": "Load heavy, always on flat ground."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 3 séries de 12 sur un pied, à plat, à 3/10 au plus.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 3 flat single-leg sets of 12 at 3/10 or less."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. La raideur du matin n'augmente pas. Tu fais 3 séries de 12 sur un pied, à plat, à 3/10 au plus.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. Morning stiffness does not rise. You do 3 flat single-leg sets of 12 at 3/10 or less."
         },
         "perWeek": 3,
         "exercises": [
@@ -3165,8 +3150,8 @@
           "en": "Strengthen with knee straight and bent."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 20 montées sur un pied et 10 petits sauts sans douleur.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 20 single-leg heel raises and 10 small hops pain-free."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 20 montées sur un pied et 10 petits sauts sur un pied sans douleur.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 20 single-leg heel raises and 10 small single-leg hops pain-free."
         },
         "perWeek": 4,
         "exercises": [
@@ -3206,8 +3191,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 3,
@@ -3365,13 +3350,15 @@
         "Le talon fait mal quand on le serre des deux côtés, ou la douleur monte à chaque sortie.",
         "Tu as des brûlures ou des fourmis sous le pied.",
         "Les deux talons font mal avec de longues raideurs le matin.",
-        "Tu as du diabète."
+        "Tu as du diabète.",
+        "Tu manges peu, tu maigris, ou tes règles sont absentes ou irrégulières : l'os peut être en cause."
       ],
       "en": [
         "The heel hurts when squeezed from both sides, or pain rises with each run.",
         "You have burning or tingling under the foot.",
         "Both heels hurt with long morning stiffness.",
-        "You have diabetes."
+        "You have diabetes.",
+        "You eat little, lose weight, or your periods are absent or irregular: the bone may be involved."
       ]
     },
     "phases": [
@@ -3538,8 +3525,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 3,
@@ -3645,7 +3632,7 @@
     },
     "consult": {
       "fr": [
-        "La douleur est sur un point précis de l'os, pas sur une longue zone.",
+        "La douleur est sur un point précis de l'os, pas sur une longue zone (moins de 5 cm).",
         "Tu as mal la nuit, au repos ou en marchant.",
         "Tu manges peu, tu maigris, ou tes règles sont absentes ou irrégulières."
       ],
@@ -3730,8 +3717,8 @@
           "en": "Strengthen the calf and get the bone used to load."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 20 montées sur un pied et 20 petits sauts sans douleur.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 20 single-leg heel raises and 20 small hops pain-free."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu fais 20 montées sur un pied et 15 petits sauts sur un pied sans douleur.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You do 20 single-leg heel raises and 15 small single-leg hops pain-free."
         },
         "perWeek": 3,
         "exercises": [
@@ -4312,8 +4299,8 @@
           "en": "Regain strength and balance."
         },
         "nextWhen": {
-          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu tiens 30 secondes sur un pied, yeux fermés, et tu fais 15 montées sur un pied.",
-          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You balance 30 seconds on one foot, eyes closed, and do 15 single-leg heel raises."
+          "fr": "Pendant 7 jours, ta douleur reste à 3/10 au plus pendant et 24 h après l'exercice, sans monter. Tu tiens 30 secondes sur un pied, yeux ouverts, aussi bien des deux côtés, et tu fais 15 montées sur un pied.",
+          "en": "For 7 days, pain stays at 3/10 or less during and 24 h after exercise, and does not rise. You balance 30 seconds on one foot, eyes open, equally well on both sides, and do 15 single-leg heel raises."
         },
         "perWeek": 4,
         "exercises": [
@@ -4323,8 +4310,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 4,
@@ -4416,8 +4403,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 3,
@@ -4532,13 +4519,15 @@
         "Tu sens une boule dans l'aine, surtout en toussant.",
         "La hanche se bloque, accroche ou perd du mouvement.",
         "Tu as mal la nuit ou en urinant.",
-        "Tu as moins de 16 ans et tu boites : consulte sans attendre."
+        "Tu as moins de 16 ans et tu boites : consulte sans attendre.",
+        "Tu manges peu, tu maigris, ou tes règles sont absentes ou irrégulières : l'os peut être en cause."
       ],
       "en": [
         "You feel a lump in the groin, especially when coughing.",
         "The hip locks, catches or loses movement.",
         "It hurts at night or when you pee.",
-        "You are under 16 and limping: see a doctor without delay."
+        "You are under 16 and limping: see a doctor without delay.",
+        "You eat little, lose weight, or your periods are absent or irregular: the bone may be involved."
       ]
     },
     "phases": [
@@ -4833,12 +4822,14 @@
       "fr": [
         "La hanche accroche, se bloque ou pince quand tu la plies.",
         "Tu as mal la nuit ou au repos.",
-        "Tu as moins de 16 ans et tu boites, même si c'est le genou qui fait mal : consulte sans attendre."
+        "Tu as moins de 16 ans et tu boites, même si c'est le genou qui fait mal : consulte sans attendre.",
+        "Tu manges peu, tu maigris, ou tes règles sont absentes ou irrégulières : l'os peut être en cause."
       ],
       "en": [
         "The hip catches, locks or pinches when bent.",
         "It hurts at night or at rest.",
-        "You are under 16 and limping, even if the knee hurts: see a doctor without delay."
+        "You are under 16 and limping, even if the knee hurts: see a doctor without delay.",
+        "You eat little, lose weight, or your periods are absent or irregular: the bone may be involved."
       ]
     },
     "phases": [
@@ -5116,12 +5107,14 @@
       "fr": [
         "La douleur descend sous le genou avec des fourmis.",
         "Tu as eu un cancer ou tu maigris sans raison.",
-        "Tu boites ou ta hanche perd beaucoup de mouvement."
+        "Tu boites ou ta hanche perd beaucoup de mouvement.",
+        "Tu manges peu, tu maigris, ou tes règles sont absentes ou irrégulières : l'os peut être en cause."
       ],
       "en": [
         "Pain travels below the knee with tingling.",
         "You have had cancer or lose weight without reason.",
-        "You limp or your hip loses a lot of movement."
+        "You limp or your hip loses a lot of movement.",
+        "You eat little, lose weight, or your periods are absent or irregular: the bone may be involved."
       ]
     },
     "phases": [
@@ -5624,8 +5617,8 @@
         "en": "Keep. Soft elbows, avoid long spells on aero bars if it hurts."
       },
       "swim": {
-        "fr": "Réduis le volume de moitié, pas d'arrêt si c'est à 3/10 au plus. Pas de plaquettes ni de papillon. Tourne bien le corps, main qui entre devant l'épaule, pas au centre.",
-        "en": "Halve the volume; no full stop if 3/10 or less. No paddles or butterfly. Rotate your body well, hand entering in front of the shoulder, not the midline."
+        "fr": "Réduis nettement le volume, pas d'arrêt si c'est à 3/10 au plus. Remonte peu à peu, jamais d'un coup. Pas de plaquettes ni de papillon. Tourne bien le corps, main qui entre devant l'épaule, pas au centre.",
+        "en": "Cut the volume clearly; no full stop if 3/10 or less. Build back little by little, never in one jump. No paddles or butterfly. Rotate your body well, hand entering in front of the shoulder, not the midline."
       },
       "strength": {
         "fr": "Garde les jambes et le tirage. Pause sur les développés au-dessus de la tête et les dips.",
@@ -6895,8 +6888,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 3,
@@ -7021,8 +7014,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 2,
@@ -7494,8 +7487,8 @@
               "en": "Single-leg balance"
             },
             "cue": {
-              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête ou ferme les yeux.",
-              "en": "Keep a wall within reach. Harder: turn your head or close your eyes."
+              "fr": "Garde un mur à portée de main. Plus dur : tourne la tête, puis ferme les yeux. Yeux fermés, 10 secondes c'est déjà bien.",
+              "en": "Keep a wall within reach. Harder: turn your head, then close your eyes. Eyes closed, 10 seconds is already good."
             },
             "catalogId": null,
             "sets": 3,

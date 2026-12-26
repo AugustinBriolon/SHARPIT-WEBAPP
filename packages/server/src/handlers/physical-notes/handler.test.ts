@@ -78,4 +78,14 @@ describe('changing a pain', () => {
     expect(queries.updatePhysicalNote.mock.calls[2][2]).toMatchObject({ programmeStartedAt: null });
     expect((await patch({ programmeId: 'unknown' })).status).toBe(400);
   });
+
+  it('keeps the phase the athlete says they are ready for, and forgets it with the programme', async () => {
+    await patch({ programmePhase: 'rebuild' });
+    expect(queries.updatePhysicalNote.mock.calls[0][2]).toMatchObject({
+      programmePhase: 'rebuild',
+    });
+    await patch({ programmeId: 'sciatica' });
+    expect(queries.updatePhysicalNote.mock.calls[1][2]).toMatchObject({ programmePhase: null });
+    expect((await patch({ programmePhase: 'sprint' })).status).toBe(400);
+  });
 });

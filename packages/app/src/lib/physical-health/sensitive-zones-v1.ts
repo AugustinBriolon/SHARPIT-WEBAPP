@@ -74,6 +74,7 @@ export type ZoneNote = {
   /** ADR-232; absent on rows read before it. */
   programmeId?: string | null;
   programmeStartedAt?: Date | null;
+  programmePhase?: string | null;
   checkins: ZoneNoteCheckin[];
 };
 

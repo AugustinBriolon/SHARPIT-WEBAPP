@@ -67,9 +67,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const data = { ...parsed.data } as Parameters<typeof updatePhysicalNote>[2];
     const { programmeId } = parsed.data;
     if (programmeId !== undefined && programmeId !== existing.programmeId) {
-      (data as { programmeStartedAt?: Date | null }).programmeStartedAt = programmeId
-        ? new Date()
-        : null;
+      Object.assign(data, {
+        programmeStartedAt: programmeId ? new Date() : null,
+        programmePhase: null,
+      });
     }
     applyResolvedAtPatch(data, parsed.data, existing);
 

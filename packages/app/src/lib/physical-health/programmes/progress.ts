@@ -28,6 +28,8 @@ export type ProgrammeZone = {
   severity: number | null;
   functionalImpact?: string | null;
   checkins?: readonly ZoneCheckin[];
+  /** The furthest phase the athlete said they were ready for (ADR-238). */
+  programmePhase?: string | null;
 };
 
 type Reading = { at: number; severity: number };
@@ -85,15 +87,40 @@ function timedPhase(startedAt: Date, now: Date): PhaseKey {
   return weeks < STRENGTHEN_WEEKS ? 'rebuild' : 'return';
 }
 
+/** How far the athlete said they could go: the first phase until they say more. */
+const confirmedRank = (zone: ProgrammeZone) =>
+  Math.max(0, PHASES.indexOf((zone.programmePhase ?? 'calm') as PhaseKey));
+
+/**
+ * A quiet pain opens a phase, it does not start it: what the leg can do is asked too, and only the
+ * athlete can answer (ADR-238). A flare still steps back by itself.
+ */
 export function currentPhase(
   programme: RehabProgramme,
   zone: ProgrammeZone,
   startedAt: Date,
   now: Date,
 ): PhaseKey {
-  return programme.nature === 'pain'
-    ? painPhase(readingsOf(zone, now), startedAt)
-    : timedPhase(startedAt, now);
+  if (programme.nature !== 'pain') {
+    return timedPhase(startedAt, now);
+  }
+  const open = PHASES.indexOf(painPhase(readingsOf(zone, now), startedAt));
+  return PHASES[Math.min(open, confirmedRank(zone))];
+}
+
+/** The phase the pain has opened and the athlete has not confirmed yet, one step at a time. */
+export function phaseToConfirm(
+  programme: RehabProgramme,
+  zone: ProgrammeZone,
+  startedAt: Date,
+  now: Date,
+): PhaseKey | null {
+  if (programme.nature !== 'pain') {
+    return null;
+  }
+  const open = PHASES.indexOf(painPhase(readingsOf(zone, now), startedAt));
+  const confirmed = confirmedRank(zone);
+  return open > confirmed ? PHASES[confirmed + 1] : null;
 }
 
 /** Weeks of a programme without the pain coming down: the time to have it looked at. */

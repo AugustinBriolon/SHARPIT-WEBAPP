@@ -50,6 +50,7 @@ export type ZoneCondition = {
   /** The exercise programme followed for it (ADR-232). */
   programmeId?: string | null;
   programmeStartedAt?: Date | string | null;
+  programmePhase?: string | null;
 };
 
 export type SensitiveZone = {

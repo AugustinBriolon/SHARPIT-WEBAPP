@@ -3,7 +3,13 @@
 import { getExerciseMediaByCatalogId } from '@sharpit/app/lib/exercises/resolve';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { Localised, PhaseKey, RehabProgramme } from './catalog';
-import { currentPhase, isNotWorking, isTooSore, type ProgrammeZone } from './progress';
+import {
+  currentPhase,
+  isNotWorking,
+  isTooSore,
+  phaseToConfirm,
+  type ProgrammeZone,
+} from './progress';
 
 export type V1ProgrammeExercise = {
   name: string;
@@ -30,6 +36,8 @@ export type V1Programme = {
   weeks: number[];
   startedAt: string | null;
   phaseKey: PhaseKey;
+  /** The next phase, open but waiting for the athlete to say they can do what it takes (ADR-238). */
+  toConfirm: { key: PhaseKey; title: string } | null;
   /** Empty when someone must be seen first. */
   phases: {
     key: PhaseKey;
@@ -60,6 +68,16 @@ function seeSomeone(
   return startedAt && isNotWorking(programme, zone, startedAt, now) ? 'not-working' : null;
 }
 
+function nextToConfirm(
+  programme: RehabProgramme,
+  zone: ProgrammeZone,
+  startedAt: Date | null,
+  now: Date,
+) {
+  const key = startedAt && phaseToConfirm(programme, zone, startedAt, now);
+  return programme.phases.find((phase) => phase.key === key) ?? null;
+}
+
 export function presentProgramme(
   programme: RehabProgramme,
   zone: ProgrammeZone,
@@ -68,6 +86,7 @@ export function presentProgramme(
   const say = <T>(text: Localised<T>) => text[locale];
   const see = seeSomeone(programme, zone, startedAt, now);
   const phases = see === 'referral' || see === 'too-sore' ? [] : programme.phases;
+  const next = phases.length > 0 ? nextToConfirm(programme, zone, startedAt, now) : null;
   return {
     id: programme.id,
     name: say(programme.name),
@@ -79,6 +98,7 @@ export function presentProgramme(
     weeks: programme.weeks,
     startedAt: startedAt?.toISOString() ?? null,
     phaseKey: currentPhase(programme, zone, startedAt ?? now, now),
+    toConfirm: next && { key: next.key, title: say(next.title) },
     phases: phases.map((phase) => ({
       key: phase.key,
       title: say(phase.title),

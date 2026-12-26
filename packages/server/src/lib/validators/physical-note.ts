@@ -52,6 +52,8 @@ export const updatePhysicalNoteSchema = baseSchema.partial().extend({
     .refine((id) => !!programmeById(id), 'Programme inconnu')
     .nullable()
     .optional(),
+  /** The phase the athlete says they are ready for (ADR-238). */
+  programmePhase: z.enum(['rebuild', 'return']).optional(),
 });
 
 export const createCheckinSchema = z.object({
