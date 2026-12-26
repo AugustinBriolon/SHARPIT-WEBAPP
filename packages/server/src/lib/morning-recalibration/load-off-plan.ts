@@ -4,35 +4,11 @@ import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
 import { prisma } from '@sharpit/db/client';
 import { sessionIdentityOf } from '@sharpit/server/lib/observation/activity-to-session';
+import { loadCoreLoads } from '@sharpit/server/lib/training/load/core-loads';
 import { loadDailyTrainingStressEntries } from '@sharpit/server/lib/training/pmc/pmc-server';
 import type { OffPlan, OffPlanEffort } from './off-plan';
 
 const USUAL_DAYS = 28;
-
-/** Each session's load as the Core scored it, by the id its source gave it. */
-async function coreLoads(athleteId: string, days: string[]): Promise<Map<string, number>> {
-  const [sessions, features] = await Promise.all([
-    prisma.observation.findMany({
-      where: { athleteId, type: 'SESSION', trainingDayId: { in: days } },
-      select: { id: true, externalId: true },
-    }),
-    prisma.featureSet.findMany({
-      where: { athleteId, category: 'SESSION', status: 'COMPUTED', trainingDayId: { in: days } },
-      orderBy: { version: 'asc' },
-      select: { sessionObsId: true, data: true },
-    }),
-  ]);
-  const externalIds = new Map(sessions.map((session) => [session.id, session.externalId]));
-  const loads = new Map<string, number>();
-  for (const { sessionObsId, data } of features) {
-    const externalId = sessionObsId ? externalIds.get(sessionObsId) : null;
-    const score = (data as { tssScore?: unknown } | null)?.tssScore;
-    if (externalId && typeof score === 'number' && Number.isFinite(score)) {
-      loads.set(externalId, score);
-    }
-  }
-  return loads;
-}
 
 export type LoadedOffPlan = OffPlan & {
   /** When the last of today's arrived: what a proposal made before it did not know. */
@@ -74,7 +50,7 @@ export async function loadOffPlan(
     return null;
   }
   const [loads, stress] = await Promise.all([
-    coreLoads(athleteId, [yesterday, trainingDayId]),
+    loadCoreLoads(athleteId, [yesterday, trainingDayId]),
     loadDailyTrainingStressEntries(athleteId, {
       since: new Date(`${addTrainingDays(trainingDayId, -USUAL_DAYS)}T00:00:00Z`),
     }),
