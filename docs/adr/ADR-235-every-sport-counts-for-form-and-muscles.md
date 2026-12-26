@@ -29,6 +29,11 @@ direction, a breathing exercise counted as minutes of effort.
 4. **No guess.** Golf, sailing, fishing and a name not listed tire no muscle; their load still counts
    for the form.
 5. **Breathing and meditation** are left out of the form.
+6. **A pulse series that covers less than four fifths of the session** no longer scores it alone:
+   the mean pulse over the whole duration does. A watch started late and corrected on Garmin Connect
+   to 30 minutes was scored on the 12 it recorded.
+7. **A duration or a sport corrected on Garmin Connect** scores the session again. What the watch did
+   not measure (distance, calories, the pulse curve) stays as recorded.
 
 ---
 
