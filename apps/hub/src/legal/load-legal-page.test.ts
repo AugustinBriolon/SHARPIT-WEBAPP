@@ -76,6 +76,20 @@ describe('Privacy policy matches what the iPhone app collects', () => {
     }
   });
 
+  it.each([
+    [
+      'PRIVACY_PAGE_FR_V0.md',
+      /Photo d’un repas ou jointe[^|]*lue par un modèle d’IA[^|]*ne la conserve pas/,
+    ],
+    [
+      'PRIVACY_PAGE_EN_V0.md',
+      /photo of a meal, or joined[^|]*read by an AI model[^|]*does not keep it/,
+    ],
+  ])('%s says a meal or coach photo is sent to an AI model and not kept', (file, sentence) => {
+    const page = readFileSync(path.join(process.cwd(), 'content/legal', file), 'utf8');
+    expect(page).toMatch(sentence);
+  });
+
   it('says Apple Health data never goes to iCloud or advertising', () => {
     expect(body).toMatch(/Apple Santé[\s\S]*ni stockées dans iCloud/);
     expect(body).toMatch(/Pas de publicité/);
