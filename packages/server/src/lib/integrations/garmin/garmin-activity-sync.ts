@@ -1,5 +1,5 @@
 import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
-import type { ActivityType } from '@prisma/client';
+import type { ActivityType, Prisma } from '@prisma/client';
 import type { IActivity } from '@flow-js/garmin-connect/dist/garmin/types/activity';
 import { findMatchingActivity } from '@sharpit/server/lib/activity/list/activity-dedup';
 import {
@@ -19,6 +19,7 @@ import {
   garminMergePatch,
 } from '@sharpit/server/lib/integrations/garmin/garmin-merge-policy';
 import { observationEngine } from '@sharpit/server/lib/engines/observation-engine';
+import { featureEngine, featureRepository } from '@sharpit/server/lib/engines/feature-engine';
 import { garminActivityToSession } from '@sharpit/server/adapters/garmin-activity-adapter';
 
 /** The Activity API carries no RPE, feeling nor notes: those stay the athlete's to enter. */
@@ -33,6 +34,38 @@ async function ingestGarminActivity(athleteId: string, activity: IActivity): Pro
     }
   } catch (err) {
     console.error('[ObservationEngine] garmin-activity ingest failed:', err);
+  }
+}
+
+/**
+ * A duration or a sport corrected on Connect: the Core scored the session as first pushed, and
+ * its dedup refuses the second push. Errors are logged but never fail the push.
+ */
+async function rescoreCorrectedSession(athleteId: string, activity: IActivity): Promise<void> {
+  try {
+    const session = garminActivityToSession(activity, new Date());
+    const scored = session?.externalId
+      ? await prisma.observation.findFirst({
+          where: { athleteId, type: 'SESSION', source: 'GARMIN', externalId: session.externalId },
+          select: { id: true, trainingDayId: true, data: true },
+        })
+      : null;
+    if (!session?.externalId || !scored) {
+      return;
+    }
+    const data = scored.data as Prisma.JsonObject;
+    const { durationSec, sportType } = session;
+    if (data.durationSec === durationSec && data.sportType === sportType) {
+      return;
+    }
+    await prisma.observation.update({
+      where: { id: scored.id },
+      data: { data: { ...data, durationSec, sportType } },
+    });
+    await featureEngine.refreshSessionFeaturesForExternalId(athleteId, session.externalId);
+    await featureRepository.invalidateLoadWindow(athleteId, scored.trainingDayId);
+  } catch (err) {
+    console.error('[ObservationEngine] garmin-activity rescore failed:', err);
   }
 }
 
@@ -57,6 +90,7 @@ type Change = { outcome: Outcome; id?: string; type?: ActivityType };
 
 /** A session pushed again (synced from a second device, edited on Connect): its row follows. */
 async function updateOwnGarminRow(
+  athleteId: string,
   row: { id: string; stravaId: string | null; source: string },
   activity: IActivity,
   type: ActivityType,
@@ -71,6 +105,7 @@ async function updateOwnGarminRow(
   );
   const patch = existing ? garminMergePatch(existing, enrichment, true) : enrichment;
   await prisma.activity.update({ where: { id: row.id }, data: patch });
+  await rescoreCorrectedSession(athleteId, activity);
   return { outcome: 'updated', id: row.id, type };
 }
 
@@ -146,7 +181,7 @@ async function ingestOne(athleteId: string, activity: IActivity): Promise<Change
     select: { id: true, stravaId: true, source: true },
   });
   if (own) {
-    return updateOwnGarminRow(own, activity, type);
+    return updateOwnGarminRow(athleteId, own, activity, type);
   }
   const { duration, altDurations } = garminDedupDurations(activity, type);
   const match = await findMatchingActivity(athleteId, {
