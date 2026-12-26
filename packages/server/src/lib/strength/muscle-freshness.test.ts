@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
+const prisma = vi.hoisted(() => ({
+  activity: { findMany: vi.fn() },
+  observation: { findMany: vi.fn() },
+  featureSet: { findMany: vi.fn() },
+}));
+vi.mock('@sharpit/db/client', () => ({ prisma }));
 
-const { computeMuscleFreshness, enduranceStimuli, strengthStimuli, MUSCLES } =
+const { computeMuscleFreshness, enduranceStimuli, loadMuscleFreshness, strengthStimuli, MUSCLES } =
   await import('./muscle-freshness');
 
 const day = (iso: string) => new Date(`${iso}T10:00:00Z`);
@@ -100,10 +105,27 @@ describe('enduranceStimuli', () => {
     expect(swim.map((s) => s.muscle)).toContain('lats');
   });
 
-  it('ignores sports that load no muscle', () => {
-    expect(
-      enduranceStimuli({ type: 'OTHER', date: day('2026-11-20'), load: 80, durationSec: 3600 }),
-    ).toEqual([]);
+  const musclesOf = (sport: string | null) =>
+    enduranceStimuli({
+      type: 'OTHER',
+      sport,
+      date: day('2026-11-20'),
+      load: 80,
+      durationSec: 3600,
+    }).map((s) => s.muscle);
+
+  it('puts a sport the plan does not hold on the muscles it uses', () => {
+    expect(musclesOf('soccer')).toEqual(
+      expect.arrayContaining(['quads', 'hamstrings', 'calves', 'adductors']),
+    );
+    expect(musclesOf('bouldering')).toEqual(expect.arrayContaining(['forearms', 'lats']));
+    expect(musclesOf('bouldering')).not.toContain('quads');
+  });
+
+  it('ignores sports that load no muscle, and those without a name', () => {
+    expect(musclesOf('golf')).toEqual([]);
+    expect(musclesOf('constructor')).toEqual([]);
+    expect(musclesOf(null)).toEqual([]);
   });
 });
 
@@ -166,5 +188,66 @@ describe('computeMuscleFreshness', () => {
   it('ignores sessions after the day read and before the window', () => {
     const history = [...bench(day('2026-09-01'), 12), ...bench(day('2026-11-25'), 12)];
     expect(freshness(history, day('2026-11-20')).pectorals.state).toBe('calibrating');
+  });
+});
+
+describe('loadMuscleFreshness', () => {
+  const activity = (overrides: object) => ({
+    id: 'a',
+    type: 'OTHER',
+    sport: 'soccer',
+    garminId: 'g1',
+    stravaId: null,
+    date: day('2026-12-25'),
+    load: null,
+    duration: 1800,
+    rpe: null,
+    strengthSets: [],
+    ...overrides,
+  });
+  const earlier = activity({ id: 'b', garminId: 'g0', date: day('2026-12-10'), duration: 3600 });
+
+  async function read(activities: object[], tssScore?: number) {
+    prisma.activity.findMany.mockResolvedValue(activities);
+    prisma.observation.findMany.mockResolvedValue([{ id: 'o1', externalId: 'g1' }]);
+    prisma.featureSet.findMany.mockResolvedValue(
+      tssScore === undefined ? [] : [{ sessionObsId: 'o1', data: { tssScore } }],
+    );
+    const result = await loadMuscleFreshness('athlete', new Date('2026-12-25T14:00:00Z'));
+    return Object.fromEntries(result.map((m) => [m.muscle, m]));
+  }
+
+  it('tires the legs with a match, more when the heart says it was hard', async () => {
+    const unscored = await read([earlier, activity({})]);
+    const scored = await read([earlier, activity({})], 70);
+    expect(unscored.quads.freshnessPct).toBeLessThan(100);
+    expect(scored.quads.freshnessPct).toBeLessThan(unscored.quads.freshnessPct);
+    expect(scored.pectorals.freshnessPct).toBe(100);
+  });
+
+  it('reads a HIIT recorded without a set as the sport it is', async () => {
+    const hiit = { type: 'STRENGTH', sport: 'hiit' };
+    const result = await read([{ ...earlier, ...hiit }, activity(hiit)]);
+    expect(result.quads.freshnessPct).toBeLessThan(100);
+  });
+
+  it('counts the sets alone once a HIIT holds some', async () => {
+    const result = await read([
+      activity({
+        type: 'STRENGTH',
+        sport: 'hiit',
+        strengthSets: [
+          {
+            exercise: 'Développé couché',
+            exerciseCatalogId: '0025',
+            sets: 4,
+            rpe: 8,
+            kind: 'NORMAL',
+          },
+        ],
+      }),
+    ]);
+    expect(result.pectorals.lastLoadedAt).not.toBeNull();
+    expect(result.quads.lastLoadedAt).toBeNull();
   });
 });

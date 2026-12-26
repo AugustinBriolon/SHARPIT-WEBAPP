@@ -11,6 +11,10 @@ import {
   fosterSessionLoadToTss,
 } from '@sharpit/core/training/foster-session-load';
 import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
+import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
+import { sessionIdentityOf } from '@sharpit/server/lib/observation/activity-to-session';
+import { loadCoreLoads } from '@sharpit/server/lib/training/load/core-loads';
+import { musclesOfSport, type MuscleShares } from './sport-muscles';
 
 /**
  * Muscle freshness (ADR-151): how recovered each muscle is, from the strength sets logged and
@@ -69,6 +73,8 @@ export type FreshnessStrengthBlock = {
 
 export type FreshnessEnduranceSession = {
   type: ActivityType;
+  /** The sport as the watch named it (ADR-224), for one the plan does not hold. */
+  sport?: string | null;
   date: Date;
   load: number | null;
   durationSec: number | null;
@@ -156,7 +162,7 @@ const TARGET_BY_PATTERN: Record<MovementPattern, Muscle> = {
  * Hard sets per TSS point each endurance sport puts on the muscles it uses. A run costs the legs
  * about twice what a ride of the same load does: every stride brakes the body (ADR-222).
  */
-const ENDURANCE_SETS_PER_TSS: Partial<Record<ActivityType, Partial<Record<Muscle, number>>>> = {
+const ENDURANCE_SETS_PER_TSS: Partial<Record<ActivityType, MuscleShares>> = {
   RUN: { quads: 1 / 14, calves: 1 / 12, hamstrings: 1 / 20, glutes: 1 / 24 },
   BIKE: { quads: 1 / 35, glutes: 1 / 50, hamstrings: 1 / 80, calves: 1 / 100 },
   SWIM: { lats: 1 / 40, delts: 1 / 40, triceps: 1 / 60, 'upper back': 1 / 60 },
@@ -223,16 +229,12 @@ export function enduranceStimuli(session: FreshnessEnduranceSession): MuscleStim
   if (tss <= 0) {
     return [];
   }
-  const legs: [ActivityType, number][] =
+  const legs: [MuscleShares | undefined, number][] =
     session.type === 'TRIATHLON'
-      ? [
-          ['SWIM', tss / 3],
-          ['BIKE', tss / 3],
-          ['RUN', tss / 3],
-        ]
-      : [[session.type, tss]];
-  return legs.flatMap(([sport, legTss]) =>
-    Object.entries(ENDURANCE_SETS_PER_TSS[sport] ?? {}).map(([muscle, perTss]) => ({
+      ? (['SWIM', 'BIKE', 'RUN'] as const).map((leg) => [ENDURANCE_SETS_PER_TSS[leg], tss / 3])
+      : [[ENDURANCE_SETS_PER_TSS[session.type] ?? musclesOfSport(session.sport) ?? undefined, tss]];
+  return legs.flatMap(([shares, legTss]) =>
+    Object.entries(shares ?? {}).map(([muscle, perTss]) => ({
       muscle: muscle as Muscle,
       at: session.date,
       hardSets: legTss * (perTss ?? 0),
@@ -323,7 +325,11 @@ export async function loadMuscleFreshness(
     where: { athleteId, ...visibleActivityWhere, date: { gte: since, lte: asOf } },
     select: {
       type: true,
+      sport: true,
       date: true,
+      garminId: true,
+      stravaId: true,
+      id: true,
       load: true,
       duration: true,
       rpe: true,
@@ -333,8 +339,20 @@ export async function loadMuscleFreshness(
     },
   });
 
+  // A sport the plan does not hold has no load of its own: the Core scored it from the heart.
+  const named = activities.filter(({ sport }) => musclesOfSport(sport));
+  const coreLoads =
+    named.length > 0
+      ? await loadCoreLoads(athleteId, [...new Set(named.map(({ date }) => dayKeyFromDate(date)))])
+      : new Map<string, number>();
+  const loadOf = (activity: (typeof activities)[number]) =>
+    (musclesOfSport(activity.sport) && coreLoads.get(sessionIdentityOf(activity).externalId)) ||
+    activity.load;
+
   const stimuli = activities.flatMap((activity) =>
-    activity.type === 'STRENGTH'
+    // A HIIT the watch recorded holds no logged set: it reads as the sport it is.
+    activity.type === 'STRENGTH' &&
+    (activity.strengthSets.length > 0 || !musclesOfSport(activity.sport))
       ? activity.strengthSets
           // A warm-up loads no muscle; a set to failure without an RPE reads as RPE 10 (ADR-163).
           .filter((set) => !isWarmup(set))
@@ -345,7 +363,11 @@ export async function loadMuscleFreshness(
               date: activity.date,
             }),
           )
-      : enduranceStimuli({ ...activity, durationSec: activity.duration }),
+      : enduranceStimuli({
+          ...activity,
+          load: loadOf(activity),
+          durationSec: activity.duration,
+        }),
   );
   return computeMuscleFreshness(stimuli, asOf);
 }
