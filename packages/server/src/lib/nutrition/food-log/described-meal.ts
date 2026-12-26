@@ -48,7 +48,9 @@ export async function describedMeal(input: {
 }) {
   const { athleteId, description, photo, isProPhoto } = input;
   // A chain is only searched when the athlete's words name it: a photo alone pays for none.
-  const takeMenuSearch = menuSearchAllowance(description ? MENU_SEARCHES_PER_DESCRIBE : 0);
+  const allowance = menuSearchAllowance(description ? MENU_SEARCHES_PER_DESCRIBE : 0);
+  // Nor for a reader who left, as one who goes on writing does to the read begun ahead of them.
+  const takeMenuSearch = () => !input.abortSignal.aborted && allowance();
   const result = await describeMealFromText({
     athleteId,
     description,

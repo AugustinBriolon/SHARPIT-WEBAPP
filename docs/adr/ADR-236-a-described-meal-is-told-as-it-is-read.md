@@ -42,7 +42,10 @@ model over a closed list, right for 14 names of 20.
 6. **The model that reads the meal gives each food its emoji.** It knows the dish, not only a name.
    Anything but one emoji is dropped. The iPhone keeps its table and Apple's model for foods that
    were not described.
-7. **The log names the model that answered** (`servedModel`), so a silent fallback shows.
+7. **The app may read the meal while it is written.** Such a request says `ahead: true`: it has its own
+   rate limits (6 per 20 s, 60 per hour), so it never refuses the one the athlete asks for, and it
+   searches no chain's menu once the app has dropped it.
+8. **The log names the model that answered** (`servedModel`), so a silent fallback shows.
 
 ## Options considered
 
@@ -63,6 +66,11 @@ Kept on the iPhone, at no cost and without a server. Tried on 60 French names, w
 and an English description first: 39 right with the shipped list, 32 with a longer one. The server
 model, asked for any emoji, got 70 of 90, most of its misses being near ones (a curry for a couscous).
 
+### Faster hardware instead of reading ahead
+
+GPT-OSS 120B on Groq, on the golden meals read twice: 19 of 24 as expected in 1.0 s, against 24 of 24
+in 1.4 s for the model kept. Cerebras answered none, being at capacity.
+
 ## Consequences
 
 ### Positive
@@ -74,6 +82,8 @@ model, asked for any emoji, got 70 of 90, most of its misses being near ones (a 
 
 - The figures of a chain's food can change under the athlete's eyes when its menu arrives. The app
   leaves alone a food the athlete has already touched.
+- A meal's words leave the phone while they are written, not only at the tap, and a read the athlete
+  writes past is paid for nothing (under $0.001 each).
 - A refusal known only once the stream is open cannot be an HTTP status: it is the `status` of the
   stream's `error` event.
 

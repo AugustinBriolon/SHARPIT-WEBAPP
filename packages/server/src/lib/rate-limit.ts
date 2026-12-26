@@ -68,6 +68,9 @@ export const rateLimiters = {
   foodDescribe: limiter(20, '1 h', 'food-describe'),
   /** Double taps and client retries of a describe: each one is a paid model call. */
   foodDescribeBurst: limiter(3, '20 s', 'food-describe-burst'),
+  /** Meals read while they are written (ADR-236): counted apart, so they never refuse the tap. */
+  foodDescribeAhead: limiter(60, '1 h', 'food-describe-ahead'),
+  foodDescribeAheadBurst: limiter(6, '20 s', 'food-describe-ahead-burst'),
 
   /** Journal taps are debounced on every client: a minute's worth is far above real use. */
   dayJournal: limiter(60, '1 m', 'day-journal'),

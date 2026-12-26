@@ -57,14 +57,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
   }
 
+  const body: unknown = await request.json().catch(() => null);
+  const isAhead = (body as { ahead?: unknown } | null)?.ahead === true;
   // Independent reads, started together; refusals are still answered in the same order.
-  const [limited, isPro, hasConsent, body] = await Promise.all([
-    checkRateLimits([rateLimiters.foodDescribeBurst, rateLimiters.foodDescribe], athleteId, {
-      failClosed: true,
-    }),
+  const [limited, isPro, hasConsent] = await Promise.all([
+    checkRateLimits(
+      isAhead
+        ? [rateLimiters.foodDescribeAheadBurst, rateLimiters.foodDescribeAhead]
+        : [rateLimiters.foodDescribeBurst, rateLimiters.foodDescribe],
+      athleteId,
+      { failClosed: true },
+    ),
     isProAthlete(athleteId),
     athleteHasAiProcessingConsent(athleteId),
-    request.json().catch(() => null),
   ]);
   if (!limited.ok) {
     const { body: error, status } = rateLimitJsonResponse(limited);

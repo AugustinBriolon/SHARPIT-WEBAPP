@@ -141,6 +141,8 @@ export const foodDescribeRequestSchema = z
     photo: z.string().max(COACH_PHOTO_LIMITS.characters).regex(MEAL_PHOTO_PATTERN).optional(),
     /** The device's region: the country a chain's menu is read in (ADR-179). */
     country: z.string().trim().optional(),
+    /** Read while the athlete writes, before they ask for it. */
+    ahead: z.boolean().optional(),
   })
   // Words too short to name a food are no description: beside a photo they are dropped.
   .transform(({ description, ...rest }) => ({

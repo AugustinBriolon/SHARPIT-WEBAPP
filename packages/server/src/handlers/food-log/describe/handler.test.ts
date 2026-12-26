@@ -19,6 +19,8 @@ vi.mock('@sharpit/server/lib/privacy/consent-store', () => ({ athleteHasAiProces
 const rateLimiters = vi.hoisted(() => ({
   foodDescribe: { name: 'hour' },
   foodDescribeBurst: { name: 'burst' },
+  foodDescribeAhead: { name: 'ahead hour' },
+  foodDescribeAheadBurst: { name: 'ahead burst' },
 }));
 vi.mock('@sharpit/server/lib/rate-limit', () => ({
   checkRateLimits,
@@ -641,6 +643,26 @@ describe('POST /api/v1/food-log/describe', () => {
         'estimate',
         expect.not.stringMatching('estimate'),
       ]);
+    });
+
+    it('counts a read begun while the athlete writes apart from the ones they ask for', async () => {
+      resolveDescribedFoods.mockResolvedValue([]);
+      const { POST } = await import('./handler');
+      await POST(describeRequest({ description: 'Un bagel', ahead: true }));
+      await POST(describeRequest({ description: 'Un bagel' }));
+      expect(checkRateLimits.mock.calls.map(([limiters]) => limiters)).toEqual([
+        [rateLimiters.foodDescribeAheadBurst, rateLimiters.foodDescribeAhead],
+        [rateLimiters.foodDescribeBurst, rateLimiters.foodDescribe],
+      ]);
+    });
+
+    it('searches no menu for a reader who left', async () => {
+      const controller = new AbortController();
+      resolveDescribedFoods.mockResolvedValue([]);
+      const { POST } = await import('./handler');
+      await POST(describeRequest({ description: 'Un bagel', ahead: true }, controller.signal));
+      controller.abort();
+      expect(menuSearchesAllowed()).toBe(0);
     });
 
     it('ends on the refusal, with the status it stands for', async () => {
