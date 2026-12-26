@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
 import { resolveEnduranceFieldsForPersist } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
 import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-sports/catalog';
@@ -12,6 +13,8 @@ import {
   type ThresholdTestId,
   type ThresholdTestSport,
 } from '@sharpit/app/lib/threshold/threshold-tests';
+import { byUse, reasonFor, type TestReason } from '@sharpit/app/lib/threshold/test-placement';
+import { proposeThresholdTest } from './threshold-test-placement';
 import { createThresholdSnapshot, upsertAthleteProfile } from '@sharpit/server/lib/queries';
 import { resample1Hz } from '@sharpit/server/lib/training/records/records';
 
@@ -63,9 +66,21 @@ export type ThresholdTestResult = {
   needsSwimTimes: boolean;
 };
 
+export type ThresholdTestProposal = {
+  sport: ThresholdTestSport;
+  testId: ThresholdTestId;
+  title: string;
+  reason: TestReason;
+  /** yyyy-MM-dd */
+  date: string;
+  replaces: { sessionId: string; title: string | null };
+};
+
 export type ThresholdTestStatus = {
   due: { sport: ThresholdTestSport; testId: ThresholdTestId; title: string; summary: string }[];
   scheduled: { sessionId: string; testId: ThresholdTestId; date: string }[];
+  /** The one test worth proposing now, on its day, in place of a session (ADR-237). */
+  proposal: ThresholdTestProposal | null;
   results: ThresholdTestResult[];
 };
 
@@ -115,6 +130,32 @@ async function measuredFromRecording(
     return bikeResult(recording);
   }
   return testId === 'run-threshold-30' ? runResult(recording) : null;
+}
+
+/** Best effort: the status is read without its proposal rather than not at all. */
+async function proposalFor(
+  athleteId: string,
+  states: readonly { sport: ThresholdTestSport; hasValue: boolean; source: string | null }[],
+  due: readonly ThresholdTestSport[],
+  now: Date,
+): Promise<ThresholdTestProposal | null> {
+  if (due.length === 0) {
+    return null;
+  }
+  const owed = states
+    .filter((state) => due.includes(state.sport))
+    .map((state) => ({ sport: state.sport, reason: reasonFor(state) }));
+  try {
+    const placed = await proposeThresholdTest(athleteId, byUse(owed), now);
+    if (!placed) {
+      return null;
+    }
+    const { id, title } = testForSport(placed.sport);
+    return { ...placed, testId: id, title };
+  } catch (error) {
+    console.error('[threshold-tests] proposal', { hasError: Boolean(error) });
+    return null;
+  }
 }
 
 export async function loadThresholdTestStatus(
@@ -203,8 +244,10 @@ export async function loadThresholdTestStatus(
     });
   }
 
+  const dueSports = thresholdTestsDue(states, now);
   return {
-    due: thresholdTestsDue(states, now).map((sport) => {
+    proposal: await proposalFor(athleteId, states, dueSports, now),
+    due: dueSports.map((sport) => {
       const test = testForSport(sport);
       return { sport, testId: test.id, title: test.title, summary: test.summary };
     }),
@@ -217,12 +260,8 @@ export async function loadThresholdTestStatus(
   };
 }
 
-/** Puts a test in the plan on `date` (yyyy-MM-dd), as its fixed protocol. */
-export async function scheduleThresholdTest(
-  athleteId: string,
-  testId: ThresholdTestId,
-  date: string,
-) {
+/** A test as its fixed protocol, ready to be stored. */
+function testSessionData(testId: ThresholdTestId) {
   const test = THRESHOLD_TESTS[testId];
   const { endurancePrescription, description } = resolveEnduranceFieldsForPersist({
     type: test.sport,
@@ -230,25 +269,58 @@ export async function scheduleThresholdTest(
     intensity: null,
     endurancePrescription: test.prescription,
   });
-  return prisma.plannedSession.create({
-    data: {
+  return {
+    type: test.sport,
+    title: test.title,
+    description: `${test.summary}\n\n${description ?? ''}`.trim(),
+    endurancePrescription: endurancePrescription ?? undefined,
+    durationMin: test.durationMin,
+    intensity: 'THRESHOLD' as const,
+    isKey: true,
+    thresholdTest: testId,
+  };
+}
+
+/**
+ * Puts a test in the plan on `date` (yyyy-MM-dd). With `replacesSessionId`, the session planned
+ * becomes the test and keeps its day and hour: the week gains no hard session.
+ */
+export async function scheduleThresholdTest(
+  athleteId: string,
+  testId: ThresholdTestId,
+  date: string,
+  replacesSessionId?: string,
+) {
+  const data = testSessionData(testId);
+  if (!replacesSessionId) {
+    return prisma.plannedSession.create({
+      data: { athleteId, date: new Date(`${date}T00:00:00.000Z`), ...data },
+      select: { id: true, date: true },
+    });
+  }
+  // The same conditions as the proposal: the plan may have moved since it was read.
+  const { count } = await prisma.plannedSession.updateMany({
+    where: {
+      id: replacesSessionId,
       athleteId,
-      type: test.sport,
+      type: data.type,
       date: new Date(`${date}T00:00:00.000Z`),
-      title: test.title,
-      description: `${test.summary}\n\n${description ?? ''}`.trim(),
-      endurancePrescription: endurancePrescription ?? undefined,
-      durationMin: test.durationMin,
-      intensity: 'THRESHOLD',
-      isKey: true,
-      thresholdTest: testId,
+      completed: false,
+      activityId: null,
+      brickGroupId: null,
+      garminWorkoutId: null,
+      thresholdTest: null,
     },
-    select: { id: true, date: true },
+    data: { ...data, routines: Prisma.DbNull },
   });
+  if (count === 0) {
+    throw new ThresholdTestError('session_moved');
+  }
+  return { id: replacesSessionId, date: new Date(`${date}T00:00:00.000Z`) };
 }
 
 export class ThresholdTestError extends Error {
-  constructor(readonly code: 'not_found' | 'no_result' | 'invalid_times') {
+  constructor(readonly code: 'not_found' | 'no_result' | 'invalid_times' | 'session_moved') {
     super(code);
   }
 }

@@ -41,10 +41,33 @@ describe('/api/v1/threshold-tests', () => {
     const res = await POST(post(URL_BASE, { testId: 'swim-css', date: '2026-12-02' }));
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ apiVersion: 1, sessionId: 's1', date: '2026-12-02' });
-    expect(service.scheduleThresholdTest).toHaveBeenCalledWith('a1', 'swim-css', '2026-12-02');
+    expect(service.scheduleThresholdTest).toHaveBeenCalledWith(
+      'a1',
+      'swim-css',
+      '2026-12-02',
+      undefined,
+    );
 
     expect((await POST(post(URL_BASE, { testId: 'ramp', date: '2026-12-02' }))).status).toBe(400);
     expect((await POST(post(URL_BASE, { testId: 'swim-css', date: 'demain' }))).status).toBe(400);
+  });
+
+  it('puts a test in the place of a session, and says when that session has changed', async () => {
+    service.scheduleThresholdTest.mockResolvedValueOnce({ id: 's9' });
+    const asked = { testId: 'bike-ftp-20', date: '2026-12-03', replacesSessionId: 's9' };
+    expect((await POST(post(URL_BASE, asked))).status).toBe(201);
+    expect(service.scheduleThresholdTest).toHaveBeenCalledWith(
+      'a1',
+      'bike-ftp-20',
+      '2026-12-03',
+      's9',
+    );
+    service.scheduleThresholdTest.mockRejectedValueOnce(
+      new service.ThresholdTestError('session_moved'),
+    );
+    const res = await POST(post(URL_BASE, asked));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: 'SESSION_MOVED' });
   });
 
   it('applies a result, the swim times passed through', async () => {

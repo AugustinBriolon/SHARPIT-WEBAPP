@@ -3,13 +3,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   athleteProfile: { findUnique: vi.fn() },
   athleteThresholdSnapshot: { findMany: vi.fn() },
-  plannedSession: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  plannedSession: {
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+  },
   activityStream: { findFirst: vi.fn() },
 }));
 const queries = vi.hoisted(() => ({
   upsertAthleteProfile: vi.fn(),
   createThresholdSnapshot: vi.fn(),
 }));
+const placement = vi.hoisted(() => ({ proposeThresholdTest: vi.fn() }));
+vi.mock('./threshold-test-placement', () => placement);
 vi.mock('@sharpit/db/client', () => ({ prisma: db }));
 vi.mock('@sharpit/server/lib/queries', () => queries);
 
@@ -177,5 +184,66 @@ describe('applyThresholdTestResult', () => {
       new ThresholdTestError('not_found'),
     );
     expect(queries.upsertAthleteProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('the proposal (ADR-237)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    db.athleteProfile.findUnique.mockResolvedValue({
+      practicedSports: { version: 1, sports: ['triathlon'] },
+      ftpW: 230,
+      lthr: null,
+      runThresholdPaceSecPerKm: null,
+      swimCssSecPer100m: null,
+    });
+    db.athleteThresholdSnapshot.findMany.mockResolvedValue([]);
+    db.plannedSession.findMany.mockResolvedValue([]);
+  });
+
+  it('asks for the threshold not known at all first, and names the test', async () => {
+    const replaces = { sessionId: 's9', title: 'Seuil' };
+    placement.proposeThresholdTest.mockResolvedValue({
+      sport: 'RUN',
+      reason: 'missing',
+      date: '2026-12-03',
+      replaces,
+    });
+    const status = await loadThresholdTestStatus('a1', NOW);
+    expect(placement.proposeThresholdTest.mock.calls[0][1]).toEqual([
+      { sport: 'RUN', reason: 'missing' },
+      { sport: 'SWIM', reason: 'missing' },
+      { sport: 'BIKE', reason: 'estimated' },
+    ]);
+    expect(status.proposal).toMatchObject({ testId: 'run-threshold-30', replaces });
+  });
+
+  it('still answers when the plan cannot be read', async () => {
+    placement.proposeThresholdTest.mockRejectedValue(new Error('down'));
+    const status = await loadThresholdTestStatus('a1', NOW);
+    expect(status.proposal).toBeNull();
+    expect(status.due).toHaveLength(3);
+  });
+
+  it('turns the planned session into the test, on its own day', async () => {
+    db.plannedSession.updateMany.mockResolvedValue({ count: 1 });
+    await scheduleThresholdTest('a1', 'bike-ftp-20', '2026-12-03', 's9');
+    const [[{ where, data }]] = db.plannedSession.updateMany.mock.calls;
+    expect(where).toMatchObject({
+      id: 's9',
+      athleteId: 'a1',
+      type: 'BIKE',
+      completed: false,
+      thresholdTest: null,
+    });
+    expect(data).toMatchObject({ thresholdTest: 'bike-ftp-20', isKey: true });
+    expect(db.plannedSession.create).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing over a session that changed since', async () => {
+    db.plannedSession.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      scheduleThresholdTest('a1', 'bike-ftp-20', '2026-12-03', 's9'),
+    ).rejects.toBeInstanceOf(ThresholdTestError);
   });
 });

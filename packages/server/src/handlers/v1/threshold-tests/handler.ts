@@ -18,6 +18,8 @@ import {
 const scheduleSchema = z.object({
   testId: z.enum(THRESHOLD_TEST_IDS),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** The planned session the test takes the place of (ADR-237). */
+  replacesSessionId: z.string().min(1).max(64).optional(),
 });
 
 const applySchema = z
@@ -48,12 +50,13 @@ export async function POST(request: NextRequest) {
   }
   try {
     const athleteId = await getCurrentAthleteId();
-    const session = await scheduleThresholdTest(athleteId, parsed.data.testId, parsed.data.date);
-    return NextResponse.json(
-      { apiVersion: 1, sessionId: session.id, date: parsed.data.date },
-      { status: 201 },
-    );
+    const { testId, date, replacesSessionId } = parsed.data;
+    const session = await scheduleThresholdTest(athleteId, testId, date, replacesSessionId);
+    return NextResponse.json({ apiVersion: 1, sessionId: session.id, date }, { status: 201 });
   } catch (error) {
+    if (error instanceof ThresholdTestError) {
+      return NextResponse.json({ code: error.code.toUpperCase() }, { status: 409 });
+    }
     return failed(error);
   }
 }
