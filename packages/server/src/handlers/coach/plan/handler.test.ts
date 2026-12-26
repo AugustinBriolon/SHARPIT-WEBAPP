@@ -14,6 +14,14 @@ vi.mock('@sharpit/server/lib/ai', () => ({
   isCoachConfigured: () => true,
 }));
 
+vi.mock('@sharpit/server/lib/athlete-time-zone', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sharpit/server/lib/athlete-time-zone')>();
+  return {
+    ...actual,
+    athleteTodayStart: vi.fn(async () => actual.todayStartIn('Europe/Paris', new Date())),
+  };
+});
+
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
   getCurrentAthleteId: vi.fn().mockResolvedValue('default'),
 }));

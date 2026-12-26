@@ -26,6 +26,8 @@ import {
 import { resolveAthleteCalendarTimeZone } from '@sharpit/server/lib/integrations/apple-calendar/athlete-calendar-time-zone';
 import { loadAppleCalendarBusy } from '@sharpit/server/lib/integrations/apple-calendar/calendar-busy-snapshot';
 import { mergeBusyIntervals } from '@sharpit/server/lib/integrations/google/merge-busy-intervals';
+import { dayWindows, type DayWindow } from '@sharpit/server/lib/training-availability/day-windows';
+import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 import { loadResolvedSourcePrefs } from '@sharpit/server/lib/integrations/source-prefs-store';
 import { syncSinceFromLastSync } from '@sharpit/server/lib/integrations/shared/sync-since';
 import {
@@ -41,8 +43,6 @@ import {
   isSecretDecryptFailure,
 } from '@sharpit/server/lib/secret-box';
 
-const DAY_START_MIN = 6 * 60; // 06:00
-const DAY_END_MIN = 21 * 60; // 21:00
 const DEFAULT_DURATION_MIN = 60;
 const SLOT_STEP_MIN = 15;
 
@@ -226,15 +226,27 @@ function minutesToHHmm(minutes: number): string {
   return `${hh}:${mm}`;
 }
 
-/**
- * Cherche le premier créneau libre du jour (≥ durationMin), entre 06:00 et 21:00,
- * en évitant les intervalles occupés Google. Renvoie "HH:mm" ou null si rien.
- */
+/** The first free start on a day with nothing declared about it, « HH:mm », or null. */
 export function findFreeSlot(
   dayKey: string,
   durationMin: number,
   busy: BusyInterval[],
   timeZone: string,
+): string | null {
+  const undeclared = dayWindows(normalizeTrainingAvailability(null), dayKey);
+  return firstFreeStart(dayKey, durationMin, busy, timeZone, undeclared);
+}
+
+/**
+ * The first start that is free in the calendar and holds the whole session: every window of a rank
+ * is tried before the next rank (the day's slots, then the declared hours).
+ */
+export function firstFreeStart(
+  dayKey: string,
+  durationMin: number,
+  busy: BusyInterval[],
+  timeZone: string,
+  ranks: readonly (readonly DayWindow[])[],
 ): string | null {
   // Intervalles occupés (en minutes locales) sur ce jour précis.
   const intervals: Array<[number, number]> = [];
@@ -252,9 +264,11 @@ export function findFreeSlot(
 
   const overlaps = (s: number, e: number) => intervals.some(([bs, be]) => s < be && e > bs);
 
-  for (let start = DAY_START_MIN; start + durationMin <= DAY_END_MIN; start += SLOT_STEP_MIN) {
-    if (!overlaps(start, start + durationMin)) {
-      return minutesToHHmm(start);
+  for (const [from, to] of ranks.flat()) {
+    for (let start = from; start + durationMin <= to; start += SLOT_STEP_MIN) {
+      if (!overlaps(start, start + durationMin)) {
+        return minutesToHHmm(start);
+      }
     }
   }
   return null;
@@ -303,7 +317,20 @@ async function resolvePushStartTime(input: {
   const busy = mergeBusyIntervals(
     [...googleBusy, ...appleBusy].filter((interval) => !isAllDayBlock(interval)),
   );
-  return findFreeSlot(input.dayKey, input.duration, busy, input.account.timeZone) ?? '07:00';
+  const profile = await prisma.athleteProfile.findUnique({
+    where: { id: input.athleteId },
+    select: { trainingAvailability: true },
+  });
+  const ranks = dayWindows(
+    normalizeTrainingAvailability(profile?.trainingAvailability),
+    input.dayKey,
+  );
+  const { timeZone } = input.account;
+  // A day too full keeps the session at the first hour the athlete accepts.
+  return (
+    firstFreeStart(input.dayKey, input.duration, busy, timeZone, ranks) ??
+    minutesToHHmm(ranks[0][0][0])
+  );
 }
 
 function buildGoogleEventInput(input: {

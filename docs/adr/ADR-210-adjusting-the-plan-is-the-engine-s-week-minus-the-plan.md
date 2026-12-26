@@ -69,3 +69,14 @@ where it is when that day holds none of the engine's other sessions and the Gate
 The Gate now judges the changes on the engine's own reading (`prepared.engine`), as a generation
 does (ADR-202): the second `buildGateContext` (~0.4 s in prod) is gone. Each adjustment logs
 `[coach/adapt] timing` with every read, the difference, the Gate and the total.
+
+## Amendment (2026-12-27, the athlete's own today and hours)
+
+Asked at 00:01 in Paris, the adjustment read the server's UTC day and wrote the week's key session on
+the day before. The window now starts on the athlete's day (`athleteTodayStart`), and so does a week
+generated without a start date.
+
+The hour given to a session with none was the first free one of the calendar from 06:00, whatever the
+athlete had declared: three sessions of that week stood at 06:00 and 06:45 for « not before 07:30 ».
+It now comes from the day's slots, then from the declared hours (`dayWindows`), and only an athlete who
+declared nothing keeps the wide day.

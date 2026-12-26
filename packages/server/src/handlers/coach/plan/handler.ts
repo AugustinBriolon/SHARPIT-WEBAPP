@@ -1,6 +1,7 @@
 import { addDays, format, startOfDay } from 'date-fns';
 import { NextResponse } from 'next/server';
 import { isCoachConfigured } from '@sharpit/server/lib/ai';
+import { athleteTodayStart } from '@sharpit/server/lib/athlete-time-zone';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import {
   RETRY_AFTER_HEADER,
@@ -101,7 +102,9 @@ export async function preparePlan(
   parsed: PlanRequest,
   budgetWarning = false,
 ): Promise<PreparedPlan> {
-  const start = startOfDay(parsed.startDate ?? new Date());
+  const start = parsed.startDate
+    ? startOfDay(parsed.startDate)
+    : await athleteTodayStart(athleteId);
   const days = parsed.days ?? 7;
   const asked = askedRestrictions(parsed.focus ?? undefined, start, days);
   const reading = await readAthleteForWeek(athleteId, {

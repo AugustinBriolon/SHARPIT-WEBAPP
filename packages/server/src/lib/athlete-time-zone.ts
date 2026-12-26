@@ -5,7 +5,10 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
-import { DEFAULT_TRAINING_DAY_TIMEZONE } from '@sharpit/core/training/training-day';
+import {
+  DEFAULT_TRAINING_DAY_TIMEZONE,
+  trainingDayIdForNow,
+} from '@sharpit/core/training/training-day';
 
 export const DEFAULT_ATHLETE_TIME_ZONE = DEFAULT_TRAINING_DAY_TIMEZONE;
 
@@ -18,6 +21,18 @@ export async function athleteTimeZone(
     select: { timeZone: true },
   });
   return google?.timeZone ?? DEFAULT_ATHLETE_TIME_ZONE;
+}
+
+/**
+ * The start of the athlete's today, as the server holds a day. The server's own today is UTC's: past
+ * midnight in Paris it was still the day before, and an adjustment wrote sessions on it.
+ */
+export async function athleteTodayStart(athleteId: string, now: Date = new Date()): Promise<Date> {
+  return todayStartIn(await athleteTimeZone(athleteId), now);
+}
+
+export function todayStartIn(timezone: string, now: Date): Date {
+  return new Date(`${trainingDayIdForNow({ timezone }, now)}T00:00:00`);
 }
 
 /** An instant on the athlete's clock: its day (`YYYY-MM-DD`) and its minute after midnight. */

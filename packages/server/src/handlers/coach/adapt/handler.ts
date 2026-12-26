@@ -1,6 +1,7 @@
-import { addDays, startOfDay } from 'date-fns';
+import { addDays } from 'date-fns';
 import { NextResponse } from 'next/server';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
+import { athleteTodayStart } from '@sharpit/server/lib/athlete-time-zone';
 import { requirePro } from '@sharpit/server/lib/access/require-pro';
 import {
   checkRateLimit,
@@ -206,12 +207,12 @@ export async function POST(req: Request) {
     }
     const { focus, answers } = parsedRequest;
     const days = Math.min(parsedRequest.days, ADJUSTMENT_DAYS);
-    const today = startOfDay(new Date());
     const athleteId = await getCurrentAthleteId();
     const blocked = await adaptBlocked(athleteId);
     if (blocked) {
       return blocked;
     }
+    const today = await athleteTodayStart(athleteId);
 
     const [upcoming, defaultGoalId] = await Promise.all([
       getPlannedSessionsForCoach(athleteId, { from: today, to: addDays(today, days) }),
