@@ -38,6 +38,8 @@ export interface StoredActivityForSession {
     calories: number | null;
   } | null;
   swimMetrics?: { distanceM: number | null } | null;
+  /** What the watch measured whatever the sport (ADR-224): the only heart rate a match has. */
+  measures?: unknown;
   hikeMetrics?: {
     avgHr: number | null;
     distanceM: number | null;
@@ -133,6 +135,7 @@ function buildHrData(
   const avgBpm = firstPositiveHr(
     activity.runMetrics?.avgHr,
     activity.hikeMetrics?.avgHr,
+    (activity.measures as { avgHr?: number } | null | undefined)?.avgHr,
     options?.avgHrFromStream,
   );
   if (!avgBpm) {

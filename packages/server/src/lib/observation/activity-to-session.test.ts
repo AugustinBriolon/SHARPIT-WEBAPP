@@ -41,6 +41,14 @@ describe('storedActivityToSession', () => {
     expect(session.hrData).toEqual({ avgBpm: 133, maxBpm: 178, quality: 'MEASURED_OPTICAL' });
   });
 
+  it('reads the heart rate of a match from what the watch measured', () => {
+    const session = storedActivityToSession(
+      activity({ type: 'OTHER', measures: { avgHr: 147, maxHr: 180 } }),
+    )!;
+
+    expect(session.hrData?.avgBpm).toBe(147);
+  });
+
   it('prefers the stored metric over the stream when both exist', () => {
     const session = storedActivityToSession(
       activity({

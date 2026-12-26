@@ -150,6 +150,7 @@ async function main() {
         garminId: true,
         stravaId: true,
         title: true,
+        measures: true,
         runMetrics: {
           select: { avgHr: true, paceSecPerKm: true, distanceM: true, elevationM: true },
         },
