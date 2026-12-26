@@ -26,8 +26,8 @@ export const HOME_UPDATED_AT = '2026-12-25';
 
 /** The day each legal page's own « Dernière mise à jour » line names; site.test.ts holds the two together. */
 export const LEGAL_UPDATED_AT = {
-  '/privacy': '2026-12-14',
-  '/privacy/en': '2026-12-14',
+  '/privacy': '2026-12-26',
+  '/privacy/en': '2026-12-26',
   '/terms': '2026-12-09',
 } as const;
 
