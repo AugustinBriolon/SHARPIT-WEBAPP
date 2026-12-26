@@ -741,6 +741,14 @@ describe('sampledTrimpTss — intervals are not scored as their mean pulse (audi
     expect(paused).toBeCloseTo(running, 6);
   });
 
+  it('leaves a session it covers in part to the mean pulse', () => {
+    // The athlete's football of 2026-12-25: 12 min 26 recorded, 30 min 26 once corrected.
+    const time = seconds.slice(0, 747);
+    const pulse = time.map(() => 147);
+    expect(sampledTrimpTss(time, pulse, hr, 1826)).toBeNull();
+    expect(sampledTrimpTss(time, pulse, hr, 746)).toBeGreaterThan(0);
+  });
+
   it('is what the heart-rate tier returns when the stream carries it', () => {
     const result = extractSessionFeatures(
       {

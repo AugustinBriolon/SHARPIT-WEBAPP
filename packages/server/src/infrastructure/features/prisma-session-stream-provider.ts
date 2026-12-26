@@ -144,15 +144,20 @@ function buildStreamResult(
   };
 }
 
-function sampledHeartRateLoad(raw: RawStreams, ctx: ExtractionContext): number | null {
+function sampledHeartRateLoad(
+  raw: RawStreams,
+  ctx: ExtractionContext,
+  durationSec: number,
+): number | null {
   if (!isSet(ctx.maxHr) || !isSet(ctx.restingHr)) {
     return null;
   }
-  return sampledTrimpTss(raw.time ?? [], raw.heartrate ?? [], {
-    maxHr: ctx.maxHr,
-    restingHr: ctx.restingHr,
-    lthr: ctx.lthr,
-  });
+  return sampledTrimpTss(
+    raw.time ?? [],
+    raw.heartrate ?? [],
+    { maxHr: ctx.maxHr, restingHr: ctx.restingHr, lthr: ctx.lthr },
+    durationSec,
+  );
 }
 
 function analyzeSessionStream(
@@ -228,7 +233,11 @@ export class PrismaSessionStreamProvider implements SessionStreamProvider {
       return null;
     }
 
-    return buildStreamResult(analysis, session, sampledHeartRateLoad(raw, ctx));
+    return buildStreamResult(
+      analysis,
+      session,
+      sampledHeartRateLoad(raw, ctx, session.durationSec),
+    );
   }
 
   /** The zone method the athlete had on that day (ADR-165). */
