@@ -165,12 +165,10 @@ describe('a strength session', () => {
     expect(canPair('Squat avec barre', 'Planche')).toBe(false);
     for (const focus of ['full', 'lower', 'upper'] as StrengthFocus[]) {
       const sets = build({ extras: 2 }, { focus });
-      const groups = Map.groupBy(
-        sets.filter((set) => set.group),
-        (set) => set.group,
-      );
-      expect(groups.size).toBeGreaterThan(0);
-      for (const pair of groups.values()) {
+      const letters = new Set(sets.flatMap((set) => set.group ?? []));
+      expect(letters.size).toBeGreaterThan(0);
+      for (const letter of letters) {
+        const pair = sets.filter((set) => set.group === letter);
         expect(pair).toHaveLength(2);
         expect(sets.indexOf(pair[1])).toBe(sets.indexOf(pair[0]) + 1);
         expect(canPair(pair[0].exercise, pair[1].exercise)).toBe(true);
