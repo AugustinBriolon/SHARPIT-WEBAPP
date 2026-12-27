@@ -117,9 +117,7 @@ export function costOfLaid(options: readonly DayOption[], target: number, wish: 
 class Best {
   readonly weeks: Laid[] = [];
   constructor(private readonly most: number) {}
-  get bar(): number {
-    return this.weeks.length < this.most ? Infinity : this.weeks[this.weeks.length - 1].cost;
-  }
+  bar = Infinity;
   add(week: Laid) {
     if (week.cost >= this.bar) {
       return;
@@ -129,6 +127,7 @@ class Best {
     if (this.weeks.length > this.most) {
       this.weeks.pop();
     }
+    this.bar = this.weeks.length < this.most ? Infinity : this.weeks[this.weeks.length - 1].cost;
   }
 }
 
@@ -176,6 +175,8 @@ type Mix = {
   /** What its make-up costs, and the least its lengths add to it whatever the load. */
   makeUp: number;
   lengths: number;
+  /** The least its sessions cost on their days. */
+  alone: number;
 };
 
 /** Days a search is always taken to its end for. */
@@ -197,10 +198,12 @@ type Kind = {
   /** A session of the kind, for what does not read its day. */
   sample: ScoredSession;
   days: number;
+  /** The least one costs on its day, whichever it is. */
+  alone: number;
   minutes: Reach;
   load: Reach;
-  /** Every length it may be given, by its bounds: a day's own, or shorter after a hard one. */
-  shapes: DayOption[];
+  /** Every length it may be given, by its bounds, and whether only the day after a hard one gives it. */
+  shapes: { shape: DayOption; isAfter: boolean }[];
 };
 
 type Prepared = {
@@ -221,6 +224,17 @@ const widest = (a: Reach, b: Reach): Reach => ({
 const isSameShape = (a: DayOption, b: DayOption) =>
   a.min === b.min && a.max === b.max && a.rate === b.rate && a.weight === b.weight;
 
+function withShape(shapes: Kind['shapes'], shape: DayOption, isAfter: boolean): Kind['shapes'] {
+  const same = shapes.find((other) => isSameShape(other.shape, shape));
+  if (!same) {
+    return [...shapes, { shape, isAfter }];
+  }
+  // A day that gives this length by itself asks for no hard one before it.
+  return isAfter || !same.isAfter
+    ? shapes
+    : shapes.map((other) => (other === same ? { shape, isAfter } : other));
+}
+
 function prepared(space: WeekSpace, wish: WeekWish): Prepared {
   const index = new Map<string, number>();
   const kinds: Kind[] = [];
@@ -239,6 +253,7 @@ function prepared(space: WeekSpace, wish: WeekWish): Prepared {
           option,
           sample: placedOf(option),
           days: 0,
+          alone: Infinity,
           minutes,
           load,
           shapes: [],
@@ -248,18 +263,16 @@ function prepared(space: WeekSpace, wish: WeekWish): Prepared {
           days: known.days + 1,
           minutes: widest(known.minutes, minutes),
           load: widest(known.load, load),
-          shapes: [option, after].reduce(
-            (shapes, shape) =>
-              shapes.some((other) => isSameShape(other, shape)) ? shapes : [...shapes, shape],
-            known.shapes,
-          ),
+          shapes: withShape(withShape(known.shapes, option, false), after, true),
         };
         const placed = placedOf(option);
+        const alone = costOfDay(placed, option.job === 'long', wish);
+        kinds[kind].alone = Math.min(kinds[kind].alone, alone);
         return {
           option,
           placed,
           kind,
-          alone: costOfDay(placed, option.job === 'long', wish),
+          alone,
           load,
         };
       })
@@ -296,7 +309,8 @@ function mixesOf({ space, wish, kinds }: Prepared): Mix[] {
           made.map((kind) => kind.sample),
           wish,
         );
-        mixes.push({ count: full, makeUp, lengths: leastOfSizes(made, wish) });
+        const alone = made.reduce((sum, kind) => sum + kind.alone, 0);
+        mixes.push({ count: full, makeUp, lengths: leastOfSizes(made, wish), alone });
       }
       return;
     }
@@ -371,7 +385,7 @@ export function solveWeek(
   return { weeks: best.weeks, read };
 }
 
-const leastOf = (mix: Mix) => mix.makeUp + mix.lengths;
+const leastOf = (mix: Mix) => mix.makeUp + mix.lengths + mix.alone;
 
 /** Ways to size a mix tried for its bound: past them the wider one does. */
 const MOST_SHAPES = 200;
@@ -386,7 +400,9 @@ function leastOfWork({ space, wish, kinds }: Prepared, mix: Mix): number {
   const week: ScoredSession[] = [];
   let least = Infinity;
   let tried = 0;
-  const pick = (kind: number, shape: number, left: number) => {
+  // One session at most follows each hard one.
+  const hard = mix.count.reduce((sum, n, i) => sum + (kinds[i].option.job === 'hard' ? n : 0), 0);
+  const pick = (kind: number, from: number, left: number, afterHard: number) => {
     if (tried > MOST_SHAPES) {
       return;
     }
@@ -397,25 +413,37 @@ function leastOfWork({ space, wish, kinds }: Prepared, mix: Mix): number {
       return;
     }
     if (left === 0) {
-      pick(kind + 1, 0, mix.count[kind + 1] ?? 0);
+      pick(kind + 1, 0, mix.count[kind + 1] ?? 0, afterHard);
       return;
     }
-    const { shapes } = kinds[kind];
-    for (let i = shape; i < shapes.length; i += 1) {
-      laid.push(shapes[i]);
-      week.push({ ...kinds[kind].sample });
-      pick(kind, i, left - 1);
+    const { shapes, sample } = kinds[kind];
+    for (let i = from; i < shapes.length; i += 1) {
+      const { shape, isAfter } = shapes[i];
+      if (isAfter && afterHard === 0) {
+        continue;
+      }
+      laid.push(shape);
+      // A day each: which one it is does not matter here.
+      week.push({ ...sample, offset: week.length });
+      pick(kind, i, left - 1, afterHard - Number(isAfter));
       laid.pop();
       week.pop();
     }
   };
-  pick(0, 0, mix.count[0]);
+  pick(0, 0, mix.count[0], hard);
   return tried > MOST_SHAPES ? mix.lengths : least;
 }
 
 /** Every way to lay one mix on the days that may still beat the weeks held. */
 function layMix(week: Prepared, mix: Mix, best: Best, most: number): number {
   const { space, wish, kinds, rest } = week;
+  if (leastOf(mix) + rest >= best.bar) {
+    return 0;
+  }
+  const work = leastOfWork(week, mix);
+  if (mix.makeUp + mix.alone + rest + work >= best.bar) {
+    return 0;
+  }
   const left = [...mix.count];
   const days = week.days.map((choices) => choices.filter(({ kind }) => left[kind] > 0));
   // Least the days from `day` on can cost with `count` sessions among them.
@@ -434,10 +462,6 @@ function layMix(week: Prepared, mix: Mix, best: Best, most: number): number {
   // The least and the most load the sessions laid, and those still to lay, can carry.
   const from = (side: 'min' | 'max') =>
     mix.count.reduce((sum, n, i) => sum + n * kinds[i].load[side], 0);
-  if (mix.makeUp + rest + mix.lengths + least[0][space.sessions] >= best.bar) {
-    return 0;
-  }
-  const work = leastOfWork(week, mix);
   // `cost` is what is certain: the make-up, the days taken and their neighbours.
   const visit = (day: number, cost: number, low: number, high: number) => {
     const missing = space.sessions - laid.length;
@@ -463,7 +487,15 @@ function layMix(week: Prepared, mix: Mix, best: Best, most: number): number {
       if (left[kind] === 0) {
         continue;
       }
+      // The cheapest come first: past the bar on its day alone, so are those after it.
+      const ahead = (least[day + 1][missing - 1] ?? Infinity) + work;
+      if (cost + alone + ahead >= best.bar) {
+        break;
+      }
       const next = cost + alone + costBeside(placed, before, wish);
+      if (next + ahead >= best.bar) {
+        continue;
+      }
       left[kind] -= 1;
       const last = laid[laid.length - 1];
       const isAfterHard = last?.job === 'hard' && last.offset === option.offset - 1;

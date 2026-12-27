@@ -21,7 +21,7 @@ The pre-push run sets `SHARPIT_PRE_PUSH=1`. Every package's Vitest config takes 
 
 | Package             | Ceilings elsewhere (test / hook) | Ceilings in pre-push (test / hook) |
 | ------------------- | -------------------------------- | ---------------------------------- |
-| `packages/server`   | 30 s / 40 s                      | 120 s / 160 s                      |
+| `packages/server`   | 60 s / 40 s                      | 240 s / 160 s                      |
 | Every other package | 15 s / 20 s                      | 60 s / 80 s                        |
 
 GitHub's CI and local runs do not set the variable and keep the current ceilings.
@@ -47,3 +47,7 @@ The pre-push run happens on the one machine whose load nothing controls. GitHub'
 - A test that hangs in pre-push takes up to four times longer to fail there.
 - A new package's Vitest config must go through `testTimeouts()`, or its tests keep the plain ceilings in pre-push.
 - A timeout written on a test or hook must go through `prePushRoom()`, or it caps that test in pre-push: the first push after the change failed on one such 60 s hook.
+
+## Amendment, 2026-12-27
+
+The test ceiling of `packages/server` goes from 30 s to 60 s. The sweeps of the week engine (ADR-240) write thousands of weeks each, and GitHub's runners differ: the engine code took 18 to 23 s on two runs and 29 to 37 s on two others. Two deployments were held back by the clock alone. The search was made lighter the same day; the ceiling still catches a test that doubles.

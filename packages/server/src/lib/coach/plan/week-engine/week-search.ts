@@ -224,26 +224,21 @@ export function costOfRest(offsets: readonly number[], wish: WeekWish): number {
   return cost + (wish.days >= 7 && trained >= wish.days ? COST.noRestDay : 0);
 }
 
-function faultsOfRest(week: readonly ScoredSession[], wish: WeekWish): number {
-  let cost = costOfRest(
-    week.map((s) => s.offset),
-    wish,
-  );
-  if (wish.days === 7 && week.length >= 4) {
-    const daily = [0, 0, 0, 0, 0, 0, 0];
-    let load = 0;
-    for (const s of week) {
-      daily[s.offset] += s.load;
-      load += s.load;
-    }
-    let squares = 0;
-    for (const day of daily) {
-      squares += (day - load / 7) ** 2;
-    }
-    const spread = Math.sqrt(squares / 7);
-    cost += spread > 0 ? COST.monotony * Math.max(0, load / 7 / spread - MONOTONY) : 0;
+/** Days all alike tire more than the same load in waves (Foster's monotony). */
+function faultOfMonotony(week: readonly ScoredSession[], load: number, wish: WeekWish): number {
+  if (wish.days !== 7 || week.length < 4) {
+    return 0;
   }
-  return cost;
+  const daily = [0, 0, 0, 0, 0, 0, 0];
+  for (const s of week) {
+    daily[s.offset] += s.load;
+  }
+  let squares = 0;
+  for (const day of daily) {
+    squares += (day - load / 7) ** 2;
+  }
+  const spread = Math.sqrt(squares / 7);
+  return spread > 0 ? COST.monotony * Math.max(0, load / 7 / spread - MONOTONY) : 0;
 }
 
 /** What the week's make-up costs, whatever its days: what is not in it, and its balance of sports. */
@@ -286,7 +281,7 @@ function minutesOf(week: readonly ScoredSession[], sport?: string): number {
   return sum;
 }
 
-/** What the lengths and the load cost, whatever the days they fall on. */
+/** What the lengths and the load cost: the same whichever days they fall on, one session a day. */
 export function costOfWork(week: readonly ScoredSession[], wish: WeekWish): number {
   let load = 0;
   let cost = 0;
@@ -305,6 +300,7 @@ export function costOfWork(week: readonly ScoredSession[], wish: WeekWish): numb
   }
   const gap = wish.targetLoad > 0 ? (load - wish.targetLoad) / wish.targetLoad : 0;
   cost += gap < 0 ? -gap * COST.underLoad : gap * COST.overLoad;
+  cost += faultOfMonotony(week, load, wish);
   const total = minutesOf(week);
   if (long) {
     const goal = wish.longGoal(long.type);
@@ -346,7 +342,8 @@ function faultsOfLife(week: readonly ScoredSession[], wish: WeekWish): number {
 
 /** What only the lengths and the days taken together cost, once the week is laid. */
 export function costOfLaying(week: readonly ScoredSession[], wish: WeekWish): number {
-  return faultsOfSpacing(week, wish) + faultsOfRest(week, wish) + faultsOfLife(week, wish);
+  const offsets = week.map((s) => s.offset);
+  return faultsOfSpacing(week, wish) + costOfRest(offsets, wish) + faultsOfLife(week, wish);
 }
 
 /** What the week leaves to be desired: the lower the better, zero for a week with no fault. */
