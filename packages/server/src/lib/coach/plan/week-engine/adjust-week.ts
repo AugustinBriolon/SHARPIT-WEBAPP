@@ -163,7 +163,10 @@ export function adjustWeek(
 ): Pick<AdaptPlan, 'summary' | 'changes'> {
   const copy = COPY[input.locale] ?? COPY.fr;
   const pendingInput = inputWithoutPending(input, planned);
-  const week = buildWeek(pendingInput);
+  const week = buildWeek({
+    ...pendingInput,
+    inPlace: planned.filter((session) => !session.brick),
+  });
   // A brick the engine writes is two linked legs: the adjustment cannot link them, so it adds none.
   const built = week.sessions
     .filter((session) => !session.brick)
