@@ -1,6 +1,6 @@
 # ADR-239: A week is chosen among many
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-240
 - **Date**: 2026-12-27
 - **Deciders**: SHARPIT team
 - **Related**: amends ADR-201, ADR-205, ADR-210, ADR-229

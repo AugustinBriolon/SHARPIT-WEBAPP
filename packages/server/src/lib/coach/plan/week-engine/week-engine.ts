@@ -57,7 +57,9 @@ import {
   startTimeFor,
   type Preferences,
 } from './week-preferences';
-import { arrangements, weekCost, type Arrangement, type WeekWish, subsets } from './week-search';
+import { subsets, weekCost, type WeekWish } from './week-search';
+import { solveWeek, type DayOption, type Job } from './week-solver';
+import type { RoughDay, UsualStart } from './week-conditions';
 import { effortBias, type FeltEffort } from './felt-effort';
 import { buildStrengthSession, type StrengthAthlete } from './strength-builder';
 import { strengthDose } from './strength-dose';
@@ -112,6 +114,12 @@ export type WeekEngineInput = {
   profile?: EngineProfile;
   /** The sessions an adjustment starts from: the week stays near them unless moving is worth it. */
   inPlace?: readonly { date: string; type: ActivityType | string }[];
+  /** What the days themselves say: the usual hour, the nights, the sky (ADR-240). */
+  conditions?: {
+    usual: UsualStart;
+    shortOfSleep: boolean;
+    rough: readonly RoughDay[];
+  };
 };
 
 /** The athlete's own settings the week answers to, beyond what the Gate reads. */
@@ -212,6 +220,9 @@ type Slot = {
   /** What this slot is beside the day's first session: a brick's run, or a second session. */
   extra?: 'brick-run' | 'double';
 };
+
+/** What each day of a week holds, as the solver chose it. */
+type Arrangement = ReadonlyMap<number, { job: Job; type: ActivityType }>;
 
 /** The engine's input with the athlete's settings read once. */
 type Engine = WeekEngineInput & {
@@ -405,28 +416,116 @@ function finished(
 
 // ── Search ────────────────────────────────────────────────────────────────────
 
-/** Sessions tried past the rhythm kept, when the week cannot carry its load without them. */
-const MORE_SESSIONS = 2;
 /** Under this share of its load, a week is worth one session more. */
 const LOADED_FROM = 0.9;
 /** A gain this small is a tie, and the engine's own order wins it: a week must not flicker. */
-const WORTH_CHANGING = 0.25;
+const WORTH_CHANGING = 1.2;
 
 /** Share of the longest easy outing a better placed week may not go under. */
 const LONG_KEPT = 0.8;
 
 const loadOf = (week: readonly Built[]) => week.reduce((sum, b) => sum + b.session.load, 0);
 
-/** Weeks the Gate reads, from the best laid down: past them the order hardly ever changes. */
-const GATED = 10;
+/** The best weeks the solver hands over, to be written out in full and read by the Gate. */
+const WRITTEN = 8;
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** Everything each day may hold: the rules the engine never leaves to the score. */
+function spaceOf(
+  input: Engine,
+  open: readonly Day[],
+  dose: Dose,
+  endurance: readonly EnduranceType[],
+) {
+  const { prefs } = input;
+  const wantsLong = dose.sessions - dose.hard - dose.strength >= 1;
+  const effort = hardEffortsOf(input)[weekIndexOf(input.start) % hardEffortsOf(input).length];
+  const rate = (type: EnduranceType, intensity: Effort) =>
+    remembered(
+      input.memo,
+      `rate:${type}:${intensity}`,
+      () => prescriptionLoad(enduranceSession(type, 60, intensity, prefs.rules)) / 60,
+    );
+  const sizeOf = (day: Day, type: EnduranceType, role: SessionRole, intensity: Effort) => {
+    const slot = { day, role, type, intensity, best: false, cap: longCapOf(prefs, type, role) };
+    const cap = levelCap(prefs, slot);
+    const [min, max] = boundsOf({ ...slot, cap, floor: levelFloor(prefs, { ...slot, cap }) });
+    return { min, max, rate: rate(type, intensity), weight: ROLE_WEIGHT[role] };
+  };
+  const strength = (day: Day, job: 'strength' | 'mobility'): DayOption => {
+    const load = strengthLoad(45) * (job === 'strength' ? 1 : 0.5);
+    const { offset } = day;
+    return { offset, job, type: 'STRENGTH', min: 45, max: 45, rate: load / 45, weight: 0 };
+  };
+  const days = open.map((day): DayOption[] => {
+    const { offset } = day;
+    const fit = fitOf(prefs, day, endurance);
+    const isLong = !day.reduced && day.length !== 'short';
+    const moving = fit.flatMap((type): DayOption[] => {
+      const isSore = zoneLoaded(prefs, type);
+      const isHard = day.hardOk && !isSore && prefs.histories[type]?.regular !== false;
+      return [
+        {
+          offset,
+          job: 'easy',
+          type,
+          ...sizeOf(day, type, 'easy', 'ENDURANCE'),
+          after: {
+            offset,
+            job: 'easy',
+            type,
+            ...sizeOf(day, type, 'recovery', 'RECOVERY'),
+          },
+        },
+        ...(isLong && !isSore
+          ? [{ offset, job: 'long' as const, type, ...sizeOf(day, type, 'long', 'ENDURANCE') }]
+          : []),
+        ...(isHard
+          ? [{ offset, job: 'hard' as const, type, ...sizeOf(day, type, 'hard', effort) }]
+          : []),
+      ];
+    });
+    return [
+      ...moving,
+      ...(day.usable.has('STRENGTH') ? [strength(day, 'strength')] : []),
+      ...(fit.length === 0 && (day.usable.has('STRENGTH') || day.usable.has('MOBILITY'))
+        ? [strength(day, 'mobility')]
+        : []),
+    ];
+  });
+  // A long outing is one only from its sport's floor (ADR-212), when a day of the week can hold it.
+  const isTrulyLong = ({ job, type, max }: DayOption) =>
+    job === 'long' && max >= BOUNDS[type as EnduranceType].long[0];
+  const hasTrulyLong = days.flat().some(isTrulyLong);
+  const held = days
+    .map((options) =>
+      options
+        .filter((option) => option.job !== 'long' || !hasTrulyLong || isTrulyLong(option))
+        .map((option) =>
+          isTrulyLong(option)
+            ? { ...option, min: Math.max(option.min, BOUNDS[option.type as EnduranceType].long[0]) }
+            : option,
+        ),
+    )
+    .filter((options) => options.length > 0);
+  const lifting = open.filter((day) => day.usable.has('STRENGTH')).length;
+  return {
+    days: held,
+    sessions: Math.min(dose.sessions, held.length),
+    hard: dose.hard,
+    strength: Math.min(dose.strength, lifting),
+    long: wantsLong ? 1 : 0,
+    target: dose.target,
+  };
+}
 
 type Chosen = { arrangement?: Arrangement; dose: Dose };
 
 /**
- * Every arrangement of the athlete's week, laid out and sized whole, then the best of them through
- * the Gate: the one that leaves the least to be desired. The engine's own order wins the ties.
+ * The best week there is for this athlete (ADR-240): the solver goes through every week the rules
+ * allow, the cheapest are written in full, and the Gate reads the best of them. The engine's own
+ * order wins the ties.
  */
 function bestArrangement(
   input: Engine,
@@ -434,59 +533,102 @@ function bestArrangement(
   plan: Dose,
   endurance: readonly EnduranceType[],
 ): Chosen {
-  const own: Chosen = { dose: plan };
   if (open.length < 2 || plan.sessions === 0) {
-    return own;
+    return { dose: plan };
   }
+  const first = settleWithGate(input, laid(input, open, plan, endurance));
   const wish = wishOf(input, open, plan, endurance);
+  const found = searched(input, open, plan, endurance, { first, wish });
+  // The Gate takes the intensity off every week: the best one is made without it, not stripped.
+  const isStripped = found.hardKept < plan.hard && found.hardLaid > found.hardKept;
+  const { chosen } = isStripped
+    ? searched(input, open, { ...plan, hard: found.hardKept }, endurance, {
+        first,
+        wish: { ...wish, hard: found.hardKept },
+      })
+    : found;
+  return chosen ?? { dose: plan };
+}
+
+const hardIn = (week: readonly Built[]) => week.filter((b) => scored(b).isHard).length;
+
+function searched(
+  input: Engine,
+  open: readonly Day[],
+  plan: Dose,
+  endurance: readonly EnduranceType[],
+  { first, wish }: { first: readonly Built[]; wish: WeekWish },
+): { chosen: Chosen | null; hardLaid: number; hardKept: number } {
   const costOf = (week: readonly Built[]) =>
     week.length > 0 ? weekCost(week.map(scored), wish) : Infinity;
-  const first = settleWithGate(input, laid(input, open, plan, endurance));
+  const shortlist = solvedWeeks(input, open, plan, endurance, { first, wish });
+  const isFair = fairBeside(first, wish);
+  const settled = shortlist.map(({ arrangement, dose, week }) => ({
+    arrangement,
+    dose,
+    week: settleWithGate({ ...input, arrangement }, week),
+  }));
+  const { chosen } = settled.reduce<{ chosen: Chosen | null; cost: number }>(
+    (best, { arrangement, dose, week }) => {
+      const cost = isFair(week) ? costOf(week) : Infinity;
+      return cost < best.cost ? { chosen: { arrangement, dose }, cost } : best;
+    },
+    { chosen: null, cost: costOf(first) - WORTH_CHANGING },
+  );
+  return {
+    chosen,
+    hardLaid: Math.max(0, ...shortlist.map(({ week }) => hardIn(week))),
+    hardKept: Math.max(0, hardIn(first), ...settled.map(({ week }) => hardIn(week))),
+  };
+}
+
+/** The solver's weeks written out in full, best first, each once. */
+function solvedWeeks(
+  input: Engine,
+  open: readonly Day[],
+  plan: Dose,
+  endurance: readonly EnduranceType[],
+  { first, wish }: { first: readonly Built[]; wish: WeekWish },
+) {
   const isShort = loadOf(first) < wish.targetLoad * LOADED_FROM;
   // A day without training stays, whatever the load asks.
-  const most = isShort && plan.mayGrow ? Math.min(plan.sessions + MORE_SESSIONS, plan.room) : 0;
-  const sizes = [plan.sessions, plan.sessions + 1, plan.sessions + 2].filter(
-    (size) => size === plan.sessions || (size <= most && size <= open.length),
-  );
-  const fit = open.filter(
-    (day) => !day.reduced && day.length !== 'short' && endurance.some((t) => day.usable.has(t)),
-  );
-  const ways = arrangements({
-    open: open.map((day) => day.offset),
-    long: fit.map((day) => day.offset),
-    sizes,
-    turns: hardSportsOf(input.prefs, endurance).length > 1 ? 2 : 1,
-  }).map((arrangement) => {
-    const dose = {
-      ...resized(input, plan, arrangement.days.length, endurance.length > 0),
-      target: Math.min(plan.target, Math.max(Math.round(wish.targetLoad), loadOf(first))),
-    };
-    const week = laid({ ...input, arrangement }, open, dose, endurance);
-    // Whatever is in place, the same weeks go to the Gate: a plan the engine wrote stays its best.
-    return {
-      arrangement,
-      dose,
-      week,
-      cost: weekCost(week.map(scored), { ...wish, inPlace: NONE }),
-    };
+  const most = isShort && plan.mayGrow ? Math.min(plan.room, open.length) : plan.sessions;
+  const target = Math.min(plan.target, Math.max(Math.round(wish.targetLoad), loadOf(first)));
+  // Whatever is in place, the same weeks go to the Gate: a plan the engine wrote stays its best.
+  const spaces = Array.from({ length: most - plan.sessions + 1 }, (_, i) => {
+    const dose = { ...resized(input, plan, plan.sessions + i, endurance.length > 0), target };
+    const free = { ...wish, hard: dose.hard, inPlace: NONE };
+    return { dose, wish: free, space: spaceOf(input, open, dose, endurance) };
   });
-  // Two arrangements may write the same week: the Gate reads each week once.
+  const solved = solveWeek(spaces, WRITTEN);
+  const ways = solved.weeks.map(({ options, space }) => {
+    const { dose, wish: free } = spaces.find((other) => other.space === space)!;
+    const arrangement: Arrangement = new Map(
+      options.map(({ offset, job, type }) => [offset, { job, type: type as ActivityType }]),
+    );
+    const week = laid({ ...input, arrangement }, open, dose, endurance);
+    return { arrangement, dose, week, cost: weekCost(week.map(scored), free) };
+  });
   const written = new Set<string>();
-  const shortlist = ways
+  return ways
     .sort((a, b) => a.cost - b.cost)
     .filter(({ week }) => {
       const key = week
         .map(({ session: s }) => `${s.dayOffset}${s.type}${s.intensity}${s.durationMin}`)
         .join();
       return !written.has(key) && written.add(key);
-    })
-    .slice(0, GATED);
+    });
+}
+
+/**
+ * Better placed is not worth trained less, unless it gives a sport of the race its place back, or
+ * for a little less the long outing the engine had found no day for; nor
+ * a climb the engine alone would not have asked, nor a long outing cut short.
+ */
+function fairBeside(first: readonly Built[], wish: WeekWish) {
   const sportsIn = (week: readonly Built[]) =>
     wish.raceSports.filter((sport) => week.some((b) => b.session.type === sport)).length;
   const useful = (week: readonly Built[]) => Math.min(wish.targetLoad, loadOf(week));
-  // Better placed is not worth trained less, unless it gives a sport of the race its place back.
-  // Nor is it worth a climb the engine alone would not have asked.
-  const ceiling = Math.max(wish.targetLoad, loadOf(first));
   const longest = (week: readonly Built[]) =>
     Math.max(
       0,
@@ -494,18 +636,16 @@ function bestArrangement(
         .filter((b) => isEndurance(b.session.type) && !scored(b).isHard)
         .map((b) => b.session.durationMin),
     );
-  const isFair = (week: readonly Built[]) =>
+  const hasLong = (week: readonly Built[]) => week.some((b) => b.role === 'long');
+  const ceiling = Math.max(wish.targetLoad, loadOf(first));
+  // A first week over its load has a long outing over its length.
+  const kept = LONG_KEPT * Math.min(1, wish.targetLoad / Math.max(1, loadOf(first)));
+  return (week: readonly Built[]) =>
     loadOf(week) <= ceiling &&
-    longest(week) >= longest(first) * LONG_KEPT &&
-    (useful(week) >= useful(first) || sportsIn(week) > sportsIn(first));
-  return shortlist.reduce<{ chosen: Chosen; cost: number }>(
-    (best, { arrangement, dose, week }) => {
-      const settled = settleWithGate({ ...input, arrangement }, week);
-      const cost = isFair(settled) ? costOf(settled) : Infinity;
-      return cost < best.cost ? { chosen: { arrangement, dose }, cost } : best;
-    },
-    { chosen: own, cost: costOf(first) - WORTH_CHANGING },
-  ).chosen;
+    longest(week) >= longest(first) * kept &&
+    (useful(week) >= useful(first) ||
+      sportsIn(week) > sportsIn(first) ||
+      (hasLong(week) && !hasLong(first) && useful(week) >= useful(first) * LOADED_FROM));
 }
 
 /** The week's dose for another count of sessions: the same load, the quality that count can hold. */
@@ -515,7 +655,10 @@ function resized(input: Engine, plan: Dose, sessions: number, hasEndurance: bool
     : {
         ...plan,
         sessions,
-        hard: hasEndurance ? hardCount(input, sessions, plan.light, plan.hardAlready) : 0,
+        hard:
+          hasEndurance && plan.hard > 0
+            ? hardCount(input, sessions, plan.light, plan.hardAlready)
+            : 0,
         strength: strengthCount(input, sessions, plan.light, hasEndurance),
       };
 }
@@ -539,6 +682,8 @@ const scored = ({ role, slot, session }: Built) => ({
 const MULTISPORT_SHARE: Record<EnduranceType, number> = { BIKE: 0.5, RUN: 0.3, SWIM: 0.2 };
 /** Past sessions from which the days an athlete keeps speak for themselves. */
 const KNOWN_FROM = 12;
+/** How much surer than the weekend a weekday is, to take the long outing from it. */
+const CLEARLY_KEPT = 0.1;
 /** Sessions seen on a weekday before it says as much as the athlete's average. */
 const WEEKDAY_PRIOR = 4;
 
@@ -604,12 +749,63 @@ function wishOf(
     (entries.filter((entry) => entry.completed).length + prior * WEEKDAY_PRIOR) /
     (entries.length + WEEKDAY_PRIOR);
   const overall = rate(history, 0.7);
+  const book = remembered(input.memo, 'sports', () =>
+    sportBook(history, endurance, prefs.sportWeight, prefs.raceSports),
+  );
+  const goal = prefs.goalSport as EnduranceType | null;
+  const shares = [...book.share.values()].reduce((a, b) => a + b, 0) || 1;
+  const share = Object.fromEntries(
+    endurance.map((type) => [
+      type,
+      prefs.goalFocused ? Number(type === goal) : (book.share.get(type) ?? 0) / shares,
+    ]),
+  );
+  const turn = sportOfTheWeek(input, endurance);
+  const carries = (type: EnduranceType) =>
+    prefs.goalFocused
+      ? Number(type === goal)
+      : Math.min(
+          1,
+          (book.adherence.get(type) ?? 0) +
+            (type === goal ? 0.1 : 0) +
+            (type === turn ? SPORT_TURN_BONUS : 0),
+        );
   const byWeekday = Array.from({ length: 7 }, (_, weekday) =>
     rate(
       history.filter((entry) => new Date(`${entry.date}T12:00:00`).getDay() === weekday),
       overall,
     ),
   );
+  const isIndoors = input.profile?.ownedEquipment?.includes('bike_home_trainer') ?? false;
+  // The race's sport on the days that take it; a day that forbids it is not the day of the long one.
+  const forLong = endurance.filter((type) =>
+    open.some(
+      (day) =>
+        !day.reduced &&
+        day.length !== 'short' &&
+        (day.maxMinutes ?? Infinity) >= BOUNDS[type].long[0] &&
+        fitOf(prefs, day, endurance).includes(type),
+    ),
+  );
+  const longSport =
+    forLong.length > 0
+      ? longSportOf(forLong, goal, endurance.length, (type) => share[type] ?? 0)
+      : null;
+  // A sport may have its own days: a pool on Tuesdays. The weekday speaks until it does.
+  const keptOn = (weekday: number, sport: string) =>
+    remembered(input.memo, `kept:${weekday}:${sport}`, () =>
+      rate(
+        history.filter(
+          (entry) =>
+            entry.type === sport && new Date(`${entry.date}T12:00:00`).getDay() === weekday,
+        ),
+        byWeekday[weekday],
+      ),
+    );
+  // Unsaid, the long outing waits for the weekend, unless a weekday is clearly better kept.
+  const beatsWeekend = (weekday: number) =>
+    history.length >= KNOWN_FROM &&
+    byWeekday[weekday] > Math.max(byWeekday[0], byWeekday[6]) + CLEARLY_KEPT;
   const offsetOf = (date: Date) => differenceInCalendarDays(date, start);
   // Of the days kept for long sessions, the one with the most room (ADR-225).
   const longDays = open.filter((day) => day.length === 'long');
@@ -628,17 +824,29 @@ function wishOf(
     rhythm: plan.sessions + around.filter((s) => s.offset >= 0 && s.offset < input.days).length,
     raceShare,
     raceSports,
+    share: endurance.length > 1 ? share : {},
+    carries: (sport) => carries(sport as EnduranceType),
+    longSport,
+    tired: open.filter((day) => day.tired).map((day) => day.offset),
+    rough: (offset, sport) => {
+      const date = dayKey(addDays(start, offset));
+      const sky = input.conditions?.rough.find((day) => day.date === date);
+      // Away, the sky read is not the one the athlete trains under.
+      if (!sky || windowsOver(gate, date).length > 0) {
+        return 0;
+      }
+      return sport === 'BIKE' && !isIndoors ? sky.bike : sport === 'RUN' ? sky.run : 0;
+    },
     longGoal: (sport) => prefs.longCap(sport as EnduranceType),
-    kept: (offset) => byWeekday[byOffset.get(offset)?.weekday ?? 0],
+    kept: (offset, sport) => keptOn(byOffset.get(offset)?.weekday ?? 0, sport),
     suits: (offset, sport, isLong) => {
       const day = byOffset.get(offset);
       const isPreferred = !day?.prefers.length || day.prefers.includes(sport);
       // A day kept for long sessions waits for one when the week has several to choose from.
-      // Unsaid, the long session waits for the weekend, when the weekend is free.
       const isLongDay =
         longDays.length > 0
           ? day?.length === 'long' && (day.maxMinutes ?? Infinity) === roomiest
-          : !hasWeekend || history.length >= KNOWN_FROM || WEEKEND.has(day?.weekday ?? 1);
+          : !hasWeekend || WEEKEND.has(day?.weekday ?? 1) || beatsWeekend(day?.weekday ?? 1);
       return isPreferred && (!isLong || isLongDay);
     },
     named: open
@@ -648,11 +856,14 @@ function wishOf(
     hardGap: prefs.masters ? 3 : 2,
     busy: [...new Set(around.map((s) => s.offset))].filter((o) => o >= 0 && o < input.days),
     hardAround: around.filter((s) => s.isHard).map((s) => s.offset),
-    inPlace: new Set(
-      (input.inPlace ?? []).map(
-        ({ date, type }) => `${type}:${offsetOf(new Date(`${date}T00:00:00`))}`,
-      ),
-    ),
+    // A hike comes on top of the week chosen and moves what it meets: its week cannot be compared.
+    inPlace: input.inPlace?.some(({ type }) => type === 'HIKE')
+      ? NONE
+      : new Set(
+          (input.inPlace ?? []).map(
+            ({ date, type }) => `${type}:${offsetOf(new Date(`${date}T00:00:00`))}`,
+          ),
+        ),
   };
 }
 
@@ -1151,7 +1362,8 @@ function hardCount(input: Engine, sessions: number, light: boolean, hardAlready:
   const isDeload = input.gate.planWeeks.some(
     (week) => week.isDeload && weekKey(week.weekStart) === weekKey(input.start),
   );
-  if (intensity === 'easy' || light || hasRace || isDeload) {
+  const isShortOfSleep = input.conditions?.shortOfSleep ?? false;
+  if (intensity === 'easy' || light || hasRace || isDeload || isShortOfSleep) {
     hard = Math.min(hard, 1);
   }
   // Limited or worse: the Gate takes the intensity away, so the week holds none; reduced, one
@@ -1249,6 +1461,7 @@ function weekDose(input: Engine, openCount: number, hasEndurance: boolean): Dose
     mayGrow:
       declared === null &&
       !light &&
+      !input.conditions?.shortOfSleep &&
       input.prefs.sessionCount === null &&
       input.prefs.capacity === 'FULL' &&
       full >= (sessions + 1) * MIN_SESSION_LOAD,
@@ -1463,6 +1676,14 @@ const hardSportsOf = (prefs: Preferences, endurance: readonly EnduranceType[]) =
     (type) => prefs.raceSports.includes(type) && prefs.histories[type]?.regular !== false,
   );
 
+/** Whose turn the quality is, out of step with the efforts: none keeps the same one all season. */
+function sportOfTheWeek(input: Engine, endurance: readonly EnduranceType[]) {
+  const sports = hardSportsOf(input.prefs, endurance);
+  const week = weekIndexOf(input.start);
+  const turn = week + Math.floor(week / hardEffortsOf(input).length);
+  return sports.length > 1 ? sports[turn % sports.length] : null;
+}
+
 /** Whether a sport loads a zone, asked for every session of every arrangement. */
 const zoneAnswers = new WeakMap<object, Map<EnduranceType, boolean>>();
 function loadsZone(zones: Preferences['zones'], type: EnduranceType): boolean {
@@ -1492,6 +1713,23 @@ function easedEffort(prefs: Preferences, type: EnduranceType, effort: Effort): E
 /** The longest outing in a sport loading a zone coming back. */
 export const EASING_LONG_MAX = 90;
 
+/** The sports a day may hold: one loading a protected zone only when the day has nothing else. */
+function fitOf(prefs: Preferences, day: Day, endurance: readonly EnduranceType[]) {
+  const fit = endurance.filter((type) => day.usable.has(type));
+  const safe = fit.filter((type) => !zoneLoaded(prefs, type));
+  return safe.length > 0 ? safe : fit;
+}
+
+/** What a race or a zone lets the long outing last; null for the others. */
+function longCapOf(prefs: Preferences, type: EnduranceType, role: SessionRole): number | null {
+  if (role !== 'long') {
+    return null;
+  }
+  return zoneEasing(prefs, type)
+    ? Math.min(EASING_LONG_MAX, prefs.longCap(type) ?? Infinity)
+    : prefs.longCap(type);
+}
+
 /** The race's sport for the long one; else a ride for a multisport athlete; else the most owed. */
 function longSportOf(
   fit: readonly EnduranceType[],
@@ -1508,23 +1746,16 @@ function longSportOf(
   return [...fit].sort((a, b) => deficit(b) - deficit(a))[0];
 }
 
-function placeSlots(
-  input: Engine,
-  open: readonly Day[],
+/** The engine's own order: the long day first, the hard ones away from it, strength off both. */
+function keyDays(
+  prefs: Preferences,
+  chosen: readonly Day[],
   dose: Dose,
   endurance: readonly EnduranceType[],
-): Slot[] {
-  const { prefs, arrangement } = input;
-  const chosen = arrangement
-    ? open.filter((day) => arrangement.days.includes(day.offset))
-    : withHardDays(open, pastTiredDays(open, chooseDays(open, dose.sessions)), dose.hard);
-  const book = remembered(input.memo, 'sports', () =>
-    sportBook(input.history, endurance, prefs.sportWeight, prefs.raceSports),
-  );
+) {
   const gap = prefs.masters ? 3 : 2; // fifty and over, hard sessions stand three days apart
   const wantsLong = dose.sessions - dose.hard - dose.strength >= 1;
-  const asked = chosen.find((day) => day.offset === arrangement?.long);
-  let long = wantsLong ? (asked ?? longDayOf(chosen, endurance)) : null;
+  let long = wantsLong ? longDayOf(chosen, endurance) : null;
   const isLongRace = prefs.raceSports.includes('RUN') && prefs.raceSports.includes('BIKE');
   const eveKept = isLongRace && dose.sessions - dose.strength >= SESSIONS_FOR_TWO_LONGS ? 2 : 0;
   let hardDays = hardDaysOf(chosen, dose.hard, long, endurance, { minGap: gap, before: eveKept });
@@ -1554,7 +1785,6 @@ function placeSlots(
       long = hard;
     }
   }
-  const hardSet = new Set(hardDays);
   const strengthDays = strengthDaysOf(
     chosen,
     new Set([...(long ? [long] : []), ...hardDays]),
@@ -1562,6 +1792,31 @@ function placeSlots(
     long,
     dose.strength,
   );
+  return { long, hardDays, strengthDays };
+}
+
+function placeSlots(
+  input: Engine,
+  open: readonly Day[],
+  dose: Dose,
+  endurance: readonly EnduranceType[],
+): Slot[] {
+  const { prefs, arrangement } = input;
+  const chosen = arrangement
+    ? open.filter((day) => arrangement.has(day.offset))
+    : withHardDays(open, pastTiredDays(open, chooseDays(open, dose.sessions)), dose.hard);
+  const given = (day: Day) => arrangement?.get(day.offset);
+  const book = remembered(input.memo, 'sports', () =>
+    sportBook(input.history, endurance, prefs.sportWeight, prefs.raceSports),
+  );
+  const { long, hardDays, strengthDays } = arrangement
+    ? {
+        long: chosen.find((day) => given(day)?.job === 'long') ?? null,
+        hardDays: chosen.filter((day) => given(day)?.job === 'hard'),
+        strengthDays: chosen.filter((day) => given(day)?.job === 'strength'),
+      }
+    : keyDays(prefs, chosen, dose, endurance);
+  const hardSet = new Set(hardDays);
   const strengthSet = new Set(strengthDays);
 
   const assigned = new Map<EnduranceType, number>();
@@ -1570,28 +1825,21 @@ function placeSlots(
   const deficit = (type: EnduranceType) =>
     ((book.share.get(type) ?? 0) / totalShare) * enduranceSlots - (assigned.get(type) ?? 0);
   const take = (type: EnduranceType) => assigned.set(type, (assigned.get(type) ?? 0) + 1);
-  // A sport loading a protected zone is kept only when the day has nothing else.
-  const options = (day: Day) => {
-    const fit = endurance.filter((type) => day.usable.has(type));
-    const safe = fit.filter((type) => !zoneLoaded(prefs, type));
-    return safe.length > 0 ? safe : fit;
-  };
+  const options = (day: Day) => fitOf(prefs, day, endurance);
 
   const phaseHard = hardEffortsOf(input);
   const weekIndex = weekIndexOf(input.start);
   // Each week starts one further in the phase's list, so no two weeks running repeat a session.
   const turn = weekIndex % phaseHard.length;
   const hardEfforts = [...phaseHard.slice(turn), ...phaseHard.slice(0, turn)];
-  // Out of step with the efforts, so that no sport keeps the same one all season.
-  const sportTurn = weekIndex + Math.floor(weekIndex / phaseHard.length) + (arrangement?.turn ?? 0);
-  const hardSports = hardSportsOf(prefs, endurance);
-  const sportOfTheWeek = hardSports.length > 1 ? hardSports[sportTurn % hardSports.length] : null;
+  const turnOf = sportOfTheWeek(input, endurance);
 
   const slots: Slot[] = [];
   if (long) {
     const fit = options(long);
     const goal = prefs.goalSport as EnduranceType | null;
-    const type = longSportOf(fit, goal, endurance.length, deficit);
+    const type =
+      (given(long)?.type as EnduranceType) ?? longSportOf(fit, goal, endurance.length, deficit);
     take(type);
     // No long outing on an active pain: the runs stay moderate while it settles (ADR-205).
     const role = zoneLoaded(prefs, type) ? 'easy' : 'long';
@@ -1601,11 +1849,7 @@ function placeSlots(
       type,
       intensity: 'ENDURANCE',
       best: false,
-      cap: zoneLoaded(prefs, type)
-        ? PAIN_SESSION_MAX
-        : zoneEasing(prefs, type)
-          ? Math.min(EASING_LONG_MAX, prefs.longCap(type) ?? Infinity)
-          : prefs.longCap(type),
+      cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : longCapOf(prefs, type, 'long'),
     });
   }
   let lastHard: EnduranceType | null = null;
@@ -1617,7 +1861,7 @@ function placeSlots(
       (book.adherence.get(type) ?? 0) +
       (type === prefs.goalSport ? (prefs.goalFocused ? 1 : 0.1) : 0) +
       // The week's quality moves from one sport of the race to the next (ADR-228).
-      (type === sportOfTheWeek ? SPORT_TURN_BONUS : 0);
+      (type === turnOf ? SPORT_TURN_BONUS : 0);
     // A sport another hard day cannot do without is left to it: not two hard runs in one week.
     const reserved = (type: EnduranceType) =>
       hardDays.some((other) => other !== day && options(other).every((only) => only === type));
@@ -1628,7 +1872,7 @@ function placeSlots(
         type !== lastHard &&
         (book.adherence.get(ranked[0]) ?? 0) - (book.adherence.get(type) ?? 0) < 0.15,
     );
-    const type = varied ?? ranked[0];
+    const type = (given(day)?.type as EnduranceType) ?? varied ?? ranked[0];
     lastHard = type;
     take(type);
     // Only a sport the pain leaves alone carries intensity; else the day stays easy (ADR-205).
@@ -1671,12 +1915,13 @@ function placeSlots(
     }
     // Toward a single-sport race in sight, its sport takes the easy days it can.
     const goal = prefs.goalFocused ? (prefs.goalSport as EnduranceType | null) : null;
-    const [type] = [...fit].sort(
+    const [owed] = [...fit].sort(
       (a, b) =>
         Number(day.prefers.includes(b)) - Number(day.prefers.includes(a)) ||
         Number(b === goal) - Number(a === goal) ||
         deficit(b) - deficit(a),
     );
+    const type = (given(day)?.type as EnduranceType) ?? owed;
     take(type);
     const afterHard = hardDays.some((hard) => hard.offset === day.offset - 1);
     slots.push({
@@ -1688,10 +1933,12 @@ function placeSlots(
       cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : null,
     });
   }
-  if (enduranceSlots >= SESSIONS_FOR_EVERY_SPORT) {
+  if (!arrangement && enduranceSlots >= SESSIONS_FOR_EVERY_SPORT) {
     keepEveryRaceSport(prefs, slots, endurance);
   }
-  const run = secondLong(prefs, slots, hardDays) ?? swappedLongRun(prefs, slots, hardDays);
+  const run =
+    secondLong(prefs, slots, hardDays) ??
+    (arrangement ? null : swappedLongRun(prefs, slots, hardDays));
   if (run) {
     run.role = 'long';
     run.cap = prefs.longCap('RUN');
@@ -1929,6 +2176,7 @@ function levelCap(prefs: Preferences, slot: Slot): number {
     type === 'RUN' ? prefs.rules.longRunMax : Infinity,
     prefs.sessionMax[type] ?? Infinity,
     zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : Infinity,
+    zoneEasing(prefs, type) ? EASING_LONG_MAX : Infinity,
   );
 }
 
@@ -2613,7 +2861,13 @@ function withAHike(input: Engine, hike: HikePlan | null, built: Built[]): Built[
       role: 'easy',
       session: {
         dayOffset: day.offset,
-        startTime: startTimeFor(day.free, minutes, false, input.prefs.bedtimeMin),
+        startTime: startTimeFor(
+          day.free,
+          minutes,
+          false,
+          input.prefs.bedtimeMin,
+          usualOn(input, day),
+        ),
         type: 'HIKE',
         intensity: 'ENDURANCE',
         title: copy.hike,
@@ -2797,6 +3051,10 @@ function settleWithGate(input: Engine, sized: Built[]): Built[] {
   );
 }
 
+/** The hour the athlete usually starts at on such a day. */
+const usualOn = (input: Engine, day: Day) =>
+  input.conditions?.usual[WEEKEND.has(day.weekday) ? 'weekend' : 'weekday'] ?? null;
+
 /** A brick whose other leg left is a session like another. */
 function wholeBricks(built: Built[]): Built[] {
   return built.flatMap((b) => {
@@ -2832,7 +3090,13 @@ function timed(input: Engine, built: Built[]): Built[] {
     const hard = PLAN_GATE_HIGH_INTENSITY.has(b.session.intensity);
     const at = (startTime: string | null) => [{ ...b, session: { ...b.session, startTime } }];
     if (!b.slot.extra) {
-      const start = startTimeFor(free, b.session.durationMin, hard, input.prefs.bedtimeMin);
+      const start = startTimeFor(
+        free,
+        b.session.durationMin,
+        hard,
+        input.prefs.bedtimeMin,
+        usualOn(input, b.slot.day),
+      );
       firstEnd.set(b.session.dayOffset, start ? minutesOf(start) + b.session.durationMin : null);
       return at(start);
     }

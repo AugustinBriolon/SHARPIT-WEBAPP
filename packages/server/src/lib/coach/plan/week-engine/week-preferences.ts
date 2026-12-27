@@ -369,18 +369,28 @@ export function longestFree(intervals: Interval[] | null): number | null {
 const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
-/** The first start that fits the session, a hard one ending two hours before bed. */
+/**
+ * The start nearest the hour the athlete usually trains, else the first that fits; a hard session
+ * ends two hours before bed.
+ */
 export function startTimeFor(
   intervals: Interval[] | null,
   minutes: number,
   hard: boolean,
   bedtimeMin: number | null,
+  usual: number | null = null,
 ): string | null {
   const day = intervals ?? (hard && bedtimeMin !== null ? [DEFAULT_DAY] : null);
   if (!day) {
     return null;
   }
   const latestEnd = hard && bedtimeMin !== null ? bedtimeMin - 120 : 24 * 60;
-  const fit = day.find((slot) => Math.min(slot.end, latestEnd) - slot.start >= minutes);
-  return clock((fit ?? day[0]).start);
+  const fits = day.filter((slot) => Math.min(slot.end, latestEnd) - slot.start >= minutes);
+  if (usual === null || fits.length === 0) {
+    return clock((fits[0] ?? day[0]).start);
+  }
+  const starts = fits.map((slot) =>
+    Math.min(Math.max(usual, slot.start), Math.min(slot.end, latestEnd) - minutes),
+  );
+  return clock(starts.reduce((a, b) => (Math.abs(b - usual) < Math.abs(a - usual) ? b : a)));
 }

@@ -115,6 +115,7 @@ export async function preparePlan(
     phase: parsed.planPhase,
     focus: parsed.focus,
     goalId: parsed.goalId,
+    isLived: true,
   });
   const { targetLoad } = resolvePlanTargetUnderTravel({
     startDate: start,

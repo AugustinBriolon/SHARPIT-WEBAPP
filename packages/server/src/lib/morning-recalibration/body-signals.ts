@@ -33,7 +33,7 @@ const BASELINE_NIGHTS = 28;
 const NIGHTS_SHOWN = 28;
 const MIN_RECENT = 4;
 const MIN_BASELINE = 14;
-const SHORT_NIGHT_MIN = 6 * 60;
+export const SHORT_NIGHT_MIN = 6 * 60;
 /** Hours between two hard days, and hard days a week holds before another is added. */
 export const MIN_DAYS_SINCE_HARD = 2;
 export const MAX_HARD_DAYS = 1;

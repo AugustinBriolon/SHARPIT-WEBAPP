@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  arrangements,
-  COST,
-  MAX_ARRANGEMENTS,
-  weekCost,
-  type ScoredSession,
-  type WeekWish,
-} from './week-search';
+import { COST, weekCost, type ScoredSession, type WeekWish } from './week-search';
 import { drawAthlete } from './week-athletes.fixtures';
 import { measureWeeks } from './week-bench';
 import { buildWeek } from './week-engine';
@@ -28,6 +21,11 @@ const wish = (more: Partial<WeekWish> = {}): WeekWish => ({
   targetLoad: 0,
   hard: 0,
   rhythm: 7,
+  share: {},
+  carries: () => 1,
+  longSport: null,
+  tired: [],
+  rough: () => 0,
   raceShare: {},
   raceSports: [],
   longGoal: () => null,
@@ -42,25 +40,6 @@ const wish = (more: Partial<WeekWish> = {}): WeekWish => ({
   ...more,
 });
 
-describe('the weeks compared', () => {
-  const space = { open: [0, 1, 2, 3, 4, 5, 6], long: [5, 6], sizes: [4, 5], turns: 2 };
-
-  it('compares over a hundred for an athlete free all week, and stops at its bound', () => {
-    const ways = arrangements(space);
-    expect(ways.length).toBeGreaterThan(100);
-    expect(ways.length).toBeLessThanOrEqual(MAX_ARRANGEMENTS);
-    expect(arrangements(space)).toEqual(ways);
-  });
-
-  it('keeps the long session on a day that can hold it, or has none', () => {
-    for (const { days, long } of arrangements(space)) {
-      expect(long === null ? !days.some((d) => d >= 5) : days.includes(long) && long >= 5).toBe(
-        true,
-      );
-    }
-  });
-});
-
 describe('what a week leaves to be desired', () => {
   it('is nothing for a week with no fault', () => {
     expect(weekCost([hard(1), hard(4)], wish({ hard: 2, targetLoad: 100 }))).toBe(0);
@@ -73,9 +52,18 @@ describe('what a week leaves to be desired', () => {
 
   it('counts a race sport left out, a day rarely kept and hours left empty', () => {
     const run = [session(1)];
-    expect(weekCost(run, wish({ raceSports: ['BIKE'] }))).toBe(COST.raceSportMissing);
+    expect(weekCost(run, wish({ raceSports: ['BIKE'] }))).toBe(
+      COST.raceSportMissing + COST.offRace / 2,
+    );
     expect(weekCost(run, wish({ kept: () => 0 }))).toBeCloseTo(COST.unlikelyDay * 0.7);
     expect(weekCost(run, wish({ named: [3] }))).toBe(COST.emptyHours);
+  });
+
+  it('counts a hard session or a ride under a rough sky, and one on a tired day', () => {
+    const run = [session(1)];
+    expect(weekCost(run, wish({ rough: () => 1 }))).toBe(COST.roughDay * 0.5);
+    expect(weekCost([hard(1)], wish({ rough: () => 1 }))).toBe(COST.roughDay);
+    expect(weekCost([hard(1)], wish({ tired: [1] }))).toBe(COST.hardAfterLong);
   });
 
   it('leaves a session where it is unless moving it is worth it', () => {

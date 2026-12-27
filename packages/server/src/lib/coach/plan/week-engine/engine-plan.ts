@@ -21,6 +21,7 @@ import {
 import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
 import type { EngineProfile, WeekEngineInput } from './week-engine';
+import { readRoughDays, readShortOfSleep, usualStart } from './week-conditions';
 import type { FeltEffort } from './felt-effort';
 import { loadLiftDays, type LiftDay } from '@sharpit/server/lib/strength/exercise-history';
 import { normalizeTrainingBackground } from '@sharpit/app/lib/training-background/types';
@@ -175,43 +176,62 @@ export async function readAthleteForWeek(
     phase: string | null | undefined;
     focus: string | null | undefined;
     goalId: string | null | undefined;
+    /** The week is lived, not only judged: the nights before it and its sky are read. */
+    isLived?: boolean;
   },
 ): Promise<EngineReading> {
   const now = new Date();
   const { start, days } = request;
   const timer = createSourceTimer();
-  const [{ context, snapshot }, history, profile, goals, logged, felt, liftDays] =
-    await Promise.all([
-      timer.time(
-        'gateContext',
-        buildGateContext({
-          athleteId,
-          trainingDayId: computeTrainingDayId(start > now ? now : start),
-          proposals: [],
-          goalId: request.goalId,
-          planWindow: { start, days },
-          asked: [...request.asked],
-          now,
-          restedReading: true,
-          timer,
-        }),
-      ),
-      timer.time(
-        'history',
-        getPlannedSessionsForCoach(athleteId, {
-          from: addDays(start, -HISTORY_DAYS),
-          to: addDays(start, -1),
-        }),
-      ),
-      timer.time('engineProfile', getAthleteProfile(athleteId)),
-      timer.time('goals', getGoals(athleteId)),
-      timer.time(
-        'sessions',
-        getEnduranceLogForEngine(athleteId, addDays(start, -HISTORY_DAYS), start),
-      ),
-      timer.time('feltEfforts', getFeltEfforts(athleteId, addDays(start, -FELT_DAYS))),
-      timer.time('liftDays', loadLiftDays(athleteId)),
-    ]);
+  const [
+    { context, snapshot },
+    history,
+    profile,
+    goals,
+    logged,
+    felt,
+    liftDays,
+    shortOfSleep,
+    rough,
+  ] = await Promise.all([
+    timer.time(
+      'gateContext',
+      buildGateContext({
+        athleteId,
+        trainingDayId: computeTrainingDayId(start > now ? now : start),
+        proposals: [],
+        goalId: request.goalId,
+        planWindow: { start, days },
+        asked: [...request.asked],
+        now,
+        restedReading: true,
+        timer,
+      }),
+    ),
+    timer.time(
+      'history',
+      getPlannedSessionsForCoach(athleteId, {
+        from: addDays(start, -HISTORY_DAYS),
+        to: addDays(start, -1),
+      }),
+    ),
+    timer.time('engineProfile', getAthleteProfile(athleteId)),
+    timer.time('goals', getGoals(athleteId)),
+    timer.time(
+      'sessions',
+      getEnduranceLogForEngine(athleteId, addDays(start, -HISTORY_DAYS), start),
+    ),
+    timer.time('feltEfforts', getFeltEfforts(athleteId, addDays(start, -FELT_DAYS))),
+    timer.time('liftDays', loadLiftDays(athleteId)),
+    timer.time(
+      'nights',
+      request.isLived ? readShortOfSleep(athleteId, start) : Promise.resolve(false),
+    ),
+    timer.time(
+      'sky',
+      request.isLived ? readRoughDays(athleteId, start, days) : Promise.resolve([]),
+    ),
+  ]);
   // Minutes and pace, which a phone records as well as a watch (ADR-217); a sport nothing
   // recorded is read from what the athlete said (ADR-218).
   const recorded = recordedHistories(
@@ -272,6 +292,11 @@ export async function readAthleteForWeek(
         completed: session.completed,
       })),
       locale: currentLocale(),
+      conditions: {
+        usual: usualStart(logged.map((entry) => entry.date)),
+        shortOfSleep,
+        rough,
+      },
       profile: engineProfile(profile, goal, request.focus ?? null, {
         histories,
         feltEfforts: felt,
