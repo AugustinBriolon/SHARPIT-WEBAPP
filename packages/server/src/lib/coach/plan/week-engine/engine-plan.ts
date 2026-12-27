@@ -3,6 +3,8 @@ import { addDays, format } from 'date-fns';
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
 import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
 import type { GateContext, GateRestriction } from '@sharpit/app/lib/plan-gate/types';
+import { structuredRaceFromText } from '@sharpit/app/lib/goals/goal-race-projection';
+import { findRaceFormat } from '@sharpit/app/lib/goals/race-formats';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import { buildGoalsContext } from '@sharpit/server/lib/coach/context/coach-context-assembly';
@@ -21,7 +23,7 @@ import {
 import { normalizeTrainingAvailability } from '@sharpit/server/lib/training-availability/parse';
 import { computeTrainingLoad } from '@sharpit/server/lib/training/load/training-load';
 import type { EngineProfile, WeekEngineInput } from './week-engine';
-import { readRoughDays, readShortOfSleep, usualStart } from './week-conditions';
+import { readClock, readRoughDays, readShortOfSleep, usualStarts } from './week-conditions';
 import type { FeltEffort } from './felt-effort';
 import { loadLiftDays, type LiftDay } from '@sharpit/server/lib/strength/exercise-history';
 import { normalizeTrainingBackground } from '@sharpit/app/lib/training-background/types';
@@ -58,6 +60,22 @@ export type EngineReading = {
 const dayKey = (date: Date | string) =>
   typeof date === 'string' ? date.slice(0, 10) : format(date, 'yyyy-MM-dd');
 
+/** A race as the engine reads it; one saved before its fields were structured says it in words. */
+export function raceOf(goal: Goals[number]) {
+  if (goal.discipline) {
+    const { discipline, runM, bikeM, swimM } = goal;
+    return { discipline, runM, bikeM, swimM };
+  }
+  const read = structuredRaceFromText(goal);
+  const distances = read ? findRaceFormat(read.discipline, read.formatKey)?.distances : null;
+  return {
+    discipline: read?.discipline ?? null,
+    runM: goal.runM ?? distances?.runM ?? null,
+    bikeM: goal.bikeM ?? distances?.bikeM ?? null,
+    swimM: goal.swimM ?? distances?.swimM ?? null,
+  };
+}
+
 /** The race the season aims at: the one asked for, else priority A, else the next. */
 function seasonGoal(goals: Goals, start: Date, goalId: string | null): EngineProfile['goal'] {
   const { primaryRace } = buildGoalsContext(goals, start);
@@ -70,15 +88,7 @@ function seasonGoal(goals: Goals, start: Date, goalId: string | null): EnginePro
         g.targetDate &&
         dayKey(g.targetDate) === dayKey(primaryRace.date),
     );
-  return goal
-    ? {
-        date: goal.targetDate ? dayKey(goal.targetDate) : null,
-        discipline: goal.discipline,
-        runM: goal.runM,
-        bikeM: goal.bikeM,
-        swimM: goal.swimM,
-      }
-    : null;
+  return goal ? { date: goal.targetDate ? dayKey(goal.targetDate) : null, ...raceOf(goal) } : null;
 }
 
 function engineProfile(
@@ -193,6 +203,7 @@ export async function readAthleteForWeek(
     liftDays,
     shortOfSleep,
     rough,
+    clock,
   ] = await Promise.all([
     timer.time(
       'gateContext',
@@ -231,6 +242,7 @@ export async function readAthleteForWeek(
       'sky',
       request.isLived ? readRoughDays(athleteId, start, days) : Promise.resolve([]),
     ),
+    timer.time('clock', readClock(athleteId, now)),
   ]);
   // Minutes and pace, which a phone records as well as a watch (ADR-217); a sport nothing
   // recorded is read from what the athlete said (ADR-218).
@@ -293,7 +305,8 @@ export async function readAthleteForWeek(
       })),
       locale: currentLocale(),
       conditions: {
-        usual: usualStart(logged.map((entry) => entry.date)),
+        usual: usualStarts(logged),
+        clock,
         shortOfSleep,
         rough,
       },

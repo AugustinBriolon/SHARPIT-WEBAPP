@@ -59,7 +59,8 @@ import {
 } from './week-preferences';
 import { subsets, weekCost, type WeekWish } from './week-search';
 import { solveWeek, type DayOption, type Job } from './week-solver';
-import type { RoughDay, UsualStart } from './week-conditions';
+import type { Clock, RoughDay, UsualStarts } from './week-conditions';
+import { startsFor } from './week-conditions';
 import { effortBias, type FeltEffort } from './felt-effort';
 import { buildStrengthSession, type StrengthAthlete } from './strength-builder';
 import { strengthDose } from './strength-dose';
@@ -116,7 +117,9 @@ export type WeekEngineInput = {
   inPlace?: readonly { date: string; type: ActivityType | string }[];
   /** What the days themselves say: the usual hour, the nights, the sky (ADR-240). */
   conditions?: {
-    usual: UsualStart;
+    usual: UsualStarts;
+    /** Absent, today is read as a whole day. */
+    clock?: Clock | null;
     shortOfSleep: boolean;
     rough: readonly RoughDay[];
   };
@@ -1082,6 +1085,23 @@ function statusOver(gate: GateContext, day: string): 'free' | 'closed' | 'easy' 
   return declared.untilDate && declared.status !== 'injured' ? 'closed' : 'easy';
 }
 
+/** Time to get ready between the plan and its first session. */
+const READY_IN = 60;
+/** With no hour declared, today is still a day to train until then. */
+const TODAY_ENDS = 21 * 60;
+
+/** What is left of today, once the athlete's clock is read; the other days are whole. */
+function stillAhead(input: Engine, day: string, free: Day['free']): Day['free'] {
+  const clock = input.conditions?.clock;
+  if (!clock || clock.dayId !== day) {
+    return free;
+  }
+  const from = Math.ceil((clock.minute + READY_IN) / 15) * 15;
+  return (free ?? [{ start: 0, end: TODAY_ENDS }])
+    .map((slot) => ({ start: Math.max(slot.start, from), end: slot.end }))
+    .filter((slot) => slot.end > slot.start);
+}
+
 function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
   const { gate } = input;
   const today = dayKey(gate.now);
@@ -1134,7 +1154,7 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
       morning === 'rest' ? ['MOBILITY'] : [...endurance, ...strength, 'MOBILITY'];
     // A public holiday keeps the day's sports, not its « short » nor its working-day slots.
     const holiday = (gate.publicHolidays ?? []).includes(day);
-    const free = freeIntervals(gate, day, weekday, holiday);
+    const free = stillAhead(input, day, freeIntervals(gate, day, weekday, holiday));
     const maxMinutes = longestFree(free);
     const declaredDay = gate.declaredWeek?.days?.[`${weekday}` as '0'];
     const plan: typeof declaredDay =
@@ -1153,6 +1173,10 @@ function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
               (kept.includes('STRENGTH') || kept.includes('MOBILITY')))),
       ),
     );
+    // Pools close on public holidays: another sport takes the day when there is one.
+    if (holiday && (['RUN', 'BIKE', 'STRENGTH'] as const).some((sport) => usable.has(sport))) {
+      usable.delete('SWIM');
+    }
     // A day whose free stretches hold no session is not a day to train.
     if (usable.size === 0 || (maxMinutes !== null && maxMinutes < 20)) {
       continue;
@@ -2866,7 +2890,7 @@ function withAHike(input: Engine, hike: HikePlan | null, built: Built[]): Built[
           minutes,
           false,
           input.prefs.bedtimeMin,
-          usualOn(input, day),
+          usualOn(input, day, 'HIKE'),
         ),
         type: 'HIKE',
         intensity: 'ENDURANCE',
@@ -3051,9 +3075,12 @@ function settleWithGate(input: Engine, sized: Built[]): Built[] {
   );
 }
 
-/** The hour the athlete usually starts at on such a day. */
-const usualOn = (input: Engine, day: Day) =>
-  input.conditions?.usual[WEEKEND.has(day.weekday) ? 'weekend' : 'weekday'] ?? null;
+/** The hours the athlete started this sport at on such a day; a public holiday is a Sunday. */
+function usualOn(input: Engine, day: Day, sport: string): readonly number[] {
+  const usual = input.conditions?.usual;
+  const isOff = WEEKEND.has(day.weekday) || (input.gate.publicHolidays ?? []).includes(day.date);
+  return usual ? startsFor(isOff ? usual.weekend : usual.weekday, sport) : [];
+}
 
 /** A brick whose other leg left is a session like another. */
 function wholeBricks(built: Built[]): Built[] {
@@ -3095,7 +3122,7 @@ function timed(input: Engine, built: Built[]): Built[] {
         b.session.durationMin,
         hard,
         input.prefs.bedtimeMin,
-        usualOn(input, b.slot.day),
+        usualOn(input, b.slot.day, b.session.type),
       );
       firstEnd.set(b.session.dayOffset, start ? minutesOf(start) + b.session.durationMin : null);
       return at(start);

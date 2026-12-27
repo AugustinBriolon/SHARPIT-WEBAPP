@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShortOfSleep, roughnessOf, usualStart } from './week-conditions';
+import { isShortOfSleep, roughnessOf, startsFor, usualStarts } from './week-conditions';
 import { startTimeFor } from './week-preferences';
 
 const at = (day: number, hour: number, minute = 0) =>
@@ -13,28 +13,39 @@ const calm = {
   maxPrecipitationProbabilityPct: 0,
 };
 
-describe('the hour the athlete usually trains', () => {
-  it('is read on its own for the week and for the weekend', () => {
-    // Monday 2 to Friday 6 November at noon or so; one Saturday says nothing.
-    const outings = [at(2, 12), at(3, 12, 15), at(4, 12, 30), at(5, 18), at(6, 12), at(7, 8)];
-    expect(usualStart(outings)).toEqual({ weekday: 12 * 60 + 15, weekend: null });
+const starts = (type: string, ...dates: Date[]) => dates.map((date) => ({ type, date }));
+
+describe('the hours the athlete usually trains', () => {
+  // Monday 2 to Thursday 12 November: rides at noon, swims in the evening; one Saturday run.
+  const usual = usualStarts([
+    ...starts('BIKE', at(2, 12, 10), at(4, 12), at(9, 12, 45), at(11, 12, 5)),
+    ...starts('SWIM', at(3, 18, 10), at(5, 17, 50), at(10, 18), at(12, 18, 5)),
+    ...starts('RUN', at(7, 10)),
+  ]);
+
+  it('are read sport by sport, and say nothing from too few outings', () => {
+    expect(startsFor(usual.weekday, 'BIKE')).toHaveLength(4);
+    expect(startsFor(usual.weekday, 'RUN')).toHaveLength(8);
+    expect(startsFor(usual.weekend, 'RUN')).toEqual([]);
   });
 
-  it('is unknown when the starts are all over the day', () => {
-    expect(usualStart([at(2, 6), at(3, 10), at(4, 14), at(5, 18), at(6, 21)]).weekday).toBeNull();
-  });
-
-  it('chooses the stretch and the start in it, never outside', () => {
+  it('keep noon and evening apart, each sport at its own', () => {
     const day = [
-      { start: 420, end: 540 },
       { start: 720, end: 840 },
       { start: 1050, end: 1200 },
     ];
+    expect(startTimeFor(day, 60, false, null, startsFor(usual.weekday, 'BIKE'))).toBe('12:00');
+    expect(startTimeFor(day, 60, false, null, startsFor(usual.weekday, 'SWIM'))).toBe('18:00');
+  });
+
+  it('never leave the free stretches, nor push a hard session into the evening', () => {
+    const day = [
+      { start: 420, end: 540 },
+      { start: 1050, end: 1200 },
+    ];
     expect(startTimeFor(day, 60, false, null)).toBe('07:00');
-    expect(startTimeFor(day, 60, false, null, 750)).toBe('12:30');
-    expect(startTimeFor(day, 60, false, null, 830)).toBe('13:00');
-    // A hard session still ends two hours before bed.
-    expect(startTimeFor(day, 60, true, 1260, 1190)).toBe('18:00');
+    expect(startTimeFor(day, 60, false, null, [720, 730, 740])).toBe('07:00');
+    expect(startTimeFor(day, 60, true, 1260, [1130, 1135, 1140])).toBe('18:00');
   });
 });
 

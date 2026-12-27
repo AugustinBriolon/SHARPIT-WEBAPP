@@ -16,11 +16,15 @@ ADR-239 compared 240 arrangements at most, taken at even steps when there were m
 3. **The eight best weeks are written in full and read by the Gate.** The solver sizes sessions with a simpler model than the engine, so the optimum is that of the model; the full cost then ranks the eight.
 4. **When the Gate takes the intensity off every one of them**, the search runs again with only the intensity the Gate keeps, instead of keeping a stripped week.
 5. **Three new readings** (`week-conditions.ts`):
-   - the hour the athlete usually starts at, for the week and the weekend, chooses the start inside the declared hours;
+   - the hours the athlete started each sport at, for the week and the weekend, choose the start inside the declared hours: the one most past starts gather around, so noon and evening both stand;
    - half the last week's nights under six hours: one hard session at most and no session added, for a week starting within three days;
    - rain, wind, heat and frost over the next nine days cost a run or a ride on that day, more for a key session. A home trainer or a trip cancels it. The generation waits 1.2 s for the forecast, then does without.
 6. **Habits are read by sport and weekday**, the weekday alone until the sport has said enough.
-7. **What stays**: the Gate, the ceiling on the climb and the comparison with the engine's own week (ADR-239, points 3 and 4). They protect the athlete; they do not limit the search.
+7. **Facts of the day** (amended 2026-12-27, first week in production):
+   - today starts an hour after the athlete's clock, and is left when nothing of it remains;
+   - no swim on a public holiday when another sport can take the day: pools close;
+   - a race saved before its structured fields (ADR-082) is read from its words, or the engine did not know a triathlon was ahead.
+8. **What stays**: the Gate, the ceiling on the climb and the comparison with the engine's own week (ADR-239, points 3 and 4). They protect the athlete; they do not limit the search.
 
 ## Evidence
 

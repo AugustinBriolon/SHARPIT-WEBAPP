@@ -369,28 +369,39 @@ export function longestFree(intervals: Interval[] | null): number | null {
 const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
+/** Two starts this close are the same habit. */
+const SAME_HOUR = 60;
+
 /**
- * The start nearest the hour the athlete usually trains, else the first that fits; a hard session
- * ends two hours before bed.
+ * The start the athlete's past ones gather around, else the first that fits; a hard session ends
+ * two hours before bed. An athlete who trains at noon and in the evening keeps both hours.
  */
 export function startTimeFor(
   intervals: Interval[] | null,
   minutes: number,
   hard: boolean,
   bedtimeMin: number | null,
-  usual: number | null = null,
+  past: readonly number[] = [],
 ): string | null {
   const day = intervals ?? (hard && bedtimeMin !== null ? [DEFAULT_DAY] : null);
   if (!day) {
     return null;
   }
   const latestEnd = hard && bedtimeMin !== null ? bedtimeMin - 120 : 24 * 60;
-  const fits = day.filter((slot) => Math.min(slot.end, latestEnd) - slot.start >= minutes);
-  if (usual === null || fits.length === 0) {
-    return clock((fits[0] ?? day[0]).start);
-  }
-  const starts = fits.map((slot) =>
-    Math.min(Math.max(usual, slot.start), Math.min(slot.end, latestEnd) - minutes),
-  );
-  return clock(starts.reduce((a, b) => (Math.abs(b - usual) < Math.abs(a - usual) ? b : a)));
+  const lastStart = (slot: Interval) => Math.min(slot.end, latestEnd) - minutes;
+  const rounded = past.map((start) => Math.round(start / 15) * 15);
+  const starts = day
+    .filter((slot) => lastStart(slot) >= slot.start)
+    .flatMap((slot) => [
+      slot.start,
+      ...rounded.filter((start) => start > slot.start && start <= lastStart(slot)),
+      // Past starts all later than the day allows: as late as it does.
+      ...(past.length > 0 ? [Math.max(slot.start, Math.floor(lastStart(slot) / 15) * 15)] : []),
+    ]);
+  const near = (start: number) =>
+    past.filter((other) => Math.abs(other - start) <= SAME_HOUR).length;
+  const away = (start: number) =>
+    past.reduce((sum, other) => sum + Math.min(SAME_HOUR, Math.abs(other - start)), 0);
+  const [best] = starts.sort((a, b) => near(b) - near(a) || away(a) - away(b) || a - b);
+  return clock(best ?? day[0].start);
 }

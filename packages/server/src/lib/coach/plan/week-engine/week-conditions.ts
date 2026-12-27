@@ -2,6 +2,7 @@ import { addDays, format } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import type { PlannedSessionWeatherSignals } from '@sharpit/core/planned-session/types';
+import { athleteTimeZone, localDayAndMinute } from '@sharpit/server/lib/athlete-time-zone';
 import { resolveAthleteGeoLocation } from '@sharpit/server/lib/environment/athlete-location';
 import { SHORT_NIGHT_MIN } from '@sharpit/server/lib/morning-recalibration/body-signals';
 import { fetchForecastPredictions } from '@sharpit/server/lib/planned-session/forecast/forecast-fetch';
@@ -10,8 +11,12 @@ import { extractSessionWeatherSignals } from '@sharpit/server/lib/planned-sessio
 
 /** What the days themselves say of a week (ADR-240): the usual hour, the nights, the sky. */
 
-/** Minutes after midnight the athlete usually starts at; null when nothing usual stands out. */
-export type UsualStart = { weekday: number | null; weekend: number | null };
+/** Past starts, in minutes after midnight, by sport; `all` for a sport that has too few. */
+type Starts = Readonly<Record<string, readonly number[]>>;
+export type UsualStarts = { weekday: Starts; weekend: Starts };
+
+/** The athlete's clock as the week is written: no session starts before it. */
+export type Clock = { dayId: string; minute: number };
 
 /** How rough a day is for an outing outdoors, 0 to 1. */
 export type RoughDay = { date: string; run: number; bike: number };
@@ -19,30 +24,43 @@ export type RoughDay = { date: string; run: number; bike: number };
 const median = (values: readonly number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-/** Outings before an hour is a habit, and how far from it most of them may be. */
-const HABIT_FROM = 5;
-const HABIT_SPREAD = 90;
-
-function usualOf(starts: readonly number[]): number | null {
-  if (starts.length < HABIT_FROM) {
-    return null;
-  }
-  const middle = median(starts);
-  const near = starts.filter((start) => Math.abs(start - middle) <= HABIT_SPREAD).length;
-  return near >= starts.length / 2 ? middle : null;
-}
+/** Outings of a sport before its own hours speak for it. */
+const HABIT_FROM = 4;
 
 /** An activity's date is the clock on the wall, written as UTC. A start at midnight has no hour. */
-export function usualStart(dates: readonly Date[]): UsualStart {
-  const timed = dates
-    .map((date) => ({
-      minutes: date.getUTCHours() * 60 + date.getUTCMinutes(),
-      isWeekend: date.getUTCDay() % 6 === 0,
-    }))
-    .filter(({ minutes }) => minutes > 0);
-  const of = (isWeekend: boolean) =>
-    usualOf(timed.filter((start) => start.isWeekend === isWeekend).map(({ minutes }) => minutes));
+export function usualStarts(logged: readonly { type: string; date: Date }[]): UsualStarts {
+  const of = (isWeekend: boolean): Starts => {
+    const all: number[] = [];
+    const bySport: Record<string, number[]> = {};
+    for (const { type, date } of logged) {
+      const minute = date.getUTCHours() * 60 + date.getUTCMinutes();
+      if (minute > 0 && (date.getUTCDay() % 6 === 0) === isWeekend) {
+        all.push(minute);
+        bySport[type] = [...(bySport[type] ?? []), minute];
+      }
+    }
+    return { ...bySport, all };
+  };
   return { weekday: of(false), weekend: of(true) };
+}
+
+/** The starts that speak for a sport: its own, else every outing's, else none. */
+export function startsFor(starts: Starts, sport: string): readonly number[] {
+  const own = starts[sport] ?? [];
+  const all = starts.all ?? [];
+  if (own.length >= HABIT_FROM) {
+    return own;
+  }
+  return all.length >= HABIT_FROM ? all : [];
+}
+
+/** The hour it is for the athlete; null when unknown, and today is then a whole day. */
+export async function readClock(athleteId: string, now: Date): Promise<Clock | null> {
+  try {
+    return localDayAndMinute(now, await athleteTimeZone(athleteId));
+  } catch {
+    return null;
+  }
 }
 
 /** Nights known in the last week before they say something. */
