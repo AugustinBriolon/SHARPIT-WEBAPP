@@ -24,4 +24,4 @@ Two more answers were lost. A figure to reach (100 m in 1:45) changed nothing in
 
 - Limits follow the catalogue. They were not reviewed by a health professional, and that review is still owed.
 - Still open: a question about the condition after a session, editing the grounds after onboarding, the cold for asthma, the load of an irregular cycle.
-- A pain at 5/10 or more still empties the whole week, even when a sport spares the zone. Changing that rule is left to a decision of its own.
+- A pain at 5/10 or more emptied the whole week, even when a sport spared the zone: ADR-242 changes it.

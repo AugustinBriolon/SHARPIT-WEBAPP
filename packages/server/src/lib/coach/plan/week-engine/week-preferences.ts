@@ -97,6 +97,8 @@ export type Preferences = {
   zones: SensitiveZone[];
   /** Zones coming back (silent, or eased): loaded by steps, one capped hard session at most. */
   easing: SensitiveZone[];
+  /** Zones that hurt too much for any sport that loads them (ADR-242). */
+  spared: readonly SensitiveZone[];
   /** Novice to elite, from the load the athlete carries, and what that level is coached at. */
   level: AthleteLevel;
   rules: LevelRules & { longWarmup?: boolean };
@@ -228,18 +230,23 @@ export function zoneConditionsOf(gate: GateContext): ZoneCondition[] {
 }
 
 /** What the declared health rules out is never offered, whatever the week was asked for (ADR-241). */
-function withoutBarredSports(focus: FocusAsk, limits: HealthLimits): FocusAsk {
-  const barred: Sport[] = limits.noEndurance
-    ? ['RUN', 'BIKE', 'SWIM']
-    : limits.noRun
-      ? ['RUN']
-      : [];
+function withoutBarredSports(
+  focus: FocusAsk,
+  limits: HealthLimits,
+  spared: readonly SensitiveZone[],
+): FocusAsk {
+  const barred = (['RUN', 'BIKE', 'SWIM'] as const).filter(
+    (sport) =>
+      limits.noEndurance ||
+      (limits.noRun && sport === 'RUN') ||
+      sportZoneConflicts(sport, spared).length > 0,
+  );
   return barred.length === 0
     ? focus
     : {
         ...focus,
         none: new Set([...focus.none, ...barred]),
-        more: new Set([...focus.more].filter((sport) => !barred.includes(sport))),
+        more: new Set([...focus.more].filter((sport) => !barred.some((out) => out === sport))),
       };
 }
 
@@ -260,7 +267,11 @@ export function readPreferences(input: {
 }): Preferences {
   const { gate, start, profile } = input;
   const limits = gate.healthLimits ?? {};
-  const focus = withoutBarredSports(readFocus(profile?.focus), limits);
+  const signals = gate.physicalHealth
+    ? limitingSignals(gate.physicalHealth, gate.trainingZones, gate.now)
+    : null;
+  const spared = signals?.spared ?? [];
+  const focus = withoutBarredSports(readFocus(profile?.focus), limits, spared);
   const figureSport =
     profile?.figureSport && !focus.none.has(profile.figureSport) ? profile.figureSport : null;
   // The zones the athlete declared and the pains the snapshot holds open (ADR-205): a sore foot
@@ -270,9 +281,7 @@ export function readPreferences(input: {
   // ADR-212): it is not treated as the other.
   const zones = zonesWithStrategy(conditions, ['protect'], gate.now);
   const easing = zonesWithStrategy(conditions, ['progressive'], gate.now);
-  const capacity = gate.physicalHealth
-    ? limitingSignals(gate.physicalHealth, gate.trainingZones, gate.now).aggregateTrainingCapacity
-    : 'FULL';
+  const capacity = signals?.aggregateTrainingCapacity ?? 'FULL';
   const goal = profile?.goal ?? null;
   const daysToGo = goal?.date
     ? differenceInCalendarDays(new Date(`${goal.date}T00:00:00`), start)
@@ -306,6 +315,7 @@ export function readPreferences(input: {
     focus,
     zones,
     easing,
+    spared,
     level,
     rules: limits.longWarmup ? { ...LEVEL_RULES[level], longWarmup: true } : LEVEL_RULES[level],
     mobilityOnly: practiced.length > 0 && noEndurance && !practiced.includes('strength'),

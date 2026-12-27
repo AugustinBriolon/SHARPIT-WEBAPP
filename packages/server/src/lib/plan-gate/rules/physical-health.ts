@@ -9,6 +9,9 @@ import { isSet } from '@sharpit/shared/value';
 import {
   quietDeclaredZones,
   sameZone,
+  sportZoneConflicts,
+  zonesWithStrategy,
+  type SensitiveZone,
   type ZoneCondition,
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
@@ -21,6 +24,42 @@ type Capacity = PhysicalHealth['aggregateTrainingCapacity'];
 const CAPACITY_ORDER: readonly Capacity[] = ['FULL', 'REDUCED', 'LIMITED', 'UNABLE'];
 /** Same threshold as the snapshot's own block (core `buildPhysicalHealthSignals`). */
 const BLOCKING_SEVERITY = 5;
+/** From here a pain stops everything, wherever it is (ADR-242). */
+const STOPPING_SEVERITY = 8;
+
+type LimitingSignals = Pick<
+  PhysicalHealth,
+  'aggregateTrainingCapacity' | 'trainingBlockedByCondition'
+> & {
+  /** Zones that hurt too much to be loaded, not enough to stop the rest of the body. */
+  spared: readonly SensitiveZone[];
+};
+
+/**
+ * The zone a strong but local pain asks to spare (ADR-242): five to seven in ten, in a place the
+ * catalogue knows, that has not made the athlete stop. Null: it stops everything, or nothing.
+ */
+function sparedZone(
+  condition: PhysicalHealth['conditions'][number],
+  declared: readonly ZoneCondition[] | null | undefined,
+  now: Date | undefined,
+): SensitiveZone | null {
+  const said = declared?.find((zone) => sameZone(zone, condition));
+  // The athlete's own figure can only make it stricter.
+  const worst = Math.max(condition.severity, said?.severity ?? 0);
+  // Under seven, « unable » is an assessment, not a reading of the figure: it stands.
+  const isAssessedUnable = condition.functionalCapacity === 'UNABLE' && condition.severity <= 6;
+  if (
+    condition.severity < BLOCKING_SEVERITY ||
+    worst >= STOPPING_SEVERITY ||
+    said?.functionalImpact === 'STOPPED' ||
+    isAssessedUnable
+  ) {
+    return null;
+  }
+  const [zone] = zonesWithStrategy([condition], ['protect', 'progressive'], now);
+  return zone && zone.groups.length > 0 ? zone : null;
+}
 
 /**
  * Capacity and block as the Gate reads them: the snapshot's aggregation (worst capacity of the
@@ -31,9 +70,9 @@ export function limitingSignals(
   physicalHealth: PhysicalHealth,
   declared?: readonly ZoneCondition[] | null,
   now?: Date,
-): Pick<PhysicalHealth, 'aggregateTrainingCapacity' | 'trainingBlockedByCondition'> {
+): LimitingSignals {
   if (physicalHealth.conditions.length === 0) {
-    return physicalHealth;
+    return { ...physicalHealth, spared: [] };
   }
   // The snapshot's copy of a zone the athlete declared quiet (0/10, no impact, eased) is not
   // their word on it: it limits nothing (ADR-212), as the engine reads it.
@@ -44,7 +83,15 @@ export function limitingSignals(
       canLimitTraining(condition.type) &&
       !quiet.some((zone) => sameZone(zone, condition)),
   );
-  const capacities = limiting.map((condition) => condition.functionalCapacity ?? 'FULL');
+  const zones = new Map(
+    limiting.map((condition) => [condition, sparedZone(condition, declared, now)] as const),
+  );
+  const capacities = limiting.map((condition) =>
+    // Sparing the zone leaves an easy week, never an empty one.
+    zones.get(condition) && condition.functionalCapacity === 'UNABLE'
+      ? 'LIMITED'
+      : (condition.functionalCapacity ?? 'FULL'),
+  );
   return {
     aggregateTrainingCapacity: capacities.reduce<Capacity>(
       (worst, capacity) =>
@@ -53,10 +100,12 @@ export function limitingSignals(
     ),
     trainingBlockedByCondition: limiting.some(
       (condition) =>
+        !zones.get(condition) &&
         condition.affectsTraining &&
         condition.severity >= BLOCKING_SEVERITY &&
         condition.functionalCapacity !== 'FULL',
     ),
+    spared: [...zones.values()].filter((zone) => zone !== null),
   };
 }
 
@@ -70,6 +119,16 @@ function blockedTrainingFinding(): RuleFinding {
       'physicalHealth.trainingBlockedByCondition',
       'physicalHealth.primaryLimitingConditionId',
     ],
+  };
+}
+
+function sparedZoneFinding(): RuleFinding {
+  return {
+    ruleCode: 'PHYSICAL_HEALTH_ZONE_SPARED',
+    severity: 'REJECTED',
+    rationale:
+      'Ce sport charge une zone qui te fait trop mal en ce moment. Un sport qui l’épargne reste possible, en douceur.',
+    evidenceRefs: ['physicalHealth.conditions'],
   };
 }
 
@@ -145,6 +204,12 @@ export const physicalHealthRule: PlanGateRule = (
   const signals = limitingSignals(physicalHealth, context.trainingZones, context.now);
   if (signals.trainingBlockedByCondition) {
     return [blockedTrainingFinding()];
+  }
+
+  // A hike loads what a run loads.
+  const sport = proposal.type === 'HIKE' ? 'RUN' : proposal.type;
+  if (sportZoneConflicts(sport, signals.spared).length > 0) {
+    return [sparedZoneFinding()];
   }
 
   const isHighIntensity = isSet(proposal.intensity) && HIGH_INTENSITY.has(proposal.intensity);

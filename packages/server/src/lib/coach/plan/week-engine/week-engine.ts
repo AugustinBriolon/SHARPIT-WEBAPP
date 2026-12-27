@@ -49,6 +49,7 @@ import {
   sessionTitle,
   weekSummary,
   type SessionRole,
+  sparedAdvice,
 } from './week-engine-copy';
 import {
   freeIntervals,
@@ -872,9 +873,13 @@ function wishOf(
   };
 }
 
-/** What the athlete's health asks for, said on the outings: strength is chosen for it already. */
+/** What the athlete's health and pains ask for, said on the outings. */
 function withHealthAdvice(input: Engine, session: EngineSession): EngineSession {
-  const advice = input.gate.healthAdvice ?? [];
+  const { spared } = input.prefs;
+  const advice = [
+    ...(spared.length > 0 ? [sparedAdvice(input.locale, spared[0].label)] : []),
+    ...(input.gate.healthAdvice ?? []),
+  ];
   return advice.length === 0 || session.type === 'STRENGTH'
     ? session
     : { ...session, rationale: [session.rationale, ...advice].filter(Boolean).join(' ') };

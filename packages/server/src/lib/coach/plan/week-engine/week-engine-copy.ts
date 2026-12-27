@@ -258,3 +258,10 @@ export function longRaceRationale(locale: AthleteLocale, blocks: string): string
 export function moreWorkRationale(locale: AthleteLocale): string {
   return TEXT[locale].moreWork;
 }
+
+/** Why the week keeps to what it does while a zone hurts (ADR-242). */
+export function sparedAdvice(locale: AthleteLocale, zone: string): string {
+  return locale === 'en'
+    ? `Easy, and nothing that loads what hurts (${zone}). Stop if the pain rises.`
+    : `En douceur, et sans charger ce qui fait mal (${zone}). Arrête si la douleur monte.`;
+}

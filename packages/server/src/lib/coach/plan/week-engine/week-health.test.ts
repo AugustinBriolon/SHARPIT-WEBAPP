@@ -133,6 +133,61 @@ describe('the health declared', () => {
   });
 });
 
+describe('a strong pain', () => {
+  const pain = (bodyRegion: string, severity: number, functionalImpact: string | null = null) => ({
+    title: `Douleur ${bodyRegion}`,
+    label: `Douleur ${bodyRegion}`,
+    bodyRegion,
+    type: 'PAIN',
+    status: 'ACTIVE',
+    severity,
+    functionalImpact,
+    functionalCapacity: severity > 6 ? 'UNABLE' : severity > 3 ? 'LIMITED' : 'REDUCED',
+    affectsTraining: true,
+    side: 'LEFT',
+  });
+  const week = (id: string, ...zones: ReturnType<typeof pain>[]) => {
+    const base = workflow(id);
+    const gate = {
+      ...base.gate,
+      trainingZones: zones,
+      physicalHealth: physicalHealthData({ conditions: zones as never }),
+    } as GateContext;
+    return buildWeek({ ...base, gate }).sessions;
+  };
+
+  it('leaves the sports that spare it, easy, from five to seven', () => {
+    for (const severity of [5, 6, 7]) {
+      const sessions = week('triathlete/advanced/BUILD/plain', pain('Genou', severity));
+      const outings = sessions.filter((s) => s.type !== 'STRENGTH');
+      expect(new Set(outings.map((s) => s.type)), `${severity}`).toEqual(new Set(['SWIM']));
+      expect(outings.every((s) => ['ENDURANCE', 'RECOVERY'].includes(s.intensity))).toBe(true);
+      expect(outings[0].rationale).toMatch(/Arrête si la douleur monte/);
+    }
+  });
+
+  it('keeps the runner whose only sport loads it on range work', () => {
+    const sessions = week('runner/advanced/BUILD/plain', pain('Genou', 6));
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every((s) => s.type === 'STRENGTH')).toBe(true);
+  });
+
+  it('stops everything from eight, or once it made the athlete stop', () => {
+    expect(week('triathlete/advanced/BUILD/plain', pain('Genou', 8))).toEqual([]);
+    expect(week('triathlete/advanced/BUILD/plain', pain('Genou', 6, 'STOPPED'))).toEqual([]);
+  });
+
+  it('stops everything for a place the catalogue does not know', () => {
+    expect(week('triathlete/advanced/BUILD/plain', pain('Quelque part', 6))).toEqual([]);
+  });
+
+  it('leaves a triathlete range work when legs and shoulders both hurt', () => {
+    const sessions = week('triathlete/advanced/BUILD/plain', pain('Genou', 6), pain('Épaule', 6));
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every((s) => s.type === 'STRENGTH')).toBe(true);
+  });
+});
+
 describe('a figure to reach', () => {
   const goal = (title: string) =>
     [{ kind: 'METRIC', achieved: false, title, metricKey: null }] as never;
