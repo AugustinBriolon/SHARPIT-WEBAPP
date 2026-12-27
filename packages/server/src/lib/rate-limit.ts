@@ -35,7 +35,11 @@ function limiter(requests: number, window: `${number} ${'s' | 'm' | 'h'}`, prefi
 }
 
 export const rateLimiters = {
-  apiGeneral: limiter(300, '5 m', 'api'),
+  /**
+   * Every request of an athlete's app: opening it reads some forty-five pages, and each change to the
+   * plan read them again. 300 shut an athlete out for emptying their week by hand (2026-12-27).
+   */
+  apiGeneral: limiter(1500, '5 m', 'api'),
   /**
    * Sustained volume: real chat never approaches this. Agent loops that fire dozens of
    * turns in a few minutes still hit it; the short burst limiter below stops parallel storms.
