@@ -7,6 +7,7 @@ import {
   sameZone,
   type ZoneCondition,
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
+import type { HealthLimits } from '@sharpit/app/lib/health-grounds/catalog';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
 import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
 import { clockMinutes } from '@sharpit/app/lib/training-availability/types';
@@ -98,7 +99,7 @@ export type Preferences = {
   easing: SensitiveZone[];
   /** Novice to elite, from the load the athlete carries, and what that level is coached at. */
   level: AthleteLevel;
-  rules: LevelRules;
+  rules: LevelRules & { longWarmup?: boolean };
   /** Mobility or stretching only: every session is range work, never loaded strength. */
   mobilityOnly: boolean;
   /** Strength only: the sessions rotate legs, upper body and whole body. */
@@ -226,13 +227,42 @@ export function zoneConditionsOf(gate: GateContext): ZoneCondition[] {
   return [...declared, ...inferred];
 }
 
+/** What the declared health rules out is never offered, whatever the week was asked for (ADR-241). */
+function withoutBarredSports(focus: FocusAsk, limits: HealthLimits): FocusAsk {
+  const barred: Sport[] = limits.noEndurance
+    ? ['RUN', 'BIKE', 'SWIM']
+    : limits.noRun
+      ? ['RUN']
+      : [];
+  return barred.length === 0
+    ? focus
+    : {
+        ...focus,
+        none: new Set([...focus.none, ...barred]),
+        more: new Set([...focus.more].filter((sport) => !barred.includes(sport))),
+      };
+}
+
+const SHORT_SESSION = 45;
+
+function withShortSessions(rules: ReturnType<typeof historyRules>, limits: HealthLimits) {
+  if (!limits.shortSessions) {
+    return rules;
+  }
+  const cap = (type: EnduranceType) => Math.min(SHORT_SESSION, rules.sessionMax[type] ?? Infinity);
+  return { ...rules, sessionMax: { RUN: cap('RUN'), BIKE: cap('BIKE'), SWIM: cap('SWIM') } };
+}
+
 export function readPreferences(input: {
   gate: GateContext;
   start: Date;
   profile?: EngineProfile;
 }): Preferences {
   const { gate, start, profile } = input;
-  const focus = readFocus(profile?.focus);
+  const limits = gate.healthLimits ?? {};
+  const focus = withoutBarredSports(readFocus(profile?.focus), limits);
+  const figureSport =
+    profile?.figureSport && !focus.none.has(profile.figureSport) ? profile.figureSport : null;
   // The zones the athlete declared and the pains the snapshot holds open (ADR-205): a sore foot
   // the athlete never declared still loads every run.
   const conditions = zoneConditionsOf(gate);
@@ -251,7 +281,8 @@ export function readPreferences(input: {
   const age = profile?.birthDate ? differenceInYears(start, new Date(profile.birthDate)) : null;
   const sportWeight = (sport: Sport) =>
     (raceSports.includes(sport) && raceSports.length < 3 ? 4 : 1) *
-    (focus.more.has(sport) ? 3 : 1) *
+    (focus.more.has(sport) || figureSport === sport ? 3 : 1) *
+    (limits.lowImpact && sport === 'RUN' ? 0.2 : 1) *
     (sportZoneConflicts(sport, zones).length > 0
       ? 0.2
       : sportZoneConflicts(sport, easing).length > 0
@@ -270,20 +301,21 @@ export function readPreferences(input: {
   const histories = profile?.histories ?? {};
   return {
     histories,
-    ...historyRules(histories, practiced),
+    ...withShortSessions(historyRules(histories, practiced), limits),
     usualPaceSecPerKm: histories.RUN?.usualPaceSecPerKm ?? null,
     focus,
     zones,
     easing,
     level,
-    rules: LEVEL_RULES[level],
+    rules: limits.longWarmup ? { ...LEVEL_RULES[level], longWarmup: true } : LEVEL_RULES[level],
     mobilityOnly: practiced.length > 0 && noEndurance && !practiced.includes('strength'),
     strengthOnly: practiced.length > 0 && noEndurance && practiced.includes('strength'),
     capacity,
     masters: age !== null && age >= 50,
     goalPhase: daysToGo !== null && daysToGo >= 0 ? phaseToRace(daysToGo) : null,
     sportWeight,
-    goalSport: raceSports[0] ?? null,
+    // A figure to reach (a time, an FTP) puts the hard session in its sport, as a race would.
+    goalSport: raceSports[0] ?? figureSport,
     raceSports,
     heldRace: (goal?.runM ?? 0) >= HELD_RACE.runM || (goal?.bikeM ?? 0) >= HELD_RACE.bikeM,
     goalFocused: raceSports.length === 1 && daysToGo !== null && daysToGo >= 0 && daysToGo <= 112,

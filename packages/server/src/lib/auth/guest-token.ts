@@ -36,6 +36,8 @@ const GUEST_ROUTES: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> 
   // A goal changed before sign-up: the wizard removes the earlier one, then creates the new.
   { methods: ['DELETE'], path: /^\/api\/v1\/goals\/[A-Za-z0-9_-]+$/ },
   { methods: ['POST'], path: /^\/api\/v1\/physical-notes$/ },
+  // An answer corrected before sign-up takes the first one away, or it would still stop the week.
+  { methods: ['DELETE'], path: /^\/api\/v1\/physical-notes\/[A-Za-z0-9_-]+$/ },
   { methods: ['PUT'], path: /^\/api\/v1\/health-grounds$/ },
   { methods: ['GET', 'POST'], path: /^\/api\/v1\/privacy\/consent$/ },
   { methods: ['POST'], path: /^\/api\/v1\/body-weight$/ },

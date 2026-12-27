@@ -148,6 +148,8 @@ export type EngineProfile = {
     bikeM?: number | null;
     swimM?: number | null;
   } | null;
+  /** The sport of the figure aimed at (a time, an FTP, a lift), when there is one. */
+  figureSport?: 'RUN' | 'BIKE' | 'SWIM' | 'STRENGTH' | null;
   /** What the athlete typed for this week. */
   focus?: string | null;
   /** Each endurance sport's history, recorded or declared (ADR-217, ADR-218). */
@@ -870,6 +872,14 @@ function wishOf(
   };
 }
 
+/** What the athlete's health asks for, said on the outings: strength is chosen for it already. */
+function withHealthAdvice(input: Engine, session: EngineSession): EngineSession {
+  const advice = input.gate.healthAdvice ?? [];
+  return advice.length === 0 || session.type === 'STRENGTH'
+    ? session
+    : { ...session, rationale: [session.rationale, ...advice].filter(Boolean).join(' ') };
+}
+
 function weekOf(input: Engine, plan: Dose, sessions: Built[]): EngineWeek {
   const keys = sessions.filter((s) => s.role === 'hard' || s.role === 'long').length;
   return {
@@ -888,7 +898,7 @@ function weekOf(input: Engine, plan: Dose, sessions: Built[]): EngineWeek {
         keys === 0 && s.session.rationale === words.easy
           ? { ...s.session, rationale: words.easyAlone }
           : s.session;
-      return withUsualPace(input, session);
+      return withHealthAdvice(input, withUsualPace(input, session));
     }),
     targetLoad: plan.target,
   };
@@ -2373,6 +2383,8 @@ function strengthAthlete(input: Engine): StrengthAthlete {
     setsDelta: rules.strengthSets,
     extras: rules.strengthExtras,
     runs: practiced.includes('run') || practiced.includes('triathlon'),
+    noJumps: input.gate.healthLimits?.noJumps === true,
+    noLoadedHinge: input.gate.healthLimits?.noLoadedHinge === true,
   };
 }
 
@@ -2727,6 +2739,7 @@ function withRaceEffort(input: Engine, built: Built[], easyMinutes: number): Bui
     prefs.heldRace &&
     (phase === 'BUILD' || phase === 'PEAK') &&
     prefs.capacity === 'FULL' &&
+    !input.gate.medicalClearanceOwed &&
     weekIndexOf(input.start) % 2 === 0;
   // The race's runners and riders take turns when a week holds a long one of each.
   const longs = built.filter(

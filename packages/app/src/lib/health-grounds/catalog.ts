@@ -29,6 +29,26 @@ export type HealthGroundStage = {
   rules: readonly string[];
   /** True when a doctor's (or midwife's) go-ahead is owed before vigorous work. */
   needsClearance?: boolean;
+  /** What code holds of `rules`, whatever a model reads (ADR-241). */
+  limits?: HealthLimits;
+  /** One line for the athlete, put on the sessions it concerns. */
+  advice?: { fr: string; en: string };
+};
+
+export type HealthLimits = {
+  /** No running at all. */
+  noRun?: boolean;
+  /** Neither running, riding nor swimming: range work only. */
+  noEndurance?: boolean;
+  noJumps?: boolean;
+  /** No loaded bend at the hips: the back carries it. */
+  noLoadedHinge?: boolean;
+  /** Fifteen minutes of warm-up before any effort. */
+  longWarmup?: boolean;
+  /** Outings stay under forty-five minutes. */
+  shortSessions?: boolean;
+  /** Riding and swimming come before running. */
+  lowImpact?: boolean;
 };
 
 export type HealthGroundEntry = {
@@ -68,6 +88,11 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Éviter la flexion du dos chargée, répétée ou en fin d’amplitude (crunchs, soulevés dos rond).',
           'Travail d’équilibre et extension du dos chaque semaine.',
         ],
+        limits: { noJumps: true },
+        advice: {
+          fr: 'Garde le dos long quand tu te penches ou que tu portes.',
+          en: 'Keep your back long when you bend or carry.',
+        },
       },
       {
         id: 'vertebral_fracture',
@@ -78,6 +103,11 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Aucune flexion du dos chargée.',
         ],
         needsClearance: true,
+        limits: { noRun: true, noJumps: true, noLoadedHinge: true },
+        advice: {
+          fr: 'Garde le dos long, sans te pencher avec une charge.',
+          en: 'Keep your back long, and never bend under a load.',
+        },
       },
     ],
   },
@@ -95,6 +125,10 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Pas de sport de contact ni à risque de chute.',
         ],
         needsClearance: true,
+        advice: {
+          fr: 'Tu dois pouvoir parler pendant toute la séance.',
+          en: 'You should be able to talk through the whole session.',
+        },
       },
       {
         id: 't2',
@@ -105,6 +139,10 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Pas de sport de contact ni à risque de chute.',
         ],
         needsClearance: true,
+        advice: {
+          fr: 'Tu dois pouvoir parler pendant toute la séance.',
+          en: 'You should be able to talk through the whole session.',
+        },
       },
       {
         id: 't3',
@@ -115,6 +153,11 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Pas d’impact si gêne pelvienne.',
         ],
         needsClearance: true,
+        limits: { noJumps: true, shortSessions: true },
+        advice: {
+          fr: 'Tu dois pouvoir parler pendant toute la séance.',
+          en: 'You should be able to talk through the whole session.',
+        },
       },
     ],
   },
@@ -129,6 +172,7 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
         label: 'Moins de 6 semaines',
         rules: ['Marche et respiration, périnée en douceur. Pas de course ni d’impact.'],
         needsClearance: true,
+        limits: { noEndurance: true, noJumps: true },
       },
       {
         id: '6_to_12_weeks',
@@ -138,6 +182,7 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Pas de course avant 12 semaines.',
         ],
         needsClearance: true,
+        limits: { noRun: true, noJumps: true },
       },
       {
         id: 'over_12_weeks',
@@ -146,6 +191,10 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Reprise de la course progressive (alternance marche-course) si aucune fuite, lourdeur ou douleur pelvienne.',
           'Renforcement du périnée maintenu.',
         ],
+        advice: {
+          fr: 'Arrête-toi en cas de fuite, de lourdeur ou de douleur au bassin.',
+          en: 'Stop if you notice leaking, heaviness or pelvic pain.',
+        },
       },
     ],
   },
@@ -194,6 +243,10 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Glucides rapides toujours à portée ; pas d’intensité élevée à jeun.',
           'Séances longues : prévoir un apport glucidique.',
         ],
+        advice: {
+          fr: 'Contrôle ta glycémie avant et après, avec un sucre rapide sur toi.',
+          en: 'Check your glucose before and after, and carry fast sugar.',
+        },
       },
       {
         id: 'type2_stable',
@@ -202,6 +255,10 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Régularité prioritaire : activité la plupart des jours, renforcement 2 fois par semaine.',
           'Contrôler la glycémie autour des séances si traitement hypoglycémiant.',
         ],
+        advice: {
+          fr: 'Contrôle ta glycémie autour de la séance si ton traitement la fait baisser.',
+          en: 'Check your glucose around the session if your treatment lowers it.',
+        },
       },
       {
         id: 'recent_hypos',
@@ -210,6 +267,11 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Intensité modérée seulement, séances courtes, glycémie contrôlée avant chaque séance.',
         ],
         needsClearance: true,
+        limits: { shortSessions: true },
+        advice: {
+          fr: 'Contrôle ta glycémie avant de partir, avec un sucre rapide sur toi.',
+          en: 'Check your glucose before you go, and carry fast sugar.',
+        },
       },
     ],
   },
@@ -226,6 +288,11 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Échauffement long et progressif (15 min) avant toute intensité.',
           'Par temps froid et sec, déplacer les séances intenses en intérieur ou les adoucir.',
         ],
+        limits: { longWarmup: true },
+        advice: {
+          fr: 'Monte doucement pendant 15 minutes, surtout s’il fait froid et sec.',
+          en: 'Build up gently for 15 minutes, above all in cold, dry air.',
+        },
       },
       {
         id: 'uncontrolled',
@@ -235,6 +302,11 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Pas d’effort intense par temps froid et sec.',
         ],
         needsClearance: true,
+        limits: { longWarmup: true },
+        advice: {
+          fr: 'Monte doucement pendant 15 minutes, surtout s’il fait froid et sec.',
+          en: 'Build up gently for 15 minutes, above all in cold, dry air.',
+        },
       },
     ],
   },
@@ -250,12 +322,21 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
         rules: [
           'Progression prudente de l’intensité ; éviter les blocs à très haute intensité sans échauffement long.',
         ],
+        limits: { longWarmup: true },
+        advice: {
+          fr: 'Échauffe-toi 15 minutes avant d’accélérer.',
+          en: 'Warm up for 15 minutes before you speed up.',
+        },
       },
       {
         id: 'not_cleared',
         label: 'Pas encore d’avis médical',
         rules: ['Intensité modérée seulement (test de la parole).'],
         needsClearance: true,
+        advice: {
+          fr: 'Tu dois pouvoir parler pendant toute la séance.',
+          en: 'You should be able to talk through the whole session.',
+        },
       },
     ],
   },
@@ -281,12 +362,14 @@ export const HEALTH_GROUND_CATALOG: readonly HealthGroundEntry[] = [
           'Préférer le faible impact (vélo, natation, marche) ; renforcement régulier.',
           'Douleur jusqu’à 5/10 acceptable si elle revient au niveau de base sous 24 h.',
         ],
+        limits: { lowImpact: true, noJumps: true },
       },
       {
         id: 'severe',
         label: 'Forte',
         rules: ['Faible impact uniquement, volumes courts, renforcement doux.'],
         needsClearance: true,
+        limits: { noRun: true, noJumps: true, shortSessions: true },
       },
     ],
   },
@@ -320,6 +403,25 @@ export function healthGroundsOweClearance(grounds: readonly DeclaredHealthGround
   return grounds.some(
     (ground) => healthGroundStage(ground.key, ground.stage)?.needsClearance === true,
   );
+}
+
+/** Everything the declared stages forbid or ask for, together. */
+export function healthLimitsOf(grounds: readonly DeclaredHealthGround[]): HealthLimits {
+  return Object.assign(
+    {},
+    ...grounds.map((ground) => healthGroundStage(ground.key, ground.stage)?.limits),
+  ) as HealthLimits;
+}
+
+/** What the athlete is told on a session, once each. */
+export function healthAdviceOf(
+  grounds: readonly DeclaredHealthGround[],
+  locale: 'fr' | 'en',
+): string[] {
+  const lines = grounds.flatMap(
+    (ground) => healthGroundStage(ground.key, ground.stage)?.advice?.[locale] ?? [],
+  );
+  return [...new Set(lines)];
 }
 
 /**

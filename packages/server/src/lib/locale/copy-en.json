@@ -360,7 +360,6 @@
   "Aucune séance": "No session",
   "Aucune séance ce jour-là": "No session that day",
   "Aucune séance cette semaine": "No session this week",
-  "Aucune séance exploitable : le coach n’a proposé que des séances à éviter pour toi en ce moment. Précise ta demande et réessaie.": "No usable session: the coach only suggested sessions you should avoid right now. Be more specific and try again.",
   "Aucune séance exploitable dans la proposition.": "No usable session in the proposal.",
   "Aucune séance liée pour l’instant": "No linked session yet",
   "Aucune séance ne sera planifiée sur ces dates.": "No session will be planned on these dates.",
@@ -4414,5 +4413,6 @@
   "Je n’arrive pas à lire ta note.": "I cannot read your note.",
   "Ligne droite": "Stride",
   "Sprint": "Sprint",
-  "Écris-la avec des mots simples.": "Write it in simple words."
+  "Écris-la avec des mots simples.": "Write it in simple words.",
+  "Le terrain de santé que tu as déclaré écarte ce sport pour l’instant. Mets-le à jour quand ça change.": "The health condition you declared rules this sport out for now. Update it when that changes."
 }

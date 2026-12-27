@@ -43,6 +43,9 @@ export type StrengthAthlete = {
   extras: number;
   /** Runs: the jumps serve running economy. */
   runs: boolean;
+  /** The health declared rules them out (ADR-241). */
+  noJumps?: boolean;
+  noLoadedHinge?: boolean;
 };
 
 export type StrengthRequest = {
@@ -263,6 +266,7 @@ function pickFor(
       !used.has(entry.name) &&
       hasGear(entry, athlete) &&
       isWithinReach(entry, athlete, start) &&
+      !(athlete.noLoadedHinge && place === 'hinge' && entry.gear) &&
       !loadsZone(entry.name, athlete.zones),
   );
   return option ? { place, option } : null;
@@ -459,6 +463,7 @@ function jumpSets(request: StrengthRequest, athlete: StrengthAthlete): EngineStr
     focus === 'upper' ||
     sparesLegs ||
     !athlete.runs ||
+    athlete.noJumps ||
     athlete.isNovice ||
     [...athlete.zones, ...athlete.easing].some((zone) =>
       zone.groups.some((group) => group === 'lower legs' || group === 'upper legs'),

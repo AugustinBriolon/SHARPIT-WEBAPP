@@ -42,6 +42,8 @@ export async function POST(request: NextRequest) {
 
     const goal = await createGoal(athleteId, {
       ...parsed.data,
+      // A time is beaten downwards: installed apps do not say it.
+      lowerIsBetter: parsed.data.lowerIsBetter ?? parsed.data.unit === 's',
       ...race.data,
     } as Parameters<typeof createGoal>[1]);
     const [[projected], goals] = await Promise.all([

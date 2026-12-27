@@ -9,6 +9,7 @@
  * @see docs/adr/ADR-005-plan-safety-gate-placement.md
  */
 
+import type { HealthLimits } from '@sharpit/app/lib/health-grounds/catalog';
 import type { ZoneCondition } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import type { ActivityType, GoalHorizon, PlanPhase, SessionIntensity } from '@prisma/client';
 import type { CoachEndurancePrescription } from '@sharpit/app/lib/planned-session/endurance/coach-endurance-prescription';
@@ -74,6 +75,10 @@ export type GateContext = {
   readonly planWindow?: { readonly start: Date; readonly days: number };
   /** ADR-124: a declared health ground owes a medical go-ahead — vigorous sessions are refused. */
   readonly medicalClearanceOwed?: boolean;
+  /** What the declared health grounds forbid or ask for (ADR-241). */
+  readonly healthLimits?: HealthLimits;
+  /** What those grounds have to say on a session, in the athlete's language. */
+  readonly healthAdvice?: readonly string[];
   /**
    * Sessions per week the athlete asked for (null: undeclared). Bounds the week of an athlete
    * with no load history. Absent in legacy fixtures: the cold-start ceiling is then skipped.

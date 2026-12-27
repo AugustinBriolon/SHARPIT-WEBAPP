@@ -3,6 +3,9 @@
  * Keep precise enough to act; never dump Zod paths or stack traces.
  */
 
+/** A failure already said in the athlete's words. */
+export class AthletePlanError extends Error {}
+
 function errorText(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
@@ -73,7 +76,7 @@ const ERROR_RULES: Array<{ pattern: RegExp; message: string }> = [
 
 export function planGenerationErrorMessage(error: unknown): string {
   const message = errorText(error);
-  if (/Aucune séance exploitable|Réponse coach vide/i.test(message)) {
+  if (error instanceof AthletePlanError) {
     return message;
   }
   for (const rule of ERROR_RULES) {

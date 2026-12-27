@@ -45,7 +45,10 @@ import {
 } from '@sharpit/server/lib/coach/plan/week-engine/engine-plan';
 import { buildWeek, type EngineWeek } from '@sharpit/server/lib/coach/plan/week-engine/week-engine';
 import type { PlanFact } from '@sharpit/server/lib/coach/plan/plan-jobs';
+import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
+import { emptyWeekReason } from '@sharpit/server/lib/coach/plan/empty-week';
 import {
+  AthletePlanError,
   coachGenerationErrorDetails,
   planGenerationErrorMessage,
 } from '@sharpit/server/lib/coach/plan/plan-generation-errors';
@@ -402,9 +405,7 @@ async function finalizePlan(
     };
   });
   if (sessionsWithDecisionId.length === 0) {
-    throw new Error(
-      'Aucune séance exploitable : le coach n’a proposé que des séances à éviter pour toi en ce moment. Précise ta demande et réessaie.',
-    );
+    throw new AthletePlanError(emptyWeekReason(gateContext, currentLocale()));
   }
 
   return {

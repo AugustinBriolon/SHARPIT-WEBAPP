@@ -4,6 +4,7 @@ import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
 import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
 import type { GateContext, GateRestriction } from '@sharpit/app/lib/plan-gate/types';
 import { structuredRaceFromText } from '@sharpit/app/lib/goals/goal-race-projection';
+import { parseGoalMetricConfig } from '@sharpit/app/lib/goals/goal-metric-config';
 import { findRaceFormat } from '@sharpit/app/lib/goals/race-formats';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
@@ -91,9 +92,32 @@ function seasonGoal(goals: Goals, start: Date, goalId: string | null): EnginePro
   return goal ? { date: goal.targetDate ? dayKey(goal.targetDate) : null, ...raceOf(goal) } : null;
 }
 
+/** The figures onboarding offers, by the unit and the name they are saved under. */
+const FIGURE_SPORTS: readonly (readonly [RegExp, NonNullable<EngineProfile['figureSport']>])[] = [
+  [/\b(vma|mas)\b/i, 'RUN'],
+  [/\bftp\b/i, 'BIKE'],
+  [/nage libre|crawl|freestyle|\bcss\b/i, 'SWIM'],
+  [/squat|développé|soulevé|traction|bench|deadlift|pull-?up/i, 'STRENGTH'],
+];
+
+/** The sport of the figure the athlete is after: it changed nothing in the week before. */
+export function figureSportOf(goals: Goals): EngineProfile['figureSport'] {
+  const figure = goals.find((goal) => goal.kind === 'METRIC' && !goal.achieved);
+  if (!figure) {
+    return null;
+  }
+  const config = parseGoalMetricConfig(figure.metricKey);
+  const said = config && 'sport' in config ? config.sport : null;
+  if (said === 'RUN' || said === 'BIKE' || said === 'SWIM' || said === 'STRENGTH') {
+    return said;
+  }
+  return FIGURE_SPORTS.find(([name]) => name.test(figure.title))?.[1] ?? null;
+}
+
 function engineProfile(
   profile: Profile | null,
   goal: EngineProfile['goal'],
+  figureSport: EngineProfile['figureSport'],
   focus: string | null,
   practice: {
     histories: SportHistories;
@@ -115,6 +139,7 @@ function engineProfile(
     defaultPoolLengthM: profile?.defaultPoolLengthM ?? null,
     bedtimeMin: profile?.sleepBedtimeTargetMin ?? null,
     goal,
+    figureSport,
     focus,
     ...practice,
     background: normalizeTrainingBackground(profile?.trainingBackground ?? null),
@@ -310,7 +335,7 @@ export async function readAthleteForWeek(
         shortOfSleep,
         rough,
       },
-      profile: engineProfile(profile, goal, request.focus ?? null, {
+      profile: engineProfile(profile, goal, figureSportOf(goals), request.focus ?? null, {
         histories,
         feltEfforts: felt,
         liftDays,

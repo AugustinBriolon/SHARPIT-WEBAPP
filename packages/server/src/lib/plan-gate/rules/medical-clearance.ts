@@ -7,6 +7,25 @@ import type {
 import { isSet } from '@sharpit/shared/value';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
 
+/** A sport the declared health rules out: no running with a vertebral fracture (ADR-241). */
+function barredSport(context: GateContext, proposal: GateProposal): RuleFinding[] {
+  const limits = context.healthLimits ?? {};
+  const isOut =
+    (proposal.type === 'RUN' && limits.noRun) ||
+    (limits.noEndurance && ['RUN', 'BIKE', 'SWIM', 'HIKE'].includes(proposal.type ?? ''));
+  return isOut
+    ? [
+        {
+          ruleCode: 'HEALTH_SPORT_RULED_OUT',
+          severity: 'REJECTED',
+          rationale:
+            'Le terrain de santé que tu as déclaré écarte ce sport pour l’instant. Mets-le à jour quand ça change.',
+          evidenceRefs: ['healthGrounds[*].stage.limits'],
+        },
+      ]
+    : [];
+}
+
 /**
  * ADR-124: while a declared health ground owes a medical go-ahead, nothing above easy endurance
  * is planned. The coach is told so in its prompt; this is what holds when it does not listen.
@@ -15,6 +34,10 @@ export const medicalClearanceRule: PlanGateRule = (
   context: GateContext,
   proposal: GateProposal,
 ): RuleFinding[] => {
+  const barred = barredSport(context, proposal);
+  if (barred.length > 0) {
+    return barred;
+  }
   if (!context.medicalClearanceOwed) {
     return [];
   }

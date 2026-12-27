@@ -25,7 +25,12 @@ import { loadDailyTrainingStressEntries } from '@sharpit/server/lib/training/pmc
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
 import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-sports';
 import type { GateContext, GateProposal } from '@sharpit/app/lib/plan-gate/types';
-import { healthGroundsOweClearance } from '@sharpit/app/lib/health-grounds/catalog';
+import {
+  healthAdviceOf,
+  healthGroundsOweClearance,
+  healthLimitsOf,
+} from '@sharpit/app/lib/health-grounds/catalog';
+import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { getHealthGrounds } from '@sharpit/server/lib/queries/health-grounds';
 import { frenchPublicHolidaysBetween } from '@sharpit/app/lib/date/french-public-holidays';
 import { createSourceTimer } from '@sharpit/server/lib/coach/context/source-timer';
@@ -297,6 +302,8 @@ export async function buildGateContext(params: {
     trainingZones,
     planWindow,
     medicalClearanceOwed: healthGroundsOweClearance(healthGrounds),
+    healthLimits: healthLimitsOf(healthGrounds),
+    healthAdvice: healthAdviceOf(healthGrounds, currentLocale()),
     declaredSessionsPerWeek: availability.targetSessionsPerWeek,
     declaredWeekdays: availability.availableWeekdays,
     declaredWeek: availability,

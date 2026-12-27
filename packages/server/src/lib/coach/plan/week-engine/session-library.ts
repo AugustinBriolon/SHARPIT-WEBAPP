@@ -84,6 +84,8 @@ export type RepTuning = {
   extraReps: number;
   /** VO2max in repeats of about a minute rather than three or four (ADR-228). */
   shortRepeats?: boolean;
+  /** Fifteen minutes of warm-up even in a short session: the athlete's health asks for it. */
+  longWarmup?: boolean;
 };
 const REFERENCE: RepTuning = { repScale: 1, extraReps: 0 };
 
@@ -160,9 +162,13 @@ function repeatSession(
   minutes: number,
   effort: Effort,
   shape: RepShape,
+  longWarmup = false,
 ): EnginePrescription {
   // Under half an hour the warm-up and cool-down shrink with the session, never to nothing.
-  const warmup = minutes >= 50 ? 15 : Math.min(10, Math.round(minutes * 0.4));
+  const warmup =
+    minutes >= 50 || longWarmup
+      ? Math.min(15, Math.round(minutes * 0.5))
+      : Math.min(10, Math.round(minutes * 0.4));
   const cooldown = Math.min(10, Math.round(minutes * 0.2));
   const main = Math.max(1, minutes - warmup - cooldown);
   const reps = Math.min(shape.maxReps, Math.floor(main / (shape.rep + shape.recovery)));
@@ -226,7 +232,7 @@ export function enduranceSession(
 ): EnginePrescription {
   const shape = shapeFor(type, intensity, tune);
   return shape
-    ? repeatSession(type, minutes, intensity, shape)
+    ? repeatSession(type, minutes, intensity, shape, tune.longWarmup)
     : steadySession(type, minutes, intensity);
 }
 
