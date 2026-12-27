@@ -127,13 +127,14 @@ async function forecastDays(athleteId: string, from: Date, end: Date): Promise<R
     athleteId,
     trainingDayId,
   });
-  const byDay = Map.groupBy(
-    predictions.filter(({ targetAt }) => {
-      const hour = targetAt.getHours();
-      return hour >= DAYLIGHT.from && hour <= DAYLIGHT.to;
-    }),
-    ({ targetAt }) => format(targetAt, 'yyyy-MM-dd'),
-  );
+  const byDay = new Map<string, typeof predictions>();
+  for (const prediction of predictions) {
+    const hour = prediction.targetAt.getHours();
+    if (hour >= DAYLIGHT.from && hour <= DAYLIGHT.to) {
+      const date = format(prediction.targetAt, 'yyyy-MM-dd');
+      byDay.set(date, [...(byDay.get(date) ?? []), prediction]);
+    }
+  }
   return [...byDay].map(([date, hours]) => ({
     date,
     ...roughnessOf(extractSessionWeatherSignals(hours)),

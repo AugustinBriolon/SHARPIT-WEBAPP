@@ -190,18 +190,24 @@ export function costBeside(s: Placed, before: readonly Placed[], wish: WeekWish)
 }
 
 function faultsOfSpacing(week: readonly ScoredSession[], wish: WeekWish): number {
-  // An easy ride of two hours tires as the long one does, whatever it is called.
-  const long = week
-    .filter((s) => MOVING.has(s.type) && !s.isHard && s.minutes >= TIRES_FROM)
-    .map((s) => s.offset);
-  const isSoon = wish.lastLong !== null && long.some((day) => day - wish.lastLong! < LONG_EVERY);
-  let cost = isSoon ? COST.longTooSoon : 0;
+  let cost = 0;
+  let isSoon = false;
   for (const s of week) {
-    cost += s.isHard && long.includes(s.offset - 1) ? COST.hardAfterLong : 0;
-    cost += s.role === 'strength' && long.includes(s.offset + 1) ? COST.strengthBeforeLong : 0;
+    // An easy ride of two hours tires as the long one does, whatever it is called.
+    if (MOVING.has(s.type) && !s.isHard && s.minutes >= TIRES_FROM) {
+      isSoon ||= wish.lastLong !== null && s.offset - wish.lastLong < LONG_EVERY;
+      for (const other of week) {
+        cost += other.isHard && other.offset === s.offset + 1 ? COST.hardAfterLong : 0;
+        cost +=
+          other.role === 'strength' && other.offset === s.offset - 1 ? COST.strengthBeforeLong : 0;
+      }
+    }
+    if (s.role === 'strength') {
+      const twin = week.find((other) => other.role === 'strength' && other.focus === s.focus);
+      cost += twin !== s ? COST.sameStrength : 0;
+    }
   }
-  const lifts = week.filter((s) => s.role === 'strength').map((s) => s.focus);
-  return cost + (lifts.length - new Set(lifts).size) * COST.sameStrength;
+  return cost + (isSoon ? COST.longTooSoon : 0);
 }
 
 /** What the days trained cost, the athlete's own sessions among them: no rest, or too long a run. */
@@ -225,69 +231,99 @@ function faultsOfRest(week: readonly ScoredSession[], wish: WeekWish): number {
   );
   if (wish.days === 7 && week.length >= 4) {
     const daily = [0, 0, 0, 0, 0, 0, 0];
+    let load = 0;
     for (const s of week) {
       daily[s.offset] += s.load;
+      load += s.load;
     }
-    const mean = daily.reduce((a, b) => a + b, 0) / 7;
-    const spread = Math.sqrt(daily.reduce((sum, load) => sum + (load - mean) ** 2, 0) / 7);
-    cost += spread > 0 ? COST.monotony * Math.max(0, mean / spread - MONOTONY) : 0;
+    let squares = 0;
+    for (const day of daily) {
+      squares += (day - load / 7) ** 2;
+    }
+    const spread = Math.sqrt(squares / 7);
+    cost += spread > 0 ? COST.monotony * Math.max(0, load / 7 / spread - MONOTONY) : 0;
   }
   return cost;
 }
 
 /** What the week's make-up costs, whatever its days: what is not in it, and its balance of sports. */
 export function costOfMix(week: readonly Placed[], wish: WeekWish): number {
-  const endurance = week.filter((s) => MOVING.has(s.type));
-  const hard = week.filter((s) => s.isHard).length;
-  let cost = Math.max(0, wish.hard - hard) * COST.hardMissing;
-  cost += endurance.length >= 3 && !week.some((s) => s.role === 'long') ? COST.noLong : 0;
-  if (endurance.length >= wish.raceSports.length) {
-    const missing = wish.raceSports.filter((sport) => !endurance.some((s) => s.type === sport));
-    cost += missing.length * COST.raceSportMissing;
+  let endurance = 0;
+  let hard = 0;
+  let hasLong = false;
+  for (const s of week) {
+    endurance += Number(MOVING.has(s.type));
+    hard += Number(s.isHard);
+    hasLong ||= s.role === 'long';
   }
-  if (endurance.length > 1) {
-    const off = Object.entries(wish.share).reduce((sum, [sport, share]) => {
-      const count = endurance.filter((s) => s.type === sport).length;
-      return sum + Math.abs(count / endurance.length - share);
-    }, 0);
-    cost += (off / 2) * COST.sportShare;
-    const left = Object.entries(wish.share).filter(
-      ([sport, share]) => share >= OWN_SPORT && !endurance.some((s) => s.type === sport),
-    );
-    cost += endurance.length >= 4 ? left.length * COST.sportLeft : 0;
+  let cost = Math.max(0, wish.hard - hard) * COST.hardMissing;
+  cost += endurance >= 3 && !hasLong ? COST.noLong : 0;
+  if (endurance >= wish.raceSports.length) {
+    for (const sport of wish.raceSports) {
+      cost += week.some((s) => s.type === sport) ? 0 : COST.raceSportMissing;
+    }
+  }
+  if (endurance > 1) {
+    for (const sport in wish.share) {
+      let count = 0;
+      for (const s of week) {
+        count += Number(s.type === sport);
+      }
+      cost += (Math.abs(count / endurance - wish.share[sport]) / 2) * COST.sportShare;
+      const isLeft = count === 0 && wish.share[sport] >= OWN_SPORT && endurance >= 4;
+      cost += isLeft ? COST.sportLeft : 0;
+    }
   }
   return cost + Math.max(0, week.length + wish.busy.length - wish.rhythm) * COST.overRhythm;
 }
 
-function faultsOfWork(week: readonly ScoredSession[], wish: WeekWish): number {
-  const endurance = week.filter((s) => MOVING.has(s.type));
-  const load = week.reduce((sum, s) => sum + s.load, 0);
-  const gap = wish.targetLoad > 0 ? (load - wish.targetLoad) / wish.targetLoad : 0;
-  let cost = gap < 0 ? -gap * COST.underLoad : gap * COST.overLoad;
-  cost += week.filter((s) => s.isHard && s.minutes < HARD_FROM).length * COST.hardTooShort;
-  const long = week.find((s) => s.role === 'long');
-  const goal = long ? wish.longGoal(long.type) : null;
-  cost += long && goal ? COST.shortLong * Math.max(0, 1 - long.minutes / goal) : 0;
-  const others = endurance.filter((s) => !s.isHard && s !== long);
-  if (long && others.length > 0) {
-    const mean = others.reduce((sum, s) => sum + s.minutes, 0) / others.length;
-    const short = CLEARLY_LONG - long.minutes / Math.max(1, mean);
-    cost += short > 0 ? COST.notTheLongest * (1 + short) : 0;
+/** Minutes of the endurance sessions of a sport; of them all without one. */
+function minutesOf(week: readonly ScoredSession[], sport?: string): number {
+  let sum = 0;
+  for (const s of week) {
+    sum += (sport ? s.type === sport : MOVING.has(s.type)) ? s.minutes : 0;
   }
-  const total = endurance.reduce((sum, s) => sum + s.minutes, 0);
-  const most = longShareCap(endurance.length) * total + 5;
-  cost += long && endurance.length >= 3 && long.minutes > most ? COST.notTheLongest : 0;
-  if (wish.raceSports.length === 1 && total > 0) {
-    const raced = endurance.filter((s) => s.type === wish.raceSports[0]);
-    const share = raced.reduce((sum, s) => sum + s.minutes, 0) / total;
-    cost += Math.max(0, RACE_HALF - share) * COST.offRace;
+  return sum;
+}
+
+/** What the lengths and the load cost, whatever the days they fall on. */
+export function costOfWork(week: readonly ScoredSession[], wish: WeekWish): number {
+  let load = 0;
+  let cost = 0;
+  let endurance = 0;
+  let others = 0;
+  let otherMinutes = 0;
+  const long = week.find((s) => s.role === 'long');
+  for (const s of week) {
+    load += s.load;
+    cost += s.isHard && s.minutes < HARD_FROM ? COST.hardTooShort : 0;
+    if (MOVING.has(s.type)) {
+      endurance += 1;
+      others += Number(!s.isHard && s !== long);
+      otherMinutes += !s.isHard && s !== long ? s.minutes : 0;
+    }
+  }
+  const gap = wish.targetLoad > 0 ? (load - wish.targetLoad) / wish.targetLoad : 0;
+  cost += gap < 0 ? -gap * COST.underLoad : gap * COST.overLoad;
+  const total = minutesOf(week);
+  if (long) {
+    const goal = wish.longGoal(long.type);
+    cost += goal ? COST.shortLong * Math.max(0, 1 - long.minutes / goal) : 0;
+    const mean = otherMinutes / Math.max(1, others);
+    const short = others > 0 ? CLEARLY_LONG - long.minutes / Math.max(1, mean) : 0;
+    cost += short > 0 ? COST.notTheLongest * (1 + short) : 0;
+    const most = longShareCap(endurance) * total + 5;
+    cost += endurance >= 3 && long.minutes > most ? COST.notTheLongest : 0;
   }
   if (total > 0) {
-    const off = Object.entries(wish.raceShare).reduce((sum, [sport, share]) => {
-      const minutes = endurance.filter((s) => s.type === sport).reduce((a, s) => a + s.minutes, 0);
-      return sum + Math.abs(minutes / total - share);
-    }, 0);
-    cost += (off / 2) * COST.raceBalance;
+    if (wish.raceSports.length === 1) {
+      const share = minutesOf(week, wish.raceSports[0]) / total;
+      cost += Math.max(0, RACE_HALF - share) * COST.offRace;
+    }
+    for (const sport in wish.raceShare) {
+      const off = Math.abs(minutesOf(week, sport) / total - wish.raceShare[sport]);
+      cost += (off / 2) * COST.raceBalance;
+    }
   }
   return cost;
 }
@@ -308,14 +344,9 @@ function faultsOfLife(week: readonly ScoredSession[], wish: WeekWish): number {
   );
 }
 
-/** What the lengths, the load and the days taken together cost, once the week is laid. */
-export function costOfSizes(week: readonly ScoredSession[], wish: WeekWish): number {
-  return (
-    faultsOfSpacing(week, wish) +
-    faultsOfRest(week, wish) +
-    faultsOfWork(week, wish) +
-    faultsOfLife(week, wish)
-  );
+/** What only the lengths and the days taken together cost, once the week is laid. */
+export function costOfLaying(week: readonly ScoredSession[], wish: WeekWish): number {
+  return faultsOfSpacing(week, wish) + faultsOfRest(week, wish) + faultsOfLife(week, wish);
 }
 
 /** What the week leaves to be desired: the lower the better, zero for a week with no fault. */
@@ -327,6 +358,6 @@ export function weekCost(week: readonly ScoredSession[], wish: WeekWish): number
       cost +
       costOfDay(s, s.role === 'long' && s.minutes === longest, wish) +
       costBeside(s, week.slice(0, i), wish),
-    costOfMix(week, wish) + costOfSizes(week, wish),
+    costOfMix(week, wish) + costOfWork(week, wish) + costOfLaying(week, wish),
   );
 }

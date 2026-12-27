@@ -12,7 +12,7 @@ ADR-239 compared 240 arrangements at most, taken at even steps when there were m
 ## Decision
 
 1. **An exact search** (`week-solver.ts`). Each open day may hold any session the rules allow: a job (long, hard, easy, strength, mobility) and a sport. Branch and bound goes through the whole space. A branch is left only when what it already costs, plus the least its days ahead can cost, is past the weeks held.
-2. **No sampling for a week.** Seven days are always searched to the end. Longer windows, up to fourteen days, hold up to billions of ways: the cheapest mixes are read first, 30,000 weeks at most, with no proof of the optimum.
+2. **No sampling for a week.** Seven days are always searched to the end. Longer windows, up to fourteen days, hold up to billions of ways: the cheapest mixes are read first, 20,000 branches at most, with no proof of the optimum.
 3. **The eight best weeks are written in full and read by the Gate.** The solver sizes sessions with a simpler model than the engine, so the optimum is that of the model; the full cost then ranks the eight.
 4. **When the Gate takes the intensity off every one of them**, the search runs again with only the intensity the Gate keeps, instead of keeping a stripped week.
 5. **Three new readings** (`week-conditions.ts`):
@@ -44,6 +44,7 @@ Same 2,000 athletes and same measures as ADR-239, never read by the score as suc
 
 ## Consequences
 
+- A mix of sessions is first sized over every length it may be given. Without that bound, a week that cannot reach its load costs the same on all its days, and each had to be read: the server's tests ran past their limits on the CI's Node 20.
 - The search is no longer what limits a week: the costs, the ceiling and the sizing are. A better week now comes from a better score.
 - On the 4,320 workflows, mostly small weeks, the long outing is less clear: 119 weeks against 102, and 86 coach's rules broken against 70.
 - The load falls a point shorter, the price of keeping the race's sports and the long outing.
