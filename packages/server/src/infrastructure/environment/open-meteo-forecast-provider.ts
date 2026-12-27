@@ -85,7 +85,7 @@ export function createOpenMeteoForecastProvider(
         `${OPEN_METEO_FORECAST}?latitude=${latitude}&longitude=${longitude}` +
         `&start_date=${start}&end_date=${end}` +
         // UTC keeps hourly labels absolute — same parsing on local (Paris) and prod (UTC).
-        `&hourly=${HOURLY_FIELDS}&timezone=UTC`;
+        `&hourly=${HOURLY_FIELDS}&timezone=UTC&wind_speed_unit=ms`;
 
       try {
         const response = await fetchFn(url, {

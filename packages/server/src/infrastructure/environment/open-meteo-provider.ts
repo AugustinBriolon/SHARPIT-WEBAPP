@@ -84,7 +84,7 @@ export function createOpenMeteoEnvironmentalProvider(
       const url =
         `${OPEN_METEO_ARCHIVE}?latitude=${latitude}&longitude=${longitude}` +
         `&start_date=${start}&end_date=${end}` +
-        `&hourly=${HOURLY_FIELDS}&timezone=UTC`;
+        `&hourly=${HOURLY_FIELDS}&timezone=UTC&wind_speed_unit=ms`;
 
       try {
         const response = await fetchFn(url, {
