@@ -12,6 +12,7 @@ const prefsStore = vi.hoisted(() => ({
 
 vi.mock('@sharpit/server/lib/queries/health-grounds', () => ({
   getHealthGrounds: vi.fn().mockResolvedValue([]),
+  getHealthCheckins: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@sharpit/server/lib/integrations/google/google-sync', () => googleSync);

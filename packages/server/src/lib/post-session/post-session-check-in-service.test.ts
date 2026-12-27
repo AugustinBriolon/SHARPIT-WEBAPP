@@ -5,6 +5,11 @@ const db = vi.hoisted(() => ({
   plannedSession: { findFirst: vi.fn(), findMany: vi.fn() },
   physicalNote: { findMany: vi.fn() },
 }));
+const health = vi.hoisted(() => ({
+  getHealthGrounds: vi.fn().mockResolvedValue([]),
+  getHealthCheckins: vi.fn().mockResolvedValue([]),
+  saveHealthCheckin: vi.fn(),
+}));
 const recordPhysicalCheckin = vi.hoisted(() => vi.fn());
 const updateActivity = vi.hoisted(() => vi.fn());
 const syncManualActivityObservations = vi.hoisted(() => vi.fn());
@@ -12,6 +17,7 @@ const onWellnessSubmitted = vi.hoisted(() => vi.fn());
 
 vi.mock('@sharpit/db/client', () => ({ prisma: db }));
 vi.mock('@sharpit/server/lib/physical-health/record-checkin', () => ({ recordPhysicalCheckin }));
+vi.mock('@sharpit/server/lib/queries/health-grounds', () => health);
 vi.mock('@sharpit/server/lib/queries', () => ({ updateActivity }));
 vi.mock('@sharpit/server/lib/observation/manual-observation-sync', () => ({
   syncManualActivityObservations,
@@ -96,6 +102,7 @@ describe('postSessionStatus', () => {
         question: 'Comment tu as senti ta course seuil ?',
       },
       adaptFocus: null,
+      health: null,
     });
     expect(db.plannedSession.findMany).not.toHaveBeenCalled();
   });
@@ -260,5 +267,67 @@ describe('recordPostSessionAnswer from the morning sheet', () => {
 
     expect(recordPhysicalCheckin).toHaveBeenCalledWith('a1', 'n1', { severity: 3, date: NOW });
     expect(status.overnight).toBe('settled');
+  });
+});
+
+describe('the condition asked about after a session', () => {
+  const asthma = {
+    key: 'asthma',
+    stage: 'controlled',
+    details: null,
+    createdAt: new Date('2026-11-01T00:00:00.000Z'),
+  };
+  const session = { id: 'a1', date: START, feeling: 'Bien', type: 'RUN', rpe: 5, duration: 2700 };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    db.activity.findFirst.mockResolvedValue(session);
+    db.plannedSession.findFirst.mockResolvedValue(null);
+    db.plannedSession.findMany.mockResolvedValue([]);
+    db.physicalNote.findMany.mockResolvedValue([]);
+    health.getHealthGrounds.mockResolvedValue([asthma]);
+    health.getHealthCheckins.mockResolvedValue([]);
+  });
+
+  it('travels apart from the question installed apps know', async () => {
+    const status = await postSessionStatus('me', 'a1', 'fr', NOW);
+    expect(status?.checkIn).toBeNull();
+    expect(status?.health).toMatchObject({
+      key: 'asthma',
+      question: 'Ton souffle ?',
+      answered: null,
+    });
+  });
+
+  it('is stored, then calls for a lighter week when it is a sign to act on', async () => {
+    health.getHealthCheckins.mockResolvedValue([
+      { groundKey: 'asthma', activityId: 'a1', answer: 'wheezing', updatedAt: NOW },
+    ]);
+    const status = await recordPostSessionAnswer(
+      'me',
+      { activityId: 'a1', kind: 'health', groundKey: 'asthma', answer: 'wheezing' },
+      'fr',
+      NOW,
+    );
+    expect(health.saveHealthCheckin).toHaveBeenCalledWith('me', {
+      activityId: 'a1',
+      groundKey: 'asthma',
+      answer: 'wheezing',
+    });
+    expect(status.adaptFocus).toMatch(/Ton souffle \? Sifflant.*Allège/);
+    expect(status.health?.advice).toMatch(/médecin/);
+  });
+
+  it('refuses an answer to a condition the athlete did not declare, or an unknown word', async () => {
+    const answer = (groundKey: string, word: string) =>
+      recordPostSessionAnswer(
+        'me',
+        { activityId: 'a1', kind: 'health', groundKey, answer: word },
+        'fr',
+        NOW,
+      );
+    await expect(answer('diabetes', 'hypo')).rejects.toMatchObject({ status: 404 });
+    await expect(answer('asthma', 'blue')).rejects.toMatchObject({ status: 400 });
+    expect(health.saveHealthCheckin).not.toHaveBeenCalled();
   });
 });

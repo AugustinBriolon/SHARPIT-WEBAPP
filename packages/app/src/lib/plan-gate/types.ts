@@ -77,6 +77,8 @@ export type GateContext = {
   readonly medicalClearanceOwed?: boolean;
   /** What the declared health grounds forbid or ask for (ADR-241). */
   readonly healthLimits?: HealthLimits;
+  /** A warning sign after a session: nothing until a doctor has seen it (ADR-243). */
+  readonly healthStopped?: boolean;
   /** What those grounds have to say on a session, in the athlete's language. */
   readonly healthAdvice?: readonly string[];
   /**

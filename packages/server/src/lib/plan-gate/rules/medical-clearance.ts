@@ -34,6 +34,17 @@ export const medicalClearanceRule: PlanGateRule = (
   context: GateContext,
   proposal: GateProposal,
 ): RuleFinding[] => {
+  if (context.healthStopped) {
+    return [
+      {
+        ruleCode: 'HEALTH_WARNING_SIGN',
+        severity: 'REJECTED',
+        rationale:
+          'Tu as signalé un signe d’alerte après une séance : pas de sport avant d’avoir vu un médecin.',
+        evidenceRefs: ['healthGroundCheckins'],
+      },
+    ];
+  }
   const barred = barredSport(context, proposal);
   if (barred.length > 0) {
     return barred;

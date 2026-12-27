@@ -1119,6 +1119,9 @@ function stillAhead(input: Engine, day: string, free: Day['free']): Day['free'] 
 
 function openDays(input: Engine, endurance: readonly EnduranceType[]): Day[] {
   const { gate } = input;
+  if (gate.healthStopped) {
+    return [];
+  }
   const today = dayKey(gate.now);
   const declared = gate.declaredWeekdays ?? [];
   const races = new Set(input.races);

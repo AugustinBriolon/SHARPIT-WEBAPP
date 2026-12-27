@@ -14,6 +14,8 @@ const groundSchema = z
       .optional()
       .nullable()
       .transform((value) => (value?.trim() ? value.trim() : null)),
+    /** The athlete answered for it again, even with the same words (ADR-243). */
+    renewed: z.boolean().optional(),
   })
   .refine((ground) => healthGroundStage(ground.key, ground.stage) !== undefined, {
     message: 'Stade inconnu pour ce terrain',

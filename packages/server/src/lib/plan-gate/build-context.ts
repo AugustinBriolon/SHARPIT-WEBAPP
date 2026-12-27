@@ -31,7 +31,8 @@ import {
   healthLimitsOf,
 } from '@sharpit/app/lib/health-grounds/catalog';
 import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
-import { getHealthGrounds } from '@sharpit/server/lib/queries/health-grounds';
+import { getHealthCheckins, getHealthGrounds } from '@sharpit/server/lib/queries/health-grounds';
+import { healthHoldOf } from '@sharpit/app/lib/health-grounds/check-in';
 import { frenchPublicHolidaysBetween } from '@sharpit/app/lib/date/french-public-holidays';
 import { createSourceTimer } from '@sharpit/server/lib/coach/context/source-timer';
 import { GATE_LOAD_LOOKBACK_DAYS } from '@sharpit/server/lib/plan-gate/week-key';
@@ -254,6 +255,7 @@ export async function buildGateContext(params: {
     athleteProfile,
     trainingZones,
     healthGrounds,
+    healthCheckins,
     restrictions,
     activityStatus,
     busyBlocks,
@@ -278,6 +280,7 @@ export async function buildGateContext(params: {
     time('profile', getAthleteProfile(athleteId)),
     time('zones', getTrainingZoneNotes(athleteId, now)),
     time('healthGrounds', getHealthGrounds(athleteId)),
+    time('healthCheckins', getHealthCheckins(athleteId)),
     time('restrictions', listRestrictionsOverlapping(prisma, athleteId, windowStart, windowEnd)),
     time('activityStatus', getActivityStatusStoreDb(prisma, athleteId)),
     busyRead,
@@ -296,13 +299,15 @@ export async function buildGateContext(params: {
     now,
   });
   const availability = normalizeTrainingAvailability(athleteProfile?.trainingAvailability ?? null);
+  const healthHold = healthHoldOf(healthGrounds, healthCheckins, now);
   const context: GateContext = {
     ...payload,
     strengthBestKg,
     trainingZones,
     planWindow,
-    medicalClearanceOwed: healthGroundsOweClearance(healthGrounds),
-    healthLimits: healthLimitsOf(healthGrounds),
+    medicalClearanceOwed: healthGroundsOweClearance(healthGrounds) || healthHold.easyOnly,
+    healthLimits: { ...healthLimitsOf(healthGrounds), ...healthHold.limits },
+    healthStopped: healthHold.stopped,
     healthAdvice: healthAdviceOf(healthGrounds, currentLocale()),
     declaredSessionsPerWeek: availability.targetSessionsPerWeek,
     declaredWeekdays: availability.availableWeekdays,

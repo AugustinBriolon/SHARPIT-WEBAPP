@@ -223,6 +223,7 @@ model Activity {
   plannedSession        PlannedSession?
   goalAchievements      GoalAchievement[]
   conditionObservations ConditionObservation[]
+  healthGroundCheckins  HealthGroundCheckin[]
 
   /// Analyse narrative coach (figée une fois générée)
   narrativeAnalysis   Json?
@@ -423,6 +424,7 @@ model AthleteProfile {
   trainingPlans               TrainingPlan[]
   physicalNotes               PhysicalNote[]
   healthGrounds               HealthGround[]
+  healthGroundCheckins        HealthGroundCheckin[]
   bloodTests                  BloodTest[]
   conditions                  Condition[]
   conditionObservations       ConditionObservation[]
@@ -1304,6 +1306,23 @@ model HealthGround {
 
   @@unique([athleteId, key])
   @@index([athleteId])
+}
+
+/// What the athlete said of a declared condition after a session (ADR-243). Keyed by the
+/// condition's key, not its row: saving the conditions replaces their rows.
+model HealthGroundCheckin {
+  id         String         @id @default(cuid())
+  athleteId  String
+  athlete    AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  groundKey  String
+  activityId String
+  activity   Activity       @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  answer     String
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([athleteId, activityId, groundKey])
+  @@index([athleteId, updatedAt])
 }
 
 /// A blood test (ADR-128): the results the athlete confirmed, sealed as one AES-GCM payload

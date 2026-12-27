@@ -10,6 +10,7 @@ import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
 import { evaluatePlan } from '@sharpit/server/lib/plan-gate/evaluate-plan';
 import { physicalHealthData } from '@sharpit/server/lib/plan-gate/test-fixtures';
 import { emptyWeekReason } from '../empty-week';
+import { adjustWeek } from './adjust-week';
 import { figureSportOf } from './engine-plan';
 import { buildWeek, type EngineProfile, type EngineSession } from './week-engine';
 import { allWorkflows } from './workflow-matrix';
@@ -130,6 +131,26 @@ describe('the health declared', () => {
         expect(week.length, `${key}/${id}`).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('a warning sign after a session', () => {
+  it('stops the week, says why, and offers to take out what is planned', () => {
+    const base = workflow('triathlete/advanced/BUILD/plain');
+    const input = { ...base, gate: { ...base.gate, healthStopped: true } };
+    expect(buildWeek(input).sessions).toEqual([]);
+    expect(emptyWeekReason(input.gate, 'fr')).toMatch(/signe d’alerte.*médecin/);
+    const planned = [
+      {
+        id: 'a',
+        date: '2026-07-21',
+        type: 'RUN',
+        intensity: 'THRESHOLD',
+        durationMin: 50,
+        brick: false,
+      },
+    ];
+    expect(adjustWeek(input, planned).changes).toHaveLength(1);
   });
 });
 

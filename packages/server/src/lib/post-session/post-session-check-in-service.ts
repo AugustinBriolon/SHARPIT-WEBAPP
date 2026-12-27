@@ -7,9 +7,16 @@ import {
   painAnswerSeverity,
   postSessionAdaptFocus,
   type MorningCheck,
+  inAthleteVoice,
   type PostSessionAnswers,
   type PostSessionCheckIn,
 } from '@sharpit/app/lib/post-session/post-session-check-in';
+import {
+  chooseHealthCheckIn,
+  healthAdaptFocus,
+  healthAnswerLevel,
+  type HealthCheckIn,
+} from '@sharpit/app/lib/health-grounds/check-in';
 import { prisma } from '@sharpit/db/client';
 import { syncManualActivityObservations } from '@sharpit/server/lib/observation/manual-observation-sync';
 import { onWellnessSubmitted } from '@sharpit/server/lib/athlete-state/orchestrator';
@@ -21,6 +28,11 @@ import {
 import { athleteClock } from '@sharpit/server/lib/push/quiet-hours';
 import { sessionName } from '@sharpit/server/lib/push/session-alerts';
 import { updateActivity } from '@sharpit/server/lib/queries';
+import {
+  getHealthCheckins,
+  getHealthGrounds,
+  saveHealthCheckin,
+} from '@sharpit/server/lib/queries/health-grounds';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 
 /**
@@ -31,6 +43,8 @@ import type { AthleteLocale } from '@sharpit/shared/locale';
 
 /** Above endurance: a session that a sore zone or heavy legs would not absorb. */
 const DEMANDING_INTENSITIES = new Set<SessionIntensity>(['TEMPO', 'THRESHOLD', 'VO2MAX', 'RACE']);
+const HARD_RPE = 7;
+const LONG_SECONDS = 75 * 60;
 /** « The next two days »: today's sessions still to do, tomorrow's and the day after's. */
 const LOOKAHEAD_DAYS = 2;
 
@@ -38,12 +52,16 @@ export type PostSessionStatus = {
   checkIn: PostSessionCheckIn | null;
   /** What « Ajuster le planning » is opened with, or null when nothing needs adapting. */
   adaptFocus: string | null;
+  /** The declared condition asked about, apart from `checkIn`: installed apps know no such kind. */
+  health: HealthCheckIn | null;
 };
 
 export type PostSessionAnswer = {
   activityId: string;
-  kind: 'pain' | 'feeling';
+  kind: 'pain' | 'feeling' | 'health';
   noteId?: string;
+  /** The condition answered about. */
+  groundKey?: string;
   /** A button's id; a pain may give its reading instead (the morning sheet's 0–10 scale). */
   answer?: string;
   severity?: number;
@@ -55,6 +73,8 @@ export type PostSessionAnswerStatus = PostSessionStatus & { overnight: Overnight
 type SessionContext = {
   activity: { id: string; date: Date; feeling: string | null };
   name: string;
+  /** Hard as planned or as felt, or long: a quiet condition is asked about after these only. */
+  isDemanding: boolean;
 };
 
 async function loadSession(
@@ -64,7 +84,7 @@ async function loadSession(
 ): Promise<SessionContext | null> {
   const activity = await prisma.activity.findFirst({
     where: { id: activityId, athleteId, mergedIntoId: null },
-    select: { id: true, date: true, feeling: true, type: true },
+    select: { id: true, date: true, feeling: true, type: true, rpe: true, duration: true },
   });
   if (!activity) {
     return null;
@@ -76,6 +96,10 @@ async function loadSession(
   return {
     activity,
     name: sessionName(planned ?? { type: activity.type, intensity: null }, locale),
+    isDemanding:
+      (planned?.intensity != null && DEMANDING_INTENSITIES.has(planned.intensity)) ||
+      (activity.rpe ?? 0) >= HARD_RPE ||
+      (activity.duration ?? 0) >= LONG_SECONDS,
   };
 }
 
@@ -196,6 +220,40 @@ export async function nextMorningCheckFor(
   });
 }
 
+async function healthCheckInFor(
+  athleteId: string,
+  session: SessionContext,
+  locale: AthleteLocale,
+): Promise<HealthCheckIn | null> {
+  const grounds = await getHealthGrounds(athleteId);
+  if (grounds.length === 0) {
+    return null;
+  }
+  return chooseHealthCheckIn({
+    grounds,
+    checkins: await getHealthCheckins(athleteId),
+    activityId: session.activity.id,
+    isDemanding: session.isDemanding,
+    locale,
+  });
+}
+
+async function recordHealthAnswer(athleteId: string, input: PostSessionAnswer): Promise<void> {
+  const { activityId, groundKey = '', answer = '' } = input;
+  if (healthAnswerLevel(groundKey, answer) === null) {
+    throw new PostSessionAnswerError(400);
+  }
+  // Both must be the athlete's own: the key declared, the session theirs.
+  const [declared, activity] = await Promise.all([
+    getHealthGrounds(athleteId),
+    prisma.activity.findFirst({ where: { id: activityId, athleteId }, select: { id: true } }),
+  ]);
+  if (!activity || !declared.some((ground) => ground.key === groundKey)) {
+    throw new PostSessionAnswerError(404);
+  }
+  await saveHealthCheckin(athleteId, { activityId, groundKey, answer });
+}
+
 /** The question still owed and whether the answers given call for adapting the plan now. */
 export async function postSessionStatus(
   athleteId: string,
@@ -223,16 +281,25 @@ export async function postSessionStatus(
     pain: painSinceSession(notes, session.activity.date),
     feeling: session.activity.feeling,
   };
+  const health = await healthCheckInFor(athleteId, session, locale);
+  if (answers.pain === null && answers.feeling === null && !health?.answered) {
+    return { checkIn, adaptFocus: null, health };
+  }
+  const nextDemanding = await demandingSessionAhead(athleteId, computeTrainingDayId(now));
+  // A sign from the body comes before how the session felt.
+  const healthFocus = health?.answered
+    ? healthAdaptFocus({
+        key: health.key,
+        answer: health.answered,
+        sessionName: inAthleteVoice(session.name, locale),
+        nextDemanding,
+        locale,
+      })
+    : null;
   const adaptFocus =
-    answers.pain === null && answers.feeling === null
-      ? null
-      : postSessionAdaptFocus({
-          answers,
-          sessionName: session.name,
-          nextDemanding: await demandingSessionAhead(athleteId, computeTrainingDayId(now)),
-          locale,
-        });
-  return { checkIn, adaptFocus };
+    healthFocus ??
+    postSessionAdaptFocus({ answers, sessionName: session.name, nextDemanding, locale });
+  return { checkIn, adaptFocus, health };
 }
 
 export class PostSessionAnswerError extends Error {
@@ -262,6 +329,8 @@ export async function recordPostSessionAnswer(
       throw new PostSessionAnswerError(404);
     }
     overnight = overnightCheck(note.checkins);
+  } else if (input.kind === 'health') {
+    await recordHealthAnswer(athleteId, input);
   } else {
     const feeling = feelingAnswerValue(input.answer ?? '');
     if (feeling === null) {

@@ -17,8 +17,9 @@ import {
 const answerSchema = z
   .object({
     activityId: z.string().min(1),
-    kind: z.enum(['pain', 'feeling']),
+    kind: z.enum(['pain', 'feeling', 'health']),
     noteId: z.string().min(1).optional(),
+    groundKey: z.string().min(1).optional(),
     answer: z.string().min(1).optional(),
     /** The morning sheet's reading, 0–10, for a pain (ADR-181). */
     severity: z.number().int().min(0).max(10).optional(),
