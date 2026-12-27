@@ -18,7 +18,7 @@ ADR-239 compared 240 arrangements at most, taken at even steps when there were m
 5. **Three new readings** (`week-conditions.ts`):
    - the hours the athlete started each sport at, for the week and the weekend, choose the start inside the declared hours: the one most past starts gather around, so noon and evening both stand;
    - half the last week's nights under six hours: one hard session at most and no session added, for a week starting within three days;
-   - rain, wind, heat and frost over the next nine days cost a run or a ride on that day, more for a key session. A home trainer or a trip cancels it. The generation waits 1.2 s for the forecast, then does without.
+   - rain, wind, heat and frost over the next nine days cost a run or a ride on that day, more for a key session. A home trainer or a trip cancels it. The generation waits 2.5 s for the forecast, kept three hours for the city, then does without.
 6. **Habits are read by sport and weekday**, the weekday alone until the sport has said enough.
 7. **Facts of the day** (amended 2026-12-27, first week in production):
    - today starts an hour after the athlete's clock, and is left when nothing of it remains;

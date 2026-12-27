@@ -3,9 +3,10 @@ import { prisma } from '@sharpit/db/client';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import type { PlannedSessionWeatherSignals } from '@sharpit/core/planned-session/types';
 import { athleteTimeZone, localDayAndMinute } from '@sharpit/server/lib/athlete-time-zone';
-import { resolveAthleteGeoLocation } from '@sharpit/server/lib/environment/athlete-location';
+import { resolveHomeLocation } from '@sharpit/server/lib/geocoding/home-location';
 import { SHORT_NIGHT_MIN } from '@sharpit/server/lib/morning-recalibration/body-signals';
 import { fetchForecastPredictions } from '@sharpit/server/lib/planned-session/forecast/forecast-fetch';
+import { redis } from '@sharpit/server/lib/redis';
 import { getHealthEntries } from '@sharpit/server/lib/queries';
 import { extractSessionWeatherSignals } from '@sharpit/server/lib/planned-session/forecast/weather-signals';
 
@@ -110,7 +111,9 @@ export function roughnessOf(sky: PlannedSessionWeatherSignals): { run: number; b
 /** A forecast is read this far ahead; past it, it says little. */
 const FORECAST_DAYS = 9;
 /** The week does not wait for the sky longer than this. */
-const FORECAST_WAIT_MS = 1200;
+const FORECAST_WAIT_MS = 2500;
+/** The sky read for a place serves every week written there for three hours. */
+const FORECAST_KEPT_S = 3 * 60 * 60;
 const DAYLIGHT = { from: 7, to: 20 };
 
 /** The rough days of the week, from the forecast where the athlete lives; none when unknown. */
@@ -127,25 +130,49 @@ export async function readRoughDays(
     return [];
   }
   const late = new Promise<RoughDay[]>((resolve) => {
-    setTimeout(() => resolve([]), FORECAST_WAIT_MS).unref();
+    setTimeout(() => {
+      console.warn('[coach/plan] forecast too late: the week is written without the sky');
+      resolve([]);
+    }, FORECAST_WAIT_MS).unref();
   });
   return Promise.race([forecastDays(athleteId, from, end).catch(() => []), late]);
 }
 
+/**
+ * Read at home: a day away is left out of the engine's reading, and the week is mostly lived there.
+ * The place is kept to a tenth of a degree, a city's sky, and says nothing of whose it is.
+ */
 async function forecastDays(athleteId: string, from: Date, end: Date): Promise<RoughDay[]> {
-  const trainingDayId = computeTrainingDayId(from);
-  const { source, ...location } = await resolveAthleteGeoLocation(prisma, athleteId, trainingDayId);
+  const { source, latitude, longitude } = await resolveHomeLocation(prisma, athleteId);
   if (source === 'default') {
     return [];
   }
+  const place = { latitude: Number(latitude.toFixed(1)), longitude: Number(longitude.toFixed(1)) };
+  const span = `${format(from, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`;
+  const key = `sharpit:sky:${place.latitude}:${place.longitude}:${span}`;
+  const kept = await redis?.get<RoughDay[]>(key).catch(() => null);
+  if (kept) {
+    return kept;
+  }
   const { predictions } = await fetchForecastPredictions({
-    location,
+    location: place,
     windowStart: from,
     windowEnd: end,
     athleteId,
-    trainingDayId,
+    trainingDayId: computeTrainingDayId(from),
   });
-  const byDay = new Map<string, typeof predictions>();
+  const days = roughDaysOf(predictions);
+  if (days.length > 0) {
+    // Kept even when it comes too late for this week: the next one finds it.
+    await redis?.set(key, days, { ex: FORECAST_KEPT_S }).catch(() => null);
+  }
+  return days;
+}
+
+type Predictions = Awaited<ReturnType<typeof fetchForecastPredictions>>['predictions'];
+
+function roughDaysOf(predictions: Predictions): RoughDay[] {
+  const byDay = new Map<string, Predictions>();
   for (const prediction of predictions) {
     const hour = prediction.targetAt.getHours();
     if (hour >= DAYLIGHT.from && hour <= DAYLIGHT.to) {
