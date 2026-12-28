@@ -1,6 +1,6 @@
 ## Conditions générales d’utilisation de Sharpit
 
-**Dernière mise à jour :** 9 décembre 2026
+**Dernière mise à jour :** 28 décembre 2026
 
 ### 1. Objet
 
@@ -70,7 +70,7 @@ Dans les limites autorisées par la loi applicable :
 
 ### 9. Suppression du compte
 
-Vous pouvez demander la suppression de votre compte. Après demande, le compte et les données associées sont **supprimés immédiatement et définitivement**, sous réserve des obligations légales de conservation éventuelles. Contact : [augustin.briolon@gmail.com](mailto:augustin.briolon@gmail.com).
+Vous pouvez demander la suppression de votre compte. Après demande, le compte est **désactivé immédiatement**, puis le compte et les données associées sont **supprimés définitivement au bout de 14 jours** (délai de récupération en cas d’erreur), sous réserve des obligations légales de conservation éventuelles. Contact : [augustin.briolon@gmail.com](mailto:augustin.briolon@gmail.com).
 
 ### 10. Modifications des CGU
 

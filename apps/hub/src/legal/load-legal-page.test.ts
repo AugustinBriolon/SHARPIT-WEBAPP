@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PRIVACY_PURGE_DELAY_DAYS } from '@sharpit/app/lib/privacy/constants';
 import { stripLegalMetaHeader } from './load-legal-page';
 
 describe('stripLegalMetaHeader', () => {
@@ -51,6 +52,23 @@ describe('Privacy Santé FR drafts consumed by /privacy and /terms', () => {
     expect(body).toMatch(/parcours\s+\*\*classique\*\*|création de compte/i);
     expect(body).toMatch(/ouverte à tous/);
     expect(body).not.toMatch(/\bb[eê]ta\b|cercle restreint/i);
+  });
+});
+
+describe('Legal pages announce the deletion delay the server applies', () => {
+  it.each([
+    [
+      'PRIVACY_PAGE_FR_V0.md',
+      `supprimés définitivement au bout de ${PRIVACY_PURGE_DELAY_DAYS} jours`,
+    ],
+    [
+      'TERMS_PAGE_FR_V0.md',
+      `supprimés définitivement au bout de ${PRIVACY_PURGE_DELAY_DAYS} jours`,
+    ],
+    ['PRIVACY_PAGE_EN_V0.md', `permanently deleted after ${PRIVACY_PURGE_DELAY_DAYS} days`],
+  ])('%s', (file, sentence) => {
+    const page = readFileSync(path.join(process.cwd(), 'content/legal', file), 'utf8');
+    expect(page).toContain(sentence);
   });
 });
 

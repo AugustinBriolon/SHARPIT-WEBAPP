@@ -28,7 +28,7 @@ export const HOME_UPDATED_AT = '2026-12-25';
 export const LEGAL_UPDATED_AT = {
   '/privacy': '2026-12-26',
   '/privacy/en': '2026-12-26',
-  '/terms': '2026-12-09',
+  '/terms': '2026-12-28',
 } as const;
 
 /** A public page and the date it last changed. */
