@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const CONFIDENTIALITE: HelpCategory = {
   slug: 'confidentialite',
-  updatedAt: '2026-10-24',
+  updatedAt: '2026-12-28',
   title: 'Confidentialité et données',
   description:
     'Tes consentements, où vont tes données, comment les exporter ou supprimer ton compte.',
@@ -82,7 +82,7 @@ Ton profil, tes consentements, tes activités, ton plan et tes mesures, au forma
       slug: 'supprimer-ton-compte',
       title: 'Supprimer ton compte',
       summary:
-        'Tes données, les accès à tes sources et ton identifiant sont supprimés immédiatement et définitivement. Un abonnement en cours doit être résilié à part, dans l’App Store.',
+        'Ton compte est désactivé tout de suite, puis supprimé définitivement avec tes données au bout de 14 jours. Un abonnement en cours doit être résilié à part, dans l’App Store.',
       body: `
 ### Comment faire
 
@@ -90,7 +90,13 @@ Ton profil, tes consentements, tes activités, ton plan et tes mesures, au forma
 
 ### Ce qui est supprimé
 
-Ton compte, ton identifiant de connexion, tes données et les accès à tes sources connectées, immédiatement et définitivement. L’app se déconnecte et efface son cache. Un e-mail te confirme la suppression.
+Tout de suite, ton compte est désactivé et les accès à tes sources connectées sont coupés. L’app se déconnecte et efface son cache. Un e-mail te confirme la demande.
+
+Au bout de 14 jours, ton compte, ton identifiant de connexion et tes données sont supprimés définitivement.
+
+### Si tu changes d’avis
+
+Reconnecte-toi dans les 14 jours : ton compte est réactivé avec tes données. Il te reste à relier tes sources.
 
 ### Ton abonnement
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_GATE_RULE_COUNT } from '@sharpit/app/lib/landing/landing-copy';
+import { PRIVACY_PURGE_DELAY_DAYS } from '@sharpit/app/lib/privacy/constants';
 import { PRO_DAILY_BUDGET_USD, questionsFor } from '@sharpit/app/lib/access/ai-budget-shared';
 import {
   HELP_CATEGORIES,
@@ -134,6 +135,14 @@ describe('help centre search', () => {
 
   it('offers no free taste of the session analysis, Pro-only like all coaching', () => {
     expect(articleStrings().join('\n')).not.toContain('gratuite pour une séance par jour');
+  });
+
+  it('announces the deletion delay the server actually applies', () => {
+    const deletion = findArticle('confidentialite', 'supprimer-ton-compte');
+    const delay = `au bout de ${PRIVACY_PURGE_DELAY_DAYS} jours`;
+    expect(deletion?.article.summary).toContain(delay);
+    expect(deletion?.article.body.toLowerCase()).toContain(delay);
+    expect(deletion?.article.body).toContain(`dans les ${PRIVACY_PURGE_DELAY_DAYS} jours`);
   });
 
   it('quotes the Pro coach volume the server actually allows', () => {
