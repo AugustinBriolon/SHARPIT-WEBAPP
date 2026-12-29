@@ -356,7 +356,7 @@ async function countStravaSession(input: MergeStravaMatchInput): Promise<void> {
 }
 
 async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<StravaProcessOutcome> {
-  const { athleteId, match, strava, type, stravaId, athlete } = input;
+  const { match, strava, type, stravaId, athlete } = input;
   if (match.stravaId && match.stravaId !== stravaId) {
     return { kind: 'skipped' };
   }
