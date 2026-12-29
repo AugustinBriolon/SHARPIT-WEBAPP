@@ -103,3 +103,18 @@ describe('sports filed as « other » by their spelling', () => {
     expect(mapGarminSportType('soccer')).toBe('OTHER');
   });
 });
+
+describe('the watch behind a session', () => {
+  const recorded = (deviceName: unknown) =>
+    garminMeasures({ calories: 100, deviceName } as unknown as Parameters<
+      typeof garminMeasures
+    >[0]);
+
+  it('is kept by its name, for the credit Garmin asks for', () => {
+    expect(recorded('Garmin Forerunner 955')?.device).toBe('Garmin Forerunner 955');
+  });
+
+  it.each(['unknown', '', null, undefined])('is left out when Garmin gives %s', (name) => {
+    expect(recorded(name)).toEqual({ calories: 100 });
+  });
+});

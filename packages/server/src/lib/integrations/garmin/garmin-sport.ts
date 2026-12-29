@@ -26,6 +26,8 @@ export type ActivityMeasures = {
   elevationM?: number;
   elevationLossM?: number;
   steps?: number;
+  /** The watch as Garmin names it, shown beside its figures (Garmin's API Brand Guidelines). */
+  device?: string;
 };
 
 function positive(value: unknown): number | undefined {
@@ -35,6 +37,12 @@ function positive(value: unknown): number | undefined {
 function whole(value: unknown): number | undefined {
   const known = positive(value);
   return known === undefined ? undefined : Math.round(known);
+}
+
+/** Garmin says « unknown » for a watch it cannot name. */
+function deviceName(value: unknown): string | undefined {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return name && name.toLowerCase() !== 'unknown' ? name : undefined;
 }
 
 /** Undefined when the watch gave none, so that a later push without them erases nothing. */
@@ -49,6 +57,7 @@ export function garminMeasures(activity: IActivity): ActivityMeasures | undefine
     elevationM: positive(raw.elevationGain),
     elevationLossM: positive(raw.elevationLoss),
     steps: whole(raw.steps),
+    device: deviceName(raw.deviceName),
   };
   const known = Object.entries(measures).filter(([, value]) => value !== undefined);
   return known.length > 0 ? (Object.fromEntries(known) as ActivityMeasures) : undefined;
