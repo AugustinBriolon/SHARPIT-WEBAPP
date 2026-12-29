@@ -9,6 +9,8 @@ import {
   removeProviderEverywhere,
   resolveSourcePrefs,
   setPrimaryForClass,
+  outranks,
+  setOrderForClass,
 } from './source-prefs';
 
 describe('source-prefs', () => {
@@ -22,7 +24,7 @@ describe('source-prefs', () => {
   it('legacy body prefers Withings over Renpho', () => {
     const prefs = legacyDefaultsFromConnected(['renpho', 'withings']);
     expect(prefs.classes.body.primary).toBe('withings');
-    expect(prefs.classes.body.enabled).toEqual(['renpho', 'withings']);
+    expect(prefs.classes.body.enabled).toEqual(['withings', 'renpho']);
   });
 
   it('enableProviderForClass activates only that class', () => {
@@ -105,5 +107,55 @@ describe('source-prefs', () => {
     };
     const prefs = resolveSourcePrefs(raw, ['strava']);
     expect(prefs.classes.activities).toEqual({ primary: 'strava', enabled: ['strava'] });
+  });
+
+  it('puts the primary of a slot saved before the order first', () => {
+    const prefs = resolveSourcePrefs(
+      {
+        version: 1,
+        classes: {
+          activities: { primary: 'strava', enabled: ['garmin', 'strava', 'apple-health'] },
+        },
+      },
+      ['garmin', 'strava', 'apple-health'],
+    );
+    expect(prefs.classes.activities).toEqual({
+      primary: 'strava',
+      enabled: ['strava', 'garmin', 'apple-health'],
+    });
+  });
+
+  it('keeps a whole order, its head as the primary, and drops who is left out', () => {
+    const start = legacyDefaultsFromConnected(['garmin', 'strava', 'apple-health']);
+    const prefs = setOrderForClass(start, 'activities', ['apple-health', 'garmin', 'withings']);
+    expect(prefs.classes.activities).toEqual({
+      primary: 'apple-health',
+      enabled: ['apple-health', 'garmin'],
+    });
+    expect(setOrderForClass(prefs, 'activities', []).classes.activities).toEqual({
+      primary: null,
+      enabled: [],
+    });
+  });
+
+  it('moves a new primary to the head without shuffling the others', () => {
+    const start = setOrderForClass(
+      legacyDefaultsFromConnected(['garmin', 'strava', 'apple-health']),
+      'activities',
+      ['garmin', 'apple-health', 'strava'],
+    );
+    expect(setPrimaryForClass(start, 'activities', 'strava').classes.activities.enabled).toEqual([
+      'strava',
+      'garmin',
+      'apple-health',
+    ]);
+  });
+
+  it('gives way to who comes before, and never leads when it is not read', () => {
+    const prefs = setOrderForClass(emptySourcePrefs(), 'activities', ['strava', 'garmin']);
+    expect(outranks(prefs, 'activities', 'strava', ['garmin'])).toBe(true);
+    expect(outranks(prefs, 'activities', 'garmin', ['strava'])).toBe(false);
+    expect(outranks(prefs, 'activities', 'garmin', ['apple-health'])).toBe(true);
+    expect(outranks(prefs, 'activities', 'apple-health', [])).toBe(false);
   });
 });

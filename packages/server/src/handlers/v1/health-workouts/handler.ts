@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const result = await importAppleHealthWorkouts(athleteId, parsed.data.workouts);
+    const result = await importAppleHealthWorkouts(athleteId, parsed.data.workouts, prefs);
     if (result.activityIds.length > 0) {
       await onProviderSyncCompleted(athleteId, [
         {

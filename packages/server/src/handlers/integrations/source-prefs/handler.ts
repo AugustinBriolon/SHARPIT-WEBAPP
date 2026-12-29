@@ -11,6 +11,7 @@ import { catalogIntegrationIds } from '@sharpit/app/lib/integrations/source-pref
 import {
   disableProviderForClass,
   enableProviderForClass,
+  setOrderForClass,
   setPrimaryForClass,
   type IntegrationSourcePrefs,
 } from '@sharpit/app/lib/integrations/source-prefs';
@@ -39,6 +40,11 @@ const patchSchema = z.discriminatedUnion('action', [
     action: z.literal('setPrimary'),
     dataClass: dataClassSchema,
     provider: integrationIdSchema,
+  }),
+  z.object({
+    action: z.literal('setOrder'),
+    dataClass: dataClassSchema,
+    order: z.array(integrationIdSchema).max(catalogIntegrationIds().length),
   }),
 ]);
 
@@ -85,9 +91,10 @@ export async function PATCH(request: NextRequest) {
   try {
     const athleteId = await getCurrentAthleteId();
     const connected = await loadConnectedIntegrationIds(athleteId);
-    const { action, dataClass, provider } = parsed.data;
+    const change = parsed.data;
+    const asked = change.action === 'setOrder' ? change.order : [change.provider];
 
-    if (!connected.includes(provider as IntegrationId) && action !== 'disable') {
+    if (change.action !== 'disable' && asked.some((id) => !connected.includes(id))) {
       return NextResponse.json(
         { error: 'Connecte d’abord ce compte avant de l’activer pour cette classe' },
         { status: 400 },
@@ -95,13 +102,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     const prefs = await persistSourcePrefsMutation(athleteId, (current) => {
-      switch (action) {
+      switch (change.action) {
         case 'enable':
-          return enableProviderForClass(current, dataClass, provider);
+          return enableProviderForClass(current, change.dataClass, change.provider);
         case 'disable':
-          return disableProviderForClass(current, dataClass, provider);
+          return disableProviderForClass(current, change.dataClass, change.provider);
         case 'setPrimary':
-          return setPrimaryForClass(current, dataClass, provider);
+          return setPrimaryForClass(current, change.dataClass, change.provider);
+        case 'setOrder':
+          return setOrderForClass(current, change.dataClass, change.order);
         default:
           return current;
       }

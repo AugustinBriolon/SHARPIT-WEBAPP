@@ -259,6 +259,28 @@ export async function removeManualActivityObservations(
   await deleteManualSubjectiveObservations(athleteId, externalId);
 }
 
+/** Drops the sessions counted for an activity, whichever source sent them. */
+export async function removeSessionObservations(
+  athleteId: string,
+  activity: { id: string; garminId: string | null; stravaId: string | null },
+): Promise<void> {
+  await prisma.observation.deleteMany({
+    where: {
+      athleteId,
+      type: 'SESSION',
+      OR: [
+        { externalId: manualActivityExternalId(activity.id) },
+        ...(activity.garminId
+          ? [{ source: 'GARMIN' as const, externalId: activity.garminId }]
+          : []),
+        ...(activity.stravaId
+          ? [{ source: 'STRAVA' as const, externalId: activity.stravaId }]
+          : []),
+      ],
+    },
+  });
+}
+
 /**
  * Removes every session observation of an activity that is being deleted, under each identity
  * it may carry: the manual one, Garmin's and Strava's. Removing only the manual one left the

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { resolveSourcePrefs, setOrderForClass } from '@sharpit/app/lib/integrations/source-prefs';
 
 const db = vi.hoisted(() => ({
   googleAccount: { findUnique: vi.fn() },
+  observation: { deleteMany: vi.fn() },
   activity: {
     create: vi.fn(),
     findUnique: vi.fn(),
@@ -10,11 +12,14 @@ const db = vi.hoisted(() => ({
     update: vi.fn(),
   },
 }));
+const ingest = vi.hoisted(() => vi.fn());
 vi.mock('@sharpit/db/client', () => ({ prisma: db }));
 vi.mock('@sharpit/server/lib/engines/observation-engine', () => ({
-  observationEngine: { ingest: vi.fn() },
+  observationEngine: { ingest },
 }));
 vi.mock('@sharpit/server/lib/streams/streams', () => ({ persistStream: vi.fn() }));
+
+const PREFS = resolveSourcePrefs(null, ['garmin', 'apple-health']);
 
 const { importAppleHealthWorkouts, appleHealthWorkoutSchema } =
   await import('./apple-health-workouts');
@@ -70,7 +75,7 @@ describe('importAppleHealthWorkouts · a session Garmin already brought', () => 
       durationSec: 4_816,
     });
 
-    const result = await importAppleHealthWorkouts('athlete-1', [bike]);
+    const result = await importAppleHealthWorkouts('athlete-1', [bike], PREFS);
 
     expect(result).toEqual({
       imported: 0,
@@ -127,7 +132,7 @@ describe('importAppleHealthWorkouts · a session Garmin already brought', () => 
       avgHr: 152,
     });
 
-    const result = await importAppleHealthWorkouts('athlete-1', [run]);
+    const result = await importAppleHealthWorkouts('athlete-1', [run], PREFS);
 
     expect(result).toEqual({
       imported: 0,
@@ -137,5 +142,61 @@ describe('importAppleHealthWorkouts · a session Garmin already brought', () => 
     });
     expect(db.activity.create).not.toHaveBeenCalled();
     expect(db.activity.update).toHaveBeenCalled();
+  });
+
+  it('takes the session over when the athlete ranks Apple Health first', async () => {
+    const garmin = {
+      id: 'garmin-run',
+      type: 'RUN',
+      date: new Date('2026-10-06T18:00:00.000Z'),
+      duration: 2_400,
+      garminId: '99',
+      stravaId: null,
+      appleHealthId: null,
+      source: 'garmin',
+      title: 'Mon footing',
+      load: null,
+      rpe: null,
+      feeling: null,
+      notes: null,
+      mergedIntoId: null,
+      runMetrics: { distanceM: 8_000, avgHr: 140 },
+      bikeMetrics: null,
+      swimMetrics: null,
+      hikeMetrics: null,
+      stream: null,
+    };
+    db.googleAccount.findUnique.mockResolvedValue({ timeZone: 'Europe/Paris' });
+    db.activity.findMany.mockResolvedValue([garmin]);
+    db.activity.update.mockClear();
+    db.observation.deleteMany.mockClear();
+    mockFillSnapshot(garmin);
+    const run = appleHealthWorkoutSchema.parse({
+      id: 'HK-3',
+      type: 'RUN',
+      title: 'Course',
+      start: '2026-10-06T16:00:00Z',
+      durationSec: 2_430,
+      distanceM: 8_050,
+      avgHr: 152,
+    });
+
+    await importAppleHealthWorkouts(
+      'athlete-1',
+      [run],
+      setOrderForClass(PREFS, 'activities', ['apple-health', 'garmin']),
+    );
+
+    const { data } = db.activity.update.mock.calls[0]![0];
+    expect(data).toMatchObject({ appleHealthId: 'HK-3', duration: 2_430 });
+    expect(data).not.toHaveProperty('title');
+    expect(data.runMetrics.upsert.update).toMatchObject({ distanceM: 8_050, avgHr: 152 });
+    // One session, one load: Garmin's no longer counts beside it.
+    expect(db.observation.deleteMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([{ source: 'GARMIN', externalId: '99' }]),
+      }),
+    });
+    expect(ingest).toHaveBeenCalled();
   });
 });

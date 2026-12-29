@@ -15,15 +15,19 @@ import { loadActivityFillSnapshot } from '@sharpit/server/lib/activity/list/load
 import { isProviderEnabledForClass } from '@sharpit/app/lib/integrations/source-prefs';
 import { loadResolvedSourcePrefs } from '@sharpit/server/lib/integrations/source-prefs-store';
 import {
-  garminLeadsActivities,
-  garminMergePatch,
-} from '@sharpit/server/lib/integrations/garmin/garmin-merge-policy';
+  activityMergePatch,
+  leadsActivity,
+  otherRecorders,
+} from '@sharpit/server/lib/activity/list/activity-merge-policy';
 import { observationEngine } from '@sharpit/server/lib/engines/observation-engine';
 import { featureEngine, featureRepository } from '@sharpit/server/lib/engines/feature-engine';
 import { garminActivityToSession } from '@sharpit/server/adapters/garmin-activity-adapter';
 
 /** The Activity API carries no RPE, feeling nor notes: those stay the athlete's to enter. */
 const NO_EVALUATION = { rpe: null, feeling: null, notes: null };
+
+/** Land whatever the athlete's order: only Garmin fills the last two. */
+const ALWAYS_GARMIN = ['garminId', 'source', 'sport', 'measures'];
 
 /** Fires an observation into the engine. Errors are logged but never fail the push. */
 async function ingestGarminActivity(athleteId: string, activity: IActivity): Promise<void> {
@@ -91,11 +95,15 @@ type Change = { outcome: Outcome; id?: string; type?: ActivityType };
 /** A session pushed again (synced from a second device, edited on Connect): its row follows. */
 async function updateOwnGarminRow(
   athleteId: string,
-  row: { id: string; stravaId: string | null; source: string },
+  row: { id: string; garminId: string | null; stravaId: string | null; source: string },
   activity: IActivity,
   type: ActivityType,
 ): Promise<Change> {
   const existing = await loadActivityFillSnapshot(row.id);
+  // Alone on the session, Garmin corrects itself; shared, it stays behind who comes before it.
+  const leads =
+    otherRecorders(row, 'garmin').length === 0 ||
+    leadsActivity(await loadResolvedSourcePrefs(athleteId), 'garmin', row);
   const enrichment = garminEnrichmentUpdate(
     activity,
     NO_EVALUATION,
@@ -103,7 +111,9 @@ async function updateOwnGarminRow(
     row.stravaId,
     row.source,
   );
-  const patch = existing ? garminMergePatch(existing, enrichment, true) : enrichment;
+  const patch = existing
+    ? activityMergePatch(existing, enrichment, leads, ALWAYS_GARMIN)
+    : enrichment;
   await prisma.activity.update({ where: { id: row.id }, data: patch });
   await rescoreCorrectedSession(athleteId, activity);
   return { outcome: 'updated', id: row.id, type };
@@ -123,7 +133,7 @@ async function mergeIntoMatch(
     loadResolvedSourcePrefs(athleteId),
     loadActivityFillSnapshot(match.id),
   ]);
-  const leads = garminLeadsActivities(prefs);
+  const leads = leadsActivity(prefs, 'garmin', match);
   const enrichment = garminEnrichmentUpdate(
     activity,
     NO_EVALUATION,
@@ -133,7 +143,7 @@ async function mergeIntoMatch(
   );
   await prisma.activity.update({
     where: { id: match.id },
-    data: existing ? garminMergePatch(existing, enrichment, leads) : enrichment,
+    data: existing ? activityMergePatch(existing, enrichment, leads, ALWAYS_GARMIN) : enrichment,
   });
   // One session, one load in the Core. Leading, Garmin's session replaces what the first source
   // sent — Apple Health's (no provider id, ADR-054) and Strava's (its own externalId, which the
@@ -178,7 +188,7 @@ async function ingestOne(athleteId: string, activity: IActivity): Promise<Change
   const garminId = String(activity.activityId);
   const own = await prisma.activity.findFirst({
     where: { garminId, athleteId },
-    select: { id: true, stravaId: true, source: true },
+    select: { id: true, garminId: true, stravaId: true, source: true },
   });
   if (own) {
     return updateOwnGarminRow(athleteId, own, activity, type);
@@ -199,7 +209,7 @@ async function ingestOne(athleteId: string, activity: IActivity): Promise<Change
 
 /**
  * Imports or merges the sessions Garmin pushed (Activity API), in order: a session another
- * source recorded first is merged under the athlete's activities primary (ADR-103).
+ * source recorded first is merged under the athlete's order for activities (ADR-103, ADR-247).
  */
 export async function ingestGarminActivities(
   athleteId: string,

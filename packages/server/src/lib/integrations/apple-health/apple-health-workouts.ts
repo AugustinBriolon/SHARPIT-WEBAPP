@@ -4,13 +4,19 @@ import {
   findMatchingActivity,
   mergedSource,
   sourceIncludes,
+  type MatchedActivity,
 } from '@sharpit/server/lib/activity/list/activity-dedup';
-import { fillMissingActivityUpdate } from '@sharpit/server/lib/activity/list/activity-fill-missing';
+import type { IntegrationSourcePrefs } from '@sharpit/app/lib/integrations/source-prefs';
+import {
+  activityMergePatch,
+  leadsActivity,
+} from '@sharpit/server/lib/activity/list/activity-merge-policy';
 import { loadActivityFillSnapshot } from '@sharpit/server/lib/activity/list/load-activity-fill-snapshot';
 import { prisma } from '@sharpit/db/client';
 import { unifyMultisportAfterSync } from '@sharpit/server/lib/activity/multisport/unify-multisport';
 import { observationEngine } from '@sharpit/server/lib/engines/observation-engine';
 import { storedActivityToSession } from '@sharpit/server/lib/observation/activity-to-session';
+import { removeSessionObservations } from '@sharpit/server/lib/observation/manual-observation-sync';
 import { persistStream } from '@sharpit/server/lib/streams/streams';
 import {
   rawStreamsHaveSignal,
@@ -25,8 +31,8 @@ const DEFAULT_ATHLETE_TIME_ZONE = 'Europe/Paris';
  * without Garmin or Strava train with SharpIt on an Apple Watch alone.
  *
  * Taken while Apple Health is enabled for activities (ADR-054). A workout that matches an
- * existing Garmin/Strava (or earlier Apple) row fills blank fields and streams only — never a
- * second activity. A duplicate send of the same HealthKit workout is then a no-op fill.
+ * existing Garmin/Strava (or earlier Apple) row never makes a second activity: it replaces the
+ * measures when the athlete ranks Apple Health before the others (ADR-247), else fills the blanks. A duplicate send of the same HealthKit workout is then a no-op fill.
  * The stored row goes to the Core as any activity without a provider id does
  * (`storedActivityToSession`), so its load is the Core's.
  */
@@ -257,25 +263,56 @@ export type AppleHealthWorkoutImport = {
   activityIds: string[];
 };
 
+const WITH_METRICS = {
+  runMetrics: true,
+  bikeMetrics: true,
+  swimMetrics: true,
+  hikeMetrics: true,
+} as const;
+
+/** One session, one load in the Core: Apple Health's replaces the one it comes before. */
+async function countAppleSession(
+  athleteId: string,
+  match: MatchedActivity,
+  workout: AppleHealthWorkout,
+): Promise<void> {
+  const stored = await prisma.activity.findUnique({
+    where: { id: match.id },
+    include: WITH_METRICS,
+  });
+  // Read as Apple's own: a row with a provider's id is left to that provider.
+  const session = stored
+    ? storedActivityToSession(
+        { ...stored, garminId: null, stravaId: null },
+        { avgHrFromStream: workout.avgHr ?? null, maxHrFromStream: workout.maxHr ?? null },
+      )
+    : null;
+  if (!session) {
+    return;
+  }
+  await removeSessionObservations(athleteId, match);
+  await observationEngine.ingest(athleteId, session);
+}
+
 async function enrichMatchedAppleHealthWorkout(
   athleteId: string,
-  match: {
-    id: string;
-    source: string;
-    garminId: string | null;
-    stravaId: string | null;
-  },
+  match: MatchedActivity,
   workout: AppleHealthWorkout,
   timeZone: string,
+  prefs: IntegrationSourcePrefs,
 ): Promise<'enriched' | 'skipped'> {
   const existing = await loadActivityFillSnapshot(match.id);
   if (!existing) {
     return 'skipped';
   }
-  const data = fillMissingActivityUpdate(
+  // Sent again, a workout already merged only fills: its session is counted once.
+  const leads =
+    !sourceIncludes(match.source, 'apple-health') && leadsActivity(prefs, 'apple-health', match);
+  const data = activityMergePatch(
     existing,
     appleHealthEnrichmentUpdate(workout, timeZone, match),
-    { always: ['source', 'appleHealthId'] },
+    leads,
+    ['source', 'appleHealthId'],
   );
   const raw = appleHealthRawStreams(workout);
   const canWriteStream = Boolean(raw && rawStreamsHaveSignal(raw) && !existing.hasStream);
@@ -288,6 +325,10 @@ async function enrichMatchedAppleHealthWorkout(
   if (canWriteStream) {
     await persistStream(athleteId, match.id, raw);
   }
+  // An absorbed leg's load is counted by its parent (unification dropped its observation).
+  if (leads && !match.mergedIntoId) {
+    await countAppleSession(athleteId, match, workout);
+  }
   return 'enriched';
 }
 
@@ -295,6 +336,7 @@ async function importOne(
   athleteId: string,
   workout: AppleHealthWorkout,
   timeZone: string,
+  prefs: IntegrationSourcePrefs,
 ): Promise<{ kind: 'created' | 'enriched'; activityId: string } | { kind: 'skipped' }> {
   const data = appleHealthActivityData(workout, timeZone);
   const match = await findMatchingActivity(athleteId, {
@@ -305,7 +347,13 @@ async function importOne(
     appleHealthId: workout.id,
   });
   if (match) {
-    const outcome = await enrichMatchedAppleHealthWorkout(athleteId, match, workout, timeZone);
+    const outcome = await enrichMatchedAppleHealthWorkout(
+      athleteId,
+      match,
+      workout,
+      timeZone,
+      prefs,
+    );
     if (outcome === 'skipped') {
       return { kind: 'skipped' };
     }
@@ -314,7 +362,7 @@ async function importOne(
 
   const created = await prisma.activity.create({
     data: { ...data, athleteId },
-    include: { runMetrics: true, bikeMetrics: true, swimMetrics: true, hikeMetrics: true },
+    include: WITH_METRICS,
   });
   const session = storedActivityToSession(created, {
     avgHrFromStream: workout.avgHr ?? null,
@@ -334,6 +382,7 @@ async function importOne(
 export async function importAppleHealthWorkouts(
   athleteId: string,
   workouts: AppleHealthWorkout[],
+  prefs: IntegrationSourcePrefs,
 ): Promise<AppleHealthWorkoutImport> {
   const result: AppleHealthWorkoutImport = {
     imported: 0,
@@ -344,7 +393,7 @@ export async function importAppleHealthWorkouts(
   const timeZone = await athleteTimeZone(athleteId);
   // In order, one at a time: two workouts of one batch can match each other.
   for (const workout of workouts) {
-    const outcome = await importOne(athleteId, workout, timeZone);
+    const outcome = await importOne(athleteId, workout, timeZone, prefs);
     if (outcome.kind === 'created') {
       result.imported += 1;
       result.activityIds.push(outcome.activityId);

@@ -7,7 +7,7 @@ import {
   garminEnrichmentUpdate,
   mapGarminType,
 } from '@sharpit/server/lib/integrations/garmin/garmin-activities';
-import { garminMergePatch } from '@sharpit/server/lib/integrations/garmin/garmin-merge-policy';
+import { activityMergePatch } from '@sharpit/server/lib/activity/list/activity-merge-policy';
 import { pushedActivityToConnect } from '@sharpit/server/lib/integrations/garmin/garmin-push-mappers';
 import {
   garminMeasures,
@@ -70,7 +70,12 @@ describe('a sport SharpIt does not plan', () => {
 
   it('lands on a session another source leads', () => {
     const update = garminEnrichmentUpdate(match, NO_EVALUATION, ActivityType.OTHER, null);
-    const patch = garminMergePatch({ title: 'Foot' }, update, false);
+    const patch = activityMergePatch({ title: 'Foot' }, update, false, [
+      'garminId',
+      'source',
+      'sport',
+      'measures',
+    ]);
 
     expect(patch).toMatchObject({ sport: 'soccer', measures: { maxHr: 165 } });
     expect(patch.title).toBeUndefined();

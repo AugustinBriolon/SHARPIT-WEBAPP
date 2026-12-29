@@ -5,7 +5,9 @@ import {
   mergedSource,
   sourceIncludes,
 } from '@sharpit/server/lib/activity/list/activity-dedup';
+import type { IntegrationSourcePrefs } from '@sharpit/app/lib/integrations/source-prefs';
 import { fillMissingActivityUpdate } from '@sharpit/server/lib/activity/list/activity-fill-missing';
+import { leadsActivity } from '@sharpit/server/lib/activity/list/activity-merge-policy';
 import { loadActivityFillSnapshot } from '@sharpit/server/lib/activity/list/load-activity-fill-snapshot';
 import { prisma } from '@sharpit/db/client';
 import { unifyMultisportAfterSync } from '@sharpit/server/lib/activity/multisport/unify-multisport';
@@ -40,14 +42,21 @@ async function athleteTimeZone(athleteId: string): Promise<string> {
 }
 
 /** What a sync reads of the athlete once, to place and to score every activity. */
-type StravaAthleteContext = { timeZone: string; ftpW: number | null };
+type StravaAthleteContext = {
+  timeZone: string;
+  ftpW: number | null;
+  prefs: IntegrationSourcePrefs;
+};
 
-async function stravaAthleteContext(athleteId: string): Promise<StravaAthleteContext> {
+async function stravaAthleteContext(
+  athleteId: string,
+  prefs: IntegrationSourcePrefs,
+): Promise<StravaAthleteContext> {
   const [timeZone, profile] = await Promise.all([
     athleteTimeZone(athleteId),
     prisma.athleteProfile.findUnique({ where: { id: athleteId }, select: { ftpW: true } }),
   ]);
-  return { timeZone, ftpW: profile?.ftpW ?? null };
+  return { timeZone, ftpW: profile?.ftpW ?? null, prefs };
 }
 
 async function ingestStravaActivity(athleteId: string, activity: StravaActivity): Promise<void> {
@@ -331,11 +340,11 @@ type MergeStravaMatchInput = {
   strava: StravaActivity;
   type: ActivityType;
   stravaId: string;
-  ftpW: number | null;
+  athlete: StravaAthleteContext;
 };
 
 async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<StravaProcessOutcome> {
-  const { athleteId, match, strava, type, stravaId, ftpW } = input;
+  const { athleteId, match, strava, type, stravaId, athlete } = input;
   if (match.stravaId && match.stravaId !== stravaId) {
     return { kind: 'skipped' };
   }
@@ -361,9 +370,15 @@ async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<Strav
       console.error('[strava-sync] skip merge: fill snapshot missing for Garmin row', match.id);
       return { kind: 'skipped' };
     }
-    const enrichment = stravaEnrichmentUpdate(strava, type, match.garminId, match.source, ftpW);
-    // Always fill blanks only for scalars/metrics; ids/source always land.
-    // Strava may still be "primary" vs Apple Health for ownership, but never wipe filled fields.
+    const enrichment = stravaEnrichmentUpdate(
+      strava,
+      type,
+      match.garminId,
+      match.source,
+      athlete.ftpW,
+    );
+    // Fills blanks only, wherever the athlete ranks Strava: a merged session is read by the coach, and
+    // Strava's data must not reach a model (ADR-126, ADR-247). Ids and source always land.
     const data = existing
       ? fillMissingActivityUpdate(existing, enrichment, { always: ['stravaId', 'source'] })
       : enrichment;
@@ -376,7 +391,8 @@ async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<Strav
       // Patch empty and no Core ingest needed beyond claim — still count as merged when we ingest.
     }
     // An absorbed leg's load is counted by its parent (unification dropped its observation).
-    if (!match.garminId && !match.mergedIntoId) {
+    // Behind Apple Health, its session keeps counting.
+    if (!match.garminId && !match.mergedIntoId && leadsActivity(athlete.prefs, 'strava', match)) {
       // AH (and any manual SESSION) wrote Core without a provider id — remove before Strava.
       await removeManualActivityObservations(athleteId, match.id);
       await ingestStravaActivity(athleteId, strava);
@@ -430,7 +446,7 @@ async function processStravaCandidate(
   });
 
   if (match) {
-    return mergeStravaIntoMatch({ athleteId, match, strava, type, stravaId, ftpW: athlete.ftpW });
+    return mergeStravaIntoMatch({ athleteId, match, strava, type, stravaId, athlete });
   }
   return importNewStravaActivity(athleteId, strava, type, athlete);
 }
@@ -550,7 +566,7 @@ export async function syncStravaActivities(athleteId: string): Promise<SyncResul
   };
   let fetched = 0;
   const seenStravaIds = new Set<string>();
-  const athlete = await stravaAthleteContext(athleteId);
+  const athlete = await stravaAthleteContext(athleteId, prefs);
 
   while (page <= 10) {
     const activities = await fetchActivities(accessToken, { after, page });

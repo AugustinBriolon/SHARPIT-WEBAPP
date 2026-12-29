@@ -7,9 +7,24 @@ import {
 } from '@sharpit/app/lib/integrations/provider-catalog';
 
 export type ClassSourcePrefs = {
+  /** Always `enabled[0]`: kept for the clients that read it. */
   primary: IntegrationId | null;
+  /** The sources read for the class, ranked: each one gives way to those before it (ADR-247). */
   enabled: IntegrationId[];
 };
+
+/** A slot written before the order meant anything only named its primary: that one goes first. */
+function ranked(
+  primary: IntegrationId | null | undefined,
+  enabled: IntegrationId[],
+): ClassSourcePrefs {
+  const unique = [...new Set(enabled)];
+  const order =
+    primary && unique.includes(primary)
+      ? [primary, ...unique.filter((id) => id !== primary)]
+      : unique;
+  return { primary: order[0] ?? null, enabled: order };
+}
 
 export type IntegrationSourcePrefs = {
   version: 1;
@@ -35,10 +50,7 @@ export function legacyDefaultsFromConnected(
 
   for (const classDef of DATA_CLASSES) {
     const enabled = connected.filter((id) => providerCoversClass(id, classDef.id));
-    prefs.classes[classDef.id] = {
-      enabled,
-      primary: pickDefaultPrimary(classDef.id, enabled),
-    };
+    prefs.classes[classDef.id] = ranked(pickDefaultPrimary(classDef.id, enabled), enabled);
   }
   return prefs;
 }
@@ -88,7 +100,7 @@ function parseClassEntry(entry: unknown): ClassSourcePrefs | null {
   }
   const record = entry as Record<string, unknown>;
   const enabled = parseEnabledProviders(record);
-  return { primary: parseClassPrimary(record, enabled), enabled: [...new Set(enabled)] };
+  return ranked(parseClassPrimary(record, enabled), enabled);
 }
 
 export function parseSourcePrefs(raw: unknown): IntegrationSourcePrefs | null {
@@ -127,21 +139,7 @@ export function resolveSourcePrefs(
   return sanitizePrefs(parsed, connected);
 }
 
-function resolveSanitizedPrimary(
-  current: ClassSourcePrefs,
-  enabled: IntegrationId[],
-): IntegrationId | null {
-  let { primary } = current;
-  if (primary && !enabled.includes(primary)) {
-    primary = enabled[0] ?? null;
-  }
-  if (!primary && enabled.length > 0) {
-    primary = enabled[0] ?? null;
-  }
-  return primary;
-}
-
-/** Drop disconnected providers; keep primary ∈ enabled. */
+/** Drop disconnected providers; the others keep their rank. */
 export function sanitizePrefs(
   prefs: IntegrationSourcePrefs,
   connected: readonly IntegrationId[],
@@ -154,10 +152,7 @@ export function sanitizePrefs(
     const enabled = current.enabled.filter(
       (id) => connectedSet.has(id) && providerCoversClass(id, classDef.id),
     );
-    next.classes[classDef.id] = {
-      primary: resolveSanitizedPrimary(current, enabled),
-      enabled,
-    };
+    next.classes[classDef.id] = ranked(current.primary, enabled);
   }
   return next;
 }
@@ -191,12 +186,7 @@ export function enableProviderForClass(
   }
   const next = clonePrefs(prefs);
   const slot = next.classes[classId];
-  if (!slot.enabled.includes(provider)) {
-    slot.enabled = [...slot.enabled, provider];
-  }
-  if (slot.enabled.length === 1 || slot.primary === undefined || slot.primary === null) {
-    slot.primary = provider;
-  }
+  next.classes[classId] = ranked(slot.primary, [...slot.enabled, provider]);
   return next;
 }
 
@@ -240,12 +230,38 @@ export function setPrimaryForClass(
     return prefs;
   }
   const next = clonePrefs(prefs);
-  const slot = next.classes[classId];
-  if (!slot.enabled.includes(provider)) {
-    slot.enabled = [...slot.enabled, provider];
-  }
-  slot.primary = provider;
+  next.classes[classId] = ranked(provider, [...next.classes[classId].enabled, provider]);
   return next;
+}
+
+/** The athlete's whole order for a class. A source left out of it is not read for that class. */
+export function setOrderForClass(
+  prefs: IntegrationSourcePrefs,
+  classId: DataClassId,
+  order: readonly IntegrationId[],
+): IntegrationSourcePrefs {
+  const next = clonePrefs(prefs);
+  const covering = order.filter((id) => providerCoversClass(id, classId));
+  next.classes[classId] = ranked(covering[0], covering);
+  return next;
+}
+
+/**
+ * Whether `provider` comes before every one of `others` for a class. A source no longer read for the
+ * class gives way to any that is; one not read itself never leads.
+ */
+export function outranks(
+  prefs: IntegrationSourcePrefs,
+  classId: DataClassId,
+  provider: IntegrationId,
+  others: readonly IntegrationId[],
+): boolean {
+  const slot = prefs.classes[classId];
+  const order = ranked(slot?.primary, slot?.enabled ?? []).enabled;
+  const rank = order.indexOf(provider);
+  return (
+    rank !== -1 && others.every((other) => !order.includes(other) || rank < order.indexOf(other))
+  );
 }
 
 /** Remove a disconnected account from every class. */
