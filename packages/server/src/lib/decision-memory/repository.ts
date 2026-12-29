@@ -28,6 +28,8 @@ import type {
 } from '@sharpit/app/lib/decision-memory/types';
 import { mapPurposesFromActions, purposeFromProposal } from './session-purpose';
 
+/** An answer taken back expires its decision (ADR-249): it no longer explains the session. */
+const STANDING = { not: 'EXPIRED' } as const;
 /** A PRESENTED decision with no athlete action after this many hours is treated as EXPIRED. */
 export const PRESENTED_EXPIRY_HOURS = 48;
 /** Outcomes are only evaluated once this many hours have passed since the session date. */
@@ -134,7 +136,7 @@ export async function findDecisionForPlannedSession(
   const action = await prisma.coachingDecisionAction.findFirst({
     where: {
       resultingPlannedSessionId: plannedSessionId,
-      decision: { athleteId },
+      decision: { athleteId, status: STANDING },
     },
     orderBy: { occurredAt: 'desc' },
   });
@@ -160,7 +162,7 @@ export async function findSessionPurposesByPlannedSessionIds(
   const actions = await prisma.coachingDecisionAction.findMany({
     where: {
       resultingPlannedSessionId: { in: ids },
-      decision: { athleteId },
+      decision: { athleteId, status: STANDING },
     },
     orderBy: { occurredAt: 'desc' },
     select: {
@@ -192,7 +194,7 @@ export async function findSessionChangesByPlannedSessionIds(
     where: {
       actionType: 'ACCEPTED',
       resultingPlannedSessionId: { in: ids },
-      decision: { athleteId },
+      decision: { athleteId, status: STANDING },
     },
     orderBy: { occurredAt: 'desc' },
     select: {
@@ -342,7 +344,11 @@ export async function findStalePresentedDecisionsForAthlete(
   return rows.map(toDomain);
 }
 
-export async function expireDecision(decisionId: string, now: Date = new Date()): Promise<void> {
+export async function expireDecision(
+  decisionId: string,
+  now: Date = new Date(),
+  rationale = `No athlete action within ${PRESENTED_EXPIRY_HOURS}h of being presented.`,
+): Promise<void> {
   await prisma.$transaction([
     prisma.coachingDecision.update({ where: { id: decisionId }, data: { status: 'EXPIRED' } }),
     prisma.coachingDecisionAction.create({
@@ -351,7 +357,7 @@ export async function expireDecision(decisionId: string, now: Date = new Date())
         actionType: 'REJECTED',
         source: 'BATCH_EXPIRY',
         occurredAt: now,
-        rationale: `No athlete action within ${PRESENTED_EXPIRY_HOURS}h of being presented.`,
+        rationale,
       },
     }),
   ]);

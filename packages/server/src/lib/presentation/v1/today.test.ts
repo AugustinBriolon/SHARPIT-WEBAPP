@@ -313,4 +313,43 @@ describe('projectV1Today · the morning proposal', () => {
     expect(answered.morningProposal).toBeNull();
     expect(none.morningProposal).toBeNull();
   });
+
+  it('keeps the drawing and the lengths, each with the effort the day would reach', () => {
+    const step = { seconds: 1_800, cost: 0.3, isWork: false };
+    const json = projectV1Today(source(), {
+      trainingDayId: '2026-10-02',
+      webOrigin: origin,
+      loadSoFar: 10,
+      recalibration: {
+        ...recalibration,
+        shapes: { from: [step], to: [step] },
+        advisedMin: 35,
+        lengths: [
+          { durationMin: 30, load: 25, summary: '40 → 30 min', steps: [step] },
+          { durationMin: 35, load: null, summary: '40 → 35 min', steps: [step] },
+        ],
+      },
+    });
+    const proposal = json.morningProposal!;
+
+    expect(proposal.shapes?.to).toHaveLength(1);
+    expect(proposal.advisedMin).toBe(35);
+    expect(proposal.lengths.map(({ durationMin }) => durationMin)).toEqual([30, 35]);
+    expect(proposal.lengths[0]!.strain).toBeLessThan(proposal.from.strain!);
+    expect(proposal.lengths[1]!.strain).toBeNull();
+    expect(proposal.lengths[0]).not.toHaveProperty('load');
+  });
+
+  it('says what was decided once it is answered', () => {
+    const read = (status: 'ACCEPTED' | 'REJECTED' | 'EXPIRED') =>
+      projectV1Today(source(), {
+        trainingDayId: '2026-10-02',
+        webOrigin: origin,
+        recalibration: { ...recalibration, status },
+      }).morningAnswer;
+
+    expect(read('ACCEPTED')).toMatchObject({ decisionId: 'd1', isAccepted: true });
+    expect(read('REJECTED')?.isAccepted).toBe(false);
+    expect(read('EXPIRED')).toBeNull();
+  });
 });

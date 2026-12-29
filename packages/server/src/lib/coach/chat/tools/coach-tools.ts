@@ -5,6 +5,7 @@ import {
 import { buildContextCoachTools } from './coach-tools-context';
 import { buildFoodLogCoachTools } from './coach-tools-food-log';
 import { buildMemoryCoachTools } from './coach-tools-memory';
+import { buildMorningCoachTools } from './coach-tools-morning';
 import { buildPlaybookCoachTools } from './coach-tools-playbook';
 import { buildPresentCoachTools } from './coach-tools-present';
 import { buildQueryCoachTools } from './coach-tools-query';
@@ -32,7 +33,11 @@ const COACH_WRITE_TOOLS: ReadonlySet<string> = new Set([
  */
 export function createCoachTools(
   athleteId: string,
-  options?: { practicedSports?: readonly PracticedSportId[] },
+  options?: {
+    practicedSports?: readonly PracticedSportId[];
+    /** Only a talk opened on the morning's proposal has a card to set (ADR-249). */
+    setsMorningLength?: boolean;
+  },
 ) {
   const practicedSports = options?.practicedSports ?? [...DEFAULT_CORE_PRACTICED_SPORTS];
   const proposalTypeEnum = coachTypeEnumForSports(practicedSports);
@@ -46,6 +51,10 @@ export function createCoachTools(
       ...buildPlaybookCoachTools(athleteId),
       ...buildMemoryCoachTools(athleteId),
       ...buildFoodLogCoachTools(athleteId),
+      // Typed as always there: a set of tools of two shapes is refused by the AI SDK.
+      ...((options?.setsMorningLength ? buildMorningCoachTools(athleteId) : {}) as ReturnType<
+        typeof buildMorningCoachTools
+      >),
       ...buildPresentCoachTools(practicedSports, proposalTypeEnum),
     },
     COACH_WRITE_TOOLS,

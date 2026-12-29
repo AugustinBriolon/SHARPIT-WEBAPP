@@ -169,6 +169,8 @@ export async function GET(request: NextRequest) {
       webOrigin: appOrigin(request.nextUrl.origin),
       consistency: projectV1Consistency(activities, refDate),
       morningCheckInDone: morning.checkInDone,
+      recalibration: morningRecalibration,
+      loadSoFar: snapshot.dailyStrain?.dailyTss ?? null,
       stress: dayScores.stress,
       energyBank: dayScores.energyBank,
       targetBand: dayScores.targetBand,

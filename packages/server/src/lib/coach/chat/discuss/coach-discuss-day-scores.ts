@@ -41,6 +41,22 @@ function proposalLineFromPresentation(
   return `${lead} : ${proposal.changeSummary}`;
 }
 
+/** The lengths the card can be set on, and how: the coach moves it, the athlete decides (ADR-249). */
+function lengthsLineFromPresentation(
+  proposal: MorningRecalibrationPresentation | null | undefined,
+): string | null {
+  const lengths = proposal?.lengths ?? [];
+  if (!proposal || proposal.status === 'EXPIRED' || lengths.length === 0) {
+    return null;
+  }
+  const said = lengths
+    .map(({ durationMin }) =>
+      durationMin === proposal.advisedMin ? `${durationMin} (conseillée)` : `${durationMin}`,
+    )
+    .join(', ');
+  return `${said} min ; prévue : ${proposal.fromDurationMin} min. L'athlète a cette carte sous les yeux. S'il dit comment il se sent ou veut plus ou moins long, réponds en une ou deux phrases courtes, puis règle la carte avec setMorningLength. Dis « je te propose », jamais que c'est enregistré : il valide sur la carte. Une douleur ou un malaise : ne propose jamais plus long.`;
+}
+
 type Line = string | null | false | undefined;
 
 function joinBits(bits: Line[]): string {
@@ -136,6 +152,7 @@ export type MorningBriefDiscussData = {
   readiness: number | null;
   sessionLine: string | null;
   proposalLine: string | null;
+  lengthsLine?: string | null;
   productMessage: string | null;
 };
 
@@ -149,6 +166,7 @@ export function formatMorningBriefDiscussBlock(data: MorningBriefDiscussData): s
       ? `- Séance du jour : ${data.sessionLine}`
       : '- Séance du jour : aucune planifiée.',
     data.proposalLine ? `- Proposition matin : ${data.proposalLine}` : null,
+    data.lengthsLine ? `- Durées possibles : ${data.lengthsLine}` : null,
     data.productMessage ? `- Message produit : ${data.productMessage}` : null,
     "L'athlète ouvre le brief du matin. Explique ces chiffres SharpIt (réserve, stress, cible) et la séance — pas de diagnostic médical. Ne recharge pas ces scores par outil.",
   ];
@@ -208,6 +226,7 @@ export async function loadMorningBriefDiscussData(
     readiness: snapshot.readiness ?? null,
     sessionLine: openSession ? sessionLineFromPlanned(openSession) : null,
     proposalLine: proposalLineFromPresentation(proposal),
+    lengthsLine: lengthsLineFromPresentation(proposal),
     productMessage: snapshot.primaryProductMessage?.trim() || null,
   };
 }

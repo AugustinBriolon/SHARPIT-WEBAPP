@@ -2,8 +2,11 @@ import type {
   BodySignal,
   MorningChangeRow,
   SessionShapes,
+  ShapeStep,
 } from '@sharpit/app/lib/decision-memory/types';
 import type { ActivityType } from '@prisma/client';
+import { isSet } from '@sharpit/shared/value';
+import { dailyTssToStrainScore } from '@sharpit/server/lib/training/load/daily-strain';
 import { presentStrengthPrescription } from '@sharpit/app/lib/planned-session/strength/strength-prescription';
 import type { TravelConflictView } from '@sharpit/server/lib/travel-context/travel-conflict';
 import type { V1TodayConsistency } from '@sharpit/server/lib/presentation/v1/consistency';
@@ -305,6 +308,8 @@ export type V1TodayResponse = {
    * for the athlete's answer (`/api/v1/morning-recalibration/action`); null otherwise.
    */
   morningProposal: V1TodayMorningProposal | null;
+  /** The proposal the athlete answered today; null before that. */
+  morningAnswer: V1TodayMorningAnswer | null;
   /** Race day, or the race result up to three days after (`selectRaceMoment`); null otherwise. */
   race: V1TodayRace | null;
   /** Garmin daily stress 0–100 (ADR-079); absent on older clients / when unknown. */
@@ -323,6 +328,16 @@ export type V1TodayMorningSide = {
   intensityLabel: string | null;
   durationMin: number | null;
   description: string | null;
+  /** The day's effort once this session is done, on the 0–21 scale; null without a load. */
+  strain?: number | null;
+};
+
+/** One length the athlete may choose, and all that goes with it (ADR-249). */
+export type V1TodayMorningLength = {
+  durationMin: number;
+  strain: number | null;
+  summary: string;
+  steps: readonly ShapeStep[];
 };
 
 export type V1TodayMorningProposal = {
@@ -342,7 +357,14 @@ export type V1TodayMorningProposal = {
   shapes?: SessionShapes;
   from: V1TodayMorningSide;
   to: V1TodayMorningSide;
+  /** Shortest first; empty when there is only the change advised. */
+  lengths: readonly V1TodayMorningLength[];
+  /** The length advised, whatever was chosen since. */
+  advisedMin: number | null;
 };
+
+/** Today's proposal once answered: what was decided, still open to another answer. */
+export type V1TodayMorningAnswer = V1TodayMorningProposal & { isAccepted: boolean };
 
 const CONNECT_SOURCES_EMPTY = {
   title: 'Pas encore de données',
@@ -535,6 +557,10 @@ export type V1TodayProjectionInput = {
   garminConnected?: boolean;
   /** Whether the morning check-in is done; unknown reads as done (no invitation). */
   morningCheckInDone?: boolean;
+  /** The proposal as decided or waiting: the Today view model only keeps part of it. */
+  recalibration?: V1TodaySource['actionRow']['morningRecalibration'] | null;
+  /** The day's load so far, which the session of the proposal adds to. */
+  loadSoFar?: number | null;
   /** ADR-079 day scores — computed outside the Today view model. */
   stress?: V1TodayStress | null;
   energyBank?: V1TodayEnergyBank | null;
@@ -595,10 +621,7 @@ export function projectV1Today(
     sessions: projectSessions(source.actionRow.daySummaryLines),
     signals: projectSignals(source.hero.signalPreviews, input.stress),
     consistency: input.consistency ?? null,
-    morningProposal: projectMorningProposal(
-      source.actionRow.morningRecalibration ?? null,
-      input.morningCheckInDone ?? true,
-    ),
+    ...projectMorning(source, input),
     race: source.race ?? null,
     stress: input.stress ?? null,
     energyBank: input.energyBank ?? null,
@@ -607,13 +630,28 @@ export function projectV1Today(
   };
 }
 
+function projectMorning(
+  source: V1TodaySource,
+  input: V1TodayProjectionInput,
+): Pick<V1TodayResponse, 'morningProposal' | 'morningAnswer'> {
+  const recalibration = input.recalibration ?? source.actionRow.morningRecalibration;
+  const proposal = recalibration ? projectMorningProposal(recalibration, input) : null;
+  const isAccepted = recalibration?.status === 'ACCEPTED';
+  const isAnswered = isAccepted || recalibration?.status === 'REJECTED';
+  return {
+    morningProposal: recalibration?.status === 'PRESENTED' ? proposal : null,
+    morningAnswer: proposal && isAnswered ? { ...proposal, isAccepted } : null,
+  };
+}
+
 function projectMorningProposal(
-  recalibration: V1TodaySource['actionRow']['morningRecalibration'] | null,
-  checkInDone: boolean,
-): V1TodayMorningProposal | null {
-  if (!recalibration || recalibration.status !== 'PRESENTED') {
-    return null;
-  }
+  recalibration: NonNullable<V1TodaySource['actionRow']['morningRecalibration']>,
+  input: V1TodayProjectionInput,
+): V1TodayMorningProposal {
+  const checkInDone = input.morningCheckInDone ?? true;
+  // shortcut: this session alone; another one still to do today is not added, once two a day are common.
+  const strain = (load: number | null) =>
+    isSet(load) ? dailyTssToStrainScore((input.loadSoFar ?? 0) + load) : null;
   const label = (intensity: string | null) =>
     morningIntensityLabel(recalibration.sessionType, intensity);
   return {
@@ -631,12 +669,19 @@ function projectMorningProposal(
       intensityLabel: label(recalibration.fromIntensity),
       durationMin: recalibration.fromDurationMin,
       description: recalibration.fromDescription,
+      strain: strain(recalibration.fromLoad),
     },
     to: {
       intensityLabel: label(recalibration.toIntensity),
       durationMin: recalibration.toDurationMin,
       description: recalibration.toDescription,
+      strain: strain(recalibration.toLoad),
     },
+    lengths: (recalibration.lengths ?? []).map(({ load, ...length }) => ({
+      ...length,
+      strain: strain(load),
+    })),
+    advisedMin: recalibration.advisedMin ?? recalibration.toDurationMin,
   };
 }
 

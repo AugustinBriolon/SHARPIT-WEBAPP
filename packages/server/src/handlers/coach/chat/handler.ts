@@ -537,7 +537,10 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
     }),
   );
   const messages = input.card ? withLaidCardNote(history, laidCardNote(input.card)) : history;
-  const tools = createCoachTools(athleteId, { practicedSports: input.practicedSports });
+  const tools = createCoachTools(athleteId, {
+    practicedSports: input.practicedSports,
+    setsMorningLength: lastCoachDiscussMetadata(input.messages)?.discussKind === 'morning-brief',
+  });
   // Nutrition hidden: the coach cannot write to the food log.
   const scope = input.nutritionIsOn
     ? input.scope

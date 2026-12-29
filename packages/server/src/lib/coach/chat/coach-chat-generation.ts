@@ -7,7 +7,10 @@ const DISPLAY_TOOLS: ReadonlySet<string> = new Set([
   'presentWorkout',
   'suggestFollowUps',
   'askQuestions',
+  'setMorningLength',
 ]);
+/** Not an answer on their own: the turn goes on until the model has written something. */
+const NEEDS_PROSE: ReadonlySet<string> = new Set(['suggestFollowUps', 'setMorningLength']);
 
 /**
  * Stops after a step whose display card was drawn. A refused card (`ok: false`) lets the model
@@ -20,7 +23,7 @@ export const drewCoachCard: StopCondition<ToolSet> = ({ steps }) => {
   return (steps.at(-1)?.toolResults ?? []).some(
     (result) =>
       DISPLAY_TOOLS.has(result.toolName) &&
-      (hasProse || result.toolName !== 'suggestFollowUps') &&
+      (hasProse || !NEEDS_PROSE.has(result.toolName)) &&
       (result.output as { ok?: unknown } | undefined)?.ok === true,
   );
 };

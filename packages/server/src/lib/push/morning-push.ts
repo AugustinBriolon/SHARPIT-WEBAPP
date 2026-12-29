@@ -36,6 +36,8 @@ export type MorningPushPayload = {
   url: string;
   verdict: OverallVerdict | null;
   trainingDayId: string;
+  /** The proposal waiting, answered from the notification itself (ADR-249). */
+  decisionId: string | null;
 };
 
 export type MorningPushAthleteResult = {
@@ -114,6 +116,7 @@ export function buildMorningPushPayload(
     url,
     verdict,
     trainingDayId: snapshot.trainingDayId,
+    decisionId: proposal?.status === 'PRESENTED' ? proposal.decisionId : null,
   };
 }
 
@@ -184,12 +187,13 @@ export function toApnsPayload(morning: MorningPushPayload): ApnsPayload {
       },
       sound: 'default',
       'thread-id': 'morning-verdict',
-      category: 'MORNING_VERDICT',
+      category: morning.decisionId ? 'MORNING_PROPOSAL' : 'MORNING_VERDICT',
     },
     url: morning.url,
     trainingDayId: morning.trainingDayId,
     verdict: morning.verdict,
     openCoachBrief: true,
+    ...(morning.decisionId ? { decisionId: morning.decisionId } : {}),
   };
 }
 

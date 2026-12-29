@@ -285,20 +285,23 @@ describe('the day revised after an effort beside the plan (ADR-227)', () => {
   });
 });
 
-describe('acceptMorningRecalibration', () => {
+describe('answering the proposal', () => {
   it('refuses a proposal its session no longer fits, and closes it', async () => {
     const { prisma, repo } = await deps();
     const { updatePlannedSession } = await import('@sharpit/server/lib/queries');
     vi.mocked(updatePlannedSession).mockClear();
     vi.mocked(repo.findCoachingDecisionById).mockResolvedValue({
+      id: 'decision-1',
       status: 'PRESENTED',
       proposal: { sessionId: 'ps-run' },
       snapshotContext: { morningRecalibration: { lever: 'TRIM_WORK', why: 'x' } },
     } as never);
     vi.mocked(prisma.plannedSession.findFirst).mockResolvedValue(swim as never);
 
-    const { acceptMorningRecalibration } = await import('./service');
-    await expect(acceptMorningRecalibration('athlete-1', 'decision-1')).resolves.toMatchObject({
+    const { answerMorningRecalibration } = await import('./service');
+    await expect(
+      answerMorningRecalibration('athlete-1', 'decision-1', { action: 'accept' }),
+    ).resolves.toMatchObject({
       ok: false,
     });
     expect(updatePlannedSession).not.toHaveBeenCalled();
@@ -309,6 +312,7 @@ describe('acceptMorningRecalibration', () => {
     const { prisma, repo } = await deps();
     const { updatePlannedSession } = await import('@sharpit/server/lib/queries');
     vi.mocked(repo.findCoachingDecisionById).mockResolvedValue({
+      id: 'decision-1',
       status: 'PRESENTED',
       proposal: { sessionId: 'ps-run', intensity: 'RECOVERY', durationMin: 60, load: 40 },
       snapshotContext: {
@@ -351,10 +355,13 @@ describe('acceptMorningRecalibration', () => {
       },
     } as never);
 
-    const { acceptMorningRecalibration } = await import('./service');
-    await expect(acceptMorningRecalibration('athlete-1', 'decision-1')).resolves.toEqual({
+    const { answerMorningRecalibration } = await import('./service');
+    await expect(
+      answerMorningRecalibration('athlete-1', 'decision-1', { action: 'accept' }),
+    ).resolves.toEqual({
       ok: true,
       sessionId: 'ps-run',
+      decisionId: 'decision-new',
     });
     expect(updatePlannedSession).toHaveBeenCalledWith(
       'athlete-1',
@@ -366,5 +373,174 @@ describe('acceptMorningRecalibration', () => {
         endurancePrescription: expect.objectContaining({ sport: 'RUN' }),
       }),
     );
+  });
+});
+
+describe('another length, and an answer taken back (ADR-249)', () => {
+  const step = (kind: string, minutes: number, pct?: [number, number]) => ({
+    kind: 'step',
+    step: {
+      kind,
+      duration: { type: 'time', seconds: minutes * 60 },
+      target: pct ? { metric: 'pace', pctMin: pct[0], pctMax: pct[1] } : { metric: 'none' },
+    },
+  });
+  const run = {
+    ...swim,
+    id: 'ps-run',
+    type: 'RUN',
+    title: 'Footing',
+    durationMin: 60,
+    load: 50,
+    endurancePrescription: {
+      version: 1,
+      sport: 'RUN',
+      blocks: [step('warmup', 10), step('interval', 45, [70, 80]), step('cooldown', 5)],
+    },
+    strengthPrescription: null,
+  };
+
+  /** Proposes on `run`, then answers what was proposed, as the database would give it back. */
+  async function proposed() {
+    vi.clearAllMocks();
+    const { prisma, repo, snapshots, night } = await deps();
+    const { loadOffPlan } = await import('./load-off-plan');
+    vi.mocked(loadOffPlan).mockResolvedValue(null);
+    vi.mocked(night.nightEvidenceReady).mockReturnValue(true);
+    vi.mocked(prisma.plannedSession.findMany).mockResolvedValue([run] as never);
+    vi.mocked(repo.findMorningRecalibrationDecision).mockResolvedValue(null);
+    vi.mocked(snapshots.getOrBuildAthleteSnapshot).mockResolvedValue(recoverNight as never);
+    const service = await import('./service');
+    const { presentation } = await service.ensureMorningRecalibration('athlete-1', '2026-10-02');
+    const { updatePlannedSession } = await import('@sharpit/server/lib/queries');
+    const stored = () => structuredClone(vi.mocked(repo.createCoachingDecision).mock.lastCall![1]);
+    const answer = async (
+      status: string,
+      session: object,
+      given: Parameters<typeof service.answerMorningRecalibration>[2],
+    ) => {
+      vi.mocked(repo.findCoachingDecisionById).mockResolvedValue({
+        ...stored(),
+        id: 'decision-1',
+        status,
+      } as never);
+      vi.mocked(prisma.plannedSession.findFirst).mockResolvedValue(session as never);
+      return service.answerMorningRecalibration('athlete-1', 'decision-1', given);
+    };
+    const written = () => vi.mocked(updatePlannedSession).mock.lastCall?.[2] as object;
+    return { presentation, answer, written, stored, repo, updatePlannedSession };
+  }
+
+  it('offers whole sessions from fifteen minutes to just under the plan', async () => {
+    const { presentation } = await proposed();
+    const lengths = presentation!.lengths!;
+
+    expect(lengths.map(({ durationMin }) => durationMin)).toEqual([
+      15, 20, 25, 30, 35, 40, 45, 50, 55,
+    ]);
+    expect(presentation!.advisedMin).toBe(45);
+    for (const { durationMin, steps } of lengths) {
+      expect(steps.reduce((sum, { seconds }) => sum + seconds, 0)).toBe(durationMin * 60);
+    }
+    const loads = lengths.map(({ load }) => load!);
+    expect(loads).toEqual([...loads].sort((a, b) => a - b));
+    expect(loads.at(-1)).toBeLessThan(run.load);
+  });
+
+  it('accepts the advised change on the decision itself', async () => {
+    const { answer, repo } = await proposed();
+
+    expect(await answer('PRESENTED', run, { action: 'accept' })).toMatchObject({
+      decisionId: 'decision-1',
+    });
+    expect(repo.createCoachingDecision).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the length chosen, and keeps it in a decision of its own', async () => {
+    const { answer, written, stored, repo } = await proposed();
+
+    await expect(answer('PRESENTED', run, { action: 'accept', durationMin: 30 })).resolves.toEqual({
+      ok: true,
+      sessionId: 'ps-run',
+      decisionId: 'decision-new',
+    });
+    expect(written()).toMatchObject({ durationMin: 30, intensity: 'RECOVERY' });
+    expect(stored().snapshotContext.morningRecalibration).toMatchObject({
+      toDurationMin: 30,
+      advisedMin: 45,
+      before: { durationMin: 60, title: 'Footing' },
+    });
+    expect(repo.recordDecisionAction).toHaveBeenCalledWith(
+      'athlete-1',
+      expect.objectContaining({ decisionId: 'decision-new', actionType: 'ACCEPTED' }),
+    );
+  });
+
+  it('refuses a length that was never offered, and leaves the question open', async () => {
+    const { answer, repo, updatePlannedSession } = await proposed();
+
+    expect(await answer('PRESENTED', run, { action: 'accept', durationMin: 33 })).toMatchObject({
+      ok: false,
+    });
+    expect(updatePlannedSession).not.toHaveBeenCalled();
+    expect(repo.expireDecision).not.toHaveBeenCalled();
+  });
+
+  it('changes an accepted length from the session as planned, never from the eased one', async () => {
+    const { answer, written } = await proposed();
+    await answer('PRESENTED', run, { action: 'accept', durationMin: 30 });
+    const eased = { ...run, ...written() };
+
+    await answer('ACCEPTED', eased, { action: 'accept', durationMin: 50 });
+
+    expect(written()).toMatchObject({ durationMin: 50 });
+    const { load } = written() as { load: number };
+    expect(load).toBeGreaterThan((eased as { load: number }).load);
+  });
+
+  it('puts the session back whole and asks again', async () => {
+    const { answer, written, stored, repo } = await proposed();
+    await answer('PRESENTED', run, { action: 'accept', durationMin: 30 });
+    const eased = { ...run, ...written() };
+    vi.mocked(repo.recordDecisionAction).mockClear();
+
+    expect(await answer('ACCEPTED', eased, { action: 'undo' })).toMatchObject({ ok: true });
+
+    expect(written()).toMatchObject({
+      durationMin: 60,
+      intensity: 'ENDURANCE',
+      load: 50,
+      title: 'Footing',
+      endurancePrescription: run.endurancePrescription,
+    });
+    // The advice is back to its own length, and waits.
+    expect(stored().snapshotContext.morningRecalibration).toMatchObject({ toDurationMin: 45 });
+    expect(repo.recordDecisionAction).not.toHaveBeenCalled();
+    expect(repo.expireDecision).toHaveBeenCalled();
+  });
+
+  it('never writes over a session changed or done since', async () => {
+    const { answer, written, updatePlannedSession } = await proposed();
+    await answer('PRESENTED', run, { action: 'accept' });
+    const eased = { ...run, ...written() };
+    vi.mocked(updatePlannedSession).mockClear();
+
+    for (const since of [{ durationMin: 25 }, { description: 'Mes notes' }, { completed: true }]) {
+      expect(await answer('ACCEPTED', { ...eased, ...since }, { action: 'undo' })).toMatchObject({
+        ok: false,
+      });
+    }
+    expect(updatePlannedSession).not.toHaveBeenCalled();
+  });
+
+  it('opens a refused proposal again without touching the session', async () => {
+    const { answer, repo, updatePlannedSession } = await proposed();
+
+    expect(await answer('REJECTED', run, { action: 'undo' })).toMatchObject({
+      ok: true,
+      decisionId: 'decision-new',
+    });
+    expect(updatePlannedSession).not.toHaveBeenCalled();
+    expect(repo.recordDecisionAction).not.toHaveBeenCalled();
   });
 });

@@ -34,7 +34,8 @@ export type CoachToolName =
   | 'archiveCoachMemoryNote'
   | 'presentWorkout'
   | 'suggestFollowUps'
-  | 'askQuestions';
+  | 'askQuestions'
+  | 'setMorningLength';
 
 export type CoachRequestScope = {
   intent: CoachIntent;

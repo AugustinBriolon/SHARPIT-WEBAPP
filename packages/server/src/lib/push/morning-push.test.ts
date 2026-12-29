@@ -149,6 +149,15 @@ describe('morning-push', () => {
     });
   });
 
+  it('can be answered from the notification while a proposal waits, and says no more of it', () => {
+    const waiting = { decisionId: 'd1', status: 'PRESENTED', toDurationMin: 30 } as never;
+    const morning = buildMorningPushPayload(dummySnapshot, 'https://sharpit.app', waiting);
+    const apns = toApnsPayload(morning);
+
+    expect(apns).toMatchObject({ aps: { category: 'MORNING_PROPOSAL' }, decisionId: 'd1' });
+    expect(JSON.stringify(apns.aps.alert)).not.toContain('30');
+  });
+
   describe('sendMorningPushForAthlete', () => {
     beforeEach(() => {
       vi.clearAllMocks();

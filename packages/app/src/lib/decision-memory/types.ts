@@ -58,6 +58,25 @@ export type SessionShapes = {
   readonly to: readonly ShapeStep[];
 };
 
+/** One length the athlete may choose for a session made shorter: the whole session it gives. */
+export type MorningLength = {
+  readonly durationMin: number;
+  readonly load: number | null;
+  readonly summary: string;
+  readonly steps: readonly ShapeStep[];
+};
+
+/** The session as it stood before the change, to put it back whole. */
+export type MorningSessionBefore = {
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly intensity: string | null;
+  readonly durationMin: number | null;
+  readonly load: number | null;
+  readonly endurancePrescription: unknown;
+  readonly strengthPrescription: unknown;
+};
+
 /** A figure the body gave, against the athlete's own range: the proof shown with a change. */
 export type BodySignal = {
   readonly key: 'HRV_TREND' | 'HRV_NIGHT' | 'RESTING_HR' | 'SLEEP' | 'FATIGUE' | 'HARD_WORK';
@@ -106,6 +125,12 @@ export type DecisionSnapshotContext = {
     readonly evidence?: readonly BodySignal[];
     /** Absent for strength, which has no steps in time. */
     readonly shapes?: SessionShapes;
+    /** Absent when there is no choice of length, and before ADR-249. */
+    readonly lengths?: readonly MorningLength[];
+    /** What SHARPIT advised, once the athlete chose another length. */
+    readonly advisedMin?: number | null;
+    /** Absent before ADR-249: such a change cannot be taken back. */
+    readonly before?: MorningSessionBefore;
   };
 };
 

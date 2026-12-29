@@ -1,6 +1,7 @@
 import type {
   BodySignal,
   MorningChangeRow,
+  MorningLength,
   SessionShapes,
 } from '@sharpit/app/lib/decision-memory/types';
 import type { ProductInsight } from '@sharpit/core/product-insight/types';
@@ -337,6 +338,9 @@ export type TodayViewModel = {
       evidence?: readonly BodySignal[];
       /** An endurance session before and after, step by step. */
       shapes?: SessionShapes;
+      /** The lengths the athlete may choose (ADR-249). */
+      lengths?: readonly MorningLength[];
+      advisedMin?: number | null;
     } | null;
   };
 

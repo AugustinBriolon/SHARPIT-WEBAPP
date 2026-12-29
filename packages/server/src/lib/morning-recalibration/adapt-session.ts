@@ -110,6 +110,12 @@ const STRENGTH_KEEP = {
   REST: { sets: 0.5, load: 0.6 },
 };
 
+/** The shortest outing offered, and by how much the athlete's own choice moves. */
+const SHORTEST_CHOICE_MINUTES = 15;
+const CHOICE_STEP_MINUTES = 5;
+/** Shares of the work kept, tried one by one: repeats only come off whole. */
+const TRIM_CHOICES = Array.from({ length: 17 }, (_, index) => (18 - index) * 0.05);
+
 const toFive = (minutes: number): number => Math.round(minutes / 5) * 5;
 const text = (value: string | null | undefined): string | null => value?.trim() || null;
 
@@ -190,14 +196,22 @@ function targetLabel(
     : null;
 }
 
+/** What the athlete asked for in place of the lever's own measure: its length, or its share of work. */
+type Choice = { minutes?: number; keep?: number };
+
 type EnduranceMove = { prescription: EndurancePrescription; intensity: SessionIntensity };
+
+type Outing = {
+  before: EndurancePrescription;
+  intensity: SessionIntensity;
+  durationMin: number;
+  thresholds: AthleteThresholds;
+};
 
 function moveEndurance(
   lever: MorningLever,
-  before: EndurancePrescription,
-  intensity: SessionIntensity,
-  durationMin: number,
-  thresholds: AthleteThresholds,
+  { before, intensity, durationMin, thresholds }: Outing,
+  chosen?: Choice,
 ): EnduranceMove | null {
   const at = (to: SessionIntensity, minutes: number): EnduranceMove | null => {
     const prescription = rewriteEndurance({
@@ -217,13 +231,16 @@ function moveEndurance(
     case 'RAISE':
       return at('ENDURANCE', durationMin);
     case 'TRIM_WORK': {
-      const prescription = trimWork(before, intensity, TRIM_KEEP);
+      const prescription = trimWork(before, intensity, chosen?.keep ?? TRIM_KEEP);
       return prescription && { prescription, intensity };
     }
     case 'EASE':
-      return at(isHardIntensity(intensity) ? 'ENDURANCE' : 'RECOVERY', easedMinutes(durationMin));
+      return at(
+        isHardIntensity(intensity) ? 'ENDURANCE' : 'RECOVERY',
+        chosen?.minutes ?? easedMinutes(durationMin),
+      );
     case 'REST':
-      return at('RECOVERY', Math.min(durationMin, REST_MAX_MINUTES));
+      return at('RECOVERY', chosen?.minutes ?? Math.min(durationMin, REST_MAX_MINUTES));
   }
 }
 
@@ -243,6 +260,7 @@ function adaptEndurance(
   session: SessionToAdapt & { intensity: SessionIntensity },
   lever: MorningLever,
   thresholds: AthleteThresholds,
+  chosen?: Choice,
 ): AdaptedSession | null {
   const sport = enduranceSportFromActivityType(session.type);
   const stored = parseEndurancePrescription(session.endurancePrescription);
@@ -255,7 +273,7 @@ function adaptEndurance(
     return null;
   }
   const before = stored ? { ...stored, sport } : impliedPrescription(sport, durationMin, intensity);
-  const moved = moveEndurance(lever, before, intensity, durationMin, thresholds);
+  const moved = moveEndurance(lever, { before, intensity, durationMin, thresholds }, chosen);
   if (!moved) {
     return null;
   }
@@ -267,7 +285,11 @@ function adaptEndurance(
   });
   // Sprints given up for an easy run weigh the same on paper, and spare the muscles (ADR-234).
   const sparesSprints = before.focus === 'SPRINT' && moved.prescription.focus !== 'SPRINT';
-  if (doseBefore.stress <= 0 || (!sparesSprints && !isTangible(lever, doseBefore, doseAfter))) {
+  // A length the athlete chose only has to ask less than the plan, by however little.
+  const isWorthIt = chosen
+    ? doseAfter.stress < doseBefore.stress
+    : isTangible(lever, doseBefore, doseAfter);
+  if (doseBefore.stress <= 0 || (!sparesSprints && !isWorthIt)) {
     return null;
   }
   const removedMin = (doseBefore.totalSec - doseAfter.totalSec) / 60;
@@ -275,8 +297,8 @@ function adaptEndurance(
     ADD_WORK: durationMin,
     RAISE: durationMin,
     TRIM_WORK: Math.max(1, Math.round(durationMin - removedMin)),
-    EASE: easedMinutes(durationMin),
-    REST: Math.min(durationMin, REST_MAX_MINUTES),
+    EASE: chosen?.minutes ?? easedMinutes(durationMin),
+    REST: chosen?.minutes ?? Math.min(durationMin, REST_MAX_MINUTES),
   }[lever];
   const load = isSet(session.load)
     ? Math.round(session.load * (doseAfter.stress / doseBefore.stress))
@@ -440,6 +462,7 @@ export function adaptSession(
   session: SessionToAdapt,
   lever: MorningLever,
   thresholds: AthleteThresholds,
+  chosen?: Choice,
 ): AdaptedSession | null {
   const { intensity } = session;
   if (!intensity) {
@@ -447,11 +470,46 @@ export function adaptSession(
   }
   const rated = { ...session, intensity };
   if (isEnduranceMorningSport(session.type)) {
-    return adaptEndurance(rated, lever, thresholds);
+    return adaptEndurance(rated, lever, thresholds, chosen);
   }
   const stored = parseStrengthPrescription(session.strengthPrescription);
   if (lever === 'ADD_WORK' || lever === 'RAISE') {
     return stored ? raiseStrength(rated, stored) : null;
   }
   return easeStrength(rated, lever, stored);
+}
+
+/**
+ * Every length the athlete may choose in place of the one advised, shortest first, each a whole
+ * session of its own. Only an outing made shorter has them: sets are not minutes, and work added
+ * to an easy outing leaves its length alone. Empty when there is no choice to make.
+ */
+export function lengthChoices(
+  session: SessionToAdapt,
+  lever: MorningLever,
+  thresholds: AthleteThresholds,
+): AdaptedSession[] {
+  const advised = isEnduranceMorningSport(session.type)
+    ? adaptSession(session, lever, thresholds)
+    : null;
+  const planned = session.durationMin;
+  if (!advised?.durationMin || !planned || advised.durationMin >= planned) {
+    return [];
+  }
+  const tries: Choice[] =
+    lever === 'TRIM_WORK'
+      ? TRIM_CHOICES.map((keep) => ({ keep }))
+      : Array.from({ length: Math.floor(planned / CHOICE_STEP_MINUTES) }, (_, index) => ({
+          minutes: (index + 1) * CHOICE_STEP_MINUTES,
+        })).filter(({ minutes }) => minutes >= SHORTEST_CHOICE_MINUTES);
+  const byLength = new Map([[advised.durationMin, advised]]);
+  for (const choice of tries) {
+    const adapted = adaptSession(session, lever, thresholds, choice);
+    const minutes = adapted?.durationMin;
+    if (adapted && minutes && minutes < planned && !byLength.has(minutes)) {
+      byLength.set(minutes, adapted);
+    }
+  }
+  const choices = [...byLength.values()].sort((a, b) => a.durationMin! - b.durationMin!);
+  return choices.length > 1 ? choices : [];
 }

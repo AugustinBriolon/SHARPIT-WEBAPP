@@ -3,7 +3,8 @@
  * Presentation + Decision Memory only (Core frozen).
  */
 
-import type { PlannedSession, Prisma } from '@prisma/client';
+import { isDeepStrictEqual } from 'node:util';
+import { Prisma, type PlannedSession, type SessionIntensity } from '@prisma/client';
 import type { GateProposal, GateSessionResult } from '@sharpit/app/lib/plan-gate/types';
 import { buildDecisionSnapshotContext } from '@sharpit/server/lib/decision-memory/build-snapshot-context';
 import {
@@ -17,9 +18,15 @@ import type {
   BodySignal,
   DecisionSnapshotContext,
   MorningChangeRow,
+  MorningLength,
+  MorningSessionBefore,
   SessionShapes,
 } from '@sharpit/app/lib/decision-memory/types';
-import { adaptSession } from '@sharpit/server/lib/morning-recalibration/adapt-session';
+import {
+  adaptSession,
+  lengthChoices,
+  type AdaptedSession,
+} from '@sharpit/server/lib/morning-recalibration/adapt-session';
 import {
   evaluateMorningSessionRecalibration,
   type MorningRecalibrationProposal,
@@ -59,6 +66,10 @@ export type MorningRecalibrationPresentation = {
   /** What the body says, against the athlete's own range. */
   evidence: readonly BodySignal[];
   shapes?: SessionShapes;
+  /** The lengths the athlete may choose (ADR-249); empty when there is no choice. */
+  lengths?: readonly MorningLength[];
+  /** The length advised, whatever was chosen. */
+  advisedMin?: number | null;
 };
 
 export type EnsureMorningRecalibrationResult = {
@@ -66,6 +77,8 @@ export type EnsureMorningRecalibrationResult = {
   /** True when a new PRESENTED decision was written on this call. */
   created: boolean;
 };
+
+type MorningChange = NonNullable<DecisionSnapshotContext['morningRecalibration']>;
 
 function toGateProposal(
   proposal: MorningRecalibrationProposal,
@@ -111,7 +124,7 @@ type ToPresentationInput = {
   decisionId: string;
   sessionId: string;
   sessionType: string;
-  mr: NonNullable<DecisionSnapshotContext['morningRecalibration']>;
+  mr: MorningChange;
   status: MorningRecalibrationPresentation['status'];
 };
 
@@ -136,13 +149,13 @@ function toPresentation(input: ToPresentationInput): MorningRecalibrationPresent
     changes: mr.changes ?? [],
     evidence: mr.evidence ?? [],
     shapes: mr.shapes,
+    lengths: mr.lengths ?? [],
+    advisedMin: mr.advisedMin ?? mr.toDurationMin,
   };
 }
 
 /** A proposal still waiting from before ADR-200 only relabels its session: it is read again. */
-function isOutdatedProposal(
-  mr: NonNullable<DecisionSnapshotContext['morningRecalibration']>,
-): boolean {
+function isOutdatedProposal(mr: MorningChange): boolean {
   return mr.lever === undefined;
 }
 
@@ -238,32 +251,60 @@ export async function getMorningRecalibrationPresentation(
   });
 }
 
+/** What a change makes of the session, as the decision keeps it. */
+function sideOf(to: AdaptedSession) {
+  return {
+    changeSummary: to.summary,
+    toIntensity: to.intensity,
+    toDurationMin: to.durationMin,
+    toLoad: to.load,
+    fromDescription: to.fromDescription,
+    toDescription: to.description,
+    changes: to.changes,
+    shapes: to.shapes,
+  };
+}
+
+const beforeOf = (session: MorningSessionBefore): MorningSessionBefore => ({
+  title: session.title,
+  description: session.description,
+  intensity: session.intensity,
+  durationMin: session.durationMin,
+  load: session.load,
+  endurancePrescription: session.endurancePrescription ?? null,
+  strengthPrescription: session.strengthPrescription ?? null,
+});
+
 function buildMorningRecalibrationSnapshotContext(
   snapshot: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>,
   proposal: MorningRecalibrationProposal,
-  sessionType: string,
+  session: PlannedSession,
+  thresholds: Morning['thresholds'],
 ): DecisionSnapshotContext {
   const baseCtx = buildDecisionSnapshotContext(snapshot);
   const { from, to } = proposal;
+  const lengths = lengthChoices(session, proposal.lever, thresholds).map(
+    (choice): MorningLength => ({
+      durationMin: choice.durationMin!,
+      load: choice.load,
+      summary: choice.summary,
+      steps: choice.shapes?.to ?? [],
+    }),
+  );
   return {
     ...baseCtx,
     morningRecalibration: {
       direction: proposal.direction,
       lever: proposal.lever,
-      changeSummary: to.summary,
+      ...sideOf(to),
       why: proposal.why,
       fromIntensity: from.intensity,
-      toIntensity: to.intensity,
       fromDurationMin: from.durationMin,
-      toDurationMin: to.durationMin,
       fromLoad: from.load,
-      toLoad: to.load,
-      fromDescription: to.fromDescription,
-      toDescription: to.description,
-      sessionType,
-      changes: to.changes,
+      sessionType: session.type,
       evidence: proposal.evidence,
-      shapes: to.shapes,
+      before: beforeOf(session),
+      ...(lengths.length > 0 ? { lengths, advisedMin: to.durationMin } : {}),
     },
   };
 }
@@ -342,7 +383,8 @@ async function createMorningRecalibrationDecision(
   const snapshotContext = buildMorningRecalibrationSnapshotContext(
     snapshot,
     proposal,
-    session.type,
+    session,
+    morning.thresholds,
   );
   // The older proposal leaves only once there is one to take its place.
   if (known.replaced?.status === 'PRESENTED') {
@@ -494,45 +536,44 @@ export function isMorningCheckInDone(athleteId: string, trainingDayId: string): 
   return hasMorningWellnessCheckin(athleteId, trainingDayId);
 }
 
-function validateAcceptableDecision(
-  decision: Awaited<ReturnType<typeof findCoachingDecisionById>>,
-): { ok: false; error: string } | { ok: true; decision: NonNullable<typeof decision> } {
-  if (!decision?.snapshotContext.morningRecalibration) {
-    return { ok: false, error: 'Proposition introuvable' };
-  }
-  if (decision.status !== 'PRESENTED') {
-    return { ok: false, error: 'Cette proposition n’est plus en attente' };
-  }
-  if (!decision.proposal.sessionId) {
-    return { ok: false, error: 'Proposition invalide' };
-  }
-  return { ok: true, decision };
+export type MorningAnswer =
+  | { action: 'accept'; /** Another length than the one advised. */ durationMin?: number }
+  | { action: 'reject' }
+  /** Takes the last answer back: the session is as planned, and the question is open again. */
+  | { action: 'undo' };
+
+export type MorningAnswerResult =
+  /** `decisionId` is the one that now stands: another answer or a taking back speaks of it. */
+  { ok: true; sessionId: string; decisionId: string } | { ok: false; error: string };
+
+const refused = (error: string): MorningAnswerResult => ({ ok: false, error });
+const CHANGED = 'La séance a changé depuis cette proposition';
+const words = (value: string | null | undefined) => value?.trim() || null;
+
+/** The accepted session is still what the proposal made of it, so nothing of the athlete's is lost. */
+function isAsAccepted(session: PlannedSession, mr: MorningChange): boolean {
+  return (
+    session.durationMin === mr.toDurationMin &&
+    session.intensity === mr.toIntensity &&
+    words(session.description) === words(mr.toDescription)
+  );
 }
 
-export async function acceptMorningRecalibration(
-  athleteId: string,
-  decisionId: string,
-): Promise<{ ok: true; sessionId: string } | { ok: false; error: string }> {
-  const decision = await findCoachingDecisionById(athleteId, decisionId);
-  const validated = validateAcceptableDecision(decision);
-  if (!validated.ok) {
-    return validated;
-  }
+function putBack(athleteId: string, sessionId: string, before: MorningSessionBefore) {
+  const steps = (value: unknown) => (value ? (value as Prisma.InputJsonValue) : Prisma.DbNull);
+  return updatePlannedSession(athleteId, sessionId, {
+    title: before.title,
+    description: before.description,
+    intensity: before.intensity as SessionIntensity | null,
+    durationMin: before.durationMin,
+    load: before.load,
+    endurancePrescription: steps(before.endurancePrescription),
+    strengthPrescription: steps(before.strengthPrescription),
+  });
+}
 
-  const { sessionId } = validated.decision.proposal;
-  const { lever, why } = validated.decision.snapshotContext.morningRecalibration!;
-  const [session, profile] = await Promise.all([
-    prisma.plannedSession.findFirst({ where: { id: sessionId!, athleteId } }),
-    getAthleteProfile(athleteId),
-  ]);
-  // The session as it stands now, so an edit made since the proposal is not written over.
-  const adapted = session && lever && adaptSession(session, lever, athleteThresholds(profile));
-  if (!adapted) {
-    await expireDecision(decisionId);
-    return { ok: false, error: 'La séance a changé depuis cette proposition' };
-  }
-
-  await updatePlannedSession(athleteId, sessionId!, {
+function writeAdapted(athleteId: string, sessionId: string, adapted: AdaptedSession) {
+  return updatePlannedSession(athleteId, sessionId, {
     intensity: adapted.intensity,
     durationMin: adapted.durationMin,
     load: adapted.load,
@@ -545,36 +586,184 @@ export async function acceptMorningRecalibration(
       ? { endurancePrescription: adapted.endurancePrescription as Prisma.InputJsonValue }
       : {}),
   });
-
-  await recordDecisionAction(athleteId, {
-    decisionId,
-    actionType: 'ACCEPTED',
-    source: 'PLAN_REVIEW_UI',
-    resultingPlannedSessionId: sessionId!,
-    rationale: why,
-  });
-
-  return { ok: true, sessionId: sessionId! };
 }
 
-export async function rejectMorningRecalibration(
-  athleteId: string,
-  decisionId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const decision = await findCoachingDecisionById(athleteId, decisionId);
-  if (!decision?.snapshotContext.morningRecalibration) {
-    return { ok: false, error: 'Proposition introuvable' };
-  }
-  if (decision.status !== 'PRESENTED') {
-    return { ok: false, error: 'Cette proposition n’est plus en attente' };
-  }
+type StoredDecision = NonNullable<Awaited<ReturnType<typeof findCoachingDecisionById>>>;
 
+/** A decision is never rewritten: another one takes its place, waiting for its own answer. */
+async function replaceDecision(
+  athleteId: string,
+  old: StoredDecision,
+  mr: MorningChange,
+): Promise<string> {
+  const { id } = await createCoachingDecision(athleteId, {
+    trainingDayId: old.trainingDayId,
+    source: old.source,
+    proposal: {
+      ...old.proposal,
+      intensity: mr.toIntensity as GateProposal['intensity'],
+      durationMin: mr.toDurationMin,
+      load: mr.toLoad,
+    },
+    gateResult: old.gateResult,
+    snapshotContext: { ...old.snapshotContext, morningRecalibration: mr },
+    snapshotIdAtRecommendation: null,
+  });
+  await expireDecision(old.id, new Date(), 'The athlete answered again.');
+  return id;
+}
+
+async function recordRefusal(athleteId: string, decisionId: string): Promise<void> {
   await recordDecisionAction(athleteId, {
     decisionId,
     actionType: 'REJECTED',
     source: 'PLAN_REVIEW_UI',
     rationale: 'Athlete declined morning recalibration',
   });
+}
 
-  return { ok: true };
+/** An answered or waiting proposal, and the session it speaks of as the plan had it. */
+type Answerable = {
+  athleteId: string;
+  decision: StoredDecision;
+  mr: MorningChange;
+  sessionId: string;
+  /** Null once the session is gone. */
+  base: PlannedSession | null;
+  thresholds: Morning['thresholds'];
+};
+
+/** The proposal's own change of the session as planned, or the one of another length. */
+function adaptedTo(
+  { base, mr, thresholds }: Answerable,
+  minutes?: number | null,
+): AdaptedSession | null {
+  if (!base || !mr.lever) {
+    return null;
+  }
+  const advised = adaptSession(base, mr.lever, thresholds);
+  if (!minutes || minutes === advised?.durationMin) {
+    return advised;
+  }
+  const choices = lengthChoices(base, mr.lever, thresholds);
+  return choices.find((choice) => choice.durationMin === minutes) ?? null;
+}
+
+async function acceptChange(
+  change: Answerable,
+  durationMin: number | undefined,
+): Promise<MorningAnswerResult> {
+  const { athleteId, decision, mr, sessionId, base } = change;
+  const isWaiting = decision.status === 'PRESENTED';
+  const minutes = durationMin ?? (isWaiting ? null : mr.toDurationMin);
+  if (decision.status === 'ACCEPTED' && minutes === mr.toDurationMin) {
+    return { ok: true, sessionId, decisionId: decision.id };
+  }
+  const adapted = adaptedTo(change, minutes);
+  if (!base || !adapted) {
+    if (isWaiting && !durationMin) {
+      await expireDecision(decision.id);
+    }
+    return refused(CHANGED);
+  }
+  const before = beforeOf(base);
+  const stands =
+    isWaiting && adapted.durationMin === mr.toDurationMin && isDeepStrictEqual(mr.before, before);
+  const decisionId = stands
+    ? decision.id
+    : await replaceDecision(athleteId, decision, { ...mr, ...sideOf(adapted), before });
+  await writeAdapted(athleteId, sessionId, adapted);
+  await recordDecisionAction(athleteId, {
+    decisionId,
+    actionType: 'ACCEPTED',
+    source: 'PLAN_REVIEW_UI',
+    resultingPlannedSessionId: sessionId,
+    rationale: mr.why,
+  });
+  return { ok: true, sessionId, decisionId };
+}
+
+/** The session is as planned again, the advice at its own length, waiting or refused. */
+async function takeBack(change: Answerable, isRefused: boolean): Promise<MorningAnswerResult> {
+  const { athleteId, decision, mr, sessionId, base } = change;
+  const advised = adaptedTo(change);
+  if (!base || !advised) {
+    return refused(CHANGED);
+  }
+  if (decision.status === 'ACCEPTED') {
+    await putBack(athleteId, sessionId, mr.before!);
+  }
+  const decisionId = await replaceDecision(athleteId, decision, {
+    ...mr,
+    ...sideOf(advised),
+    before: beforeOf(base),
+  });
+  if (isRefused) {
+    await recordRefusal(athleteId, decisionId);
+  }
+  return { ok: true, sessionId, decisionId };
+}
+
+/** The decision, when it can still be answered: waiting, or answered already. */
+async function answerableDecision(athleteId: string, decisionId: string) {
+  const decision = await findCoachingDecisionById(athleteId, decisionId);
+  const mr = decision?.snapshotContext.morningRecalibration;
+  if (!decision || !mr) {
+    return refused('Proposition introuvable');
+  }
+  if (!isSettledMorningRecalibrationStatus(decision.status)) {
+    return refused('Cette proposition n’est plus en attente');
+  }
+  const { sessionId } = decision.proposal;
+  return sessionId ? { decision, mr, sessionId } : refused('Proposition invalide');
+}
+
+/**
+ * The athlete's answer, given for the first time or again (ADR-249). An accepted change is always
+ * worked out from the session as planned, so choosing another length never eases it twice.
+ */
+export async function answerMorningRecalibration(
+  athleteId: string,
+  decisionId: string,
+  answer: MorningAnswer,
+): Promise<MorningAnswerResult> {
+  const found = await answerableDecision(athleteId, decisionId);
+  if ('ok' in found) {
+    return found;
+  }
+  const { decision, mr, sessionId } = found;
+  // Nothing was written on the session yet: refusing it, or reopening it, leaves it alone.
+  const isUntouched =
+    (decision.status === 'PRESENTED' && answer.action !== 'accept') ||
+    (decision.status === 'REJECTED' && answer.action === 'reject');
+  if (isUntouched) {
+    if (decision.status === 'PRESENTED' && answer.action === 'reject') {
+      await recordRefusal(athleteId, decisionId);
+    }
+    return { ok: true, sessionId, decisionId };
+  }
+
+  const [session, profile] = await Promise.all([
+    prisma.plannedSession.findFirst({ where: { id: sessionId, athleteId } }),
+    getAthleteProfile(athleteId),
+  ]);
+  if (session?.completed || session?.activityId) {
+    return refused('Cette séance est déjà faite');
+  }
+  const wasAccepted = decision.status === 'ACCEPTED';
+  if (wasAccepted && (!session || !mr.before || !isAsAccepted(session, mr))) {
+    return refused(CHANGED);
+  }
+  const change: Answerable = {
+    athleteId,
+    decision,
+    mr,
+    sessionId,
+    // As it stands now, so an edit made since the proposal is not written over.
+    base: session && wasAccepted ? ({ ...session, ...mr.before } as PlannedSession) : session,
+    thresholds: athleteThresholds(profile),
+  };
+  return answer.action === 'accept'
+    ? acceptChange(change, answer.durationMin)
+    : takeBack(change, answer.action === 'reject');
 }
