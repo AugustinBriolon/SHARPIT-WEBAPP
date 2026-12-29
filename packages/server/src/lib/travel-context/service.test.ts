@@ -11,6 +11,7 @@ import {
   createTravelContext,
   getActiveTravelContext,
   listActiveTravelContexts,
+  listPastTrips,
   listTravelContexts,
   purgeExpiredTravelContexts,
 } from './service';
@@ -140,7 +141,7 @@ describe('listActiveTravelContexts', () => {
 });
 
 describe('purgeExpiredTravelContexts', () => {
-  it('deletes rows whose endDate is strictly before today', async () => {
+  it('deletes constraints and injuries over before today, never a trip', async () => {
     const deleteMany = vi.fn().mockResolvedValue({ count: 2 });
     const prisma = fakePrisma({ deleteMany });
 
@@ -155,8 +156,23 @@ describe('purgeExpiredTravelContexts', () => {
       where: {
         athleteId: ATHLETE_ID,
         endDate: { lt: new Date('2026-07-22T00:00:00.000Z') },
-        type: { in: ['TRAVEL', 'CONSTRAINT', 'INJURY'] },
+        type: { in: ['CONSTRAINT', 'INJURY'] },
       },
+    });
+  });
+});
+
+describe('listPastTrips', () => {
+  it('reads the trips over before today, the latest first', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    await listPastTrips(fakePrisma({ findMany }), ATHLETE_ID, new Date('2026-07-22T12:00:00.000Z'));
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        athleteId: ATHLETE_ID,
+        type: 'TRAVEL',
+        endDate: { lt: new Date('2026-07-22T00:00:00.000Z') },
+      },
+      orderBy: [{ startDate: 'desc' }],
     });
   });
 });
@@ -183,7 +199,7 @@ describe('listTravelContexts', () => {
       where: {
         athleteId: ATHLETE_ID,
         endDate: { lt: new Date('2026-07-22T00:00:00.000Z') },
-        type: { in: ['TRAVEL', 'CONSTRAINT', 'INJURY'] },
+        type: { in: ['CONSTRAINT', 'INJURY'] },
       },
     });
     expect(findMany).toHaveBeenCalledWith({

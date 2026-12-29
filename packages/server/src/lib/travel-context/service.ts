@@ -159,8 +159,8 @@ export async function listActiveTravelContexts(
 }
 
 /**
- * Hard-delete travel/constraint rows whose last day is already past.
- * Lazy cleanup — called from list paths so planning + memory never surface history.
+ * Hard-delete constraint and injury rows whose last day is already past. Lazy cleanup, called from
+ * list paths. A trip is kept: the athlete looks back on it (ADR-245).
  */
 export async function purgeExpiredTravelContexts(
   prisma: PrismaClient,
@@ -173,7 +173,7 @@ export async function purgeExpiredTravelContexts(
     where: {
       athleteId,
       endDate: { lt: day },
-      type: { in: ['TRAVEL', 'CONSTRAINT', 'INJURY'] },
+      type: { in: ['CONSTRAINT', 'INJURY'] },
     },
   });
   return result.count;
@@ -230,6 +230,14 @@ export async function listTravelsOverlapping(
       endDate: { gte: toUtcDateOnly(startDate) },
     },
     orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+  });
+}
+
+/** The trips already over, the latest first. Shown, never planned around nor told to the coach. */
+export async function listPastTrips(prisma: PrismaClient, athleteId: string, onDate = new Date()) {
+  return prisma.athleteTravelContext.findMany({
+    where: { athleteId, type: 'TRAVEL', endDate: { lt: toUtcDateOnly(onDate) } },
+    orderBy: [{ startDate: 'desc' }],
   });
 }
 

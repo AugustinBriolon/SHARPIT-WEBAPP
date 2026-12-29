@@ -6,7 +6,11 @@ import {
   createTravelMemoryEntry,
   listCoachMemoryEntries,
 } from '@sharpit/server/lib/coach-memory/core/service';
-import { applyTravelContextToUpcomingSessions } from '@sharpit/server/lib/travel-context/service';
+import { memoryEntriesFromTravelContexts } from '@sharpit/server/lib/coach-memory/summary/present';
+import {
+  applyTravelContextToUpcomingSessions,
+  listPastTrips,
+} from '@sharpit/server/lib/travel-context/service';
 import { refreshAndPersistPlannedSessionContext } from '@sharpit/server/lib/planned-session/resolve-context';
 
 const travelDisciplineSchema = z.enum(['RUN', 'BIKE', 'SWIM', 'STRENGTH', 'MOBILITY']);
@@ -40,8 +44,12 @@ const travelPayloadSchema = z
 export async function GET() {
   try {
     const athleteId = await getCurrentAthleteId();
-    const data = await listCoachMemoryEntries(prisma, athleteId);
-    return NextResponse.json(data);
+    const [data, past] = await Promise.all([
+      listCoachMemoryEntries(prisma, athleteId),
+      listPastTrips(prisma, athleteId),
+    ]);
+    // Apart from `entries`, which an app already installed reads as under way or ahead (ADR-245).
+    return NextResponse.json({ ...data, pastTrips: memoryEntriesFromTravelContexts(past) });
   } catch (error) {
     console.error(error);
     return NextResponse.json(
