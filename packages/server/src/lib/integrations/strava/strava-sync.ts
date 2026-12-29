@@ -343,6 +343,18 @@ type MergeStravaMatchInput = {
   athlete: StravaAthleteContext;
 };
 
+/** One session, one load in the Core: Strava's, unless Garmin or a source ranked before it has one. */
+async function countStravaSession(input: MergeStravaMatchInput): Promise<void> {
+  const { athleteId, match, strava, athlete } = input;
+  // An absorbed leg's load is counted by its parent (unification dropped its observation).
+  if (match.garminId || match.mergedIntoId || !leadsActivity(athlete.prefs, 'strava', match)) {
+    return;
+  }
+  // AH (and any manual SESSION) wrote Core without a provider id — remove before Strava.
+  await removeManualActivityObservations(athleteId, match.id);
+  await ingestStravaActivity(athleteId, strava);
+}
+
 async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<StravaProcessOutcome> {
   const { athleteId, match, strava, type, stravaId, athlete } = input;
   if (match.stravaId && match.stravaId !== stravaId) {
@@ -390,13 +402,7 @@ async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<Strav
     } else if (!match.garminId) {
       // Patch empty and no Core ingest needed beyond claim — still count as merged when we ingest.
     }
-    // An absorbed leg's load is counted by its parent (unification dropped its observation).
-    // Behind Apple Health, its session keeps counting.
-    if (!match.garminId && !match.mergedIntoId && leadsActivity(athlete.prefs, 'strava', match)) {
-      // AH (and any manual SESSION) wrote Core without a provider id — remove before Strava.
-      await removeManualActivityObservations(athleteId, match.id);
-      await ingestStravaActivity(athleteId, strava);
-    }
+    await countStravaSession(input);
     return { kind: 'merged', type, activityId: match.id };
   } catch (error) {
     if (isUniqueViolation(error)) {

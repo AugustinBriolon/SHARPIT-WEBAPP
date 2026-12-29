@@ -187,7 +187,7 @@ describe('importAppleHealthWorkouts · a session Garmin already brought', () => 
       setOrderForClass(PREFS, 'activities', ['apple-health', 'garmin']),
     );
 
-    const { data } = db.activity.update.mock.calls[0]![0];
+    const [[{ data }]] = db.activity.update.mock.calls;
     expect(data).toMatchObject({ appleHealthId: 'HK-3', duration: 2_430 });
     expect(data).not.toHaveProperty('title');
     expect(data.runMetrics.upsert.update).toMatchObject({ distanceM: 8_050, avgHr: 152 });
