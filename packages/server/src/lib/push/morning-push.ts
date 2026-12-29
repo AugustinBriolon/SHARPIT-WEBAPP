@@ -152,11 +152,11 @@ export function morningProposalLine(
 
 const MORNING_PROPOSAL_INBOX = {
   fr: {
-    text: "Je te propose un ajustement pour ta séance du jour. Tu peux l'accepter ou le refuser dans Résumé, ou m'en parler ici.",
+    text: "Je te propose un ajustement pour ta séance du jour. Accepte-le, garde ton plan, ou parle-m'en ici.",
     action: 'Voir la proposition',
   },
   en: {
-    text: "I'm suggesting an adjustment to today's session. You can accept or decline it in Today, or talk it over with me here.",
+    text: "I'm suggesting an adjustment to today's session. Accept it, keep your plan, or talk it over with me here.",
     action: 'See the proposal',
   },
 } as const;

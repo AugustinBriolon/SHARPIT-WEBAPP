@@ -111,6 +111,7 @@ describe('coachInboxStatus', () => {
     expect(await coachInboxStatus('a1', '2026-12-03')).toEqual({
       conversationId: 'c1',
       recent: ['2026-12-03T08:00:00.000Z', NOW.toISOString()],
+      kinds: ['morning', 'missed'],
     });
   });
 
@@ -127,6 +128,7 @@ describe('coachInboxStatus', () => {
     expect(await coachInboxStatus('a1', '2026-11-30')).toEqual({
       conversationId: 'c1',
       recent: ['2026-11-30T06:00:00.000Z', '2026-11-29T06:00:00.000Z'],
+      kinds: ['missed', 'missed'],
     });
   });
 
@@ -135,6 +137,7 @@ describe('coachInboxStatus', () => {
     expect(await coachInboxStatus('a1', '2026-11-30')).toEqual({
       conversationId: null,
       recent: [],
+      kinds: [],
     });
   });
 });

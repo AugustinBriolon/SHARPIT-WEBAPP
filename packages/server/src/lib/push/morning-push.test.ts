@@ -517,7 +517,7 @@ describe('morningProposalInboxEntry', () => {
     expect(morningProposalInboxEntry('Séance à alléger', '2026-11-30')).toEqual({
       kind: 'morning',
       key: 'morning:2026-11-30',
-      text: "Séance à alléger. Je te propose un ajustement pour ta séance du jour. Tu peux l'accepter ou le refuser dans Résumé, ou m'en parler ici.",
+      text: "Séance à alléger. Je te propose un ajustement pour ta séance du jour. Accepte-le, garde ton plan, ou parle-m'en ici.",
       action: { label: 'Voir la proposition', url: '/today' },
     });
   });

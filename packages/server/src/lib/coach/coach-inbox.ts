@@ -126,6 +126,8 @@ export type CoachInboxStatus = {
   conversationId: string | null;
   /** When each inbox message arrived, newest first (at most 20): the app counts what is new. */
   recent: string[];
+  /** What each is about, in the same order: the app shows the morning's proposal live (ADR-248). */
+  kinds: CoachInboxKind[];
 };
 
 /**
@@ -142,17 +144,20 @@ export async function coachInboxStatus(
 ): Promise<CoachInboxStatus> {
   const inbox = await findInbox(athleteId);
   if (!inbox) {
-    return { conversationId: null, recent: [] };
+    return { conversationId: null, recent: [], kinds: [] };
   }
   const messages = Array.isArray(inbox.messages) ? inbox.messages : [];
   const recent = messages
     .map((message) => inboxMetadataOf(message))
     .filter((inbox): inbox is InboxMetadata => inbox !== null)
     .filter((inbox) => !isExpiredInboxMessage(inbox, todayDayId))
-    .map((inbox) => inbox.at)
-    .sort((a, b) => b.localeCompare(a))
+    .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 20);
-  return { conversationId: inbox.id, recent };
+  return {
+    conversationId: inbox.id,
+    recent: recent.map((message) => message.at),
+    kinds: recent.map((message) => message.kind),
+  };
 }
 
 /**
