@@ -4,37 +4,41 @@ import { NextRequest } from 'next/server';
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
   getCurrentAthleteId: vi.fn().mockResolvedValue('athlete-1'),
 }));
-const loadDayHeart = vi.fn();
-vi.mock('@sharpit/server/lib/body/day-heart', () => ({ loadDayHeart, DAY_HEART_SLOT_MINUTES: 10 }));
+const loadDayCurves = vi.fn();
+vi.mock('@sharpit/server/lib/body/day-heart', () => ({
+  loadDayCurves,
+  DAY_HEART_SLOT_MINUTES: 10,
+}));
 
 const { GET } = await import('./handler');
 const request = (query = '') => new NextRequest(`https://sharpit.app/api/v1/body/heart${query}`);
 
 describe('GET /api/v1/body/heart', () => {
   beforeEach(() => {
-    loadDayHeart.mockReset();
+    loadDayCurves.mockReset();
   });
 
   it('serves the day asked for, silences as null', async () => {
-    loadDayHeart.mockResolvedValue([54, null, 106]);
+    loadDayCurves.mockResolvedValue({ bpm: [54, null, 106], battery: [80, null] });
     const res = await GET(request('?trainingDayId=2026-12-24'));
     expect(await res.json()).toEqual({
       apiVersion: 1,
       trainingDayId: '2026-12-24',
       slotMinutes: 10,
       bpm: [54, null, 106],
+      battery: [80, null],
     });
-    expect(loadDayHeart).toHaveBeenCalledWith('athlete-1', '2026-12-24');
+    expect(loadDayCurves).toHaveBeenCalledWith('athlete-1', '2026-12-24');
   });
 
   it('refuses a missing or malformed day', async () => {
     expect((await GET(request())).status).toBe(400);
     expect((await GET(request('?trainingDayId=today'))).status).toBe(400);
-    expect(loadDayHeart).not.toHaveBeenCalled();
+    expect(loadDayCurves).not.toHaveBeenCalled();
   });
 
   it('answers 500 when the read fails', async () => {
-    loadDayHeart.mockRejectedValue(new Error('down'));
+    loadDayCurves.mockRejectedValue(new Error('down'));
     expect((await GET(request('?trainingDayId=2026-12-24'))).status).toBe(500);
   });
 });

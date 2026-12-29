@@ -3,6 +3,7 @@
 **Status:** Accepted  
 **Date:** 2026-10-24  
 **Author:** Augustin Briolon (with Claude Code)  
+**Amended by:** [ADR-244](./ADR-244-the-body-battery-comes-from-the-stress-push.md) (the Body Battery level is in `stressDetails`)  
 **Supersedes:** [ADR-103](./ADR-103-garmin-returns-through-the-personal-api-with-a-write-only-key.md)
 
 ---

@@ -15,6 +15,7 @@ const sync = {
   writeGarminHealthDay: vi.fn(),
 };
 const writeGarminDayHeart = vi.fn();
+const writeGarminDayBattery = vi.fn();
 const ingestGarminActivities = vi.fn();
 const onProviderSyncCompleted = vi.fn();
 
@@ -30,7 +31,10 @@ vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-sync', () => ({
   ingestGarminActivities,
 }));
 vi.mock('@sharpit/server/lib/athlete-state/orchestrator', () => ({ onProviderSyncCompleted }));
-vi.mock('@sharpit/server/lib/body/day-heart', () => ({ writeGarminDayHeart }));
+vi.mock('@sharpit/server/lib/body/day-heart', () => ({
+  writeGarminDayHeart,
+  writeGarminDayBattery,
+}));
 vi.mock('@sharpit/server/lib/streams/streams', () => ({ persistStream: vi.fn() }));
 vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-files', () => ({
   processActivityFiles,
@@ -39,6 +43,7 @@ vi.mock('@sharpit/server/lib/integrations/garmin/garmin-activity-files', () => (
 beforeEach(() => {
   vi.clearAllMocks();
   writeGarminDayHeart.mockResolvedValue(undefined);
+  writeGarminDayBattery.mockResolvedValue(undefined);
   inbox.create.mockImplementation(({ data }) => Promise.resolve({ id: `row-${data.summaryType}` }));
   inbox.findMany.mockResolvedValue([]);
 });
@@ -115,6 +120,26 @@ describe('processGarminPushRow', () => {
     expect(inbox.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { processedAt: expect.any(Date) } }),
     );
+  });
+
+  it('keeps the Body Battery and its curve without waking the athlete state', async () => {
+    sync.getGarminAccountByUserId.mockResolvedValue({ athleteId: 'athlete-1' });
+    sync.writeGarminHealthDay.mockResolvedValue('updated');
+    writeGarminDayBattery.mockRejectedValue(new Error('down'));
+    const values = { '0': 55, '180': 56 };
+    row('stressDetails', [
+      { userId: 'u1', calendarDate: '2026-12-29', timeOffsetBodyBatteryValues: values },
+    ]);
+    const { processGarminPushRow } = await import('./garmin-push');
+
+    await processGarminPushRow('r');
+
+    expect(writeGarminDayBattery).toHaveBeenCalledWith('athlete-1', '2026-12-29', values);
+    expect(sync.writeGarminHealthDay).toHaveBeenCalledWith(
+      'athlete-1',
+      expect.objectContaining({ bodyBattery: 56 }),
+    );
+    expect(onProviderSyncCompleted).not.toHaveBeenCalled();
   });
 
   it('drops data for a Garmin user no athlete is linked to', async () => {

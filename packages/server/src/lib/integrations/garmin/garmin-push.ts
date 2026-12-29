@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@sharpit/db/client';
 import { onProviderSyncCompleted } from '@sharpit/server/lib/athlete-state/orchestrator';
-import { writeGarminDayHeart } from '@sharpit/server/lib/body/day-heart';
+import { writeGarminDayBattery, writeGarminDayHeart } from '@sharpit/server/lib/body/day-heart';
 import { persistStream } from '@sharpit/server/lib/streams/streams';
 import type { GarminDailyHealth } from '@sharpit/server/lib/integrations/garmin/garmin';
 import { processActivityFiles } from '@sharpit/server/lib/integrations/garmin/garmin-activity-files';
@@ -14,6 +14,7 @@ import {
   pushedDetailsToRawStreams,
   pushedHrvToHealth,
   pushedSleepToHealth,
+  pushedStressToHealth,
   pushedUserMetricsToProfile,
 } from '@sharpit/server/lib/integrations/garmin/garmin-push-mappers';
 import {
@@ -30,6 +31,7 @@ const HEALTH_MAPPERS: Record<string, (item: Json) => GarminDailyHealth | null> =
   sleeps: pushedSleepToHealth,
   hrv: pushedHrvToHealth,
   bodyComps: pushedBodyCompToHealth,
+  stressDetails: pushedStressToHealth,
 };
 
 const ACTIVITY_TYPES = new Set(['activities', 'manuallyUpdatedActivities']);
@@ -82,7 +84,16 @@ async function processHealth(athleteId: string, summaryType: string, items: Json
   let updated = 0;
   for (const item of items) {
     const day = map(item);
-    if (day && (await writeGarminHealthDay(athleteId, day)) === 'updated') {
+    if (summaryType === 'stressDetails' && day) {
+      // Before the day: readiness reads the curve. Its failure never loses the day.
+      await writeGarminDayBattery(athleteId, day.date, item.timeOffsetBodyBatteryValues).catch(
+        (error: unknown) =>
+          console.error('[garmin-push] day battery', { name: (error as Error)?.name }),
+      );
+    }
+    const written = day && (await writeGarminHealthDay(athleteId, day)) === 'updated';
+    // The battery moves at every sync: the dailies pushed beside it already wake the Core.
+    if (written && summaryType !== 'stressDetails') {
       updated += 1;
     }
     if (summaryType === 'dailies' && day) {

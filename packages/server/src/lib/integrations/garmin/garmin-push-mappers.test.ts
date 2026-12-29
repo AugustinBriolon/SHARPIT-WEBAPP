@@ -7,6 +7,7 @@ import {
   pushedDetailsToRawStreams,
   pushedHrvToHealth,
   pushedSleepToHealth,
+  pushedStressToHealth,
   pushedUserMetricsToProfile,
 } from './garmin-push-mappers';
 
@@ -103,6 +104,18 @@ describe('Health summaries', () => {
       totalSteps: 9000,
       stress: null,
     });
+  });
+
+  it('reads the latest Body Battery of the day, whatever the order of its samples', () => {
+    const push = (values: unknown) =>
+      pushedStressToHealth({ calendarDate: '2026-12-29', timeOffsetBodyBatteryValues: values });
+    expect(push({ '900': 61, '0': 55, '180': 56, '1080': -1 })).toMatchObject({
+      date: '2026-12-29',
+      bodyBattery: 61,
+      stress: null,
+    });
+    expect(push({})).toBeNull();
+    expect(push(undefined)).toBeNull();
   });
 
   it('reads a night: stages, score and wall-clock bed and wake times', () => {

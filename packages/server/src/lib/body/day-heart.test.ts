@@ -8,7 +8,14 @@ vi.mock('@sharpit/server/lib/integrations/source-prefs-store', () => ({
   loadResolvedSourcePrefs,
 }));
 
-const { dayHeartFromSamples, loadDayHeart, writeGarminDayHeart } = await import('./day-heart');
+const {
+  dayBatteryFromSamples,
+  dayHeartFromSamples,
+  loadDayBatteryPeak,
+  loadDayCurves,
+  writeGarminDayBattery,
+  writeGarminDayHeart,
+} = await import('./day-heart');
 const prefs = (enabled: string[]) => ({
   classes: { wearable_health: { enabled, primary: enabled[0] ?? null } },
 });
@@ -59,10 +66,38 @@ describe('writeGarminDayHeart', () => {
   });
 });
 
-describe('loadDayHeart', () => {
+describe('the Body Battery beside the heart', () => {
+  it('means its levels by ten minutes, and drops what is no level', () => {
+    const battery = dayBatteryFromSamples({ '0': 54, '180': 56, '600': -1, '1200': 101 });
+    expect(battery?.slice(0, 3)).toEqual([55, 0, 0]);
+    expect(dayBatteryFromSamples({ '0': -2 })).toBeNull();
+  });
+
+  it('writes its own column, leaving the heart of the day as it is', async () => {
+    upsert.mockClear();
+    loadResolvedSourcePrefs.mockResolvedValue(prefs(['garmin']));
+    await writeGarminDayBattery('a', '2026-12-24', { '0': 60 });
+    const [[{ update }]] = upsert.mock.calls;
+    expect(Object.keys(update)).toEqual(['battery']);
+  });
+
+  it('peaks at the most the day held, null without a curve', async () => {
+    findUnique.mockResolvedValueOnce({ bpm: [], battery: [40, 0, 88, 21] });
+    expect(await loadDayBatteryPeak('a', '2026-12-24')).toBe(88);
+    findUnique.mockResolvedValueOnce(null);
+    expect(await loadDayBatteryPeak('a', '2026-12-24')).toBeNull();
+  });
+});
+
+describe('loadDayCurves', () => {
   it('reads silences as null and an unknown day as empty', async () => {
-    findUnique.mockResolvedValueOnce({ bpm: [54, 0, 106] }).mockResolvedValueOnce(null);
-    expect(await loadDayHeart('a', '2026-12-24')).toEqual([54, null, 106]);
-    expect(await loadDayHeart('a', '2026-12-23')).toEqual([]);
+    findUnique
+      .mockResolvedValueOnce({ bpm: [54, 0, 106], battery: [0, 80] })
+      .mockResolvedValueOnce(null);
+    expect(await loadDayCurves('a', '2026-12-24')).toEqual({
+      bpm: [54, null, 106],
+      battery: [null, 80],
+    });
+    expect(await loadDayCurves('a', '2026-12-23')).toEqual({ bpm: [], battery: [] });
   });
 });

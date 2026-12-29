@@ -1101,12 +1101,13 @@ model DailyHealth {
 }
 
 /// The heart through a day, a mean every ten minutes from midnight on the athlete's clock, 0 where
-/// the watch read nothing (ADR-223).
+/// the watch read nothing (ADR-223). `battery` is Garmin's Body Battery on the same slots (ADR-244).
 model DayHeart {
   athleteId String
   athlete   AthleteProfile @relation(fields: [athleteId], references: [id], onDelete: Cascade)
   date      DateTime       @db.Date
   bpm       Int[]          @db.SmallInt
+  battery   Int[]          @default([]) @db.SmallInt
   updatedAt DateTime       @updatedAt
 
   @@id([athleteId, date])

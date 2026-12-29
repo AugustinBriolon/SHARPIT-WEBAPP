@@ -136,6 +136,25 @@ export function pushedDailyToHealth(item: Json): GarminDailyHealth | null {
   return health;
 }
 
+/** Stress details: only the Body Battery is read, at its latest value of the day. */
+export function pushedStressToHealth(item: Json): GarminDailyHealth | null {
+  const date = calendarDate(item);
+  const values = item.timeOffsetBodyBatteryValues;
+  if (!date || !values || typeof values !== 'object') {
+    return null;
+  }
+  let latest = -1;
+  const health = emptyGarminDailyHealth(date);
+  for (const [offset, value] of Object.entries(values)) {
+    const level = positive(value);
+    if (level !== null && level <= 100 && Number(offset) > latest) {
+      latest = Number(offset);
+      health.bodyBattery = Math.round(level);
+    }
+  }
+  return latest >= 0 ? health : null;
+}
+
 function averageOf(map: unknown): number | null {
   if (!map || typeof map !== 'object') {
     return null;

@@ -14,6 +14,7 @@ import type { WearableEnergySignals } from '@sharpit/core/inference/recovery/typ
 import { PrismaDigitalTwinRepository } from '@sharpit/server/infrastructure/digital-twin/prisma-digital-twin-repository';
 import { PrismaDecisionRecordRepository } from '@sharpit/server/infrastructure/inference/prisma-decision-record-repository';
 import { featureEngine } from '@sharpit/server/lib/engines/feature-engine';
+import { loadDayBatteryPeak } from '@sharpit/server/lib/body/day-heart';
 import { prisma } from '@sharpit/db/client';
 
 /** Legacy DailyHealth bridge. */
@@ -21,12 +22,16 @@ async function loadWearableEnergySignals(
   athleteId: string,
   trainingDayId: string,
 ): Promise<WearableEnergySignals | null> {
-  const health = await prisma.dailyHealth.findUnique({
-    where: {
-      athleteId_date: { athleteId, date: new Date(`${trainingDayId}T00:00:00.000Z`) },
-    },
-    select: { stress: true, bodyBattery: true },
-  });
+  const [health, batteryPeak] = await Promise.all([
+    prisma.dailyHealth.findUnique({
+      where: {
+        athleteId_date: { athleteId, date: new Date(`${trainingDayId}T00:00:00.000Z`) },
+      },
+      select: { stress: true, bodyBattery: true },
+    }),
+    // A missing curve only costs its nuance, never the reading.
+    loadDayBatteryPeak(athleteId, trainingDayId).catch(() => null),
+  ]);
   if (
     !health ||
     ((health.stress === undefined || health.stress === null) &&
@@ -36,7 +41,8 @@ async function loadWearableEnergySignals(
   }
   return {
     stress: health.stress,
-    bodyBattery: health.bodyBattery,
+    // The day's last level would lower the morning's readiness as the evening empties it.
+    bodyBattery: batteryPeak ?? health.bodyBattery,
   };
 }
 
