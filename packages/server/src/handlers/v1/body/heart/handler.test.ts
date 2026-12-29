@@ -19,7 +19,11 @@ describe('GET /api/v1/body/heart', () => {
   });
 
   it('serves the day asked for, silences as null', async () => {
-    loadDayCurves.mockResolvedValue({ bpm: [54, null, 106], battery: [80, null] });
+    loadDayCurves.mockResolvedValue({
+      bpm: [54, null, 106],
+      battery: [80, null],
+      batterySource: 'garmin',
+    });
     const res = await GET(request('?trainingDayId=2026-12-24'));
     expect(await res.json()).toEqual({
       apiVersion: 1,
@@ -27,6 +31,7 @@ describe('GET /api/v1/body/heart', () => {
       slotMinutes: 10,
       bpm: [54, null, 106],
       battery: [80, null],
+      batterySource: 'garmin',
     });
     expect(loadDayCurves).toHaveBeenCalledWith('athlete-1', '2026-12-24');
   });

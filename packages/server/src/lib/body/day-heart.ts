@@ -1,3 +1,4 @@
+import { estimateDayBattery } from '@sharpit/core/inference/day-battery/model';
 import { prisma } from '@sharpit/db/client';
 import { garminHealthWrite } from '@sharpit/server/lib/integrations/garmin/garmin-health-policy';
 import { loadResolvedSourcePrefs } from '@sharpit/server/lib/integrations/source-prefs-store';
@@ -64,19 +65,75 @@ export async function writeGarminDayBattery(athleteId: string, day: string, samp
   }
 }
 
-export type DayCurves = { bpm: (number | null)[]; battery: (number | null)[] };
+type Slots = (number | null)[];
+/** `garmin` as the watch measured it, `sharpit` as read from the heart (ADR-246). */
+export type DayCurves = {
+  bpm: Slots;
+  battery: Slots;
+  batterySource: 'garmin' | 'sharpit' | null;
+};
 
-export async function loadDayCurves(athleteId: string, day: string): Promise<DayCurves> {
-  const row = await prisma.dayHeart.findUnique({
-    where: { athleteId_date: { athleteId, date: new Date(`${day}T00:00:00.000Z`) } },
-    select: { bpm: true, battery: true },
+const read = (slots: number[] = []): Slots => slots.map((value) => (value > 0 ? value : null));
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Days read before the one asked for, so that its first level does not come from nowhere. */
+const LEAD_DAYS = 2;
+const DEFAULT_MAX_HR = 190;
+
+/** The battery SHARPIT reads from the heart, for a day Garmin sent none. */
+async function estimateBattery(athleteId: string, date: Date): Promise<Slots> {
+  const from = new Date(date.getTime() - LEAD_DAYS * DAY_MS);
+  // The night after the day tells when its evening ended.
+  const to = new Date(date.getTime() + DAY_MS);
+  const [hearts, healths, profile] = await Promise.all([
+    prisma.dayHeart.findMany({ where: { athleteId, date: { gte: from, lte: date } } }),
+    prisma.dailyHealth.findMany({
+      where: { athleteId, date: { gte: from, lte: to } },
+      select: { date: true, restingHr: true, sleepBedtimeMin: true, sleepWakeMin: true },
+    }),
+    prisma.athleteProfile.findUnique({ where: { id: athleteId }, select: { maxHr: true } }),
+  ]);
+  const days = Array.from({ length: LEAD_DAYS + 1 }, (_, index) => {
+    const time = from.getTime() + index * DAY_MS;
+    const heart = hearts.find((row) => row.date.getTime() === time);
+    const health = healths.find((row) => row.date.getTime() === time);
+    return {
+      bpm: heart?.bpm ?? [],
+      battery: heart?.battery ?? [],
+      restingHr: health?.restingHr ?? null,
+      bedtimeMin: health?.sleepBedtimeMin ?? null,
+      wakeMin: health?.sleepWakeMin ?? null,
+    };
   });
-  const read = (slots: number[] = []) => slots.map((value) => (value > 0 ? value : null));
-  return { bpm: read(row?.bpm), battery: read(row?.battery) };
+  const nightAfter = healths.find((row) => row.date.getTime() === to.getTime());
+  return estimateDayBattery(days, profile?.maxHr ?? DEFAULT_MAX_HR, nightAfter?.sleepBedtimeMin);
 }
 
-/** The most the battery held that day: what the night gave, whatever the evening has spent. */
+export async function loadDayCurves(athleteId: string, day: string): Promise<DayCurves> {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  const row = await prisma.dayHeart.findUnique({
+    where: { athleteId_date: { athleteId, date } },
+    select: { bpm: true, battery: true },
+  });
+  const bpm = read(row?.bpm);
+  const measured = read(row?.battery);
+  if (measured.some((level) => level !== null)) {
+    return { bpm, battery: measured, batterySource: 'garmin' };
+  }
+  // The heart is worth showing even when the battery cannot be read from it.
+  const battery = row
+    ? await estimateBattery(athleteId, date).catch((error: unknown) => {
+        console.error('[day-heart] battery', { name: (error as Error)?.name });
+        return [];
+      })
+    : [];
+  return { bpm, battery, batterySource: battery.length > 0 ? 'sharpit' : null };
+}
+
+/** The most the watch's battery held that day: what the night gave, whatever the evening spent. */
 export async function loadDayBatteryPeak(athleteId: string, day: string): Promise<number | null> {
-  const { battery } = await loadDayCurves(athleteId, day);
-  return battery.reduce<number | null>((top, v) => (v !== null && v > (top ?? 0) ? v : top), null);
+  const row = await prisma.dayHeart.findUnique({
+    where: { athleteId_date: { athleteId, date: new Date(`${day}T00:00:00.000Z`) } },
+    select: { battery: true },
+  });
+  return Math.max(0, ...(row?.battery ?? [])) || null;
 }

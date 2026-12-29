@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const upsert = vi.fn();
 const findUnique = vi.fn();
 const loadResolvedSourcePrefs = vi.fn();
-vi.mock('@sharpit/db/client', () => ({ prisma: { dayHeart: { upsert, findUnique } } }));
+const findHearts = vi.fn();
+const findHealths = vi.fn();
+vi.mock('@sharpit/db/client', () => ({
+  prisma: {
+    dayHeart: { upsert, findUnique, findMany: findHearts },
+    dailyHealth: { findMany: findHealths },
+    athleteProfile: { findUnique: vi.fn().mockResolvedValue({ maxHr: 190 }) },
+  },
+}));
 vi.mock('@sharpit/server/lib/integrations/source-prefs-store', () => ({
   loadResolvedSourcePrefs,
 }));
@@ -90,14 +98,43 @@ describe('the Body Battery beside the heart', () => {
 });
 
 describe('loadDayCurves', () => {
-  it('reads silences as null and an unknown day as empty', async () => {
-    findUnique
-      .mockResolvedValueOnce({ bpm: [54, 0, 106], battery: [0, 80] })
-      .mockResolvedValueOnce(null);
+  const date = new Date('2026-12-24T00:00:00.000Z');
+
+  it('serves what the watch measured, silences as null', async () => {
+    findUnique.mockResolvedValueOnce({ bpm: [54, 0, 106], battery: [0, 80] });
     expect(await loadDayCurves('a', '2026-12-24')).toEqual({
       bpm: [54, null, 106],
       battery: [null, 80],
+      batterySource: 'garmin',
     });
-    expect(await loadDayCurves('a', '2026-12-23')).toEqual({ bpm: [], battery: [] });
+  });
+
+  it('reads the battery from the heart when the watch sent none', async () => {
+    const bpm = Array(144).fill(50);
+    findUnique.mockResolvedValueOnce({ bpm, battery: [] });
+    findHearts.mockResolvedValueOnce([{ date, bpm, battery: [] }]);
+    findHealths.mockResolvedValueOnce([
+      { date, restingHr: 48, sleepBedtimeMin: 1380, sleepWakeMin: 420 },
+    ]);
+    const curves = await loadDayCurves('a', '2026-12-24');
+    expect(curves.batterySource).toBe('sharpit');
+    expect(curves.battery).toHaveLength(144);
+  });
+
+  it('keeps the heart when the battery cannot be read, and is empty on an unknown day', async () => {
+    findUnique.mockResolvedValueOnce({ bpm: [54], battery: [] });
+    findHearts.mockRejectedValueOnce(new Error('down'));
+    findHealths.mockResolvedValueOnce([]);
+    expect(await loadDayCurves('a', '2026-12-24')).toEqual({
+      bpm: [54],
+      battery: [],
+      batterySource: null,
+    });
+    findUnique.mockResolvedValueOnce(null);
+    expect(await loadDayCurves('a', '2026-12-23')).toEqual({
+      bpm: [],
+      battery: [],
+      batterySource: null,
+    });
   });
 });

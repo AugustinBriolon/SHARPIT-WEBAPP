@@ -3,8 +3,8 @@ import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { DAY_HEART_SLOT_MINUTES, loadDayCurves } from '@sharpit/server/lib/body/day-heart';
 
 /**
- * The heart (ADR-223) and the Body Battery (ADR-244) through one day, for the iPhone app. Empty
- * when none was read.
+ * The heart (ADR-223) and the Body Battery (ADR-244) through one day, for the iPhone app; read from
+ * the heart, and said so, when the watch sent no battery (ADR-246). Empty when none was read.
  */
 export async function GET(request: NextRequest) {
   const trainingDayId = request.nextUrl.searchParams.get('trainingDayId') ?? '';
