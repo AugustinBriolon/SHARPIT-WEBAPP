@@ -80,7 +80,7 @@ function easingFor(
         ? 'Ton corps n’a pas récupéré. Moins de séries et des charges plus légères gardent le geste sans ajouter de fatigue.'
         : isHard
           ? 'Ton corps n’a pas récupéré. Le travail dur sort de la séance, la sortie reste, facile et plus courte.'
-          : 'Garder la sortie, un quart plus courte et en récupération, pour récupérer sans perdre le fil.',
+          : 'Ton corps demande du calme. La sortie reste, plus courte et en récupération.',
     );
   }
   if (verdict === 'TRAIN_EASY' && isHard) {
