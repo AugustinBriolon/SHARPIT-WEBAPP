@@ -1,3 +1,4 @@
+import { shiftDay } from '@sharpit/app/lib/plan-gate/transition';
 import { addDays, differenceInCalendarDays, format } from 'date-fns';
 import {
   sportZoneConflicts,
@@ -8,7 +9,7 @@ import type { GateResult } from '@sharpit/app/lib/plan-gate/types';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { permittedDisciplines } from '@sharpit/server/lib/travel-context/session-compatibility';
 import { PLAN_GATE_HIGH_INTENSITY } from '@sharpit/server/lib/plan-gate/high-intensity';
-import { trainingLoadAt } from '@sharpit/server/lib/plan-gate/week-key';
+import { dayKeyOf, trainingLoadAt } from '@sharpit/server/lib/plan-gate/week-key';
 import { athleteLevel, LEVEL_RULES, type AthleteLevel } from './coach-knowledge';
 import { zoneConditionsOf } from './week-preferences';
 import { limitingSignals } from '@sharpit/server/lib/plan-gate/rules/physical-health';
@@ -254,11 +255,20 @@ export const COACH_CHECKS: readonly AuditCheck[] = [
   {
     id: 'easy-is-easy',
     principle:
-      'An easy or recovery session holds no work above endurance; a long one may hold its race’s tempo, a third of it at most.',
-    judge: ({ week }) => {
+      'An easy or recovery session holds no work above endurance; a long one may hold its race’s tempo, a third of it at most, and one of the race’s own week ten minutes of reminders.',
+    judge: ({ input, week }) => {
+      const race = input.profile?.goal?.date;
+      const isBeforeRace = (s: EngineSession) => {
+        const day = shiftDay(dayKeyOf(input.start), s.dayOffset);
+        return !!race && input.races.includes(race) && day < race && day >= shiftDay(race, -6);
+      };
       const easy = week.sessions.filter((s) => !HARD(s.intensity) && s.endurancePrescription);
       const allowed = (s: EngineSession) =>
-        (s.type === 'RUN' || s.type === 'BIKE') && s.durationMin >= 75 ? s.durationMin * 0.36 : 0;
+        (s.type === 'RUN' || s.type === 'BIKE') && s.durationMin >= 75
+          ? s.durationMin * 0.36
+          : isBeforeRace(s)
+            ? 10
+            : 0;
       return verdict(
         easy.length > 0,
         easy.every((s) => workMinutes(s.endurancePrescription) <= allowed(s)),

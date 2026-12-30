@@ -1,5 +1,6 @@
 import { addDays, format } from 'date-fns';
 import type { ActivityType, PlanPhase, SessionIntensity } from '@prisma/client';
+import { windowsAfterIllness, windowsAfterRace } from '@sharpit/app/lib/plan-gate/transition';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
 import type { TrainingAvailability } from '@sharpit/app/lib/training-availability/types';
 import {
@@ -202,23 +203,58 @@ export function drawWeek(seed: number): Drawn {
       : null,
     focus: r.pick(FOCUS),
   };
+  const drawn: WeekEngineInput = {
+    start,
+    days,
+    gate,
+    targetLoad: r.chance(0.15) ? r.int(50, 600) : null,
+    phase: r.chance(0.2) ? r.pick(PHASES) : null,
+    races: r.chance(0.2) ? [key(r.int(0, days + 2))] : [],
+    history: Array.from({ length: r.int(0, 30) }, () => ({
+      date: key(-r.int(1, 80)),
+      type: r.pick(['RUN', 'BIKE', 'SWIM', 'STRENGTH'] as ActivityType[]),
+      intensity: r.pick([null, 'ENDURANCE', 'THRESHOLD'] as (SessionIntensity | null)[]),
+      completed: r.chance(0.7),
+    })),
+    locale: r.pick(['fr', 'en'] as const),
+    profile,
+  };
+  return { seed, input: withTransitions(r, drawn, key) };
+}
+
+/** Drawn last, so that an athlete keeps what the seed gave them before (ADR-250). */
+function withTransitions(
+  r: ReturnType<typeof random>,
+  input: WeekEngineInput,
+  key: (offset: number) => string,
+): WeekEngineInput {
+  const { goal } = input.profile ?? {};
+  const shape = {
+    discipline: goal?.discipline ?? null,
+    runM: goal?.runM ?? null,
+    bikeM: goal?.bikeM ?? null,
+    swimM: null,
+  };
+  const last = -r.int(1, 10);
+  const transitions = [
+    ...(r.chance(0.15)
+      ? windowsAfterRace({
+          ...shape,
+          date: key(-r.int(1, 20)),
+          priority: r.pick(['A', 'B', 'C'] as const),
+        })
+      : []),
+    ...(r.chance(0.15)
+      ? windowsAfterIllness(Array.from({ length: r.int(1, 12) }, (_, i) => key(last - i)))
+      : []),
+  ];
+  // The season's own race inside the window: the week of the race.
+  const race = goal && r.chance(0.15) ? key(r.int(1, Math.max(1, input.days - 1))) : null;
   return {
-    seed,
-    input: {
-      start,
-      days,
-      gate,
-      targetLoad: r.chance(0.15) ? r.int(50, 600) : null,
-      phase: r.chance(0.2) ? r.pick(PHASES) : null,
-      races: r.chance(0.2) ? [key(r.int(0, days + 2))] : [],
-      history: Array.from({ length: r.int(0, 30) }, () => ({
-        date: key(-r.int(1, 80)),
-        type: r.pick(['RUN', 'BIKE', 'SWIM', 'STRENGTH'] as ActivityType[]),
-        intensity: r.pick([null, 'ENDURANCE', 'THRESHOLD'] as (SessionIntensity | null)[]),
-        completed: r.chance(0.7),
-      })),
-      locale: r.pick(['fr', 'en'] as const),
-      profile,
-    },
+    ...input,
+    gate: { ...input.gate, transitions },
+    ...(race
+      ? { races: [race], profile: { ...input.profile, goal: { ...goal!, date: race } } }
+      : {}),
   };
 }

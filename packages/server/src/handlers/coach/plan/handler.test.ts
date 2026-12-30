@@ -49,6 +49,9 @@ vi.mock('@sharpit/server/lib/travel-context/service', () => ({
   listRestrictionsOverlapping: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('@sharpit/server/lib/health/activity-status-days', () => ({
+  getActivityStatusDaysDb: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('@sharpit/server/lib/health/activity-status-service', () => ({
   getActivityStatusStoreDb: vi
     .fn()

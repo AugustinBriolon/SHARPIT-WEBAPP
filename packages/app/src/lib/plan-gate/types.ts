@@ -9,6 +9,7 @@
  * @see docs/adr/ADR-005-plan-safety-gate-placement.md
  */
 
+import type { TransitionWindow } from '@sharpit/app/lib/plan-gate/transition';
 import type { HealthLimits } from '@sharpit/app/lib/health-grounds/catalog';
 import type { ZoneCondition } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import type { ActivityType, GoalHorizon, PlanPhase, SessionIntensity } from '@prisma/client';
@@ -108,6 +109,8 @@ export type GateContext = {
     readonly status: ActivityStatusId;
     readonly untilDate: string | null;
   };
+  /** The days after a race or an illness, and what they may hold (ADR-250). Absent: none. */
+  readonly transitions?: readonly TransitionWindow[];
 };
 
 /** A trip, a constraint or an injury the athlete declared over some days. */

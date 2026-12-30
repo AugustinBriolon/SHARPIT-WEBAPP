@@ -3,9 +3,8 @@ import { addDays, format } from 'date-fns';
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
 import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
 import type { GateContext, GateRestriction } from '@sharpit/app/lib/plan-gate/types';
-import { structuredRaceFromText } from '@sharpit/app/lib/goals/goal-race-projection';
+import { raceOf } from '@sharpit/app/lib/goals/race-of-goal';
 import { parseGoalMetricConfig } from '@sharpit/app/lib/goals/goal-metric-config';
-import { findRaceFormat } from '@sharpit/app/lib/goals/race-formats';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
 import { buildGoalsContext } from '@sharpit/server/lib/coach/context/coach-context-assembly';
@@ -60,22 +59,6 @@ export type EngineReading = {
 
 const dayKey = (date: Date | string) =>
   typeof date === 'string' ? date.slice(0, 10) : format(date, 'yyyy-MM-dd');
-
-/** A race as the engine reads it; one saved before its fields were structured says it in words. */
-export function raceOf(goal: Goals[number]) {
-  if (goal.discipline) {
-    const { discipline, runM, bikeM, swimM } = goal;
-    return { discipline, runM, bikeM, swimM };
-  }
-  const read = structuredRaceFromText(goal);
-  const distances = read ? findRaceFormat(read.discipline, read.formatKey)?.distances : null;
-  return {
-    discipline: read?.discipline ?? null,
-    runM: goal.runM ?? distances?.runM ?? null,
-    bikeM: goal.bikeM ?? distances?.bikeM ?? null,
-    swimM: goal.swimM ?? distances?.swimM ?? null,
-  };
-}
 
 /** The race the season aims at: the one asked for, else priority A, else the next. */
 function seasonGoal(goals: Goals, start: Date, goalId: string | null): EngineProfile['goal'] {

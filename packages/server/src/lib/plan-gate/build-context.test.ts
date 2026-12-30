@@ -35,6 +35,7 @@ vi.mock('@sharpit/server/lib/training/pmc/pmc-server', () => ({
 vi.mock('@sharpit/server/lib/queries', () => ({
   getPlannedSessions: vi.fn().mockResolvedValue([]),
   getGoalById: vi.fn().mockResolvedValue(null),
+  getGoals: vi.fn().mockResolvedValue([]),
   getActiveTrainingPlan: vi.fn().mockResolvedValue(null),
   getAthleteProfile: vi.fn().mockResolvedValue(null),
   getTrainingZoneNotes: vi.fn().mockResolvedValue([]),
@@ -46,6 +47,9 @@ vi.mock('@sharpit/server/lib/health/activity-status-service', () => ({
     status: 'sick',
     retention: { kind: 'until_date', untilDate: '2026-07-18' },
   }),
+}));
+vi.mock('@sharpit/server/lib/health/activity-status-days', () => ({
+  getActivityStatusDaysDb: vi.fn().mockResolvedValue([]),
 }));
 const trips = vi.hoisted(() => ({ listRestrictionsOverlapping: vi.fn() }));
 vi.mock('@sharpit/server/lib/travel-context/service', () => trips);
@@ -82,6 +86,7 @@ describe('buildGateContext busyBlocks', () => {
     // A window or a status left out of here is a rule that never fires.
     expect(context.restrictions).toEqual([{ label: 'Angers' }]);
     expect(context.activityStatus).toEqual({ status: 'sick', untilDate: '2026-07-18' });
+    expect(context.transitions?.[0]).toMatchObject({ kind: 'ILLNESS', from: '2026-07-19' });
   });
 });
 

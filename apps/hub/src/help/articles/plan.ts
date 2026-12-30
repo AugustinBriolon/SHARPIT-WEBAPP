@@ -80,7 +80,7 @@ Une proposition n’est jamais modifiée en silence : elle passe, elle est signa
 17. Rien d’intense tant qu’un terrain de santé déclaré attend un avis médical : seule l’endurance passe
 18. Respecte la semaine que tu as décrite : tes horaires, tes jours gardés pour les séances courtes, le sport de chaque jour et l’écart entre deux séances le même jour
 19. Respecte tes déplacements et tes contraintes : un sport que tu as écarté, ou un jour sans entraînement, n’a pas de séance ; une période allégée n’a rien d’intense
-20. Suit ton statut : malade ou en pause jusqu’à une date, aucune séance avant elle ; blessé, rien d’intense
+20. Suit ton statut : malade ou en pause jusqu’à une date, aucune séance avant elle ; blessé, rien d’intense Les jours qui suivent une course ou une maladie restent faciles et courts, et le nombre de jours dépend de la distance ou de la durée de la maladie.
 
 Ces contrôles s’appliquent à la semaine préparée par le coach, aux ajustements et aux changements proposés dans la conversation.
 `,

@@ -236,6 +236,39 @@ export function enduranceSession(
     : steadySession(type, minutes, intensity);
 }
 
+/**
+ * An easy session with a few short repeats at the race's effort: the days before it (ADR-250). Null
+ * when it is too short for two.
+ */
+export function reminderSession(
+  type: EnduranceType,
+  minutes: number,
+  { times: most, work, rest }: { times: number; work: number; rest: number },
+  effort: Effort,
+): EnginePrescription | null {
+  const warmup = 10;
+  const cooldown = 5;
+  const times = Math.min(most, Math.floor((minutes - warmup - cooldown) / (work + rest)));
+  if (times < 2) {
+    return null;
+  }
+  const easy = minutes - warmup - cooldown - times * (work + rest);
+  return {
+    blocks: [
+      { steps: [step(type, 'warmup', warmup, 'RECOVERY')] },
+      ...(easy > 0 ? [{ steps: [step(type, 'interval', easy, 'ENDURANCE')] }] : []),
+      {
+        times,
+        steps: [
+          step(type, 'interval', work, effort),
+          step(type, isSwim(type) ? 'rest' : 'recovery', rest, 'RECOVERY'),
+        ],
+      },
+      { steps: [step(type, 'cooldown', cooldown, 'RECOVERY')] },
+    ],
+  };
+}
+
 /** Race-effort blocks inside a long outing: ten minutes running, fifteen riding, easy in between. */
 const LONG_BLOCK: Partial<Record<EnduranceType, { rep: number; recovery: number }>> = {
   RUN: { rep: 10, recovery: 5 },

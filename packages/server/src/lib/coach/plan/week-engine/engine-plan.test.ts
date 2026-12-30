@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { baseContext } from '@sharpit/server/lib/plan-gate/test-fixtures';
-import { raceOf } from './engine-plan';
+import { raceOf } from '@sharpit/app/lib/goals/race-of-goal';
 import { buildWeek, type WeekEngineInput } from './week-engine';
 
 const goal = (more: object) =>

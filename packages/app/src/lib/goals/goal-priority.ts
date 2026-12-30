@@ -19,7 +19,7 @@ export const PRIORITY_ROLES: Record<GoalPriority, string> = {
 
 export const PRIORITY_CONSEQUENCES: Record<GoalPriority, string> = {
   A: 'Le plan entier est construit vers cette course, avec un affûtage complet.',
-  B: 'Mini-affûtage les 5 jours avant et 3 jours de récupération après, sans casser le plan.',
+  B: 'Mini-affûtage les 5 jours avant, puis une récupération selon la distance, sans casser le plan.',
   C: "Pas d'affûtage : la course compte comme une séance dure de la semaine.",
 };
 

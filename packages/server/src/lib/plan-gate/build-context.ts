@@ -2,6 +2,10 @@ import { loadStrengthBestKg } from '@sharpit/server/lib/strength/exercise-histor
 import { addDays, differenceInCalendarDays, min as minDate, max as maxDate } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { getActivityStatusStoreDb } from '@sharpit/server/lib/health/activity-status-service';
+import { getActivityStatusDaysDb } from '@sharpit/server/lib/health/activity-status-days';
+import { todayIsoDate } from '@sharpit/app/lib/health/activity-status';
+import { shiftDay, TRANSITION_LOOKBACK_DAYS } from '@sharpit/app/lib/plan-gate/transition';
+import { transitionsOf } from '@sharpit/server/lib/plan-gate/transitions';
 import { listRestrictionsOverlapping } from '@sharpit/server/lib/travel-context/service';
 import { isSet } from '@sharpit/shared/value';
 import { getOrBuildAthleteSnapshot } from '@sharpit/server/lib/athlete-state/snapshot-service';
@@ -9,6 +13,7 @@ import { getLatestAthleteSnapshot } from '@sharpit/server/infrastructure/athlete
 import {
   getAthleteProfile,
   getGoalById,
+  getGoals,
   getActiveTrainingPlan,
   getPlannedSessions,
   getTrainingZoneNotes,
@@ -214,6 +219,7 @@ export async function buildGateContext(params: {
     asked = [],
   } = params;
   const { proposalDates, windowStart, windowEnd } = gateWindowBounds(proposals, now, planWindow);
+  const today = todayIsoDate(now);
   const time = <T>(name: string, work: Promise<T>): Promise<T> =>
     params.timer ? params.timer.time(name, work) : work;
 
@@ -258,6 +264,8 @@ export async function buildGateContext(params: {
     healthCheckins,
     restrictions,
     activityStatus,
+    livedStatus,
+    goals,
     busyBlocks,
     strengthBestKg,
   ] = await Promise.all([
@@ -283,6 +291,11 @@ export async function buildGateContext(params: {
     time('healthCheckins', getHealthCheckins(athleteId)),
     time('restrictions', listRestrictionsOverlapping(prisma, athleteId, windowStart, windowEnd)),
     time('activityStatus', getActivityStatusStoreDb(prisma, athleteId)),
+    time(
+      'livedStatus',
+      getActivityStatusDaysDb(prisma, athleteId, shiftDay(today, -TRANSITION_LOOKBACK_DAYS), today),
+    ),
+    time('goals', getGoals(athleteId)),
     busyRead,
     strengthBestRead,
   ]);
@@ -326,6 +339,7 @@ export async function buildGateContext(params: {
       untilDate:
         activityStatus.retention.kind === 'until_date' ? activityStatus.retention.untilDate : null,
     },
+    transitions: transitionsOf({ goals, lived: livedStatus, status: activityStatus, today }),
   };
 
   return { context, snapshot };

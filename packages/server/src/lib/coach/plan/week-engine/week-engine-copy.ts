@@ -55,6 +55,12 @@ const TEXT = {
     recovery: 'Récupération active au lendemain d’une séance dure.',
     strengthWhy: 'Renfo pour protéger les tendons, hors des jours durs.',
     mobilityWhy: 'Amplitude tenue, ce que les contraintes du jour permettent.',
+    reminder: 'Rappel d’allure',
+    eve: 'Activation',
+    reminderWhy: (blocks: string) =>
+      `${blocks} à l’effort de ta course, le reste facile : un rappel, pas un entraînement.`,
+    reminderEasyWhy: 'Court et facile : garder les sensations avant ta course.',
+    eveWhy: 'Quelques minutes pour réveiller les jambes. Arrête-toi avec l’envie d’en faire plus.',
     phase: {
       BASE: 'Base',
       BUILD: 'Développement',
@@ -96,6 +102,12 @@ const TEXT = {
     recovery: 'Active recovery the day after a hard session.',
     strengthWhy: 'Strength to protect the tendons, off the hard days.',
     mobilityWhy: 'Held range work, what the day’s limits allow.',
+    reminder: 'Race-effort reminder',
+    eve: 'Activation',
+    reminderWhy: (blocks: string) =>
+      `${blocks} at your race effort, the rest easy: a reminder, not training.`,
+    reminderEasyWhy: 'Short and easy: keep the feel before your race.',
+    eveWhy: 'A few minutes to wake the legs up. Stop while you still want more.',
     phase: {
       BASE: 'Base',
       BUILD: 'Build',
@@ -264,4 +276,22 @@ export function sparedAdvice(locale: AthleteLocale, zone: string): string {
   return locale === 'en'
     ? `Easy, and nothing that loads what hurts (${zone}). Stop if the pain rises.`
     : `En douceur, et sans charger ce qui fait mal (${zone}). Arrête si la douleur monte.`;
+}
+
+/** The words of a session of race week (ADR-250). */
+export function raceWeekCopy(
+  locale: AthleteLocale,
+  { type, blocks, isEve }: { type: ActivityType; blocks: string | null; isEve: boolean },
+): { title: string; rationale: string } {
+  const text = TEXT[locale];
+  const sport = SPORT[locale][type];
+  if (isEve) {
+    return { title: `${sport} · ${text.eve}`, rationale: text.eveWhy };
+  }
+  return blocks
+    ? { title: `${sport} · ${text.reminder} ${blocks}`, rationale: text.reminderWhy(blocks) }
+    : {
+        title: `${sport} · ${intensityLabelsIn[locale].ENDURANCE}`,
+        rationale: text.reminderEasyWhy,
+      };
 }

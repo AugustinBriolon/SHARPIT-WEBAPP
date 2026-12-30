@@ -5,6 +5,7 @@ import {
   exerciseZoneConflict,
   sensitiveZonesFrom,
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
+import { longestOn, shiftDay, transitionOn } from '@sharpit/app/lib/plan-gate/transition';
 import type { GateContext, GateProposal } from '@sharpit/app/lib/plan-gate/types';
 import { travelRangesOverlap } from '@sharpit/app/lib/travel-context/overlap';
 import { coachPlanSchema } from '@sharpit/app/lib/validators/coach';
@@ -116,6 +117,22 @@ describe(`every generated week (${WEEKS} drawn athletes)`, () => {
     ).toEqual([]);
   });
 
+  it('ADR-250 · holds nothing hard, nothing long and no early run after a race or an illness', () => {
+    expect(
+      counterexamples(({ drawn, proposals }) =>
+        proposals.every((p) => {
+          const window = transitionOn(drawn.input.gate.transitions, p.date);
+          return (
+            !window ||
+            (!HARD(p.intensity) &&
+              !(window.noRun && p.type === 'RUN') &&
+              (p.durationMin ?? 0) <= longestOn(window, p.type))
+          );
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('8584b307 · keeps the declared weekdays', () => {
     expect(
       counterexamples(({ drawn, week }) => {
@@ -165,7 +182,9 @@ describe(`every generated week (${WEEKS} drawn athletes)`, () => {
     expect(
       counterexamples(({ week }) =>
         week.sessions.every(
-          (s) => s.durationMin >= 15 && s.load > 0 && !/repos|rest\b/i.test(s.title),
+          (s) =>
+            // The ten minutes run off the bike on the eve of a race are half of one session.
+            s.durationMin >= (s.brick ? 10 : 15) && s.load > 0 && !/repos|rest\b/i.test(s.title),
         ),
       ),
     ).toEqual([]);
@@ -238,10 +257,16 @@ describe(`every generated week (${WEEKS} drawn athletes)`, () => {
 
   it('b880cfeb · stays within the load the Gate tolerates, or holds two sessions at most', () => {
     expect(
-      counterexamples(({ week, gate }) => {
+      counterexamples(({ drawn, proposals, gate }) => {
+        const { goal } = drawn.input.profile ?? {};
         const over = gate.planLevelFindings.some((f) => f.ruleCode === 'WEEKLY_LOAD_EXCEEDED');
         // Over only when shortening and dropping could not help: two sessions left at most.
-        return !over || week.sessions.length <= 2;
+        // The race's own week keeps a short session of each of its sports all the same (ADR-250).
+        const race = goal?.date && drawn.input.races.includes(goal.date) ? goal.date : null;
+        const others = proposals.filter(
+          (p) => !race || p.date > race || p.date < shiftDay(race, -6),
+        );
+        return !over || others.length <= 2;
       }),
     ).toEqual([]);
   });

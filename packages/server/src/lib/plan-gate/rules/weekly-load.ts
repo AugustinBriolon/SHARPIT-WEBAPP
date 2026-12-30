@@ -9,6 +9,8 @@ import type {
 } from '@sharpit/app/lib/plan-gate/types';
 
 export const WEEKLY_TARGET_TOLERANCE = 1.1;
+/** A race week always holds a short session of each sport of the race (ADR-250), about this much. */
+export const RACE_WEEK_LEAST = 70;
 
 function accumulateProposalLoads(
   proposals: readonly GateProposal[],
@@ -83,7 +85,10 @@ export const weeklyLoadRule: PlanLevelGateRule = (
     const weekStart = new Date(`${key}T00:00:00`);
     const planWeek = context.planWeeks.find((w) => weekKeyOf(w.weekStart) === key);
     const ceiling = planWeek
-      ? planWeek.targetLoad * WEEKLY_TARGET_TOLERANCE
+      ? Math.max(
+          planWeek.targetLoad * WEEKLY_TARGET_TOLERANCE,
+          planWeek.phase === 'RACE' ? RACE_WEEK_LEAST : 0,
+        )
       : toleratedCeiling(context, weekStart);
 
     if (ceiling > 0 && projectedLoad > ceiling) {
