@@ -33,6 +33,8 @@ const LOADED_SHARE = 0.85;
 const LOADED_WEEKS_BEFORE_DELOAD = 3;
 /** Under half the load held, a week was off. */
 const WEEK_OFF_SHARE = 0.5;
+/** The first week back, at most: 60 to 70 % of what was held (`knowledge/`, ADR-250). */
+const RETURN_SHARE = 0.7;
 /** Never under this share of the load the fitness itself stands for. */
 const FITNESS_FLOOR = 0.8;
 /** A race without known demands: the peak the plan was drawn with, against its first load. */
@@ -65,6 +67,15 @@ export function isOnTrack(past: readonly PastWeek[]): boolean | null {
   return share >= ON_TRACK.low && share <= ON_TRACK.high;
 }
 
+/** One week far under the load held, which the plan had not asked to be light. */
+function wasMissed(week: PastWeek | undefined): boolean {
+  if (!week || week.light) {
+    return false;
+  }
+  const asked = week.planned || week.targetLoad;
+  return !asked || week.load < asked * ON_TRACK.low;
+}
+
 const secondHeaviest = (weeks: readonly PastWeek[]) =>
   weeks.map((week) => week.load).sort((a, b) => b - a)[1] ?? 0;
 
@@ -73,20 +84,21 @@ export type HeldLoad = {
   load: number;
   /** What they held over two cycles: regained faster than it was built. */
   before: number;
-  /** Two weeks off or more: the weeks ahead start lower, whatever was asked of them. */
+  /** A week missed or more: the weeks ahead start lower, whatever was asked of them. */
   comingBack: boolean;
 };
 
 /**
  * The second heaviest week of the last four, so that neither one big week nor a light one sets
- * it. After two weeks off, seven tenths of what was held before, a tenth less for each week more.
+ * it. After a week missed or two weeks off, seven tenths of what was held before, a tenth less for
+ * each week more: one missed week used to be paid back, the next asking more than the one lost.
  */
 export function heldLoad(past: readonly PastWeek[], ctl: number): HeldLoad {
   const before = secondHeaviest(past);
   const weeksOff = past.length - 1 - past.findLastIndex((w) => w.load >= before * WEEK_OFF_SHARE);
-  const comingBack = before > 0 && weeksOff >= 2;
+  const comingBack = before > 0 && (weeksOff >= 2 || (weeksOff === 1 && wasMissed(past.at(-1))));
   const now = comingBack
-    ? before * Math.max(0.4, 0.9 - weeksOff * 0.1)
+    ? before * Math.max(0.4, Math.min(RETURN_SHARE, 0.9 - weeksOff * 0.1))
     : secondHeaviest(past.slice(-CYCLE_WEEKS));
   const load = Math.round(Math.max(now, ctl * 7 * FITNESS_FLOOR));
   return { load, before: Math.max(load, Math.round(before)), comingBack };

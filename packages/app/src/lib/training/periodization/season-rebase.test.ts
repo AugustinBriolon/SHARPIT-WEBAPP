@@ -90,6 +90,20 @@ describe('the season read again from what was trained', () => {
     expect(back[1].targetLoad / back[0].targetLoad).toBeLessThanOrEqual(1.21);
   });
 
+  it('does not pay back a missed week, and starts under the load held', () => {
+    const missed = past([260, 270, 280, 285, 290, 295, 290, 10]);
+    expect(heldLoad(missed, 30).comingBack).toBe(true);
+    expect(rebase(missed)!.weeks[0].targetLoad).toBeLessThanOrEqual(Math.round(290 * 0.7));
+  });
+
+  it('reads a light week as light when the plan asked for it', () => {
+    const asked = past([260, 270, 280, 285, 290, 295, 290, 120]);
+    const light = asked.map((week, i) => (i === 7 ? { ...week, light: true } : week));
+    const trip = asked.map((week, i) => (i === 7 ? { ...week, targetLoad: 125 } : week));
+    expect(heldLoad(light, 30).comingBack).toBe(false);
+    expect(heldLoad(trip, 30).comingBack).toBe(false);
+  });
+
   it('places a light week after three loaded ones', () => {
     const { weeks } = rebase(past([90, 90, 90, 90, 60, 200, 200, 200]))!;
     expect(weeks.slice(0, 5).map((week) => week.isDeload)).toEqual([
