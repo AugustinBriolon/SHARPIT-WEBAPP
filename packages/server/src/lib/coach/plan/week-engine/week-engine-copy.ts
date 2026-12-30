@@ -220,6 +220,16 @@ export function runWalkTitle(
   return locale === 'fr' ? `Course · Marche-course ${label}` : `Run · Run-walk ${label}`;
 }
 
+/** A swim by bouts, titled by them (ADR-251). */
+export function swimBoutsTitle(
+  locale: AthleteLocale,
+  prescription: { blocks: { times?: number; steps: { minutes: number }[] }[] },
+): string {
+  const bouts = prescription.blocks.find((block) => (block.times ?? 1) > 1);
+  const label = `${bouts?.times ?? 1} × ${bouts?.steps[0]?.minutes ?? 1}′`;
+  return locale === 'fr' ? `Natation · Petites longueurs ${label}` : `Swim · Short bouts ${label}`;
+}
+
 const SPRINT_TEXT = {
   fr: {
     title: (count: number, seconds: number) => `Course · Sprints en côte ${count} × ${seconds} s`,

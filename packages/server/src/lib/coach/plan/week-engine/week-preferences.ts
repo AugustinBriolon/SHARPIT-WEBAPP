@@ -23,6 +23,7 @@ import {
   declaredLevel,
   irregularSessionCount,
   runWalkBout,
+  swimBout,
   sessionMax as sessionMaxOf,
   type SportHistories,
 } from './sport-history';
@@ -136,6 +137,8 @@ export type Preferences = {
   sessionCount: number | null;
   /** A runner who cannot hold twenty minutes runs in bouts of this many minutes (ADR-218). */
   runWalkBout: number | null;
+  /** Minutes a swim lasts before a rest, for a swimmer who cannot yet hold twenty (ADR-251). */
+  swimBout: number | null;
   /** The pace the athlete runs at when nothing is asked, in s/km. */
   usualPaceSecPerKm: number | null;
 };
@@ -165,6 +168,7 @@ function historyRules(histories: SportHistories, practiced: readonly string[]) {
     sessionMax,
     sessionCount: noRhythm ? irregularSessionCount(read) : null,
     runWalkBout: histories.RUN ? runWalkBout(histories.RUN) : null,
+    swimBout: histories.SWIM ? swimBout(histories.SWIM) : null,
   };
 }
 

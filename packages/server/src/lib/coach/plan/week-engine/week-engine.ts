@@ -41,6 +41,7 @@ import {
   enduranceSession,
   reminderSession,
   runWalkSession,
+  swimBoutsSession,
   mobilitySession,
   prescriptionLoad,
   repeatLabel,
@@ -63,6 +64,7 @@ import {
   easyAloneCopy,
   usualPaceCopy,
   runWalkTitle,
+  swimBoutsTitle,
   extraCopy,
   sessionRationale,
   sessionTitle,
@@ -633,8 +635,7 @@ function reminderBuilt(input: Engine, day: Day, session: RaceWeekReminder, befor
   const minutes = Math.min(session.minutes, boundsOf({ ...slot, cap })[1]);
   const built = enduranceBuilt(input, { ...slot, cap }, minutes);
   // Not on legs that run by bouts, nor in a session cut too short to hold them.
-  const isHeld =
-    !(type === 'RUN' && prefs.runWalkBout) && minutes >= 25 && prefs.capacity === 'FULL';
+  const isHeld = !boutOf(prefs, type) && minutes >= 25 && prefs.capacity === 'FULL';
   const touches = isHeld && !input.gate.medicalClearanceOwed && day.hardOk ? session.touches : null;
   const effort = prefs.heldRace || !prefs.measured(type) ? 'TEMPO' : 'THRESHOLD';
   const prescription = touches && reminderSession(type, minutes, touches, effort);
@@ -886,6 +887,8 @@ function fairBeside(first: readonly Built[], wish: WeekWish) {
   const kept = LONG_KEPT * Math.min(1, wish.targetLoad / Math.max(1, loadOf(first)));
   return (week: readonly Built[]) =>
     loadOf(week) <= ceiling &&
+    // A sport of the race the engine found a day for is never traded for load (ADR-251).
+    sportsIn(week) >= sportsIn(first) &&
     longest(week) >= longest(first) * kept &&
     (useful(week) >= useful(first) ||
       sportsIn(week) > sportsIn(first) ||
@@ -946,7 +949,14 @@ function risingCeiling(input: Engine): number {
     return Infinity;
   }
   const weeks = recentWeeks(input);
-  const chronic = weeks.slice(-4).reduce((sum, load) => sum + load, 0) / 4;
+  // An athlete who has just started has no four weeks: the empty ones before would halve the second.
+  const lived = weeks.slice(
+    Math.max(
+      2,
+      weeks.findIndex((load) => load > 0),
+    ),
+  );
+  const chronic = lived.reduce((sum, load) => sum + load, 0) / Math.max(1, lived.length);
   if (gate.planWeeks.some((week) => weekKey(week.weekStart) === weekKey(start))) {
     const best = Math.max(...weeks) * SEASON_STEP;
     const borne = chronic * ACWR_THRESHOLDS.OVERLOAD_HIGH;
@@ -1613,7 +1623,8 @@ function rollingLoad(input: Engine): number | null {
   const isDue =
     weekIndexOf(start) % 4 === 3 && weeks.slice(-2).every((load) => load >= held * ROLLING.loaded);
   // One week known at all: it is the only figure there is.
-  const base = held > 0 ? held : Math.max(...weeks) / 2;
+  // Last week's stands as it is: halved, a beginner's second week was half their first (ADR-251).
+  const base = held > 0 ? held : weeks.at(-1)! || Math.max(...weeks) / 2;
   return base * (isDue ? ROLLING.light : ROLLING.growth);
 }
 
@@ -2236,7 +2247,7 @@ function placeSlots(
       cap: zoneLoaded(prefs, type) ? PAIN_SESSION_MAX : null,
     });
   }
-  if (!arrangement && enduranceSlots >= SESSIONS_FOR_EVERY_SPORT) {
+  if (!arrangement && enduranceSlots >= prefs.raceSports.length) {
     keepEveryRaceSport(prefs, slots, endurance);
   }
   const run =
@@ -2263,7 +2274,6 @@ function placeSlots(
 }
 
 /** Endurance sessions a week needs before each sport of the race must have one. */
-const SESSIONS_FOR_EVERY_SPORT = 4;
 
 /**
  * A race of several sports trains each every week (ADR-226): the days' preferences and the hard
@@ -2573,20 +2583,25 @@ function boundsOf(slot: Slot): [number, number] {
   return [Math.min(min, dayMax), dayMax];
 }
 
+/** The bouts of a sport the athlete cannot yet hold twenty minutes; null when they can. */
+function boutOf(prefs: Preferences, type: ActivityType): number | null {
+  if (type === 'RUN') {
+    return prefs.runWalkBout;
+  }
+  return type === 'SWIM' ? prefs.swimBout : null;
+}
+
 function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: string): Built {
   const type = slot.type as EnduranceType;
   const pool = type === 'SWIM' ? input.prefs.poolLengthM : null;
-  const bout =
-    type === 'RUN' && !PLAN_GATE_HIGH_INTENSITY.has(slot.intensity)
-      ? input.prefs.runWalkBout
-      : null;
+  const bout = PLAN_GATE_HIGH_INTENSITY.has(slot.intensity) ? null : boutOf(input.prefs, type);
   const { prescription, load } = remembered(
     input.memo,
     `${type}:${minutes}:${slot.intensity}`,
     () => {
       const written = {
         ...(bout
-          ? runWalkSession(minutes, bout)
+          ? (type === 'RUN' ? runWalkSession : swimBoutsSession)(minutes, bout)
           : enduranceSession(type, minutes, slot.intensity, input.prefs.rules)),
         ...(pool ? { poolLengthM: pool } : {}),
       };
@@ -2605,7 +2620,7 @@ function enduranceBuilt(input: Engine, slot: Slot, minutes: number, rationale?: 
         slot.extra === 'brick-run'
           ? extraCopy(input.locale).brickRun
           : bout
-            ? runWalkTitle(input.locale, prescription)
+            ? (type === 'RUN' ? runWalkTitle : swimBoutsTitle)(input.locale, prescription)
             : sessionTitle({
                 locale: input.locale,
                 type,
@@ -3313,11 +3328,10 @@ function relabelShortLongs(input: Engine, built: Built[]): Built[] {
       role: 'easy',
       session: {
         ...b.session,
-        // A run-walk keeps its bouts in its title (ADR-218).
-        title:
-          b.session.type === 'RUN' && input.prefs.runWalkBout
-            ? b.session.title
-            : sessionTitle({ ...easy, type: b.session.type, repeats: null }),
+        // A run-walk, or a swim by bouts, keeps them in its title (ADR-218, ADR-251).
+        title: boutOf(input.prefs, b.session.type)
+          ? b.session.title
+          : sessionTitle({ ...easy, type: b.session.type, repeats: null }),
         rationale: sessionRationale({ ...easy, bestAdherence: false }),
       },
     };

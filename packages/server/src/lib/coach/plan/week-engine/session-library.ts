@@ -224,6 +224,27 @@ export function runWalkSession(minutes: number, bout: number): EnginePrescriptio
   };
 }
 
+/**
+ * A swim by bouts (ADR-251), for a swimmer who cannot yet hold twenty minutes: a few easy minutes in
+ * any stroke, then short swims, each followed by thirty seconds or more at the wall.
+ */
+export function swimBoutsSession(minutes: number, bout: number): EnginePrescription {
+  const rest = bout === 1 ? 0.5 : 1;
+  const warmup = 4;
+  const reps = Math.max(2, Math.floor((minutes - warmup - 2) / (bout + rest)));
+  const cooldown = minutes - warmup - reps * (bout + rest);
+  return {
+    blocks: [
+      { steps: [step('SWIM', 'warmup', warmup, 'RECOVERY')] },
+      {
+        times: reps,
+        steps: [step('SWIM', 'interval', bout, 'ENDURANCE'), step('SWIM', 'rest', rest)],
+      },
+      { steps: [step('SWIM', 'cooldown', cooldown, 'RECOVERY')] },
+    ],
+  };
+}
+
 export function enduranceSession(
   type: EnduranceType,
   minutes: number,

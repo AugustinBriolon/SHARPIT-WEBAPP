@@ -39,6 +39,13 @@ export type SportHistory = {
    * across all of them for a sport kept up lately (ADR-225) — or said so.
    */
   regular: boolean;
+  /** Days since the first session of the twelve weeks (recorded only). */
+  sinceDays?: number;
+  /**
+   * What the athlete holds without stopping when it is under twenty minutes: said at the start, and
+   * grown since. A recording says how long an outing lasted, not that it was run in one go.
+   */
+  heldMin?: number | null;
 };
 
 export type SportHistories = Partial<Record<EnduranceType, SportHistory>>;
@@ -50,6 +57,8 @@ export const SPIKE_RATIO = 1.1;
 export const MIN_SESSION_MIN = 20;
 /** A run-walk session's whole length, warm-up and cool-down walks included (ADR-218). */
 export const RUN_WALK_MIN = 30;
+/** A swim by bouts, its rests at the wall included (ADR-251). */
+export const SWIM_BOUTS_MIN = 25;
 const RECENT_DAYS = 30;
 /** Shorter than this, an activity is a warm-up or a walk to the start, not a session. */
 const COUNTED_MIN = 8;
@@ -88,6 +97,7 @@ export function readSportHistory(
     source: 'recorded',
     perWeek: Math.max(lastFour.length / 4, sessions.length / 12),
     lately: lastFour.length,
+    sinceDays: Math.max(...sessions.map((entry) => entry.ago)),
     longestRecentMin: recent.length > 0 ? Math.max(...recent.map((entry) => entry.minutes)) : null,
     typicalMin: median(sessions.map((entry) => entry.minutes)) ?? 0,
     usualPaceSecPerKm: median(
@@ -167,6 +177,33 @@ const SPORT_OF: Record<EnduranceType, keyof TrainingBackground['sports']> = {
   SWIM: 'swim',
 };
 
+const FOUR_WEEKS = 28;
+/** Minutes without stopping a beginner gains in a week of practice: a judgement, on the slow side. */
+const HELD_GROWTH = 3;
+
+/**
+ * A sport recorded for less than four weeks, beside what the athlete said of it (ADR-251). The first
+ * outing used to replace their word: one ride recorded read as a ride a month, and the second
+ * week of a beginner who had done everything was half the first. The word gives way a week at a time.
+ */
+function blended(recorded: SportHistory, said: SportHistory): SportHistory {
+  const weeks = Math.ceil((recorded.sinceDays ?? HISTORY_DAYS) / 7);
+  const held = (said.longestRecentMin ?? 0) + HELD_GROWTH * weeks;
+  const heldMin =
+    (said.longestRecentMin ?? 0) < MIN_SESSION_MIN && held < MIN_SESSION_MIN ? held : null;
+  if (weeks >= 4) {
+    return { ...recorded, heldMin };
+  }
+  const known = ((recorded.lately ?? 0) / weeks) * (weeks / 4) + said.perWeek * (1 - weeks / 4);
+  return {
+    ...recorded,
+    heldMin,
+    perWeek: Math.max(recorded.perWeek, known),
+    longestRecentMin: Math.max(recorded.longestRecentMin ?? 0, said.longestRecentMin ?? 0),
+    regular: recorded.regular || said.regular,
+  };
+}
+
 /** Each sport's history: recorded where something was recorded, else what the athlete said. */
 export function sportHistories(
   recorded: SportHistories,
@@ -175,7 +212,9 @@ export function sportHistories(
   const histories: SportHistories = {};
   for (const type of ['RUN', 'BIKE', 'SWIM'] as const) {
     const declared = said?.sports[SPORT_OF[type]];
-    const history = recorded[type] ?? (declared ? declaredHistory(declared) : null);
+    const word = declared ? declaredHistory(declared) : null;
+    const read = recorded[type];
+    const history = read && word ? blended(read, word) : (read ?? word);
     if (history) {
       histories[type] = history;
     }
@@ -196,6 +235,9 @@ export function sessionMax(type: EnduranceType, history: SportHistory): number {
   if (type === 'RUN' && runWalkBout(history) !== null) {
     return RUN_WALK_MIN;
   }
+  if (type === 'SWIM' && swimBout(history) !== null) {
+    return SWIM_BOUTS_MIN;
+  }
   const reference = history.longestRecentMin ?? history.typicalMin;
   const ratio = history.longestRecentMin === null ? 1 : SPIKE_RATIO;
   // Sessions are written by five minutes: a tenth of a short one rounds to nothing, and an
@@ -210,11 +252,24 @@ export function sessionMax(type: EnduranceType, history: SportHistory): number {
  * opens on sixty seconds). Null when they can run twenty minutes or more.
  */
 export function runWalkBout(history: SportHistory): number | null {
-  const held = history.longestRecentMin ?? history.typicalMin;
+  const held = heldBy(history);
   if (held >= MIN_SESSION_MIN) {
     return null;
   }
   return Math.max(1, Math.min(5, Math.floor(held / 2)));
+}
+
+const heldBy = (history: SportHistory) =>
+  history.heldMin ?? history.longestRecentMin ?? history.typicalMin;
+
+/**
+ * A swimmer's bout, in minutes, who cannot yet swim twenty without stopping (ADR-251): a minute is
+ * a length or two for someone starting, three at most. Swimming on past one's breath only trains
+ * swimming badly. Null when they can.
+ */
+export function swimBout(history: SportHistory): number | null {
+  const held = heldBy(history);
+  return held >= MIN_SESSION_MIN ? null : Math.max(1, Math.min(3, Math.floor(held / 5)));
 }
 
 /**
