@@ -24,7 +24,7 @@ Tout ce qui t’appartient : tes séances, celles déjà dans ton plan comprises
 - **[Bilan de la semaine](/aide/coach/bilan-de-la-semaine)** rédigé par le coach, avec un plan pour la suivante.
 - **[Analyse de séance](/aide/activite/relire-une-seance)** par le coach, sur chaque séance, passées comprises.
 - **[Lecture coach de ta nutrition](/aide/nutrition/note-des-repas)**, chaque jour, face à ton entraînement.
-- **[Âge biologique](/aide/sante/age-biologique)**, à partir de ta VO₂max.
+- **[Âge biologique](/aide/sante/age-biologique)**, à partir de ta VO₂max, de ta prise de sang et de ta fréquence cardiaque au repos.
 - **[Le coach](/aide/coach/poser-une-question)** : environ ${questionsFor(PRO_DAILY_BUDGET_USD)} questions au coach par 24 h glissantes. Quand tu as utilisé la moitié de ton quota, le coach t’affiche ce qu’il reste.
 - **Envoi vers la montre** de tes séances planifiées.
 - **Écriture dans ton calendrier** (Google ou Calendrier Apple), quand tu choisis la source principale Agenda (voir [Calendrier Apple](/aide/sources/calendrier-apple) et [Google Agenda](/aide/sources/google-agenda)).

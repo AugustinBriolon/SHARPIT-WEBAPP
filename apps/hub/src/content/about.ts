@@ -44,7 +44,7 @@ export const ABOUT = {
   sections: [
     {
       title: 'Ce que fait SharpIt',
-      body: `Chaque matin, SharpIt lit ta nuit, ta charge récente et ta séance prévue, puis te donne une décision : garder la séance ou l’alléger, avec trois raisons au plus et un niveau de confiance. Quand une séance saute, il propose de réorganiser la fin de ta semaine. Avant d’entrer dans ton plan, chaque séance passe ${LANDING_GATE_RULE_COUNT} règles fixes. Rien ne change sans ton accord.`,
+      body: `Chaque matin, SharpIt lit ta nuit, ta charge récente et ta séance prévue, puis te donne une décision : garder la séance ou l’alléger, avec ses raisons, trois au plus. Quand une séance saute, il propose de réorganiser la fin de ta semaine. Avant d’entrer dans ton plan, chaque séance passe ${LANDING_GATE_RULE_COUNT} règles fixes. Rien ne change sans ton accord.`,
     },
     {
       title: 'Pour qui',

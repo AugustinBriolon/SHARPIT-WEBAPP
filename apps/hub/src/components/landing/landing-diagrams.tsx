@@ -84,7 +84,7 @@ function Observe() {
   );
 }
 
-/** Mornings read against the athlete's own 14-day baseline; inside ±5 % is noise. */
+/** Mornings read against the athlete's own 14-day baseline; the band is their usual variation. */
 const COMPARE_DEVIATIONS = [
   2, -1, 3, -4, 1, 0, -2, 4, -3, 1, 2, -1, 0, 3, -2, 1, -4, 2, 0, -1, 3, -3, 1, 2, -2, 0, 4, -9,
 ];

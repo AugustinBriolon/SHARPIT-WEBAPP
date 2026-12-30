@@ -24,7 +24,7 @@ Tes mesures du matin sont lues contre [ta propre ligne de base](/aide/methode/li
 
 ### 3. Arbitrer
 
-Cinq lectures indépendantes sont arbitrées en [une seule décision](/aide/methode/verdict-du-jour). En cas de conflit, la prudence l’emporte.
+Cinq lectures sont arbitrées en [une seule décision](/aide/methode/verdict-du-jour). En cas de conflit, la prudence l’emporte. Elles partagent certaines mesures : ta variabilité cardiaque, par exemple, compte dans la forme du jour, dans la fatigue et dans la progression.
 
 ### 4. Programmer
 
@@ -39,15 +39,15 @@ Ta forme baisse, une séance saute : SharpIt propose d’ajuster. Tu acceptes, t
       slug: 'ligne-de-base',
       title: 'Ta ligne de base personnelle',
       summary:
-        'Tes mesures du matin sont comparées à tes quatorze derniers jours. Un écart de moins de 5 % est traité comme du bruit, pas comme une alerte.',
+        'Tes mesures du matin sont comparées à tes quatorze derniers jours. Un petit écart pèse peu, un écart inhabituel pour toi pèse lourd.',
       body: `
 Une variabilité cardiaque de 45 ms ne dit rien seule : elle est haute pour certains, basse pour d’autres. SharpIt la lit donc contre **ta** normale.
 
 ### Comment elle se calcule
 
 - **Fenêtre glissante de 14 jours** : chaque matin, la ligne de base avance d’un jour.
-- **Zone de bruit de ±5 %** : un écart plus petit est considéré comme une variation normale d’un jour à l’autre.
-- Au-delà, l’écart est lu, pondéré et porté jusqu’au verdict.
+- **Lu à ta mesure** : l’écart du jour est comparé à tes variations habituelles. Le même −8 % compte plus chez quelqu’un de très régulier.
+- **Sans palier** : un petit écart déplace un peu le score, un grand le déplace beaucoup.
 
 ### Quand elle devient fiable
 
@@ -92,8 +92,10 @@ La décision n’est pas prise par un modèle de langage : elle sort de règles 
       slug: 'niveau-de-confiance',
       title: 'Le niveau de confiance',
       summary:
-        'Chaque verdict porte une confiance de 0 à 1. Quand elle est faible ou insuffisante, SharpIt retire les prescriptions du coach plutôt que de fabriquer une certitude.',
+        'Chaque verdict porte une confiance de 0 à 1 : elle dit si les mesures sont là et vont dans le même sens, pas la probabilité que le conseil soit juste. Trop basse, SharpIt retire les prescriptions du coach.',
       body: `
+La confiance compte les mesures disponibles, l’âge de ta ligne de base et l’accord entre les lectures. **Ce n’est pas une probabilité** : 0,80 ne veut pas dire que le conseil est juste huit fois sur dix.
+
 | Confiance | Seuil | Ce que fait SharpIt |
 | --- | --- | --- |
 | Élevée | 0,75 et plus | Conseil complet |
@@ -116,14 +118,15 @@ Porte ta montre la nuit, laisse la synchronisation se faire, et fais ton check-i
       slug: 'ce-que-ton-modele-apprend',
       title: 'Ce que ton modèle apprend avec le temps',
       summary:
-        'Ta ligne de base est exploitable à 7 jours et mûre à 28. La fatigue est lue sur ses cinq dimensions à 5 semaines, et le modèle se calibre sur tes réponses à 90 jours.',
+        'Ta ligne de base est exploitable à 7 jours et mûre à 28. La fatigue est lue sur ses cinq dimensions à 5 semaines.',
       body: `
 | Après | Ce qui devient possible |
 | --- | --- |
 | 7 jours | Ta ligne de base devient exploitable |
 | 28 jours | Elle est mûre, tes habitudes apparaissent |
 | 5 semaines | La [fatigue](/aide/scores/fatigue) est lue sur ses cinq dimensions |
-| 90 jours | Le modèle se calibre sur tes réponses |
+
+Les règles de calcul, elles, sont les mêmes pour tous. Ce qui devient personnel, c’est ta normale : tes propres mesures auxquelles chaque matin est comparé.
 
 ### Ton historique accélère tout
 
@@ -142,7 +145,7 @@ Un exemple de ce que SharpIt garde :
 2. **Choisi** : plan gardé.
 3. **Ce qui a suivi** : fatigue en hausse sur trois jours.
 
-Cette trace sert à lire tes réponses à l’entraînement au fil des semaines. Elle appartient à ton compte, pas à ton appareil : changer de montre ne l’efface pas.
+Cette trace garde ce qui a été conseillé, choisi et constaté. SharpIt ne corrige pas encore ses calculs à partir d’elle. Elle appartient à ton compte, pas à ton appareil : changer de montre ne l’efface pas.
 `,
     },
     {

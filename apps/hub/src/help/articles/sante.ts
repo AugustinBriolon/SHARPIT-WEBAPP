@@ -34,22 +34,31 @@ Le bilan est gratuit, sauf l’âge biologique. Ce n’est pas un avis médical.
       slug: 'age-biologique',
       title: 'L’âge biologique',
       summary:
-        'L’âge auquel ta VO₂max serait la moyenne de la population. Une estimation d’entraînement, pas un diagnostic. Réservé à SharpIt Pro.',
+        'Une estimation à partir de ta VO₂max, de ta prise de sang et de ta fréquence cardiaque au repos. À lire à quelques années près, pas un diagnostic. Réservé à SharpIt Pro.',
       body: `
 ### La méthode
 
-SharpIt compare ta VO₂max (course, sinon vélo) aux valeurs moyennes par sexe et par décennie d’une étude de référence sur 3 816 adultes en bonne santé (HUNT3, Loe et al., PLoS ONE, 2013). Ton âge biologique est l’âge auquel cette moyenne égale ta VO₂max, entre 20 et 80 ans.
+SharpIt compare ta VO₂max (course, sinon vélo) aux valeurs moyennes par sexe et par décennie d’une étude de référence sur 3 816 adultes en bonne santé (HUNT3, Loe et al., PLoS ONE, 2013). Ton âge de départ est celui auquel cette moyenne égale ta VO₂max, entre 20 et 80 ans.
+
+Deux autres mesures le corrigent quand elles existent :
+
+- **Ta prise de sang** de moins d’un an, avec la formule PhenoAge (Levine et al., 2018), si elle contient les marqueurs nécessaires.
+- **Ta fréquence cardiaque au repos** des 14 derniers jours, pour quelques années au plus.
+
+### Sa précision
+
+**À lire à quelques années près.** Autour de 40 ans, la courbe de l’étude est presque plate : 1 point de VO₂max peut déplacer l’âge de plusieurs années, et une montre se trompe souvent de plus d’un point. Regarde la tendance sur plusieurs mois, pas le chiffre d’un jour.
 
 ### Ce qu’il lui faut
 
 - Ta date de naissance et ton sexe, renseignés dans ton compte.
-- Une VO₂max mesurée par ta montre.
+- Une VO₂max mesurée par ta montre, ou une prise de sang complète.
 
-Sans VO₂max, il n’est pas calculé, et l’écran te dit ce qui manque.
+Sans l’une ni l’autre, il n’est pas calculé, et l’écran te dit ce qui manque.
 
 ### Ce qu’il n’est pas
 
-Une estimation de ta forme d’endurance, jamais un âge médical. Les âges estimés par une balance connectée sont montrés à part, sous leur propre nom.
+Un âge médical. Les âges estimés par une balance connectée sont montrés à part, sous leur propre nom.
 `,
     },
     {

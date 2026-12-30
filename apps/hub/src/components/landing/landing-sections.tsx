@@ -95,11 +95,8 @@ function HeroChips() {
         <p className="text-muted-foreground mt-1 text-xs line-through">{example.planned}</p>
       </Chip>
       <Chip className="top-56 -right-60 w-56" depth={1}>
-        <p className="text-muted-foreground text-xs">{example.confidenceLabel}</p>
-        <p className="mt-1.5 text-2xl leading-none font-medium tracking-[-0.03em]">
-          {example.confidenceValue.toLocaleString('fr')}
-        </p>
-        <ConfidenceBar className="mt-3" value={example.confidenceValue} />
+        <p className="text-muted-foreground text-xs">{example.whyLabel}</p>
+        <p className="mt-1.5 text-base leading-snug font-medium">{example.evidence[0]}</p>
       </Chip>
       <Chip className="top-96 -left-52 w-48" depth={1.4}>
         <p className="text-2xl leading-none font-medium tracking-[-0.03em]">

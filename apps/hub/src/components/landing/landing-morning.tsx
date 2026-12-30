@@ -16,10 +16,6 @@ export type MorningCopy = {
   sessionLabel: string;
   planned: string;
   proposed: string;
-  confidenceLabel: string;
-  confidence: string;
-  /** Where the confidence sits on the 0–1 scale, for the bar. */
-  confidenceValue: number;
   accept: string;
   keep: string;
   accepted: string;
@@ -91,13 +87,6 @@ export function MorningWidget({ copy = LANDING_MORNING.example }: { copy?: Morni
       </ul>
       <div className="mt-6 space-y-5" data-morning-session>
         <Session choice={choice} example={example} />
-        <div>
-          <div className="flex items-baseline justify-between gap-6">
-            <span className="text-muted-foreground text-sm">{example.confidenceLabel}</span>
-            <span className={cn(DATA, 'text-sm')}>{example.confidence}</span>
-          </div>
-          <ConfidenceBar className="mt-2.5" value={example.confidenceValue} />
-        </div>
       </div>
       <div
         aria-live="polite"

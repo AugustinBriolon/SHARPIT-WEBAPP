@@ -13,7 +13,7 @@ export const PREMIERS_PAS: HelpCategory = {
       summary:
         'Un coach d’endurance pour la course, le vélo, la natation et le triathlon. Il construit ta semaine vers ta course, la relit chaque matin et la répare quand la vie s’en mêle.',
       body: `
-SharpIt part d’un modèle de toi, nourri par ce que tes appareils mesurent : séances, charge, mesures du matin, agenda. Chaque matin, il en tire **une décision** pour ta journée, avec ses raisons et son niveau de confiance.
+SharpIt part d’un modèle de toi, nourri par ce que tes appareils mesurent : séances, charge, mesures du matin, agenda. Chaque matin, il en tire **une décision** pour ta journée, avec ses raisons.
 
 ### Ce qu’il fait pour toi
 

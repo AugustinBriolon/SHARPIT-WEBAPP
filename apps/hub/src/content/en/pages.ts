@@ -19,7 +19,7 @@ export type EnPage<T> = T & { frPath: string };
 /** The landing's example morning, in the app's English (« Lighten », « Keep the plan »). */
 export const EN_MORNING = {
   title: 'One decision every morning',
-  lead: 'A verdict, three reasons at most, and its confidence level.',
+  lead: 'A verdict and its reasons, three at most.',
   example: {
     caption: 'Example · Tuesday, 07:02',
     verdict: 'Easy session today, save your legs for Thursday',
@@ -31,9 +31,6 @@ export const EN_MORNING = {
     sessionLabel: 'Today’s session',
     planned: '8 × 400 m',
     proposed: '45 min easy run',
-    confidenceLabel: 'Confidence',
-    confidence: 'Medium · 0.68',
-    confidenceValue: 0.68,
     accept: 'Lighten',
     keep: 'Keep the plan',
     accepted: 'Session lightened. Thursday stays your key session.',
@@ -75,7 +72,7 @@ export const EN_ABOUT = {
   sections: [
     {
       title: 'What SharpIt does',
-      body: `Every morning, SharpIt reads your night, your recent load and your planned session, then gives you a decision: keep the session or lighten it, with three reasons at most and a confidence level. When a session is missed, it offers to rearrange the rest of your week. Before entering your plan, every session passes ${RULES} fixed rules. Nothing changes without your consent.`,
+      body: `Every morning, SharpIt reads your night, your recent load and your planned session, then gives you a decision: keep the session or lighten it, with its reasons, three at most. When a session is missed, it offers to rearrange the rest of your week. Before entering your plan, every session passes ${RULES} fixed rules. Nothing changes without your consent.`,
     },
     {
       title: 'Who it is for',
@@ -198,7 +195,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
       },
       {
         title: 'Compared with you, not with an average',
-        body: "Your morning measurements are compared with your last fourteen days. A gap under 5 % is noise; beyond that, it is read and carried into the day's decision.",
+        body: "Your morning measurements are compared with your last fourteen days. A small gap weighs little; one that is unusual for you weighs a lot in the day's decision.",
       },
       {
         title: 'Progress without injury',
@@ -224,7 +221,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
       {
         topic: 'Explanation',
         fixedPlan: 'None',
-        sharpit: 'Three reasons at most and a confidence level',
+        sharpit: 'Three reasons at most, in plain words',
       },
     ],
     faq: [
@@ -322,7 +319,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
     tagline: 'Your night, HRV and load, read against your own normal before you train.',
     directAnswer:
       'To decide in the morning, compare your night, HRV and resting heart rate with your own normal, then look at your recent load. Everything is in your normal: do the session. One signal is down: keep the intensity and do less work. You have not recovered, or your HRV has been low for several days: take the hard work out. SharpIt does this reading every morning on iPhone and iPad, without a subscription, and proposes to lighten, push or keep the session. Nothing changes without your consent.',
-    calloutText: `Three reasons at most and a confidence level. To push a session, the proposal must also pass the plan’s ${RULES} fixed rules.`,
+    calloutText: `Three reasons at most, in plain words. To push a session, the proposal must also pass the plan’s ${RULES} fixed rules.`,
     blocks: [
       {
         title: 'What is read before deciding',
@@ -360,7 +357,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
       {
         topic: 'The reasons',
         fixedPlan: 'None: the plan does not read your night',
-        sharpit: 'Three at most, with a confidence level',
+        sharpit: 'Three at most, in plain words',
       },
       {
         topic: 'Your final say',
@@ -372,7 +369,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
       {
         question: 'My HRV is low this morning. Should I do my session?',
         answer:
-          'One low value says little: SharpIt treats a gap under 5 % as noise. If it stays low for several days, or if your night and resting heart rate point the same way, swap the hard work for easy work. Pain or illness calls for medical advice: SharpIt is a training tool, not a medical device.',
+          'One low value says little: SharpIt reads it against your own usual variation, and a small gap weighs little. If it stays low for several days, or if your night and resting heart rate point the same way, swap the hard work for easy work. Pain or illness calls for medical advice: SharpIt is a training tool, not a medical device.',
       },
       {
         question: 'I slept badly. Should I skip the session?',
@@ -479,7 +476,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       'Intensities adjusted for temperature, humidity and altitude.',
       'A plan with a dedicated coach for those who want a human as well as the AI.',
     ],
-    sharpitSolution: `SharpIt shows why: every proposal comes with three reasons at most and a confidence level. A key session missed? « Catch up on my week » (Pro) repairs the rest, checked by ${RULES} rules.`,
+    sharpitSolution: `SharpIt shows why: every proposal comes with its reasons, three at most. A key session missed? « Catch up on my week » (Pro) repairs the rest, checked by ${RULES} rules.`,
     comparisonRows: [
       {
         feature: 'Environment',
@@ -489,7 +486,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       },
       {
         feature: 'Explained morning decision',
-        sharpit: 'Three reasons at most and a confidence level',
+        sharpit: 'Three reasons at most, in plain words',
         competitor: 'Next sessions adapt automatically',
         winner: 'draw',
       },
@@ -530,7 +527,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       'Transition covers iOS, Android and the web. SharpIt, on iPhone and iPad, shows its reasons every morning and keeps a version without a subscription.',
     h1: 'Transition alternative: an AI triathlon coach that shows its reasons',
     tagline: 'Two AI coaches for triathletes, two ways to decide.',
-    directAnswer: `Transition is an AI triathlon coach on iOS, Android and the web, from sprint to full distance, at $19 a month or $139 a year after a 30-day trial. It proposes an adjusted plan when you miss key sessions. SharpIt does the same on iPhone and iPad: three reasons at most every morning, a confidence level and ${RULES} published fixed rules. The logbook, the morning proposal and one week every 30 days need no subscription.`,
+    directAnswer: `Transition is an AI triathlon coach on iOS, Android and the web, from sprint to full distance, at $19 a month or $139 a year after a 30-day trial. It proposes an adjusted plan when you miss key sessions. SharpIt does the same on iPhone and iPad: three reasons at most every morning and ${RULES} published fixed rules. The logbook, the morning proposal and one week every 30 days need no subscription.`,
     honestCompetitorStrengths: [
       'An iOS, Android and web app, announced in 30 languages.',
       'An adjusted plan proposed after missed key sessions, accepted in one tap.',
@@ -605,7 +602,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       'Theron recalculates the plan by itself after a missed session. SharpIt proposes the change, with its reasons, and waits for your consent.',
     h1: 'Theron alternative: your plan is repaired, and you keep the final say',
     tagline: 'The same problem, a missed session. Two different answers.',
-    directAnswer: `Theron is an adaptive triathlon coach that recalculates your schedule by itself when you miss a session and lowers the intensity when HRV or sleep is low. It costs $19.99 a month or $119.99 a year in the US, after a 30-day trial. SharpIt reads the same signals but proposes the change: three reasons at most, a confidence level, ${RULES} fixed rules, and nothing moves without your consent.`,
+    directAnswer: `Theron is an adaptive triathlon coach that recalculates your schedule by itself when you miss a session and lowers the intensity when HRV or sleep is low. It costs $19.99 a month or $119.99 a year in the US, after a 30-day trial. SharpIt reads the same signals but proposes the change: three reasons at most, ${RULES} fixed rules, and nothing moves without your consent.`,
     honestCompetitorStrengths: [
       'A swim, bike, run and strength plan, from sprint to full distance, bricks included.',
       'Session export to Apple Watch, Garmin, COROS and Rouvy.',
@@ -833,7 +830,7 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
       pricing: `Free (data) · Pro ${PRICE}, no commitment`,
       strengths: [
         'A plan that repairs itself as soon as a session is missed; nothing changes without your consent (Pro).',
-        'One decision every morning, three reasons at most and a confidence level.',
+        'One decision every morning, with three reasons at most.',
         `${RULES} rules checked before every session.`,
         'A bike-to-run brick is planned and reviewed as one session.',
         'Garmin, Apple Health, Strava, Withings and Google Calendar connected. In English and French.',
@@ -1013,7 +1010,7 @@ export const EN_RUNNING_ROUNDUP: EnPage<RoundupData> = {
       pricing: `Free (data and one week every 30 days) · Pro ${PRICE}, no commitment`,
       strengths: [
         'A plan that repairs itself when a session is missed; nothing changes without your consent (Pro).',
-        'One decision every morning, three reasons at most and a confidence level.',
+        'One decision every morning, with three reasons at most.',
         `${RULES} rules checked before every session.`,
         'Running, cycling, swimming and strength in one plan.',
       ],

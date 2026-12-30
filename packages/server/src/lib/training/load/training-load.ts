@@ -11,7 +11,8 @@ import { computeTrainingDayId } from '@sharpit/core/training/training-day';
  * Sources :
  * - Gabbett, T.J. (2016). "The training-injury prevention paradox" — British Journal of Sports Medicine
  * - Blanch & Gabbett (2016). Validation initiale ACWR dans sports collectifs
- * - Carey et al. (2017). Revue systématique, identification seuils risque
+ * - Carey et al. (2017). Cohorte de 53 footballeurs australiens d'un seul club, pas une revue
+ * - Impellizzeri et al. (2020). Critique : l'ACWR n'est pas une cause démontrée de blessure
  *
  * Seuils appliqués (voir ACWR_THRESHOLDS — cette liste doit rester alignée) :
  * - ACWR < 0.9 : Sous-charge, désentraînement progressif
@@ -40,7 +41,7 @@ const CHRONIC_WEEKS = CHRONIC_DAYS / 7;
 
 /**
  * Seuils ACWR basés sur Gabbett et al. (2016) et consensus littérature.
- * Source : Carey et al. (2017) — Systematic review of ACWR in sports
+ * Des repères de prudence sur la montée de charge, pas une probabilité de blessure.
  */
 export const ACWR_THRESHOLDS = {
   /** En dessous de 0.9 : sous-charge, pas de risque immédiat mais désentraînement progressif */

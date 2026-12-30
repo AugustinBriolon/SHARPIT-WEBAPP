@@ -186,7 +186,7 @@ export const ROUNDUPS: Record<string, RoundupData> = {
         pricing: 'Gratuit (données) · Pro 12,99 €/mois ou 99,99 €/an, sans engagement',
         strengths: [
           'Un plan qui se recale dès qu’une séance saute, rien ne change sans ton accord (Pro).',
-          'Une décision chaque matin, trois raisons au plus et un niveau de confiance.',
+          'Une décision chaque matin, et ses raisons, trois au plus.',
           `${LANDING_GATE_RULE_COUNT} règles vérifiées avant chaque séance.`,
           'Un enchaînement vélo puis course est planifié et relu comme une seule séance.',
           'Garmin, Apple Santé, Strava, Withings et Google Agenda reliés. En français et en anglais.',

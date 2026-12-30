@@ -115,7 +115,7 @@ La fatigue est l’une des cinq lectures du [verdict du jour](/aide/methode/verd
       slug: 'adaptation',
       title: 'L’adaptation',
       summary:
-        'Un indice de 0 à 100 qui dit si ton entraînement produit des progrès, se maintient ou plafonne, et la charge conseillée pour le bloc suivant.',
+        'Un indice de 0 à 100 qui estime si ta charge et ta récupération avancent ensemble, et la charge conseillée pour le bloc suivant.',
       body: `
 Ouvre-la depuis la **Trajectoire**, en bas de ta semaine dans le Plan.
 
@@ -129,6 +129,10 @@ Ouvre-la depuis la **Trajectoire**, en bas de ta semaine dans le Plan.
 | Qualité de la récupération | 20 % |
 
 Une dimension absente voit son poids réparti sur les autres. Si moins de la moitié des poids est disponible, l’indice n’est pas calculé.
+
+### Ce qu’il n’est pas
+
+Une mesure de tes progrès. Une charge qui monte le fait monter, et un affûtage le fait baisser sans que tu perdes en forme. Pour savoir si tu vas plus vite, fie-toi à tes tests et à tes courses.
 
 ### Ce que tu y lis
 

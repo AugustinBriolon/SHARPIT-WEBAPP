@@ -244,7 +244,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       'Des intensités ajustées à la température, à l’humidité et à l’altitude.',
       'Une formule avec coach dédié pour qui veut un humain en plus de l’IA.',
     ],
-    sharpitSolution: `SharpIt montre pourquoi : chaque proposition arrive avec trois raisons au plus et un niveau de confiance. Une séance clé saute ? « Rattraper ma semaine » (Pro) recale la suite, vérifiée par ${LANDING_GATE_RULE_COUNT} règles. L’app, le coach et l’aide parlent français.`,
+    sharpitSolution: `SharpIt montre pourquoi : chaque proposition arrive avec ses raisons, trois au plus. Une séance clé saute ? « Rattraper ma semaine » (Pro) recale la suite, vérifiée par ${LANDING_GATE_RULE_COUNT} règles. L’app, le coach et l’aide parlent français.`,
     comparisonRows: [
       {
         feature: 'Langue',
@@ -260,7 +260,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       },
       {
         feature: 'Décision du matin expliquée',
-        sharpit: 'Trois raisons au plus et un niveau de confiance',
+        sharpit: 'Trois raisons au plus, dites en clair',
         competitor: 'Séances suivantes adaptées automatiquement',
         winner: 'draw',
       },
@@ -306,7 +306,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       'Transition couvre iOS, Android et le web. SharpIt, en français sur iPhone et iPad, montre ses raisons chaque matin et garde une version sans abonnement.',
     h1: 'Alternative à Transition\u00a0: un coach triathlon IA qui montre ses raisons',
     tagline: 'Deux coachs IA pour triathlètes, deux façons de décider.',
-    directAnswer: `Transition est un coach triathlon par IA sur iOS, Android et le web, du sprint à la distance complète, à 19 $ par mois ou 139 $ par an après 30 jours d’essai. Il propose un plan ajusté quand une séance clé saute. SharpIt fait de même sur iPhone et iPad, en français : trois raisons au plus chaque matin, un niveau de confiance et ${LANDING_GATE_RULE_COUNT} règles fixes publiées. Le journal, la proposition du matin et une semaine tous les 30 jours restent sans abonnement.`,
+    directAnswer: `Transition est un coach triathlon par IA sur iOS, Android et le web, du sprint à la distance complète, à 19 $ par mois ou 139 $ par an après 30 jours d’essai. Il propose un plan ajusté quand une séance clé saute. SharpIt fait de même sur iPhone et iPad, en français : trois raisons au plus chaque matin et ${LANDING_GATE_RULE_COUNT} règles fixes publiées. Le journal, la proposition du matin et une semaine tous les 30 jours restent sans abonnement.`,
     honestCompetitorStrengths: [
       'Une app iOS, Android et web, annoncée en 30 langues.',
       'Un plan ajusté proposé après une séance clé manquée, accepté en un geste.',
@@ -381,7 +381,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       'Theron recalcule le plan tout seul après une séance manquée. SharpIt te propose le changement, avec ses raisons, et attend ton accord.',
     h1: 'Alternative à Theron\u00a0: ton plan se recale, et tu gardes le dernier mot',
     tagline: 'Même problème, la séance ratée. Deux réponses différentes.',
-    directAnswer: `Theron est un coach triathlon adaptatif, disponible en français, qui recalcule seul la suite quand tu rates une séance et baisse l’intensité quand ta VFC ou ton sommeil sont bas. Il coûte 19,99 $ par mois ou 119,99 $ par an aux États-Unis, après 30 jours d’essai. SharpIt lit les mêmes signaux, mais te propose le changement : trois raisons au plus, un niveau de confiance, ${LANDING_GATE_RULE_COUNT} règles fixes, et rien ne bouge sans ton accord.`,
+    directAnswer: `Theron est un coach triathlon adaptatif, disponible en français, qui recalcule seul la suite quand tu rates une séance et baisse l’intensité quand ta VFC ou ton sommeil sont bas. Il coûte 19,99 $ par mois ou 119,99 $ par an aux États-Unis, après 30 jours d’essai. SharpIt lit les mêmes signaux, mais te propose le changement : trois raisons au plus, ${LANDING_GATE_RULE_COUNT} règles fixes, et rien ne bouge sans ton accord.`,
     honestCompetitorStrengths: [
       'Un plan natation, vélo, course et renforcement, du sprint à la distance complète, enchaînements compris.',
       'L’export des séances vers Apple Watch, Garmin, COROS et Rouvy.',

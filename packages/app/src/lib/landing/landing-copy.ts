@@ -39,7 +39,7 @@ export type LandingCard = { title: string; body: string };
 /** An example morning, said as such: no athlete's data is shown on the landing. */
 export const LANDING_MORNING = {
   title: 'Chaque matin, une décision',
-  lead: 'Un verdict, trois raisons au plus, et son niveau de confiance.',
+  lead: 'Un verdict et ses raisons, trois au plus.',
   example: {
     caption: 'Exemple · mardi, 07:02',
     verdict: 'Séance facile aujourd’hui, garde tes jambes pour jeudi',
@@ -51,8 +51,7 @@ export const LANDING_MORNING = {
     sessionLabel: 'Séance du jour',
     planned: '8 × 400 m',
     proposed: '45 min footing facile',
-    confidenceLabel: 'Confiance',
-    confidence: 'Moyenne · 0,68',
+    whyLabel: 'Pourquoi',
     /** Where 0.68 sits on the 0–1 scale, for the confidence bar. */
     confidenceValue: 0.68,
     accept: 'Alléger',
@@ -104,7 +103,7 @@ export const LANDING_MODEL = {
   } satisfies LandingCard,
   compare: {
     title: 'Comparé à toi, pas à une moyenne',
-    body: 'Un écart de −3 % ne déclenche rien. À −9 %, tu le sais.',
+    body: 'Un petit écart pèse peu. Un écart rare chez toi, tu le sais.',
   } satisfies LandingCard,
   gate: {
     title: 'contrôles avant chaque séance',
@@ -112,7 +111,7 @@ export const LANDING_MODEL = {
   } satisfies LandingCard,
   honesty: {
     title: 'Il te dit quand il ne sait pas',
-    body: 'Sans données, pas de conseil.',
+    body: 'Des mesures manquent ? Le conseil devient prudent, puis s’arrête.',
   } satisfies LandingCard,
 } as const;
 
@@ -123,7 +122,7 @@ export const LANDING_DIAGRAMS = {
     primary: 'principale',
     model: 'Ton modèle',
   },
-  compare: { window: '14 jours', band: '±5 % : bruit', outlier: '−9 % : à lire' },
+  compare: { window: '14 jours', band: 'ton habitude', outlier: 'rare chez toi' },
   arbitrate: {
     readings: ['RAS', 'Prudence', 'Bonne', 'RAS', 'Pousser'],
     verdict: 'Séance facile',

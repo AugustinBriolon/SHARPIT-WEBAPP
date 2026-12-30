@@ -182,7 +182,7 @@ export const PILLARS: Record<string, PillarData> = {
       {
         topic: 'Explication',
         fixedPlan: 'Aucune',
-        sharpit: 'Trois raisons au plus et un niveau de confiance',
+        sharpit: 'Trois raisons au plus, dites en clair',
       },
     ],
     faq: [
@@ -312,7 +312,7 @@ export const PILLARS: Record<string, PillarData> = {
     tagline: 'Ta nuit, ta VFC et ta charge, lues face à ta propre normale avant de t’entraîner.',
     directAnswer:
       'Pour décider le matin, compare ta nuit, ta VFC et ta fréquence cardiaque au repos à ta propre normale, puis regarde ta charge récente. Tout est dans ta normale : fais la séance. Un signal est en retrait : garde l’intensité et fais moins de travail. Tu n’as pas récupéré, ou ta VFC est basse depuis plusieurs jours : enlève le travail dur. SharpIt fait cette lecture chaque matin sur iPhone et iPad, sans abonnement, et te propose d’alléger, d’augmenter ou de garder la séance. Rien ne change sans ton accord.',
-    calloutText: `Trois raisons au plus et un niveau de confiance. Pour augmenter une séance, la proposition doit aussi passer les ${LANDING_GATE_RULE_COUNT} règles fixes du plan.`,
+    calloutText: `Trois raisons au plus, dites en clair. Pour augmenter une séance, la proposition doit aussi passer les ${LANDING_GATE_RULE_COUNT} règles fixes du plan.`,
     blocks: [
       {
         title: 'Ce qui est lu avant de décider',
@@ -350,7 +350,7 @@ export const PILLARS: Record<string, PillarData> = {
       {
         topic: 'Les raisons',
         fixedPlan: 'Aucune : le plan ne lit pas ta nuit',
-        sharpit: 'Trois au plus, avec un niveau de confiance',
+        sharpit: 'Trois au plus, dites en clair',
       },
       {
         topic: 'Ton dernier mot',
