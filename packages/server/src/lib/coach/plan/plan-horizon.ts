@@ -2,6 +2,7 @@ import { currentLocale, inAthleteLocale } from '@sharpit/server/lib/locale/local
 import { intlTag, type AthleteLocale } from '@sharpit/shared/locale';
 import { prisma } from '@sharpit/db/client';
 import { dayKeyFromDate } from '@sharpit/app/lib/date/day-key';
+import { shiftDay } from '@sharpit/app/lib/plan-gate/transition';
 import { todayIsoDate } from '@sharpit/app/lib/health/activity-status';
 import {
   generatePlan,
@@ -29,6 +30,9 @@ import { resolveNotificationPrefs } from '@sharpit/server/lib/notifications/noti
 import { athleteHasAiProcessingConsent } from '@sharpit/server/lib/privacy/consent-store';
 import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { sendPushToAthlete } from '@sharpit/server/lib/push/athlete-push';
+import { postToCoachInbox } from '@sharpit/server/lib/coach/coach-inbox';
+import { raceRecoveredFrom } from '@sharpit/server/lib/plan-gate/transitions';
+import { getGoals } from '@sharpit/server/lib/queries';
 import { redis } from '@sharpit/server/lib/redis';
 import { rebaseActiveSeason } from '@sharpit/server/lib/training/season/rebase-season-service';
 
@@ -48,10 +52,18 @@ async function writeState(athleteId: string, state: PlanHorizonState): Promise<v
   await redis?.set(stateKey(athleteId), state, { ex: HORIZON_TTL_SECONDS });
 }
 
-/** Athletes the horizon looks after: a plan still running toward its race. */
+/**
+ * How long the weeks keep coming once the race is behind (ADR-250). They used to stop on race day,
+ * the day an athlete most needs to be told what to do.
+ * shortcut: a fixed length, to raise once athletes are seen training between two goals.
+ */
+const WEEKS_AFTER_RACE = 12;
+
+/** Athletes the horizon looks after: a plan running toward its race, or whose race is recent. */
 async function athletesWithRunningPlan(today: string): Promise<string[]> {
+  const since = shiftDay(today, -7 * WEEKS_AFTER_RACE);
   const plans = await prisma.trainingPlan.findMany({
-    where: { status: 'ACTIVE', raceDate: { gte: new Date(`${today}T00:00:00Z`) } },
+    where: { status: 'ACTIVE', raceDate: { gte: new Date(`${since}T00:00:00Z`) } },
     select: { athleteId: true },
     distinct: ['athleteId'],
   });
@@ -69,13 +81,15 @@ async function lastPlannedDay(athleteId: string, today: string): Promise<string 
 
 /** The macro week the new week falls in: its load, phase and focus steer the coach. */
 async function macroWeekFor(athleteId: string, startDate: string) {
+  // Only the week that holds the day: past the race, its light week and its phase are over.
+  const sevenDaysBefore = new Date(`${shiftDay(startDate, -7)}T00:00:00Z`);
   const plan = await prisma.trainingPlan.findFirst({
     where: { athleteId, status: 'ACTIVE' },
     orderBy: { createdAt: 'desc' },
     select: {
       goalId: true,
       weeks: {
-        where: { weekStart: { lte: new Date(`${startDate}T00:00:00Z`) } },
+        where: { weekStart: { lte: new Date(`${startDate}T00:00:00Z`), gt: sevenDaysBefore } },
         orderBy: { weekStart: 'desc' },
         take: 1,
         select: { targetLoad: true, phase: true, focus: true },
@@ -274,6 +288,41 @@ export async function runPlanHorizonFor(
   return step.kind;
 }
 
+export const NEXT_GOAL_COPY = {
+  fr: {
+    title: '🏁 Ta récupération est terminée',
+    body: 'Choisis ta prochaine course, je construis la suite. D’ici là, je garde ta forme.',
+    action: 'Choisir un objectif',
+  },
+  en: {
+    title: '🏁 Your recovery is done',
+    body: 'Pick your next race and I’ll build toward it. Until then, I’ll keep you in shape.',
+    action: 'Pick a goal',
+  },
+} as const;
+
+const GOALS_PATH = '/goals';
+
+/** « On vise quoi ? », once, the day after a race's recovery ends with no other race ahead. */
+export async function askForNextGoal(athleteId: string, today: string): Promise<boolean> {
+  const recovered = raceRecoveredFrom(await getGoals(athleteId), today);
+  if (!recovered || !(await isProAthlete(athleteId))) {
+    return false;
+  }
+  const copy = NEXT_GOAL_COPY[currentLocale()];
+  const posted = await postToCoachInbox(athleteId, {
+    kind: 'goal',
+    key: `next-goal:${recovered.goalId}`,
+    text: `${copy.title}. ${copy.body}`,
+    action: { label: copy.action, url: GOALS_PATH },
+  });
+  if (posted !== 'posted') {
+    return false;
+  }
+  await push(athleteId, copy.title, copy.body, GOALS_PATH);
+  return true;
+}
+
 /** The daily pass: every athlete with a running plan, one at a time (each may ask the coach). */
 export async function runPlanHorizon(now: Date = new Date()) {
   const today = todayIsoDate(now);
@@ -283,12 +332,16 @@ export async function runPlanHorizon(now: Date = new Date()) {
     if (isMonday) {
       await rebaseSeasonQuietly(athleteId, today);
     }
-    const kind = await inAthleteLocale(athleteId, () => runPlanHorizonFor(athleteId, today)).catch(
-      (error) => {
-        console.error('[plan-horizon]', athleteId, error);
-        return 'error' as const;
-      },
-    );
+    const kind = await inAthleteLocale(athleteId, async () => {
+      const taken = await runPlanHorizonFor(athleteId, today);
+      await askForNextGoal(athleteId, today).catch((error) =>
+        console.error('[plan-horizon] next goal', athleteId, error),
+      );
+      return taken;
+    }).catch((error) => {
+      console.error('[plan-horizon]', athleteId, error);
+      return 'error' as const;
+    });
     summary[kind] = (summary[kind] ?? 0) + 1;
   }
   return summary;

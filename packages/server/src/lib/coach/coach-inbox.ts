@@ -14,7 +14,7 @@ import { prisma } from '@sharpit/db/client';
 
 export const COACH_INBOX_TITLE = 'Ton coach';
 
-export type CoachInboxKind = 'morning' | 'missed' | 'weekly' | 'checkin';
+export type CoachInboxKind = 'morning' | 'missed' | 'weekly' | 'checkin' | 'goal';
 
 /** What a tap on the message opens, in the push payload's own shape. */
 export type CoachInboxAction = {
