@@ -21,7 +21,7 @@ import {
   type StrengthRequest,
 } from './strength-builder';
 import { strengthDose } from './strength-dose';
-import { nextLoadKg, nextReps, strengthLog } from './strength-progression';
+import { nextLoadedSet, nextLoadKg, nextReps, strengthLog } from './strength-progression';
 
 const START = new Date(2026, 6, 20); // Monday
 const lift = (daysAgo: number, change: Partial<LiftDay> = {}): LiftDay => ({
@@ -100,6 +100,37 @@ describe('the next load', () => {
     expect(nextReps(push(15), [8, 15], START, false)).toBe(15);
     expect(nextReps(push(10), [8, 15], START, true)).toBe(10);
     expect(nextReps(push(14, 40), [8, 15], START, false)).toBe(8);
+  });
+});
+
+describe('a load that cannot rise', () => {
+  const HEAVY = { reps: 5, reserve: 2, deload: false };
+
+  it('is made up for in repetitions: five at a weight lifted twelve times train nothing', () => {
+    // The athlete's own goblet squat, 2026-12-16: 12 at 20 kg.
+    expect(nextLoadedSet([lift(15, { reps: 12 })], HEAVY, START, null)).toEqual({
+      weightKg: 21,
+      reps: 9,
+      isAtMost: false,
+    });
+  });
+
+  it('never passes the heaviest dumbbell, and gains a repetition a time at it', () => {
+    const at = (reps: number) => [lift(7, { reps, weightKg: 21 })];
+    expect(nextLoadedSet(at(9), HEAVY, START, 21)).toMatchObject({ weightKg: 21, reps: 10 });
+    expect(nextLoadedSet(at(15), HEAVY, START, 21)).toMatchObject({ weightKg: 21, reps: 15 });
+    expect(nextLoadedSet(at(12), { ...HEAVY, deload: true }, START, 21).reps).toBe(5);
+    expect(nextLoadedSet([], HEAVY, START, 21)).toMatchObject({ weightKg: null, reps: 10 });
+  });
+
+  it('is written slow once the repetitions are many', () => {
+    const log = strengthLog([lift(7, { reps: 13, weightKg: 21 })]);
+    const home = { venue: 'home' as const, owned: ['strength_dumbbells' as const], log };
+    const squat = find(build({ ...home, maxDumbbellKg: 21 }), 'Squat gobelet');
+    expect(squat).toMatchObject({ weightKg: 21, reps: 14 });
+    expect(squat?.notes).toContain('Descends en 3 s');
+    // In a gym nothing holds it back.
+    expect(find(build({ log, maxDumbbellKg: 10 }), 'Squat gobelet')?.weightKg).toBeGreaterThan(21);
   });
 });
 

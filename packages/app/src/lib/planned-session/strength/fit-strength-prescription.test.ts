@@ -33,6 +33,17 @@ describe('fitStrengthPrescription', () => {
     }
   });
 
+  it('refuses a dumbbell heavier than the heaviest one at home', () => {
+    const at = (weightKg: number, atGym = false) =>
+      fitStrengthPrescription(
+        { sets: [set('Squat gobelet', { weightKg })], atGym },
+        { ...HOME, maxDumbbellKg: 21 },
+      );
+    expect(at(24)).toMatchObject({ error: expect.stringContaining('21 kg') });
+    expect(at(21)).toHaveProperty('prescription');
+    expect(at(24, true)).toHaveProperty('prescription');
+  });
+
   it('gives each exercise its one name, its picture and what it works', () => {
     const result = fitStrengthPrescription(
       {

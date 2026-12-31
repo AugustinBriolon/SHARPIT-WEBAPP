@@ -156,6 +156,7 @@ export type EngineProfile = {
   /** Where strength happens and what the athlete owns (`AthleteProfile.equipment`). */
   strengthVenue?: 'gym' | 'home' | 'both' | 'bodyweight' | null;
   ownedEquipment?: readonly EquipmentItemId[];
+  maxDumbbellKg?: number;
   /** What was lifted, day by day: the next loads start from it (ADR-233). */
   liftDays?: readonly LiftDay[];
   /** Thresholds known per sport: without one, the hard work stays at an effort felt, not measured. */
@@ -2662,6 +2663,7 @@ function strengthAthlete(input: Engine): StrengthAthlete {
   return {
     venue: venue ?? null,
     owned: input.profile?.ownedEquipment ?? [],
+    maxDumbbellKg: input.profile?.maxDumbbellKg,
     log: strengthLog(lifted),
     zones,
     easing,

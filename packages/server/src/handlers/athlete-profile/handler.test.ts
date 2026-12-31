@@ -124,3 +124,23 @@ describe('PATCH /api/athlete-profile — heart-rate zone method', () => {
     expect(prisma.featureSet.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe('PATCH /api/athlete-profile — the heaviest dumbbell', () => {
+  const home = { version: 1, strengthVenue: 'home', owned: ['strength_dumbbells'] };
+
+  it('stays when an app that does not know it saves the kit, and goes when taken back', async () => {
+    const { getAthleteProfile, upsertAthleteProfile } = await import('@sharpit/server/lib/queries');
+    vi.mocked(upsertAthleteProfile).mockResolvedValue({ id: 'athlete-1', tier: 'PRO' } as never);
+    vi.mocked(getAthleteProfile).mockResolvedValue({
+      equipment: { ...home, maxDumbbellKg: 21 },
+    } as never);
+    const saved = () => vi.mocked(upsertAthleteProfile).mock.lastCall?.[1].equipment;
+
+    await patch({ equipment: { ...home, owned: ['strength_dumbbells', 'strength_bands'] } });
+    expect(saved()).toMatchObject({ maxDumbbellKg: 21 });
+    await patch({ equipment: { ...home, maxDumbbellKg: 24 } });
+    expect(saved()).toMatchObject({ maxDumbbellKg: 24 });
+    await patch({ equipment: { ...home, maxDumbbellKg: null } });
+    expect(saved()).not.toHaveProperty('maxDumbbellKg');
+  });
+});

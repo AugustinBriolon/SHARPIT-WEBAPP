@@ -61,16 +61,26 @@ function profileUpdateError(error: unknown) {
   );
 }
 
-function equipmentPatch(
+async function equipmentPatch(
+  athleteId: string,
   equipment: AthleteProfileInput['equipment'],
-): { equipment: Prisma.InputJsonValue | null } | Record<string, never> {
+): Promise<{ equipment: Prisma.InputJsonValue | null } | Record<string, never>> {
   if (equipment === undefined) {
     return {};
   }
   if (equipment === null) {
     return { equipment: null };
   }
-  return { equipment: normalizeAthleteEquipment(equipment) as Prisma.InputJsonValue };
+  const said =
+    equipment.maxDumbbellKg === undefined
+      ? {
+          ...equipment,
+          maxDumbbellKg: normalizeAthleteEquipment(
+            (await getAthleteProfile(athleteId))?.equipment ?? null,
+          ).maxDumbbellKg,
+        }
+      : equipment;
+  return { equipment: normalizeAthleteEquipment(said) as Prisma.InputJsonValue };
 }
 
 function practicedSportsPatch(
@@ -219,7 +229,7 @@ export async function PATCH(request: NextRequest) {
     const profile = await upsertAthleteProfile(athleteId, {
       ...rest,
       ...zoneChange?.patch,
-      ...equipmentPatch(equipment),
+      ...(await equipmentPatch(athleteId, equipment)),
       ...practicedSportsPatch(practicedSports),
       ...trainingAvailabilityPatch(trainingAvailability),
       ...(await notificationPrefsPatch(athleteId, notificationPrefs)),

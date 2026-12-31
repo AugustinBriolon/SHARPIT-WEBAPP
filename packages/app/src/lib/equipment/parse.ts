@@ -29,6 +29,12 @@ export function sanitizeOwnedForVenue(
   });
 }
 
+export const DUMBBELL_KG = { min: 1, max: 100 };
+
+function isDumbbellKg(value: unknown): value is number {
+  return typeof value === 'number' && value >= DUMBBELL_KG.min && value <= DUMBBELL_KG.max;
+}
+
 export function normalizeAthleteEquipment(raw: unknown): AthleteEquipment {
   if (raw === undefined || raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ...EMPTY_ATHLETE_EQUIPMENT };
@@ -45,10 +51,14 @@ export function normalizeAthleteEquipment(raw: unknown): AthleteEquipment {
     (id): id is EquipmentItemId => typeof id === 'string' && isEquipmentItemId(id),
   );
 
+  const kept = sanitizeOwnedForVenue(owned, strengthVenue);
   return {
     version: 1,
     strengthVenue,
-    owned: sanitizeOwnedForVenue(owned, strengthVenue),
+    owned: kept,
+    ...(kept.includes('strength_dumbbells') && isDumbbellKg(record.maxDumbbellKg)
+      ? { maxDumbbellKg: record.maxDumbbellKg }
+      : {}),
   };
 }
 

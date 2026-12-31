@@ -41,6 +41,11 @@ function linesForSport(equipment: AthleteEquipment, sport: EquipmentSport): stri
   if (ownedLabels.length) {
     lines.push(`Matériel : ${ownedLabels.join(', ')}`);
   }
+  if (sport === 'STRENGTH' && equipment.maxDumbbellKg) {
+    lines.push(
+      `Haltère le plus lourd : ${equipment.maxDumbbellKg} kg (à la maison, jamais plus : ajoute des répétitions ou ralentis la descente)`,
+    );
+  }
 
   if (sport === 'RUN' && equipment.owned.includes(PORTABLE_LOAD_ID)) {
     lines.push(PORTABLE_LOAD_RUN_NOTE);

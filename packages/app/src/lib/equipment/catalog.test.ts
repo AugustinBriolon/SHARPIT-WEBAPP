@@ -76,6 +76,25 @@ describe('equipment mutations', () => {
   });
 });
 
+describe('the heaviest dumbbell', () => {
+  const home = { version: 1, strengthVenue: 'home', owned: ['strength_dumbbells'] };
+
+  it('is kept while the athlete owns dumbbells, and only if it can be one', () => {
+    expect(normalizeAthleteEquipment({ ...home, maxDumbbellKg: 21 }).maxDumbbellKg).toBe(21);
+    expect(normalizeAthleteEquipment({ ...home, maxDumbbellKg: 0 })).not.toHaveProperty(
+      'maxDumbbellKg',
+    );
+    expect(normalizeAthleteEquipment({ ...home, owned: [], maxDumbbellKg: 21 })).not.toHaveProperty(
+      'maxDumbbellKg',
+    );
+  });
+
+  it('is told to the coach', () => {
+    const equipment = normalizeAthleteEquipment({ ...home, maxDumbbellKg: 21 });
+    expect(formatEquipmentForCoach(equipment)).toContain('Haltère le plus lourd : 21 kg');
+  });
+});
+
 describe('formatEquipmentForCoach', () => {
   it('states minimal universal fallback when empty', () => {
     const text = formatEquipmentForCoach(EMPTY_ATHLETE_EQUIPMENT);

@@ -2,6 +2,7 @@ import {
   canDoWith,
   gearLabel,
   libraryExercise,
+  maxLoadKg,
   nearestExercises,
   type StrengthGear,
 } from '@sharpit/app/lib/exercises/library';
@@ -62,6 +63,12 @@ function fitSet(
     if (gear && !canDoWith(exercise, gear)) {
       return {
         problem: `« ${exercise.name} » demande : ${gearLabel(exercise)}, que l'athlète n'a pas.${instead(set.exercise, gear)}`,
+      };
+    }
+    const most = gear && maxLoadKg(exercise, gear);
+    if (most && set.weightKg && set.weightKg > most) {
+      return {
+        problem: `« ${exercise.name} » à ${set.weightKg} kg dépasse l'haltère le plus lourd de l'athlète (${most} kg). Écris ${most} kg et ajoute des répétitions, ou une descente en 3 s.`,
       };
     }
     const movement = movementById(exercise.movement);

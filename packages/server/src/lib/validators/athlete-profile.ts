@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ATHLETE_LOCALES } from '@sharpit/shared/locale';
 import { parseBirthDateInput } from '@sharpit/app/lib/profile/athlete-profile-utils';
+import { DUMBBELL_KG } from '@sharpit/app/lib/equipment/parse';
 import { EQUIPMENT_ITEM_IDS, STRENGTH_VENUES } from '@sharpit/app/lib/equipment/catalog';
 import { MAX_DECLARED_SESSIONS, PRACTICE_SPANS } from '@sharpit/app/lib/training-background/types';
 import { DISPLAY_MODES } from '@sharpit/app/lib/preferences/display-mode';
@@ -98,6 +99,8 @@ export const athleteEquipmentSchema = z.object({
   version: z.literal(1),
   strengthVenue: z.enum(STRENGTH_VENUES).nullable(),
   owned: z.array(z.enum(EQUIPMENT_ITEM_IDS)),
+  /** Left out by an app that does not know it: the stored one stays. Null: taken back. */
+  maxDumbbellKg: z.number().min(DUMBBELL_KG.min).max(DUMBBELL_KG.max).nullish(),
 });
 
 export const athletePracticedSportsSchema = z.object({

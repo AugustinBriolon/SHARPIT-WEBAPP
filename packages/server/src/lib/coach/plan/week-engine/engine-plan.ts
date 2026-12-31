@@ -114,6 +114,7 @@ function engineProfile(
     birthDate: profile?.birthDate ? dayKey(profile.birthDate) : null,
     strengthVenue: equipment.strengthVenue,
     ownedEquipment: equipment.owned,
+    maxDumbbellKg: equipment.maxDumbbellKg,
     thresholds: {
       run: Boolean(profile?.runThresholdPaceSecPerKm || profile?.lthr || profile?.maxHr),
       bike: Boolean(profile?.ftpW || profile?.lthr || profile?.maxHr),

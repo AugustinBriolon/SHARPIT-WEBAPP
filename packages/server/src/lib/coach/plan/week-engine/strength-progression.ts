@@ -92,6 +92,40 @@ export function nextLoadKg(
   return roundDown(Math.min(converted * STEP, highestPrescribable(best)));
 }
 
+/** Past this, more repetitions no longer make up for a load that cannot rise. */
+const MAX_LOADED_REPS = 15;
+/** With no load ever logged and light dumbbells, a heavy set of five would be five easy ones. */
+const FIRST_REPS_AT_HOME = 10;
+
+/**
+ * The load of a set, and the repetitions that leave `reserve` at that load. A load held back, by the
+ * step a week may take or by the heaviest dumbbell at home, is made up for: five repetitions at a
+ * weight lifted twelve times train nothing. At the heaviest one, a repetition is gained each time.
+ */
+export function nextLoadedSet(
+  days: readonly LiftDay[],
+  dose: Pick<StrengthDose, 'reps' | 'reserve' | 'deload'>,
+  start: Date,
+  maxKg: number | null,
+): { weightKg: number | null; reps: number; isAtMost: boolean } {
+  const [last] = days;
+  const free = nextLoadKg(days, dose, start);
+  if (free === null || !last?.weightKg) {
+    const reps = maxKg ? Math.max(dose.reps, FIRST_REPS_AT_HOME) : dose.reps;
+    return { weightKg: null, reps, isAtMost: false };
+  }
+  const isAtMost = maxKg !== null && free >= maxKg;
+  const weightKg = isAtMost ? maxKg : free;
+  if (dose.deload || daysSince(last, start) > STALE_DAYS || wasTooHard(last)) {
+    return { weightKg, reps: dose.reps, isAtMost };
+  }
+  const single = last.weightKg * (1 + (last.reps + (reserveOf(last) ?? dose.reserve)) / 30);
+  const kept = Math.floor(30 * (single / weightKg - 1) - dose.reserve + 1e-6);
+  const gained = isAtMost && last.weightKg >= weightKg ? last.reps + 1 : 0;
+  const reps = Math.min(MAX_LOADED_REPS, Math.max(dose.reps, kept, gained));
+  return { weightKg, reps, isAtMost };
+}
+
 /** Whether a load can be written for this exercise: never a technique-limited lift. */
 export function takesLoad(exercise: string): boolean {
   const movement = resolveMovement({ exercise });

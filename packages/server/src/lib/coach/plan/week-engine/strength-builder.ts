@@ -1,6 +1,11 @@
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { EquipmentItemId, StrengthVenue } from '@sharpit/app/lib/equipment/catalog';
-import { canDoWith, libraryExercise, type StrengthGear } from '@sharpit/app/lib/exercises/library';
+import {
+  canDoWith,
+  libraryExercise,
+  maxLoadKg,
+  type StrengthGear,
+} from '@sharpit/app/lib/exercises/library';
 import {
   resolveMovement,
   type MovementPattern,
@@ -14,7 +19,7 @@ import type { EngineStrengthSet, StrengthFocus } from './session-library';
 import type { StrengthDose } from './strength-dose';
 import {
   nextHoldSec,
-  nextLoadKg,
+  nextLoadedSet,
   nextReps,
   recentDays,
   takesLoad,
@@ -30,6 +35,8 @@ import {
 export type StrengthAthlete = {
   venue: StrengthVenue | null;
   owned: readonly EquipmentItemId[];
+  /** The heaviest dumbbell at home, when said. */
+  maxDumbbellKg?: number;
   log: StrengthLog;
   /** Zones no exercise may load. */
   zones: readonly SensitiveZone[];
@@ -195,7 +202,7 @@ const WARMUPS: Record<StrengthFocus, readonly string[]> = {
   upper: ['Rotation thoracique', 'Étirement chat et vache'],
 };
 
-function gearOf({ venue, owned, log }: StrengthAthlete): StrengthGear {
+function gearOf({ venue, owned, log, maxDumbbellKg }: StrengthAthlete): StrengthGear {
   return {
     // Nothing said of the place: loads already lifted say there is something to lift.
     gym:
@@ -203,6 +210,7 @@ function gearOf({ venue, owned, log }: StrengthAthlete): StrengthGear {
       venue === 'both' ||
       (venue === null && [...log.values()].some((days) => days.some((day) => day.weightKg))),
     owned: venue === 'bodyweight' ? [] : owned,
+    maxDumbbellKg,
   };
 }
 
@@ -214,6 +222,12 @@ const LOADS = {
 function hasGear({ name }: Option, athlete: StrengthAthlete): boolean {
   const exercise = libraryExercise(name);
   return exercise !== null && canDoWith(exercise, gearOf(athlete));
+}
+
+/** The most the athlete can hold for this exercise at home. */
+function mostOf({ name }: Option, athlete: StrengthAthlete): number | null {
+  const exercise = libraryExercise(name);
+  return exercise && maxLoadKg(exercise, gearOf(athlete));
 }
 
 function isWithinReach(option: Option, athlete: StrengthAthlete, start: Date): boolean {
@@ -354,6 +368,8 @@ const COPY = {
 /** Seconds between the two of a pair, after an accessory, and after a heavy set done alone. */
 const REST = { between: 30, accessory: 60, heavy: 150, heavyPair: 105 };
 
+/** At the heaviest dumbbell and this many repetitions, a slow way down is the load left to add. */
+const SLOW_FROM_REPS = 12;
 const SLOW_PLACES: ReadonlySet<Place> = new Set(['calves', 'soleus', 'hamstrings']);
 
 function written(
@@ -410,20 +426,22 @@ function dosed(
     !option.hold && takesLoad(option.name) && (!option.reps || Boolean(last?.weightKg));
   const isTopped = !isLoaded && option.reps !== undefined && (last?.reps ?? 0) >= option.reps[1];
   const reps = MAIN.has(place) ? dose.reps : Math.max(ACCESSORY_REPS, dose.reps);
-  const weightKg = isLoaded ? nextLoadKg(days, { ...dose, reps }, start) : null;
+  const { weightKg, ...loaded } = isLoaded
+    ? nextLoadedSet(days, { ...dose, reps }, start, mostOf(option, athlete))
+    : { weightKg: null, reps, isAtMost: false };
   const isHeavy = isLoaded && MAIN.has(place);
   const repsOf = () => {
     if (option.hold) {
       return 0;
     }
-    return option.reps && !isLoaded ? nextReps(days, option.reps, start, dose.deload) : reps;
+    return option.reps && !isLoaded ? nextReps(days, option.reps, start, dose.deload) : loaded.reps;
   };
   const notes = [
     isLoaded || option.reps ? text.reserve(dose.reserve) : null,
     isLoaded && weightKg === null ? text.choose : null,
     isTopped && canDoWith(LOADS, gearOf(athlete)) ? text.addLoad : null,
     context.isFirstLift && isHeavy ? text.ramp : null,
-    SLOW_PLACES.has(place) ? text.slow : null,
+    SLOW_PLACES.has(place) || (loaded.isAtMost && loaded.reps >= SLOW_FROM_REPS) ? text.slow : null,
     context.group && !context.isLast ? text.next : null,
   ].filter(Boolean);
   return written(option.name, {

@@ -59,21 +59,37 @@ export function libraryExercise(label: string): LibraryExercise | null {
 }
 
 /** What the athlete can train with. `gym` opens everything. */
-export type StrengthGear = { gym: boolean; owned: readonly EquipmentItemId[] };
+export type StrengthGear = {
+  gym: boolean;
+  owned: readonly EquipmentItemId[];
+  /** The heaviest dumbbell at home, when said. */
+  maxDumbbellKg?: number;
+};
 
 /** Null when the athlete never said where they train nor with what: nothing can be refused them. */
 export function strengthGearOf(equipment: {
   strengthVenue: StrengthVenue | null;
   owned: readonly EquipmentItemId[];
+  maxDumbbellKg?: number;
 }): StrengthGear | null {
-  const { strengthVenue, owned } = equipment;
+  const { strengthVenue, owned, maxDumbbellKg } = equipment;
   if (strengthVenue === null) {
     return null;
   }
   return {
     gym: strengthVenue === 'gym' || strengthVenue === 'both',
     owned: strengthVenue === 'bodyweight' ? [] : owned,
+    maxDumbbellKg,
   };
+}
+
+/** The most this exercise can be loaded at home, or null when nothing limits it. */
+export function maxLoadKg(
+  { needs }: Pick<LibraryExercise, 'needs'>,
+  { gym, maxDumbbellKg }: StrengthGear,
+): number | null {
+  const isDumbbell = needs.flat().includes('strength_dumbbells');
+  return !gym && isDumbbell ? (maxDumbbellKg ?? null) : null;
 }
 
 /** A band is a band, listed under strength or under mobility. */
