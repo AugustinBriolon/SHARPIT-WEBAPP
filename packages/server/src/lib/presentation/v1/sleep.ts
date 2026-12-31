@@ -1,6 +1,7 @@
 import { format, parseISO, subDays } from 'date-fns';
 import type { RecoveryTone } from '@sharpit/app/lib/recovery/recovery';
 import type { SleepNightStatus, SleepViewModel } from '@sharpit/app/presentation/sleep-view-model';
+import type { SleepReading } from '@sharpit/app/lib/sleep/sleep-reading';
 import type { SleepAdequacySignal } from '@sharpit/app/lib/today/dashboard/today-mapping';
 import { sleepAdequacySignalForNight } from '@sharpit/server/lib/presentation/sleep/sleep';
 import {
@@ -97,6 +98,8 @@ export type V1SleepResponse = {
     windDownStartMin: number;
     tomorrow: { sportLabel: string; startTime: string | null } | null;
   } | null;
+  /** The night against the athlete's own months (ADR-254); null when it could not be read. */
+  reading: SleepReading | null;
 };
 
 /**
@@ -131,6 +134,7 @@ export function projectV1Sleep(
   source: V1SleepSource,
   trainingDayId: string,
   tomorrow: TomorrowSessionHint | null = null,
+  reading: SleepReading | null = null,
 ): V1SleepResponse {
   const { coachView } = source;
   return {
@@ -177,6 +181,7 @@ export function projectV1Sleep(
     insights: coachView.insights.map(({ tone, title, detail }) => ({ tone, title, detail })),
     confidencePct: source.confidencePresentation.pct,
     tonight: projectTonight(coachView, tomorrow),
+    reading,
   };
 }
 

@@ -5,6 +5,7 @@
 
 import { estimateBiologicalAge, type BiologicalAge } from '@sharpit/server/lib/body/biological-age';
 import { freshGarminHrvBand } from '@sharpit/server/lib/health/health-norms';
+import { bedtimeFromMidnight } from '@sharpit/app/lib/sleep/sleep-reading';
 import type { BloodMarkerResult } from '@sharpit/app/lib/blood-markers/catalog';
 
 export const BODY_METRIC_KEYS = [
@@ -61,6 +62,11 @@ export const BODY_METRIC_UNITS: Record<BodyMetricKey, string> = {
  */
 export const DAY_METRIC_UNITS = {
   sleepMin: 'min',
+  sleepAwakeMin: 'min',
+  sleepRemMin: 'min',
+  sleepDeepMin: 'min',
+  sleepBedtimeMin: 'min',
+  sleepWakeMin: 'min',
   stress: '/100',
   steps: 'steps',
 } as const;
@@ -69,6 +75,11 @@ export type SeriesMetricKey = BodyMetricKey | DayMetricKey;
 
 const DAY_METRIC_FIELDS = {
   sleepMin: 'sleepMinutes',
+  sleepAwakeMin: 'sleepAwakeMin',
+  sleepRemMin: 'sleepRemMin',
+  sleepDeepMin: 'sleepDeepMin',
+  sleepBedtimeMin: 'sleepBedtimeMin',
+  sleepWakeMin: 'sleepWakeMin',
   stress: 'stress',
   steps: 'totalSteps',
 } as const satisfies Record<DayMetricKey, keyof DailyRow>;
@@ -123,6 +134,11 @@ export type DailyRow = {
   hrvBaselineHigh: number | null;
   weightKg: number | null;
   sleepMinutes?: number | null;
+  sleepAwakeMin?: number | null;
+  sleepRemMin?: number | null;
+  sleepDeepMin?: number | null;
+  sleepBedtimeMin?: number | null;
+  sleepWakeMin?: number | null;
   stress?: number | null;
   totalSteps?: number | null;
 };
@@ -609,7 +625,11 @@ function dailyOrProfilePoints(key: BodyMetricKey, inputs: BodyInputs): SeriesPoi
 
 function seriesPoints(key: SeriesMetricKey, inputs: BodyInputs): SeriesPoints {
   if (isDayMetricKey(key)) {
-    return dailyPoints(inputs.daily, DAY_METRIC_FIELDS[key]);
+    const series = dailyPoints(inputs.daily, DAY_METRIC_FIELDS[key]);
+    // A curve cannot jump by a day at midnight: an evening's bedtime is under zero.
+    return key === 'sleepBedtimeMin'
+      ? { points: series.points.map((p) => ({ ...p, value: bedtimeFromMidnight(p.value) })) }
+      : series;
   }
   if (key === 'weight') {
     const scale = compositionPoints('weight', inputs.composition);

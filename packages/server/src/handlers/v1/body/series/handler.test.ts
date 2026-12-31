@@ -56,6 +56,27 @@ describe('GET /api/v1/body/series', () => {
     });
   });
 
+  it('puts an evening bedtime under zero, so the curve does not jump at midnight', async () => {
+    loadBodySeriesInputs.mockResolvedValue({
+      composition: [],
+      daily: [
+        { date: new Date('2026-12-23'), sleepBedtimeMin: 1433 },
+        { date: new Date('2026-12-22'), sleepBedtimeMin: 80 },
+      ],
+      dailySource: 'garmin',
+      profile: null,
+      snapshots: [],
+    });
+    const { GET } = await import('./handler');
+    const response = await GET(request('?metric=sleepBedtimeMin&range=90d'));
+    expect(await response.json()).toMatchObject({
+      points: [
+        { date: '2026-12-22', value: 80 },
+        { date: '2026-12-23', value: -7 },
+      ],
+    });
+  });
+
   it('loads the requested range and returns the v1 series', async () => {
     const { GET } = await import('./handler');
     const response = await GET(request('?metric=weight&range=1y'));

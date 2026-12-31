@@ -117,4 +117,10 @@ describe('projectV1Sleep', () => {
     );
     expect(payload.empty).toEqual({ title: 'Données indisponibles.', message: 'Synchronise.' });
   });
+
+  it('hands the night against its months over as read, and null when it was not', () => {
+    const reading = { measures: [], weights: [], heart: [52, null, 49] };
+    expect(projectV1Sleep(source(), '2026-09-21', null, reading).reading).toEqual(reading);
+    expect(projectV1Sleep(source(), '2026-09-21').reading).toBeNull();
+  });
 });

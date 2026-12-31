@@ -16,7 +16,8 @@ import { buildSleepScoreBreakdown } from './sleep-scoring';
 const TARGET_DURATION_MIN = 480; // 8 h — défaut si pas d'objectif profil
 const FALL_ASLEEP_BUFFER_MIN = 20;
 const RECENT_WINDOW_NIGHTS = 7;
-const COACH_WINDOW_NIGHTS = 14;
+/** A debt is added up over these nights. */
+export const SLEEP_DEBT_NIGHTS = 14;
 const MAX_RECOVERY_BOOST_MIN = 60;
 
 export interface SleepEntryInput {
@@ -439,13 +440,16 @@ export interface SleepGoals {
   bedtimeTargetMin?: number | null;
 }
 
-function computeCumulativeDebt(nights: SleepEntryInput[], targetMin: number): number | null {
-  const valid = nights.filter((n) => isSet(n.sleepMinutes));
-  if (valid.length === 0) {
+export function cumulativeSleepDebt(minutes: readonly number[], targetMin: number): number | null {
+  if (minutes.length === 0) {
     return null;
   }
-  const totalActual = valid.reduce((sum, n) => sum + (n.sleepMinutes ?? 0), 0);
-  return Math.max(0, targetMin * valid.length - totalActual);
+  const totalActual = minutes.reduce((sum, night) => sum + night, 0);
+  return Math.max(0, targetMin * minutes.length - totalActual);
+}
+
+function computeCumulativeDebt(nights: SleepEntryInput[], targetMin: number): number | null {
+  return cumulativeSleepDebt(nights.map((night) => night.sleepMinutes).filter(isSet), targetMin);
 }
 
 const SLEEP_ENTRY_FIELDS = [
@@ -775,7 +779,7 @@ export function analyzeSleep(
   const sorted = [...entries].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
   );
-  const nights = sorted.filter(isCoachNight).slice(0, COACH_WINDOW_NIGHTS);
+  const nights = sorted.filter(isCoachNight).slice(0, SLEEP_DEBT_NIGHTS);
   if (!nights.length) {
     return emptySleepCoachView(targetDuration);
   }
