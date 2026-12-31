@@ -38,4 +38,37 @@ describe('MCP tool registration (ADR-167)', () => {
       tools.find((tool) => tool.name === 'list_activities')?.inputSchema.properties,
     ).toHaveProperty('limit');
   });
+
+  it('ends a tool-list subscription at once instead of holding it until the timeout', async () => {
+    const protocolVersion = '2026-07-28';
+    const handler = createMcpHandler(registerAthleteDataTools);
+    const response = await handler(
+      new Request('http://localhost/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': protocolVersion,
+          'mcp-method': 'subscriptions/listen',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'subscriptions/listen',
+          params: {
+            notifications: { toolsListChanged: true },
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': protocolVersion,
+              'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    // Resolves only once the server closes the stream.
+    expect(await response.text()).toContain('"resultType":"complete"');
+  });
 });

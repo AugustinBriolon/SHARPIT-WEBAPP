@@ -84,6 +84,9 @@ export async function callAthleteDataTool(
 
 /** Registers every read-only athlete data tool (ADR-167) on an MCP server. */
 export function registerAthleteDataTools(server: McpServer): void {
+  // The list never changes while the server runs. Saying so ends a client's subscription to it
+  // at once; otherwise the stream stays open until the function times out.
+  server.server.registerCapabilities({ tools: { listChanged: false } });
   for (const tool of ATHLETE_DATA_TOOLS) {
     server.registerTool(
       tool.name,
