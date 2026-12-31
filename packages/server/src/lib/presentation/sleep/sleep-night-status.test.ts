@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeAwakeMinutes,
   resolveSleepNightStatus,
   sleepAdequacySignalForNight,
 } from '@sharpit/server/lib/presentation/sleep/sleep';
@@ -33,5 +34,19 @@ describe('sleepAdequacySignalForNight', () => {
     expect(sleepAdequacySignalForNight('present', 95)).toBe('EXCELLENT');
     expect(sleepAdequacySignalForNight('present', 50)).toBe('INSUFFICIENT');
     expect(mapSleepScoreToAdequacy(null)).toBeNull();
+  });
+});
+
+describe('computeAwakeMinutes', () => {
+  // Garmin's 7 h 42 leaves the waking out: its stages add up to it, and 0 min awake was shown.
+  const stages = { totalSleepMin: 462, deepMin: 67, remMin: 90, lightMin: 305 };
+
+  it("takes the watch's own time awake", () => {
+    expect(computeAwakeMinutes({ ...stages, todayEntry: { sleepAwakeMin: 55 } })).toBe(55);
+  });
+
+  it('works it out of the stages when the watch gave none', () => {
+    const night = { ...stages, totalSleepMin: 480, todayEntry: { sleepAwakeMin: null } };
+    expect(computeAwakeMinutes(night)).toBe(18);
   });
 });

@@ -116,18 +116,22 @@ export function sleepAdequacySignalForNight(
   return mapSleepScoreToAdequacy(sleepScore) ?? 'MISSING';
 }
 
-function computeAwakeMinutes(input: {
+export function computeAwakeMinutes(input: {
   totalSleepMin: number | null;
   deepMin: number | null;
   remMin: number | null;
   lightMin: number | null;
-  todayEntry: DailyHealthRow | null;
+  todayEntry: Pick<DailyHealthRow, 'sleepAwakeMin'> | null;
 }): number | null {
   const { totalSleepMin, deepMin, remMin, lightMin, todayEntry } = input;
+  // The watch's sleep leaves the waking out: worked out from it, a broken night read 0 min awake.
+  if (isSet(todayEntry?.sleepAwakeMin)) {
+    return todayEntry.sleepAwakeMin;
+  }
   if (isSet(totalSleepMin) && isSet(deepMin) && isSet(remMin) && isSet(lightMin)) {
     return Math.max(0, totalSleepMin - deepMin - remMin - lightMin);
   }
-  return todayEntry?.sleepAwakeMin ?? null;
+  return null;
 }
 
 function computeSleepTrendStats(input: {
