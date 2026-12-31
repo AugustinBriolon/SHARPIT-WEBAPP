@@ -1,4 +1,4 @@
-import { ActivityType } from '@prisma/client';
+import { ActivityType, type Prisma } from '@prisma/client';
 import { addHours, subHours } from 'date-fns';
 import { prisma } from '@sharpit/db/client';
 import { visibleActivityWhere } from '@sharpit/app/lib/query/activity-include';
@@ -261,10 +261,11 @@ async function findByExternalId(
   athleteId: string,
   field: 'garminId' | 'stravaId' | 'appleHealthId',
   value: string,
-  excludeId?: string,
+  excludeId: string | undefined,
+  db: Prisma.TransactionClient,
 ): Promise<MatchedActivity | null> {
   // External ids are unique per athlete only (ADR-194): two accounts may link one provider account.
-  const match = await prisma.activity.findFirst({
+  const match = await db.activity.findFirst({
     where: { athleteId, [field]: value },
     select: matchSelect,
   });
@@ -274,6 +275,13 @@ async function findByExternalId(
   return toMatchedActivity(match);
 }
 
+type ActivityCandidate = ActivityFingerprint & {
+  garminId?: string | null;
+  stravaId?: string | null;
+  appleHealthId?: string | null;
+  excludeId?: string;
+};
+
 /**
  * Cherche une activité existante par ID externe ou par empreinte
  * (type + heure de début + durée, ou distance proche si les durées divergent)
@@ -281,12 +289,8 @@ async function findByExternalId(
  */
 export async function findMatchingActivity(
   athleteId: string,
-  candidate: ActivityFingerprint & {
-    garminId?: string | null;
-    stravaId?: string | null;
-    appleHealthId?: string | null;
-    excludeId?: string;
-  },
+  candidate: ActivityCandidate,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<MatchedActivity | null> {
   if (candidate.garminId) {
     const byGarmin = await findByExternalId(
@@ -294,6 +298,7 @@ export async function findMatchingActivity(
       'garminId',
       candidate.garminId,
       candidate.excludeId,
+      db,
     );
     if (byGarmin) {
       return byGarmin;
@@ -306,6 +311,7 @@ export async function findMatchingActivity(
       'stravaId',
       candidate.stravaId,
       candidate.excludeId,
+      db,
     );
     if (byStrava) {
       return byStrava;
@@ -318,6 +324,7 @@ export async function findMatchingActivity(
       'appleHealthId',
       candidate.appleHealthId,
       candidate.excludeId,
+      db,
     );
     if (byApple) {
       return byApple;
@@ -326,7 +333,7 @@ export async function findMatchingActivity(
 
   // Absorbed multisport legs never match by fingerprint (the external-id lookups above
   // still find them, so a re-synced leg stays hidden instead of resurrecting).
-  const nearby = await prisma.activity.findMany({
+  const nearby = await db.activity.findMany({
     where: {
       athleteId,
       ...visibleActivityWhere,
@@ -351,6 +358,23 @@ export async function findMatchingActivity(
     }),
   );
   return hit ? toMatchedActivity(hit) : null;
+}
+
+/**
+ * The activity a session already has, or the one `create` makes of it, one athlete's session at a
+ * time: two sources bringing the same session together would each find none and make their own.
+ * `create` writes with the client it is given and does nothing else: the lock holds a connection.
+ */
+export async function matchOrCreateActivity<Row>(
+  athleteId: string,
+  candidate: ActivityCandidate,
+  create: (db: Prisma.TransactionClient) => Promise<Row>,
+): Promise<{ match: MatchedActivity } | { created: Row }> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`activity-import:${athleteId}`}))`;
+    const match = await findMatchingActivity(athleteId, candidate, tx);
+    return match ? { match } : { created: await create(tx) };
+  });
 }
 
 const matchSelect = {

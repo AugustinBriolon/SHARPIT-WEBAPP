@@ -21,7 +21,12 @@ const db = vi.hoisted(() => ({
 const observation = vi.hoisted(() => ({ ingest: vi.fn() }));
 const streams = vi.hoisted(() => ({ persistStream: vi.fn() }));
 
-vi.mock('@sharpit/db/client', () => ({ prisma: db }));
+vi.mock('@sharpit/db/client', () => ({
+  prisma: Object.assign(db, {
+    $executeRaw: async () => 1,
+    $transaction: (run: (tx: typeof db) => unknown) => run(db),
+  }),
+}));
 vi.mock('@sharpit/server/lib/engines/observation-engine', () => ({
   observationEngine: observation,
 }));

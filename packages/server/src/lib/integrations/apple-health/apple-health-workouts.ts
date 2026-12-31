@@ -1,7 +1,7 @@
 import { ActivityType, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import {
-  findMatchingActivity,
+  matchOrCreateActivity,
   mergedSource,
   sourceIncludes,
   type MatchedActivity,
@@ -339,14 +339,19 @@ async function importOne(
   prefs: IntegrationSourcePrefs,
 ): Promise<{ kind: 'created' | 'enriched'; activityId: string } | { kind: 'skipped' }> {
   const data = appleHealthActivityData(workout, timeZone);
-  const match = await findMatchingActivity(athleteId, {
-    type: workout.type,
-    date: data.date as Date,
-    duration: workout.durationSec,
-    distanceM: workout.distanceM ?? null,
-    appleHealthId: workout.id,
-  });
-  if (match) {
+  const found = await matchOrCreateActivity(
+    athleteId,
+    {
+      type: workout.type,
+      date: data.date as Date,
+      duration: workout.durationSec,
+      distanceM: workout.distanceM ?? null,
+      appleHealthId: workout.id,
+    },
+    (db) => db.activity.create({ data: { ...data, athleteId }, include: WITH_METRICS }),
+  );
+  if ('match' in found) {
+    const { match } = found;
     const outcome = await enrichMatchedAppleHealthWorkout(
       athleteId,
       match,
@@ -360,10 +365,7 @@ async function importOne(
     return { kind: 'enriched', activityId: match.id };
   }
 
-  const created = await prisma.activity.create({
-    data: { ...data, athleteId },
-    include: WITH_METRICS,
-  });
+  const { created } = found;
   const session = storedActivityToSession(created, {
     avgHrFromStream: workout.avgHr ?? null,
     maxHrFromStream: workout.maxHr ?? null,

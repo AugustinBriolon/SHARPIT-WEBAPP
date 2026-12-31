@@ -2,7 +2,7 @@ import { ActivityType, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { strengthSetSchema } from '@sharpit/app/lib/validators/activity';
 import {
-  findMatchingActivity,
+  matchOrCreateActivity,
   mergedSource,
   sourceIncludes,
   type MatchedActivity,
@@ -300,14 +300,13 @@ async function mergeOntoMatchedActivity(
   );
 }
 
-async function createLiveStrengthActivity(
+function createLiveStrengthRow(
+  db: Prisma.TransactionClient,
   athleteId: string,
   input: LiveStrengthSessionInput,
   date: Date,
-  hr: ValidatedHr,
-  liveHr: LiveHrMeta,
-): Promise<LiveStrengthSessionResult> {
-  const created = await prisma.activity.create({
+) {
+  return db.activity.create({
     data: {
       athleteId,
       type: ActivityType.STRENGTH,
@@ -325,7 +324,14 @@ async function createLiveStrengthActivity(
       hikeMetrics: true,
     },
   });
+}
 
+async function finishLiveStrengthActivity(
+  athleteId: string,
+  created: Awaited<ReturnType<typeof createLiveStrengthRow>>,
+  hr: ValidatedHr,
+  liveHr: LiveHrMeta,
+): Promise<LiveStrengthSessionResult> {
   await persistLiveHr(athleteId, created.id, hr.raw, liveHr);
   const session = storedActivityToSession(created, {
     avgHrFromStream: hr.avgHr,
@@ -373,16 +379,16 @@ export async function importLiveStrengthSession(
     return applyClientSessionRetry(athleteId, byClient, hr, liveHr);
   }
 
-  const match = await findMatchingActivity(athleteId, {
-    type: ActivityType.STRENGTH,
-    date,
-    duration: input.durationSec,
-  });
-  if (match) {
-    return mergeOntoMatchedActivity(athleteId, match, input, hr, liveHr);
+  const found = await matchOrCreateActivity(
+    athleteId,
+    { type: ActivityType.STRENGTH, date, duration: input.durationSec },
+    (db) => createLiveStrengthRow(db, athleteId, input, date),
+  );
+  if ('match' in found) {
+    return mergeOntoMatchedActivity(athleteId, found.match, input, hr, liveHr);
   }
 
-  return createLiveStrengthActivity(athleteId, input, date, hr, liveHr);
+  return finishLiveStrengthActivity(athleteId, found.created, hr, liveHr);
 }
 
 /** Coverage helper re-export for stream upgrade paths. */

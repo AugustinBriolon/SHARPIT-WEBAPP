@@ -1,7 +1,10 @@
 import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
 import type { ActivityType, Prisma } from '@prisma/client';
 import type { IActivity } from '@flow-js/garmin-connect/dist/garmin/types/activity';
-import { findMatchingActivity } from '@sharpit/server/lib/activity/list/activity-dedup';
+import {
+  matchOrCreateActivity,
+  type MatchedActivity,
+} from '@sharpit/server/lib/activity/list/activity-dedup';
 import {
   buildGarminActivityData,
   garminDedupDurations,
@@ -121,7 +124,7 @@ async function updateOwnGarminRow(
 
 async function mergeIntoMatch(
   athleteId: string,
-  match: NonNullable<Awaited<ReturnType<typeof findMatchingActivity>>>,
+  match: MatchedActivity,
   activity: IActivity,
   type: ActivityType,
 ): Promise<Change> {
@@ -161,23 +164,40 @@ async function mergeIntoMatch(
   return { outcome: 'merged', id: match.id, type };
 }
 
-async function importNew(
+async function matchOrImport(
   athleteId: string,
   activity: IActivity,
   type: ActivityType,
 ): Promise<Change> {
+  const { duration, altDurations } = garminDedupDurations(activity, type);
+  let found: Awaited<ReturnType<typeof matchOrCreateActivity<{ id: string }>>>;
   try {
-    const created = await prisma.activity.create({
-      data: { ...buildGarminActivityData(activity, NO_EVALUATION, type), athleteId },
-    });
-    await ingestGarminActivity(athleteId, activity);
-    return { outcome: 'imported', id: created.id, type };
+    found = await matchOrCreateActivity(
+      athleteId,
+      {
+        type,
+        date: new Date(activity.startTimeLocal),
+        duration,
+        altDurations,
+        distanceM: activity.distance > 0 ? activity.distance : null,
+        garminId: String(activity.activityId),
+      },
+      (db) =>
+        db.activity.create({
+          data: { ...buildGarminActivityData(activity, NO_EVALUATION, type), athleteId },
+        }),
+    );
   } catch (error) {
     if (isUniqueViolation(error)) {
       return { outcome: 'skipped' };
     }
     throw error;
   }
+  if ('match' in found) {
+    return mergeIntoMatch(athleteId, found.match, activity, type);
+  }
+  await ingestGarminActivity(athleteId, activity);
+  return { outcome: 'imported', id: found.created.id, type };
 }
 
 async function ingestOne(athleteId: string, activity: IActivity): Promise<Change> {
@@ -193,18 +213,7 @@ async function ingestOne(athleteId: string, activity: IActivity): Promise<Change
   if (own) {
     return updateOwnGarminRow(athleteId, own, activity, type);
   }
-  const { duration, altDurations } = garminDedupDurations(activity, type);
-  const match = await findMatchingActivity(athleteId, {
-    type,
-    date: new Date(activity.startTimeLocal),
-    duration,
-    altDurations,
-    distanceM: activity.distance > 0 ? activity.distance : null,
-    garminId,
-  });
-  return match
-    ? mergeIntoMatch(athleteId, match, activity, type)
-    : importNew(athleteId, activity, type);
+  return matchOrImport(athleteId, activity, type);
 }
 
 /**

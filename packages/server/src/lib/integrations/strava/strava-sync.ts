@@ -1,9 +1,10 @@
 import { isUniqueViolation } from '@sharpit/server/lib/prisma-errors';
 import { ActivityType, Prisma } from '@prisma/client';
 import {
-  findMatchingActivity,
+  matchOrCreateActivity,
   mergedSource,
   sourceIncludes,
+  type MatchedActivity,
 } from '@sharpit/server/lib/activity/list/activity-dedup';
 import type { IntegrationSourcePrefs } from '@sharpit/app/lib/integrations/source-prefs';
 import { fillMissingActivityUpdate } from '@sharpit/server/lib/activity/list/activity-fill-missing';
@@ -336,7 +337,7 @@ type StravaProcessOutcome =
 
 type MergeStravaMatchInput = {
   athleteId: string;
-  match: NonNullable<Awaited<ReturnType<typeof findMatchingActivity>>>;
+  match: MatchedActivity;
   strava: StravaActivity;
   type: ActivityType;
   stravaId: string;
@@ -412,26 +413,6 @@ async function mergeStravaIntoMatch(input: MergeStravaMatchInput): Promise<Strav
   }
 }
 
-async function importNewStravaActivity(
-  athleteId: string,
-  strava: StravaActivity,
-  type: ActivityType,
-  athlete: StravaAthleteContext,
-): Promise<StravaProcessOutcome> {
-  try {
-    const created = await prisma.activity.create({
-      data: { ...buildActivityData(strava, type, athlete), athleteId },
-    });
-    await ingestStravaActivity(athleteId, strava);
-    return { kind: 'imported', type, activityId: created.id };
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      return { kind: 'skipped' };
-    }
-    throw error;
-  }
-}
-
 async function processStravaCandidate(
   athleteId: string,
   { stravaId, type, strava }: StravaCandidate,
@@ -442,19 +423,32 @@ async function processStravaCandidate(
   const altDurations = [strava.moving_time, strava.elapsed_time].filter(
     (value): value is number => typeof value === 'number' && value > 0 && value !== duration,
   );
-  const match = await findMatchingActivity(athleteId, {
-    type,
-    date,
-    duration,
-    altDurations,
-    distanceM: strava.distance > 0 ? strava.distance : null,
-    stravaId,
-  });
-
-  if (match) {
-    return mergeStravaIntoMatch({ athleteId, match, strava, type, stravaId, athlete });
+  let found: Awaited<ReturnType<typeof matchOrCreateActivity<{ id: string }>>>;
+  try {
+    found = await matchOrCreateActivity(
+      athleteId,
+      {
+        type,
+        date,
+        duration,
+        altDurations,
+        distanceM: strava.distance > 0 ? strava.distance : null,
+        stravaId,
+      },
+      (db) =>
+        db.activity.create({ data: { ...buildActivityData(strava, type, athlete), athleteId } }),
+    );
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return { kind: 'skipped' };
+    }
+    throw error;
   }
-  return importNewStravaActivity(athleteId, strava, type, athlete);
+  if ('match' in found) {
+    return mergeStravaIntoMatch({ athleteId, match: found.match, strava, type, stravaId, athlete });
+  }
+  await ingestStravaActivity(athleteId, strava);
+  return { kind: 'imported', type, activityId: found.created.id };
 }
 
 function collectStravaCandidates(
