@@ -688,7 +688,7 @@
     "name": "Rotation thoracique",
     "catalogId": null,
     "movement": "rotation-thoracique",
-    "aliases": ["Ouverture thoracique", "Livre ouvert"]
+    "aliases": ["Ouverture thoracique"]
   },
   {
     "name": "Étirement chat et vache",
