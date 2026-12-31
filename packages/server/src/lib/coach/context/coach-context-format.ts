@@ -729,7 +729,8 @@ function formatUpcomingPlannedSection(upcomingPlanned: CoachContext['upcomingPla
       ]
         .filter(Boolean)
         .join(' ');
-      return `- id=${p.id} · ${p.dateIso} (${p.date}) · ${p.type}${titlePart(p.title)}${extras ? ` ${extras}` : ''}`;
+      const exercises = p.exercises.length ? `\n  Exercices : ${p.exercises.join(' | ')}` : '';
+      return `- id=${p.id} · ${p.dateIso} (${p.date}) · ${p.type}${titlePart(p.title)}${extras ? ` ${extras}` : ''}${exercises}`;
     }),
   ];
 }

@@ -1,4 +1,7 @@
-import { strengthSessionApproval } from '@sharpit/server/lib/coach/chat/tools/coach-tools-strength-guard';
+import {
+  refineStrengthInput,
+  strengthSessionApproval,
+} from '@sharpit/server/lib/coach/chat/tools/coach-tools-strength-guard';
 import { stepCountIs, type StopCondition, type ToolSet } from 'ai';
 import { COACH_MAX_OUTPUT_TOKENS, coachGatewayOptions } from '@sharpit/server/lib/ai';
 import type { CoachRequestScope } from '@sharpit/server/lib/coach/chat/coach-request-scope';
@@ -33,8 +36,17 @@ export const drewCoachCard: StopCondition<ToolSet> = ({ steps }) => {
  * How the coach chat calls the model, apart from the model itself and the prompt: shared by the
  * route and the model benchmark, so a benchmark measures what athletes actually get.
  */
-export function coachChatGenerationSettings(scope: CoachRequestScope, athleteId: string) {
+export function coachChatGenerationSettings(
+  scope: CoachRequestScope,
+  { athleteId, isAtGym }: { athleteId: string; isAtGym: boolean },
+) {
+  const refineStrength = refineStrengthInput(athleteId, isAtGym);
   return {
+    experimental_refineToolInput: {
+      createPlannedSession: refineStrength,
+      updatePlannedSession: refineStrength,
+      presentWorkout: refineStrength,
+    },
     // Only the tools this question can use: fewer schemas in every step's prompt.
     ...(scope.tools ? { activeTools: [...scope.tools] } : {}),
     // Les actions qui modifient le calendrier / le journal nécessitent la validation de l'athlète.

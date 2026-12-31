@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { StrengthGear } from '@sharpit/app/lib/exercises/library';
 import { fitStrengthPrescription } from './fit-strength-prescription';
-import { strengthPrescriptionSchema } from './strength-prescription';
+import {
+  coachStrengthPrescriptionSchema,
+  strengthPrescriptionSchema,
+} from './strength-prescription';
 
 /** Dumbbells, bands, rings and a pull-up bar: no barbell, no bench. */
 const HOME: StrengthGear = {
@@ -54,6 +57,17 @@ describe('fitStrengthPrescription', () => {
         ],
       },
     });
+  });
+
+  it('gives a length to a hold written without one', () => {
+    expect(fitStrengthPrescription({ sets: [set('Planche', { reps: 0 })] }, HOME)).toMatchObject({
+      prescription: { sets: [{ reps: 0, durationSec: 30 }] },
+    });
+  });
+
+  it('reads a pattern written as the word « null » as none', () => {
+    const raw = { sets: [set('Cercles de hanche', { intent: 'MOBILITY', pattern: 'null' })] };
+    expect(coachStrengthPrescriptionSchema.parse(raw).sets[0]?.pattern).toBeNull();
   });
 
   it('opens the gym for a session the athlete says is done there', () => {

@@ -109,6 +109,7 @@ function minimalContext(overrides: Partial<CoachContext> = {}): CoachContext {
         locationLabel: null,
         brickGroupId: null,
         brickOrder: null,
+        exercises: [],
       },
     ],
     travel: [],
@@ -472,6 +473,7 @@ describe('physical context — the declaration wins (ADR-068)', () => {
 
 describe('formatCoachContext bricks', () => {
   const leg = (id: string, type: string, brickOrder: number) => ({
+    exercises: [],
     id,
     date: 'jeu. 1 oct.',
     dateIso: '2026-10-01',
@@ -483,6 +485,18 @@ describe('formatCoachContext bricks', () => {
     locationLabel: null,
     brickGroupId: 'group-1',
     brickOrder,
+  });
+
+  it('lists what a strength session holds, for the coach to change only what is asked', () => {
+    const strength = {
+      ...leg('ps_lift', 'Musculation', 0),
+      brickGroupId: null,
+      brickOrder: null,
+      exercises: ['Squat gobelet 4×10 @ 21kg, superset A, repos 30 s', 'Pompe 3×12'],
+    };
+    expect(formatCoachContext({ ...minimalContext(), upcomingPlanned: [strength] })).toContain(
+      'Exercices : Squat gobelet 4×10 @ 21kg, superset A, repos 30 s | Pompe 3×12',
+    );
   });
 
   it('marks the legs of a brick as one session and says how to move it', () => {

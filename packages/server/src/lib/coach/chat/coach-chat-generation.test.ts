@@ -7,20 +7,29 @@ import { coachRequestScope } from '@sharpit/server/lib/coach/chat/coach-request-
 
 describe('coachChatGenerationSettings', () => {
   it('keeps every tool for a planning question', () => {
-    const settings = coachChatGenerationSettings(coachRequestScope('planning'), 'athlete-1');
+    const settings = coachChatGenerationSettings(coachRequestScope('planning'), {
+      athleteId: 'athlete-1',
+      isAtGym: false,
+    });
     expect(settings).not.toHaveProperty('activeTools');
     expect(settings.reasoning).toBe(coachRequestScope('planning').reasoning);
   });
 
   it('narrows the tools of a trimmed question to its scope', () => {
     const scope = coachRequestScope('nutrition');
-    const settings = coachChatGenerationSettings(scope, 'athlete-1');
+    const settings = coachChatGenerationSettings(scope, {
+      athleteId: 'athlete-1',
+      isAtGym: false,
+    });
     expect(settings).toHaveProperty('activeTools', scope.tools);
     expect(settings.reasoning).toBe(scope.reasoning);
   });
 
   it('asks the athlete before any calendar, constraint or food-log write', () => {
-    const { toolApproval } = coachChatGenerationSettings(coachRequestScope('general'), 'athlete-1');
+    const { toolApproval } = coachChatGenerationSettings(coachRequestScope('general'), {
+      athleteId: 'athlete-1',
+      isAtGym: false,
+    });
     expect(Object.keys(toolApproval).sort()).toEqual([
       'archiveCoachMemoryNote',
       'createBrickSession',

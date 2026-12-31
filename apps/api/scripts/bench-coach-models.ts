@@ -121,7 +121,7 @@ async function runOnce(input: {
       system: input.prompt.system,
       messages: [{ role: 'user', content: input.question }],
       tools: createCoachTools(input.athleteId, { practicedSports: input.prompt.practicedSports }),
-      ...coachChatGenerationSettings(input.scope),
+      ...coachChatGenerationSettings(input.scope, { athleteId: input.athleteId, isAtGym: false }),
       providerOptions: benchProviderOptions,
       abortSignal: AbortSignal.timeout(RUN_TIMEOUT_MS),
     });

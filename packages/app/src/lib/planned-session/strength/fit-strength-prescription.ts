@@ -45,11 +45,18 @@ export function fitStrengthPrescription(
   };
 }
 
+/** Neither repetitions nor seconds: a hold whose length was left out. */
+const DEFAULT_HOLD_SEC = 30;
+
 function fitSet(
-  set: CoachSet,
+  written: CoachSet,
   gear: StrengthGear | null,
   kept: StrengthPrescription | null,
 ): Fitted {
+  const set =
+    written.reps === 0 && !written.durationSec
+      ? { ...written, durationSec: DEFAULT_HOLD_SEC }
+      : written;
   const exercise = libraryExercise(set.exercise);
   if (exercise) {
     if (gear && !canDoWith(exercise, gear)) {

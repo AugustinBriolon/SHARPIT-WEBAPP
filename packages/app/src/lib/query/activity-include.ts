@@ -128,6 +128,7 @@ export const activityPmcSelect = {
 
 /** Coach planned sessions — no linked activity include (ids + analysis only). */
 export const plannedSessionCoachSelect = {
+  strengthPrescription: true,
   id: true,
   date: true,
   type: true,

@@ -16,6 +16,8 @@ describe('classifyCoachIntent', () => {
     expect(classify('Tu peux déplacer ma séance de demain à jeudi ?')).toBe('planning');
     expect(classify('planifie ma semaine prochaine')).toBe('planning');
     expect(classify('Ajoute un footing samedi')).toBe('planning');
+    // Without the tool that writes, the coach printed the session as JSON (31 Dec 2026).
+    expect(classify('Revois les exercices de ma séance, je n’ai pas de barre')).toBe('planning');
   });
 
   it('never reads a planning word on a photo turn, outside a planning thread', () => {

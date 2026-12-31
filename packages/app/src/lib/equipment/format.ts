@@ -52,10 +52,14 @@ function linesForSport(equipment: AthleteEquipment, sport: EquipmentSport): stri
 /** The names the coach may write in a strength session: what the athlete's gear allows (ADR-252). */
 function formatPossibleExercises(equipment: AthleteEquipment | null | undefined): string {
   const gear = (equipment && strengthGearOf(equipment)) ?? { gym: false, owned: [] };
-  const names = EXERCISE_LIBRARY.filter((exercise) => canDoWith(exercise, gear)).map(
-    ({ name }) => name,
-  );
-  return `### Exercices possibles (renfo et mobilité)\nListe fermée, déjà filtrée par ce matériel. Recopie le nom tel quel ; tout autre nom est refusé à l'enregistrement.\n${names.join(' · ')}`;
+  const names = (isOpen: boolean) =>
+    EXERCISE_LIBRARY.filter((exercise) => canDoWith(exercise, gear) === isOpen)
+      .map(({ name }) => name)
+      .join(' · ');
+  const gymOnly = gear.gym
+    ? ''
+    : `\nEn plus, seulement si l'athlète dit faire CETTE séance en salle (atGym=true) : ${names(false)}`;
+  return `### Exercices possibles (renfo et mobilité)\nListe fermée, déjà filtrée par ce matériel. Recopie le nom tel quel ; tout autre nom est refusé à l'enregistrement.\n${names(true)}${gymOnly}`;
 }
 
 /** Compact markdown block for the coach system prompt. */

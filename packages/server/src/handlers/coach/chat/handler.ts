@@ -74,6 +74,7 @@ import {
 import { currentLocale } from '@sharpit/server/lib/locale/locale-context';
 import { englishCopy } from '@sharpit/server/lib/locale/translate-copy';
 import { createCodeBlockFilter } from '@sharpit/server/lib/coach/chat/coach-answer-text';
+import { saysGym } from '@sharpit/server/lib/coach/chat/tools/coach-tools-strength-guard';
 import { coachChatGenerationSettings } from '@sharpit/server/lib/coach/chat/coach-chat-generation';
 import { hasPhoto } from '@sharpit/server/lib/coach/chat/coach-chat-photos';
 import {
@@ -553,7 +554,10 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
       messages,
       tools,
       abortSignal,
-      ...coachChatGenerationSettings(scope, athleteId),
+      ...coachChatGenerationSettings(scope, {
+        athleteId,
+        isAtGym: saysGym(input.messages),
+      }),
       reasoning: attempt.reasoning,
       // Spans keep tokens, latency and outcome; the prompt and the answer, which carry the athlete's
       // health context, stay in our database and are not sent to Langfuse (ADR-117).

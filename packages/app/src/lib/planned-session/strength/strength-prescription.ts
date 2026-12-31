@@ -76,14 +76,17 @@ export const coachStrengthSetSchema = z.object({
       'Nom exact pris dans la liste « Exercices possibles », sans rien y ajouter : ni matériel, ni variante, ni traduction. Une précision (tempo, prise) va dans notes.',
     ),
   // Nullish, not required: a missing enum must cost one unjudged exercise, never
-  // the whole generated block. Absent values fall back to the curated taxonomy.
+  // the whole generated block. Absent values fall back to the curated taxonomy, and so does
+  // « null » written as a word, which once refused a whole session.
   intent: movementIntentSchema
     .nullish()
+    .catch(null)
     .describe(
       'Ce que l’exercice entraîne. MOBILITY = étirement, auto-massage, mobilité (aucune mise en charge). CORE = gainage. STRENGTH = renforcement contre résistance. PLYOMETRIC = pliométrie. CONDITIONING = cardio. null seulement si tu ne sais vraiment pas.',
     ),
   pattern: movementPatternSchema
     .nullish()
+    .catch(null)
     .describe(
       'Famille biomécanique sollicitée. null OBLIGATOIREMENT si intent=MOBILITY ou CONDITIONING. C’est ce champ qui permet de vérifier qu’un exercice ne charge pas une zone sensible — ne le devine pas, choisis le motif réellement sollicité.',
     ),

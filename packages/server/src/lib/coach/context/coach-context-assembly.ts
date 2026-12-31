@@ -61,6 +61,11 @@ import {
   type ActivityStatusId,
   type ActivityStatusStore,
 } from '@sharpit/app/lib/health/activity-status';
+import {
+  formatStrengthPrescriptionSummary,
+  readStrengthPrescription,
+  type StrengthPrescription,
+} from '@sharpit/app/lib/planned-session/strength/strength-prescription';
 import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
 import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-sports';
 import { resolveZone2PaceSecPerKm } from '@sharpit/app/lib/training/reference-paces';
@@ -622,6 +627,21 @@ function mapRealizedSession(
   };
 }
 
+/**
+ * What a strength session holds, set by set: without it the coach rewrote sessions it could not
+ * see, and exercises went missing (ADR-252).
+ */
+function coachExerciseLines(prescription: StrengthPrescription | null): string[] {
+  return (prescription?.sets ?? []).map((set) => {
+    const details = [
+      formatStrengthPrescriptionSummary({ version: 1, sets: [set] }),
+      set.group ? `superset ${set.group}` : null,
+      set.restSec ? `repos ${set.restSec} s` : null,
+    ];
+    return details.filter(Boolean).join(', ');
+  });
+}
+
 function mapUpcomingPlanned(
   planned: Awaited<ReturnType<typeof getPlannedSessionsForCoach>>[number],
 ) {
@@ -637,6 +657,7 @@ function mapUpcomingPlanned(
     locationLabel: planned.locationLabel ?? null,
     brickGroupId: planned.brickGroupId ?? null,
     brickOrder: planned.brickOrder ?? null,
+    exercises: coachExerciseLines(readStrengthPrescription(planned.strengthPrescription)),
   };
 }
 
