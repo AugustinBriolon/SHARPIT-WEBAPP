@@ -28,7 +28,7 @@ describe('exercise catalog Phase 1', () => {
 
   it('resolves aliases to media URLs', () => {
     assertBenchPressMedia();
-    expectCatalogId('GOBLET_SQUAT', '0534');
+    expectCatalogId('GOBLET_SQUAT', '1760');
     expectCatalogId('pull-up', '0652');
   });
 
@@ -54,8 +54,8 @@ describe('exercise catalog Phase 1', () => {
 
   it('resolves coach-written labels with brackets and « ou » alternatives (prod, Nov 2026)', () => {
     const cases: Array<[string, string]> = [
-      ['Gobelet Squat (Tempo lent)', 'glutes'],
-      ['Gobelet Squat (Tempo lent 3-0-3)', 'glutes'],
+      ['Gobelet Squat (Tempo lent)', 'quads'],
+      ['Gobelet Squat (Tempo lent 3-0-3)', 'quads'],
       ['Oiseau avec élastique (Band Pull-Apart)', 'delts'],
       ["Oiseau avec élastique (épaules vers l'arrière)", 'delts'],
       ['Tirage horizontal aux anneaux (Rowing)', 'upper back'],
@@ -67,12 +67,33 @@ describe('exercise catalog Phase 1', () => {
       ['Dips (poids du corps ou lestés)', 'pectorals'],
       ['Tractions lestées ou poids du corps', 'lats'],
       ['Tractions (poids du corps ou lestées)', 'lats'],
-      ['Fente arrière (Unilatéral)', 'glutes'],
+      ['Fente arrière (Unilatéral)', 'quads'],
       ['Pont fessier (Glute Bridge)', 'glutes'],
       ['Excentrique mollets sur une marche (unilatéral)', 'calves'],
     ];
     for (const [label, target] of cases) {
       expect(resolveExerciseMedia(label)?.target, label).toBe(target);
+    }
+  });
+
+  it('never shows other gear than the label says (prod, 31 Dec 2026)', () => {
+    const cases: Array<[string, string]> = [
+      ['Rowing haltère', 'dumbbell'],
+      ['Soulevé de terre roumain avec haltères', 'dumbbell'],
+      ['Fente avec haltères', 'dumbbell'],
+      ['Mollet debout sur une jambe', 'body weight'],
+      ['Tirage horizontal aux anneaux', 'body weight'],
+    ];
+    for (const [label, equipment] of cases) {
+      expect(resolveExerciseMedia(label)?.equipment, label).toBe(equipment);
+    }
+    // Written by the coach that day, each opened a barbell.
+    for (const label of [
+      'Squat avec haltère (Gobelet) aux haltères',
+      'Tirage horizontal aux anneaux (Rowing) aux anneaux',
+      'Soulevé de terre roumain avec haltères avec haltères',
+    ]) {
+      expect(resolveExerciseMedia(label)?.equipment ?? 'none', label).not.toBe('barbell');
     }
   });
 

@@ -12,7 +12,7 @@ const fixtureInput = (name: string) =>
     .input;
 
 const RUNNER = ['run', 'strength'] as const;
-const tools = buildPresentCoachTools(RUNNER, coachTypeEnumForSports(RUNNER));
+const tools = buildPresentCoachTools('athlete-1', RUNNER, coachTypeEnumForSports(RUNNER));
 const options = { toolCallId: 'call-1', messages: [] } as never;
 
 describe('presentWorkout', () => {

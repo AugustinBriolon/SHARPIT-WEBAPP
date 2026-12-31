@@ -1,5 +1,7 @@
 import catalogJson from '@sharpit/app/data/exercises-catalog.json';
 import { EXERCISE_ALIASES } from '@sharpit/app/lib/exercises/aliases';
+import { libraryExercise } from '@sharpit/app/lib/exercises/library';
+import { statedGear } from '@sharpit/app/lib/exercises/stated-gear';
 import {
   exerciseGifUrl,
   exerciseThumbUrl,
@@ -92,7 +94,20 @@ function resolveByTokenScore(tokens: string[]): ResolvedExerciseMedia | null {
   return toResolved(best);
 }
 
+/**
+ * The picture of an exercise: the one its library entry names, or the nearest catalog entry done
+ * with the gear the label says. « Rowing haltère » opened the barbell row before (ADR-252).
+ */
 export function resolveExerciseMedia(rawLabel: string): ResolvedExerciseMedia | null {
+  const prescribed = libraryExercise(rawLabel);
+  if (prescribed) {
+    return getExerciseMediaByCatalogId(prescribed.catalogId);
+  }
+  const media = nearestMedia(rawLabel);
+  return media && (statedGear(rawLabel)?.fits(media) ?? true) ? media : null;
+}
+
+function nearestMedia(rawLabel: string): ResolvedExerciseMedia | null {
   const key = normalizeExerciseKey(rawLabel);
   if (!key) {
     return null;

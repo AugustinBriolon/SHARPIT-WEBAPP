@@ -180,7 +180,7 @@ export type StrengthPrescriptionAudit = {
 
 /** Prescription is this far off the planned duration before it is worth flagging. */
 const SHORT_RATIO = 0.75;
-const LONG_RATIO = 1.3;
+const LONG_RATIO = 1.15;
 
 /**
  * Compare a prescription against the session duration it is meant to fill.
@@ -287,7 +287,8 @@ export function formatStrengthSessionRules(): string {
     "- Prévention articulaire, seulement pour une zone sensible déclarée dans le contexte : couvre toute la chaîne autour (agonistes, antagonistes, stabilisateurs), avec du travail unilatéral et au moins un exercice excentrique. Sans zone sensible, n'invente pas de pathologie : le travail tendineux du sport reste la base.",
     '- Combine en supersets (même lettre `group`) deux exercices consécutifs qui ne chargent pas les mêmes muscles : poussée et tirage, jambes et haut du corps. Jamais deux exercices du même muscle, ni deux qui fatiguent le dos ou la prise, ni un gainage dur avec un mouvement lourd. Sauts d’abord, puis le lourd, les accessoires, le gainage.',
     '- Écris dans la note de chaque exercice de force les répétitions à garder en réserve (3 en début de cycle, 2 ensuite).',
-    '- Libellés FR proches du catalogue Garmin Connect — vérifie avec searchWatchExercises quand tu hésites, sinon la montre affichera un nom générique.',
+    "- Noms : uniquement ceux de « Exercices possibles », recopiés tels quels. Quand l'athlète fait remplacer un exercice, garde le même mouvement et les mêmes temps de repos ; ne dis jamais que la charge est identique si les séries, les répétitions ou les kilos ont changé.",
+    '- Écris un temps de repos (restMode "time", restSec) pour chaque exercice de force et de gainage.',
     "- Pour CHAQUE exercice, déclare intent et pattern : c'est ce qui permet de vérifier qu'un étirement n'est pas compté comme une mise en charge, et qu'aucune zone sensible n'est chargée. Un étirement ou un auto-massage est intent=MOBILITY, pattern=null.",
     ...MOBILITY_SESSION_RULES,
   ].join('\n');

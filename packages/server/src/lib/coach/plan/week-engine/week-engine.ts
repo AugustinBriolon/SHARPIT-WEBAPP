@@ -89,6 +89,7 @@ import { buildStrengthSession, type StrengthAthlete } from './strength-builder';
 import { strengthDose } from './strength-dose';
 import { movementKey, strengthLog } from './strength-progression';
 import type { EquipmentItemId } from '@sharpit/app/lib/equipment/catalog';
+import { strengthGearOf } from '@sharpit/app/lib/exercises/library';
 import type { LiftDay } from '@sharpit/server/lib/strength/exercise-history';
 import {
   hillSprintSession,
@@ -2729,6 +2730,10 @@ function strengthWritten(input: Engine, slot: Slot, role: 'strength' | 'mobility
     role,
     now: input.gate.now ?? input.start,
     locale: input.locale,
+    gear: strengthGearOf({
+      strengthVenue: input.prefs.venue ?? null,
+      owned: input.profile?.ownedEquipment ?? [],
+    }),
   });
   const own =
     role === 'mobility'

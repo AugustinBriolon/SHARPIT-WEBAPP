@@ -1,3 +1,4 @@
+import { strengthSessionApproval } from '@sharpit/server/lib/coach/chat/tools/coach-tools-strength-guard';
 import { stepCountIs, type StopCondition, type ToolSet } from 'ai';
 import { COACH_MAX_OUTPUT_TOKENS, coachGatewayOptions } from '@sharpit/server/lib/ai';
 import type { CoachRequestScope } from '@sharpit/server/lib/coach/chat/coach-request-scope';
@@ -32,7 +33,7 @@ export const drewCoachCard: StopCondition<ToolSet> = ({ steps }) => {
  * How the coach chat calls the model, apart from the model itself and the prompt: shared by the
  * route and the model benchmark, so a benchmark measures what athletes actually get.
  */
-export function coachChatGenerationSettings(scope: CoachRequestScope) {
+export function coachChatGenerationSettings(scope: CoachRequestScope, athleteId: string) {
   return {
     // Only the tools this question can use: fewer schemas in every step's prompt.
     ...(scope.tools ? { activeTools: [...scope.tools] } : {}),
@@ -44,9 +45,9 @@ export function coachChatGenerationSettings(scope: CoachRequestScope) {
     // Binding is instead: Clerk session → athleteId, plus CoachToolExecution idempotency
     // on (athleteId, toolCallId), with zod revalidation of the edited input before write.
     toolApproval: {
-      createPlannedSession: 'user-approval',
+      createPlannedSession: strengthSessionApproval(athleteId),
       createBrickSession: 'user-approval',
-      updatePlannedSession: 'user-approval',
+      updatePlannedSession: strengthSessionApproval(athleteId),
       deletePlannedSession: 'user-approval',
       setTravelContext: 'user-approval',
       setTrainingConstraint: 'user-approval',

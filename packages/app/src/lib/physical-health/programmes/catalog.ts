@@ -1,4 +1,5 @@
 import programmesJson from '@sharpit/app/data/rehab-programmes.json';
+import { normalizeExerciseKey } from '@sharpit/app/lib/exercises/normalize';
 
 /** The exercise programmes behind a pain, a stiffness or a posture (ADR-232). Pure data. */
 
@@ -46,6 +47,19 @@ export type RehabProgramme = {
 };
 
 export const REHAB_PROGRAMMES = programmesJson as RehabProgramme[];
+
+const BY_EXERCISE_NAME = new Map(
+  REHAB_PROGRAMMES.flatMap(({ phases }) => phases)
+    .flatMap(({ exercises }) => exercises)
+    .flatMap((exercise) =>
+      Object.values(exercise.name).map((name) => [normalizeExerciseKey(name), exercise] as const),
+    ),
+);
+
+/** The programmes' exercise of this name, in either language. */
+export function programmeExerciseNamed(name: string): ProgrammeExercise | undefined {
+  return BY_EXERCISE_NAME.get(normalizeExerciseKey(name));
+}
 
 const BY_ID = new Map(REHAB_PROGRAMMES.map((programme) => [programme.id, programme]));
 

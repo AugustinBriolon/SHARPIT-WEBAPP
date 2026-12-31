@@ -553,7 +553,7 @@ async function coachGenerator(input: CoachReplyInput, abortSignal: AbortSignal) 
       messages,
       tools,
       abortSignal,
-      ...coachChatGenerationSettings(scope),
+      ...coachChatGenerationSettings(scope, athleteId),
       reasoning: attempt.reasoning,
       // Spans keep tokens, latency and outcome; the prompt and the answer, which carry the athlete's
       // health context, stay in our database and are not sent to Langfuse (ADR-117).

@@ -17,6 +17,7 @@
 import taxonomyJson from '@sharpit/app/data/movement-taxonomy.json';
 import { isSet } from '@sharpit/shared/value';
 import { EXERCISE_ALIASES } from '@sharpit/app/lib/exercises/aliases';
+import { libraryExercise } from '@sharpit/app/lib/exercises/library';
 import { normalizeExerciseKey } from '@sharpit/app/lib/exercises/normalize';
 import { getExerciseMediaByCatalogId } from '@sharpit/app/lib/exercises/resolve';
 import { z } from 'zod';
@@ -222,7 +223,7 @@ export function movementById(id: string): MovementTaxonomyEntry | null {
 /**
  * Classify a realized or prescribed movement.
  *
- * Curated labels first; the media catalog is only a bridge to them, never a
+ * Curated labels first, then the names SharpIt prescribes (`library.ts`); the media catalog is only a bridge to them, never a
  * source of classification — `equipment: "body weight"` cannot tell a plank
  * from a pistol squat.
  *
@@ -238,6 +239,10 @@ export function resolveMovement(input: {
   const direct = index.byNormalizedLabel.get(normalizeExerciseKey(input.exercise));
   if (direct) {
     return direct;
+  }
+  const prescribed = libraryExercise(input.exercise);
+  if (prescribed) {
+    return index.byId.get(prescribed.movement) ?? null;
   }
 
   const catalogId =

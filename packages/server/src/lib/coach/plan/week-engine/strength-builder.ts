@@ -1,5 +1,6 @@
 import type { AthleteLocale } from '@sharpit/shared/locale';
-import type { EquipmentItemId } from '@sharpit/app/lib/equipment/catalog';
+import type { EquipmentItemId, StrengthVenue } from '@sharpit/app/lib/equipment/catalog';
+import { canDoWith, libraryExercise, type StrengthGear } from '@sharpit/app/lib/exercises/library';
 import {
   resolveMovement,
   type MovementPattern,
@@ -25,8 +26,6 @@ import {
  * movement family, filled with the hardest exercise the athlete has the gear and the practice for,
  * dosed by the season, loaded from what they last lifted, and paired with one that rests it.
  */
-
-export type StrengthVenue = 'gym' | 'home' | 'both' | 'bodyweight';
 
 export type StrengthAthlete = {
   venue: StrengthVenue | null;
@@ -62,31 +61,20 @@ export type StrengthRequest = {
 
 // ── Exercises ─────────────────────────────────────────────────────────────────
 
-type Gear = EquipmentItemId | 'gym';
 type Range = readonly [number, number];
 
 type Option = {
+  /** A name of the exercise library, which says the gear it takes (ADR-252). */
   name: string;
-  /** Any one of these is enough; none listed, it needs nothing. */
-  gear?: readonly Gear[];
   /** Repetitions when no load makes it harder; a loaded one takes the week's dose. */
   reps?: Range;
   hold?: Range;
   /** Not for a novice, or only once the exercise before it in the list is mastered. */
   novice?: false;
   after?: { exercise: string; reps?: number; kg?: number };
+  /** Bends forward under a load: some declared conditions rule it out (ADR-241). */
+  loadedHinge?: true;
 };
-
-const LOADED: readonly Gear[] = ['gym', 'strength_dumbbells', 'strength_barbell'];
-const DUMBBELLS: readonly Gear[] = ['gym', 'strength_dumbbells'];
-const BANDS: readonly Gear[] = ['gym', 'strength_bands'];
-const HANGING_ROW: readonly Gear[] = [
-  'gym',
-  'strength_trx',
-  'strength_rings',
-  'strength_dip_bars',
-  'strength_pullup_bar',
-];
 
 type Place =
   | 'squat'
@@ -111,71 +99,58 @@ const OPTIONS: Record<Place, readonly Option[]> = {
     { name: 'Squat', reps: [12, 20] },
     { name: 'Fente bulgare', reps: [8, 12], novice: false },
     { name: 'Pistol squat', reps: [4, 8], after: { exercise: 'Fente bulgare', reps: 12 } },
-    { name: 'Squat gobelet', gear: DUMBBELLS },
+    { name: 'Squat gobelet' },
     // Past thirty kilos the arms give out before the legs do.
-    {
-      name: 'Squat avec barre',
-      gear: ['gym', 'strength_barbell'],
-      after: { exercise: 'Squat gobelet', kg: 30 },
-    },
+    { name: 'Squat avec barre', after: { exercise: 'Squat gobelet', kg: 30 } },
   ],
   hinge: [
-    { name: 'Glute Bridge', reps: [12, 20] },
-    { name: 'Extension de hanche sur une jambe', reps: [8, 15], novice: false },
-    { name: 'Soulevé de terre roumain', gear: LOADED },
+    { name: 'Pont fessier', reps: [12, 20] },
+    { name: 'Pont fessier sur une jambe', reps: [8, 15], novice: false },
+    { name: 'Soulevé de terre roumain avec haltères', loadedHinge: true },
+    { name: 'Soulevé de terre roumain avec barre', loadedHinge: true },
   ],
-  lunge: [
-    { name: 'Montée sur banc', reps: [8, 15] },
-    { name: 'Fente avec haltères', gear: DUMBBELLS },
-  ],
+  lunge: [{ name: 'Montée sur une marche', reps: [8, 15] }, { name: 'Fente avec haltères' }],
   row: [
-    { name: 'Tirage face', gear: BANDS, reps: [12, 15] },
-    { name: 'Tirage australien', gear: HANGING_ROW, reps: [6, 12] },
-    { name: 'Rowing haltère', gear: DUMBBELLS },
+    { name: 'Tirage face avec élastique', reps: [12, 15] },
+    { name: 'Tirage australien', reps: [6, 12] },
+    { name: 'Tirage horizontal au TRX', reps: [6, 12] },
+    { name: 'Tirage horizontal aux anneaux', reps: [6, 12] },
+    { name: 'Rowing haltère' },
   ],
   pull: [
-    { name: 'Tirage australien', gear: HANGING_ROW, reps: [6, 12] },
-    { name: 'Tirage vertical', gear: ['gym'] },
-    {
-      name: 'Traction',
-      gear: ['gym', 'strength_pullup_bar', 'strength_rings'],
-      reps: [3, 10],
-      after: { exercise: 'Tirage australien', reps: 12 },
-    },
+    { name: 'Tirage australien', reps: [6, 12] },
+    { name: 'Tirage horizontal au TRX', reps: [6, 12] },
+    { name: 'Tirage horizontal aux anneaux', reps: [6, 12] },
+    { name: 'Tirage vertical à la poulie' },
+    { name: 'Traction', reps: [3, 10], after: { exercise: 'Tirage australien', reps: 12 } },
   ],
   press: [
     { name: 'Pompe piquée', reps: [6, 12], novice: false },
-    { name: 'Développé militaire', gear: LOADED },
+    { name: 'Développé militaire avec haltères' },
+    { name: 'Développé militaire avec barre' },
   ],
   push: [
     { name: 'Pompe sur les genoux', reps: [8, 15] },
     { name: 'Pompe', reps: [8, 15], novice: false },
-    {
-      name: 'Développé avec haltères',
-      gear: ['gym', 'strength_bench'],
-      after: { exercise: 'Pompe', reps: 15 },
-    },
+    { name: 'Développé couché avec haltères', after: { exercise: 'Pompe', reps: 15 } },
   ],
   hamstrings: [
     { name: 'Leg curl glissé', reps: [6, 12] },
-    { name: 'Leg curl allongé', gear: ['gym'] },
+    { name: 'Leg curl allongé à la machine' },
     { name: 'Nordic hamstring', reps: [3, 6], after: { exercise: 'Leg curl glissé', reps: 12 } },
   ],
   calves: [
-    { name: 'Exercice de mollet debout', reps: [12, 20] },
+    { name: 'Montée sur pointes', reps: [12, 20] },
     { name: 'Mollet debout sur une jambe', reps: [8, 15], novice: false },
   ],
-  soleus: [
-    { name: 'Exercice de mollet debout', reps: [12, 20] },
-    { name: 'Mollet assis', gear: DUMBBELLS },
-  ],
+  soleus: [{ name: 'Montée sur pointes', reps: [12, 20] }, { name: 'Mollet assis avec haltères' }],
   adductors: [{ name: 'Planche de Copenhague', hold: [15, 30], novice: false }],
-  cuff: [{ name: "Rotation externe d'épaule", gear: BANDS, reps: [12, 15] }],
+  cuff: [{ name: "Rotation externe d'épaule avec élastique", reps: [12, 15] }],
   side: [{ name: 'Planche latérale', hold: [30, 60] }],
-  front: [{ name: 'Dead Bug', reps: [8, 12] }],
+  front: [{ name: 'Dead bug', reps: [8, 12] }],
   twist: [
-    { name: 'Bras et jambe opposés en équilibre', reps: [8, 12] },
-    { name: 'Pallof press', gear: BANDS, reps: [10, 12] },
+    { name: 'Bird dog', reps: [8, 12] },
+    { name: 'Pallof press avec élastique', reps: [10, 12] },
   ],
 };
 
@@ -220,18 +195,25 @@ const WARMUPS: Record<StrengthFocus, readonly string[]> = {
   upper: ['Rotation thoracique', 'Étirement chat et vache'],
 };
 
-function hasGear(option: Option, { venue, owned, log }: StrengthAthlete): boolean {
-  if (!option.gear) {
-    return true;
-  }
-  // Nothing said of the place: loads already lifted say there is something to lift.
-  const atGym =
-    venue === 'gym' ||
-    venue === 'both' ||
-    (venue === null && [...log.values()].some((days) => days.some((day) => day.weightKg)));
-  return option.gear.some((gear) =>
-    gear === 'gym' ? atGym : venue !== 'bodyweight' && owned.includes(gear),
-  );
+function gearOf({ venue, owned, log }: StrengthAthlete): StrengthGear {
+  return {
+    // Nothing said of the place: loads already lifted say there is something to lift.
+    gym:
+      venue === 'gym' ||
+      venue === 'both' ||
+      (venue === null && [...log.values()].some((days) => days.some((day) => day.weightKg))),
+    owned: venue === 'bodyweight' ? [] : owned,
+  };
+}
+
+const LOADS = {
+  needs: [['strength_dumbbells' as const, 'strength_barbell' as const]],
+  gymOnly: false,
+};
+
+function hasGear({ name }: Option, athlete: StrengthAthlete): boolean {
+  const exercise = libraryExercise(name);
+  return exercise !== null && canDoWith(exercise, gearOf(athlete));
 }
 
 function isWithinReach(option: Option, athlete: StrengthAthlete, start: Date): boolean {
@@ -266,7 +248,7 @@ function pickFor(
       !used.has(entry.name) &&
       hasGear(entry, athlete) &&
       isWithinReach(entry, athlete, start) &&
-      !(athlete.noLoadedHinge && place === 'hinge' && entry.gear) &&
+      !(athlete.noLoadedHinge && entry.loadedHinge) &&
       !loadsZone(entry.name, athlete.zones),
   );
   return option ? { place, option } : null;
@@ -381,6 +363,7 @@ function written(
   const movement = resolveMovement({ exercise });
   return {
     exercise,
+    exerciseCatalogId: libraryExercise(exercise)?.catalogId ?? undefined,
     intent: (movement?.intent ?? 'STRENGTH') as EngineStrengthSet['intent'],
     pattern: movement?.pattern ?? null,
     durationSec: null,
@@ -438,7 +421,7 @@ function dosed(
   const notes = [
     isLoaded || option.reps ? text.reserve(dose.reserve) : null,
     isLoaded && weightKg === null ? text.choose : null,
-    isTopped && hasGear({ name: option.name, gear: LOADED }, athlete) ? text.addLoad : null,
+    isTopped && canDoWith(LOADS, gearOf(athlete)) ? text.addLoad : null,
     context.isFirstLift && isHeavy ? text.ramp : null,
     SLOW_PLACES.has(place) ? text.slow : null,
     context.group && !context.isLast ? text.next : null,

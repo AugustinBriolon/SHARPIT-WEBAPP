@@ -135,7 +135,7 @@ describe('formatStrengthSessionRules', () => {
     for (const block of STRENGTH_BLOCKS) {
       expect(rules).toContain(block.label);
     }
-    expect(rules).toContain('searchWatchExercises');
+    expect(rules).toContain('Exercices possibles');
   });
 
   // A muscle-up goal got clamshells and psoas stretches: prehab is for a declared zone only.

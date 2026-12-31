@@ -84,12 +84,12 @@ describe('the health declared', () => {
     const id = 'run+strength/advanced/BUILD/plain';
     const gym = { strengthVenue: 'gym' as const };
     expect(exercises(weekWith(id, [], gym))).toEqual(
-      expect.arrayContaining(['Soulevé de terre roumain']),
+      expect.arrayContaining(['Soulevé de terre roumain avec barre']),
     );
     const spared = exercises(
       weekWith(id, [{ key: 'osteoporosis', stage: 'vertebral_fracture' }], gym),
     );
-    expect(spared).not.toContain('Soulevé de terre roumain');
+    expect(spared).not.toContain('Soulevé de terre roumain avec barre');
     expect(spared).not.toContain('Sauts de cheville');
   });
 

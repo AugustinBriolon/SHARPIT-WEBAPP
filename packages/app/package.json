@@ -6,6 +6,7 @@
     "./data/exercises-catalog.json": "./src/data/exercises-catalog.json",
     "./data/rehab-programmes.json": "./src/data/rehab-programmes.json",
     "./data/movement-taxonomy.json": "./src/data/movement-taxonomy.json",
+    "./data/exercise-library.json": "./src/data/exercise-library.json",
     "./lib/exercises": "./src/lib/exercises/index.ts",
     "./lib/practiced-sports": "./src/lib/practiced-sports/index.ts",
     "./lib/training/periodization": "./src/lib/training/periodization/index.ts",

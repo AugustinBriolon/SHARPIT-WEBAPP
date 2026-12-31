@@ -5,6 +5,7 @@ import {
   STRENGTH_VENUE_OPTIONS,
   type EquipmentSport,
 } from '@sharpit/app/lib/equipment/catalog';
+import { canDoWith, EXERCISE_LIBRARY, strengthGearOf } from '@sharpit/app/lib/exercises/library';
 import { hasConfiguredEquipment } from '@sharpit/app/lib/equipment/parse';
 import type { AthleteEquipment } from '@sharpit/app/lib/equipment/types';
 
@@ -48,6 +49,15 @@ function linesForSport(equipment: AthleteEquipment, sport: EquipmentSport): stri
   return lines;
 }
 
+/** The names the coach may write in a strength session: what the athlete's gear allows (ADR-252). */
+function formatPossibleExercises(equipment: AthleteEquipment | null | undefined): string {
+  const gear = (equipment && strengthGearOf(equipment)) ?? { gym: false, owned: [] };
+  const names = EXERCISE_LIBRARY.filter((exercise) => canDoWith(exercise, gear)).map(
+    ({ name }) => name,
+  );
+  return `### Exercices possibles (renfo et mobilité)\nListe fermée, déjà filtrée par ce matériel. Recopie le nom tel quel ; tout autre nom est refusé à l'enregistrement.\n${names.join(' · ')}`;
+}
+
 /** Compact markdown block for the coach system prompt. */
 export function formatEquipmentForCoach(equipment: AthleteEquipment | null | undefined): string {
   const lines: string[] = ['## Équipement disponible'];
@@ -55,6 +65,7 @@ export function formatEquipmentForCoach(equipment: AthleteEquipment | null | und
   if (!equipment || !hasConfiguredEquipment(equipment)) {
     lines.push(
       'Non renseigné. Reste sur le minimal universel (course outdoor, vélo outdoor si pertinent, poids du corps) et évite tout matériel spécifique.',
+      formatPossibleExercises(equipment),
     );
     return lines.join('\n');
   }
@@ -71,6 +82,7 @@ export function formatEquipmentForCoach(equipment: AthleteEquipment | null | und
     lines.push(`- ${EQUIPMENT_SPORT_LABELS[sport]} : ${sportLines.join(' · ')}`);
   }
 
+  lines.push(formatPossibleExercises(equipment));
   return lines.join('\n');
 }
 

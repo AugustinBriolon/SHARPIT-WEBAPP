@@ -17,6 +17,7 @@ import {
   executeDeletePlannedSessionTool,
   executeUpdatePlannedSessionTool,
 } from './coach-tools-executors';
+import { withFittedStrength } from './coach-tools-strength-guard';
 
 function buildCreatePlannedSessionTool(
   athleteId: string,
@@ -56,7 +57,11 @@ function buildCreatePlannedSessionTool(
         return rejected;
       }
       try {
-        return await executeCreatePlannedSessionTool(athleteId, input);
+        const fitted = await withFittedStrength(athleteId, input);
+        if ('refusal' in fitted) {
+          return fitted.refusal;
+        }
+        return await executeCreatePlannedSessionTool(athleteId, fitted.input);
       } catch (error) {
         console.error('[coach] createPlannedSession', error);
         return coachToolFailure("Impossible d'ajouter la séance", error);
@@ -149,7 +154,11 @@ function buildUpdatePlannedSessionTool(
         }
       }
       try {
-        return await executeUpdatePlannedSessionTool(athleteId, input);
+        const fitted = await withFittedStrength(athleteId, input);
+        if ('refusal' in fitted) {
+          return fitted.refusal;
+        }
+        return await executeUpdatePlannedSessionTool(athleteId, fitted.input);
       } catch (error) {
         console.error('[coach] updatePlannedSession', error);
         return coachToolFailure('Impossible de modifier la séance', error);

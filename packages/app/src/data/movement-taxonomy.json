@@ -1138,6 +1138,160 @@
       "centrality": 0,
       "unilateral": false,
       "skillLimited": false
+    },
+    {
+      "id": "oiseau-elastique",
+      "labels": ["Oiseau avec élastique", "Band pull-apart"],
+      "pattern": "HORIZONTAL_PULL",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "oiseau-halteres",
+      "labels": ["Oiseau avec haltères", "Oiseau"],
+      "pattern": "HORIZONTAL_PULL",
+      "intent": "STRENGTH",
+      "modality": "EXTERNAL_ABSOLUTE",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "muscle-up",
+      "labels": ["Muscle-up"],
+      "pattern": "VERTICAL_PULL",
+      "intent": "STRENGTH",
+      "modality": "BODYWEIGHT_LOADABLE",
+      "leverageFactor": 1,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": true
+    },
+    {
+      "id": "souleve-de-terre-elastique",
+      "labels": ["Soulevé de terre roumain avec élastique"],
+      "pattern": "HINGE",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "rowing-elastique",
+      "labels": ["Rowing avec élastique", "Tirage horizontal avec élastique"],
+      "pattern": "HORIZONTAL_PULL",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "developpe-elastique",
+      "labels": ["Développé militaire avec élastique"],
+      "pattern": "VERTICAL_PUSH",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "elevation-laterale-elastique",
+      "labels": ["Élévation latérale avec élastique"],
+      "pattern": "SHOULDER_ABDUCTION",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "curl-elastique",
+      "labels": ["Curl avec élastique"],
+      "pattern": "ELBOW_FLEXION",
+      "intent": "STRENGTH",
+      "modality": "BAND",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "gainage-creux",
+      "labels": ["Gainage creux", "Hollow body"],
+      "pattern": "CORE_ANTI_EXTENSION",
+      "intent": "CORE",
+      "modality": "BODYWEIGHT_FIXED",
+      "leverageFactor": 0.5,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "corde-a-sauter",
+      "labels": ["Corde à sauter", "Jump rope"],
+      "pattern": null,
+      "intent": "CONDITIONING",
+      "modality": "BODYWEIGHT_FIXED",
+      "leverageFactor": 1,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "cercles-d-epaules",
+      "labels": ["Cercles d'épaules", "Shoulder circles"],
+      "pattern": null,
+      "intent": "MOBILITY",
+      "modality": "NONE",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "circumduction-epaules",
+      "labels": ["Circumduction des épaules avec élastique", "Shoulder dislocates"],
+      "pattern": null,
+      "intent": "MOBILITY",
+      "modality": "NONE",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": false,
+      "skillLimited": false
+    },
+    {
+      "id": "etirement-quadriceps",
+      "labels": ["Étirement des quadriceps", "Quad stretch"],
+      "pattern": null,
+      "intent": "MOBILITY",
+      "modality": "NONE",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": true,
+      "skillLimited": false
+    },
+    {
+      "id": "etirement-pectoraux",
+      "labels": ["Étirement des pectoraux au mur", "Étirement des pectoraux"],
+      "pattern": null,
+      "intent": "MOBILITY",
+      "modality": "NONE",
+      "leverageFactor": null,
+      "centrality": 0,
+      "unilateral": true,
+      "skillLimited": false
     }
   ]
 }

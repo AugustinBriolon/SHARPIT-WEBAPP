@@ -1,0 +1,783 @@
+[
+  {
+    "name": "Squat",
+    "catalogId": "1685",
+    "movement": "squat-poids-de-corps",
+    "aliases": ["Squat au poids du corps", "Squat sans charge", "Air squat"]
+  },
+  {
+    "name": "Squat gobelet",
+    "catalogId": "1760",
+    "movement": "squat-gobelet",
+    "needs": [["strength_dumbbells"]],
+    "aliases": [
+      "Gobelet squat",
+      "Goblet squat",
+      "Squat avec haltère",
+      "Squat avec haltères",
+      "Squat gobelet avec haltère"
+    ]
+  },
+  {
+    "name": "Squat avec barre",
+    "catalogId": "0043",
+    "movement": "squat-barre-dos",
+    "needs": [["strength_barbell"]],
+    "aliases": ["Squat barre", "Back squat", "Squat arrière"]
+  },
+  {
+    "name": "Squat avant avec barre",
+    "catalogId": "0042",
+    "movement": "squat-avant",
+    "needs": [["strength_barbell"]],
+    "aliases": ["Squat avant", "Front squat"]
+  },
+  {
+    "name": "Squat avec élastique",
+    "catalogId": "1004",
+    "movement": "squat-poids-de-corps",
+    "needs": [["strength_bands"]]
+  },
+  {
+    "name": "Squat sauté",
+    "catalogId": "0513",
+    "movement": "squat-saute",
+    "aliases": ["Jump squat", "Squats sautés"]
+  },
+  {
+    "name": "Pistol squat",
+    "catalogId": "1476",
+    "movement": "pistol-squat",
+    "aliases": ["Squat une jambe", "Squat sur une jambe"]
+  },
+  {
+    "name": "Chaise contre un mur",
+    "catalogId": "0624",
+    "movement": "chaise-murale",
+    "aliases": ["Chaise", "Chaise contre le mur", "Chaise au mur", "Wall sit"]
+  },
+  {
+    "name": "Presse à cuisses",
+    "catalogId": "0739",
+    "movement": "presse-a-cuisses",
+    "gymOnly": true,
+    "aliases": ["Leg press"]
+  },
+  {
+    "name": "Extension de jambes à la machine",
+    "catalogId": "0585",
+    "movement": "extension-de-jambes",
+    "gymOnly": true,
+    "aliases": ["Leg extension", "Extension de jambes"]
+  },
+  {
+    "name": "Fente",
+    "catalogId": "2368",
+    "movement": "fente",
+    "aliases": [
+      "Fentes",
+      "Fente avant",
+      "Fente arrière",
+      "Fentes arrière",
+      "Fente sur place",
+      "Lunge",
+      "Reverse lunge"
+    ]
+  },
+  {
+    "name": "Fente avec haltères",
+    "catalogId": "0336",
+    "movement": "fente-halteres",
+    "needs": [["strength_dumbbells"]],
+    "aliases": [
+      "Fentes avec haltères",
+      "Fente arrière avec haltères",
+      "Fente marchée avec haltères"
+    ]
+  },
+  {
+    "name": "Fente avec barre",
+    "catalogId": "0054",
+    "movement": "fente-halteres",
+    "needs": [["strength_barbell"]]
+  },
+  {
+    "name": "Fente latérale",
+    "catalogId": null,
+    "movement": "fente-laterale",
+    "aliases": ["Fentes latérales", "Side lunge"]
+  },
+  {
+    "name": "Fente latérale avec haltères",
+    "catalogId": null,
+    "movement": "fente-laterale",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Fente latérale avec haltère"]
+  },
+  {
+    "name": "Fente bulgare",
+    "catalogId": null,
+    "movement": "fente-bulgare",
+    "aliases": ["Squat bulgare", "Bulgarian split squat"]
+  },
+  {
+    "name": "Fente bulgare avec haltères",
+    "catalogId": "0410",
+    "movement": "fente-bulgare",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Squat bulgare avec haltères", "Squat bulgare aux haltères"]
+  },
+  {
+    "name": "Montée sur une marche",
+    "catalogId": null,
+    "movement": "montee-de-banc",
+    "aliases": ["Montée sur banc", "Montée de banc", "Step up", "Montée sur marche"]
+  },
+  {
+    "name": "Montée sur une marche avec haltères",
+    "catalogId": "0431",
+    "movement": "montee-de-banc",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Montée sur banc avec haltères", "Step up avec haltères"]
+  },
+  {
+    "name": "Soulevé de terre avec barre",
+    "catalogId": "0032",
+    "movement": "souleve-de-terre",
+    "needs": [["strength_barbell"]],
+    "aliases": ["Soulevé de terre", "Deadlift"]
+  },
+  {
+    "name": "Soulevé de terre avec haltères",
+    "catalogId": "0300",
+    "movement": "souleve-de-terre",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Soulevé de terre haltères", "Soulevé de terre aux haltères"]
+  },
+  {
+    "name": "Soulevé de terre roumain avec barre",
+    "catalogId": "0085",
+    "movement": "souleve-de-terre-roumain",
+    "needs": [["strength_barbell"]],
+    "aliases": ["Soulevé de terre roumain", "Romanian deadlift"]
+  },
+  {
+    "name": "Soulevé de terre roumain avec haltères",
+    "catalogId": "1459",
+    "movement": "souleve-de-terre-roumain",
+    "needs": [["strength_dumbbells"]],
+    "aliases": [
+      "Soulevé de terre jambes tendues avec haltères",
+      "Soulevé de terre roumain aux haltères",
+      "Soulevé de terre jambes semi-tendues"
+    ]
+  },
+  {
+    "name": "Soulevé de terre roumain avec élastique",
+    "catalogId": "1009",
+    "movement": "souleve-de-terre-elastique",
+    "needs": [["strength_bands"]]
+  },
+  {
+    "name": "Good morning",
+    "catalogId": null,
+    "movement": "good-morning",
+    "aliases": ["Good morning sans charge", "Good morning avec élastique"]
+  },
+  {
+    "name": "Hip thrust avec barre",
+    "catalogId": "3562",
+    "movement": "hip-thrust",
+    "needs": [["strength_barbell"], ["strength_bench"]],
+    "aliases": ["Hip thrust"]
+  },
+  {
+    "name": "Pont fessier",
+    "catalogId": "3013",
+    "movement": "pont-fessier",
+    "aliases": ["Glute bridge", "Pont"]
+  },
+  {
+    "name": "Pont fessier avec élastique",
+    "catalogId": "1408",
+    "movement": "pont-fessier",
+    "needs": [["strength_bands"]],
+    "aliases": ["Pont fessier avec mini bande"]
+  },
+  {
+    "name": "Pont fessier sur une jambe",
+    "catalogId": "3645",
+    "movement": "pont-fessier-une-jambe",
+    "aliases": [
+      "Extension de hanche sur une jambe",
+      "Pont fessier une jambe",
+      "Pont fessier unilatéral"
+    ]
+  },
+  {
+    "name": "Clamshell avec élastique",
+    "catalogId": "3006",
+    "movement": "clamshell",
+    "needs": [["strength_bands"]],
+    "aliases": ["Coquillage avec élastique"]
+  },
+  {
+    "name": "Clamshell",
+    "catalogId": null,
+    "movement": "clamshell",
+    "aliases": ["Coquillage", "Exercice de la palourde"]
+  },
+  {
+    "name": "Abduction de hanche avec élastique",
+    "catalogId": null,
+    "movement": "abduction-hanche",
+    "needs": [["strength_bands"]],
+    "aliases": ["Abduction de hanche assis avec élastique"]
+  },
+  {
+    "name": "Élévation latérale de jambe",
+    "catalogId": "0710",
+    "movement": "abduction-hanche",
+    "aliases": ["Abduction de hanche"]
+  },
+  {
+    "name": "Leg curl glissé",
+    "catalogId": null,
+    "movement": "leg-curl-glisse",
+    "aliases": ["Sliding leg curl"]
+  },
+  {
+    "name": "Leg curl allongé à la machine",
+    "catalogId": "0586",
+    "movement": "leg-curl-machine",
+    "gymOnly": true,
+    "aliases": ["Leg curl allongé", "Leg curl"]
+  },
+  {
+    "name": "Nordic hamstring",
+    "catalogId": "0696",
+    "movement": "nordic-hamstring",
+    "aliases": ["Nordic curl", "Descente nordique"]
+  },
+  {
+    "name": "Planche de Copenhague",
+    "catalogId": "1775",
+    "movement": "planche-copenhague",
+    "aliases": ["Copenhagen plank"]
+  },
+  {
+    "name": "Montée sur pointes",
+    "catalogId": "1373",
+    "movement": "mollet-debout",
+    "aliases": [
+      "Exercice de mollet debout",
+      "Mollets debout",
+      "Élévation de mollets",
+      "Relevé de mollets",
+      "Extension des mollets",
+      "Calf raise"
+    ]
+  },
+  {
+    "name": "Mollet debout sur une jambe",
+    "catalogId": "1387",
+    "movement": "mollet-une-jambe",
+    "aliases": [
+      "Montée sur pointe sur une jambe",
+      "Montée sur pointe, un pied",
+      "Single leg calf raise",
+      "Excentrique mollets sur une marche"
+    ]
+  },
+  {
+    "name": "Mollet debout sur une jambe avec haltère",
+    "catalogId": "0409",
+    "movement": "mollet-une-jambe",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Mollet debout sur une jambe avec haltères"]
+  },
+  {
+    "name": "Mollets debout avec haltères",
+    "catalogId": "0417",
+    "movement": "mollet-debout",
+    "needs": [["strength_dumbbells"]]
+  },
+  {
+    "name": "Mollet assis avec haltères",
+    "catalogId": "1379",
+    "movement": "mollet-assis",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Mollet assis", "Mollets assis", "Seated calf raise"]
+  },
+  {
+    "name": "Sauts de cheville",
+    "catalogId": null,
+    "movement": "sauts-de-cheville",
+    "aliases": ["Pogos", "Pogo jumps", "Petits sauts sur place"]
+  },
+  {
+    "name": "Corde à sauter",
+    "catalogId": "2612",
+    "movement": "corde-a-sauter"
+  },
+  {
+    "name": "Traction",
+    "catalogId": "0652",
+    "movement": "traction",
+    "needs": [["strength_pullup_bar"]],
+    "aliases": ["Tractions", "Traction pronation", "Pull-up", "Traction supination", "Chin-up"]
+  },
+  {
+    "name": "Traction lestée",
+    "catalogId": "0841",
+    "movement": "traction",
+    "needs": [["strength_pullup_bar"], ["strength_weighted_vest"]],
+    "aliases": ["Tractions lestées"]
+  },
+  {
+    "name": "Tirage horizontal aux anneaux",
+    "catalogId": "0808",
+    "movement": "tirage-inverse",
+    "needs": [["strength_rings"]],
+    "aliases": [
+      "Rowing aux anneaux",
+      "Tirage aux anneaux",
+      "Tirage inversé aux anneaux",
+      "Ring row"
+    ]
+  },
+  {
+    "name": "Tirage horizontal au TRX",
+    "catalogId": "0808",
+    "movement": "tirage-inverse",
+    "needs": [["strength_trx"]],
+    "aliases": ["Rowing au TRX", "Tirage au TRX", "Tirage horizontal avec sangles"]
+  },
+  {
+    "name": "Tirage australien",
+    "catalogId": "0497",
+    "movement": "tirage-inverse",
+    "needs": [["strength_dip_bars", "strength_pullup_bar"]],
+    "aliases": ["Rowing inversé", "Tirage inversé", "Traction australienne", "Inverted row"]
+  },
+  {
+    "name": "Rowing haltère",
+    "catalogId": "0292",
+    "movement": "rowing-haltere",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Rowing avec haltère", "Rowing haltère à un bras", "Dumbbell row"]
+  },
+  {
+    "name": "Rowing avec haltères",
+    "catalogId": "0293",
+    "movement": "rowing-haltere",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Rowing haltères", "Rowing aux haltères"]
+  },
+  {
+    "name": "Rowing barre",
+    "catalogId": "0027",
+    "movement": "rowing-barre",
+    "needs": [["strength_barbell"]],
+    "aliases": ["Rowing avec barre", "Rowing", "Barbell row"]
+  },
+  {
+    "name": "Rowing avec élastique",
+    "catalogId": null,
+    "movement": "rowing-elastique",
+    "needs": [["strength_bands"]],
+    "aliases": ["Tirage horizontal avec élastique", "Tirage avec élastique"]
+  },
+  {
+    "name": "Tirage horizontal à la poulie",
+    "catalogId": "0861",
+    "movement": "rameur-assis",
+    "gymOnly": true,
+    "aliases": ["Rameur assis", "Tirage assis", "Seated cable row"]
+  },
+  {
+    "name": "Tirage vertical à la poulie",
+    "catalogId": "0198",
+    "movement": "tirage-vertical",
+    "gymOnly": true,
+    "aliases": ["Tirage vertical", "Tirage poitrine", "Lat pulldown"]
+  },
+  {
+    "name": "Tirage face avec élastique",
+    "catalogId": "1022",
+    "movement": "tirage-face",
+    "needs": [["strength_bands"]],
+    "aliases": ["Face pull avec élastique"]
+  },
+  {
+    "name": "Tirage face à la poulie",
+    "catalogId": "0203",
+    "movement": "tirage-face",
+    "gymOnly": true,
+    "aliases": ["Tirage face", "Face pull"]
+  },
+  {
+    "name": "Oiseau avec élastique",
+    "catalogId": "0993",
+    "movement": "oiseau-elastique",
+    "needs": [["strength_bands"]],
+    "aliases": [
+      "Band pull-apart",
+      "Écartement élastique",
+      "Écarté avec élastique",
+      "Ouverture des bras avec élastique"
+    ]
+  },
+  {
+    "name": "Oiseau avec haltères",
+    "catalogId": "0380",
+    "movement": "oiseau-halteres",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Oiseau"]
+  },
+  {
+    "name": "Muscle-up",
+    "catalogId": "0631",
+    "movement": "muscle-up",
+    "needs": [["strength_pullup_bar"]]
+  },
+  {
+    "name": "Pompe",
+    "catalogId": "0662",
+    "movement": "pompe",
+    "aliases": ["Pompes", "Pompe classique", "Push-up"]
+  },
+  {
+    "name": "Pompe sur les genoux",
+    "catalogId": null,
+    "movement": "pompe-genoux",
+    "aliases": ["Pompes sur les genoux", "Pompes genoux", "Knee push-up"]
+  },
+  {
+    "name": "Pompe contre un mur",
+    "catalogId": "0659",
+    "movement": "pompe-genoux",
+    "aliases": ["Pompes contre un mur", "Pompes au mur"]
+  },
+  {
+    "name": "Pompe piquée",
+    "catalogId": null,
+    "movement": "pompe-piquee",
+    "aliases": ["Pike push-up", "Pompes piquées"]
+  },
+  {
+    "name": "Pompe lestée",
+    "catalogId": "0662",
+    "movement": "pompe",
+    "needs": [["strength_weighted_vest"]],
+    "aliases": ["Pompes lestées"]
+  },
+  {
+    "name": "Dips",
+    "catalogId": "0251",
+    "movement": "dips",
+    "needs": [["strength_dip_bars"]],
+    "aliases": ["Dip", "Dip avec poids du corps", "Dips au poids du corps"]
+  },
+  {
+    "name": "Dips lestés",
+    "catalogId": null,
+    "movement": "dips",
+    "needs": [["strength_dip_bars"], ["strength_weighted_vest"]],
+    "aliases": ["Dip lesté"]
+  },
+  {
+    "name": "Dips aux anneaux",
+    "catalogId": "0677",
+    "movement": "dips",
+    "needs": [["strength_rings"]],
+    "aliases": ["Dips anneaux", "Dip en suspension"]
+  },
+  {
+    "name": "Développé couché avec barre",
+    "catalogId": "0025",
+    "movement": "developpe-couche",
+    "needs": [["strength_barbell"], ["strength_bench"]],
+    "aliases": ["Développé couché", "Développé couché barre", "Bench press"]
+  },
+  {
+    "name": "Développé couché avec haltères",
+    "catalogId": "0289",
+    "movement": "developpe-halteres",
+    "needs": [["strength_dumbbells"], ["strength_bench"]],
+    "aliases": ["Développé avec haltères", "Développé couché haltères"]
+  },
+  {
+    "name": "Développé militaire avec barre",
+    "catalogId": null,
+    "movement": "developpe-militaire",
+    "needs": [["strength_barbell"]],
+    "aliases": ["Développé militaire", "Développé vertical", "Overhead press"]
+  },
+  {
+    "name": "Développé militaire avec haltères",
+    "catalogId": "0426",
+    "movement": "developpe-militaire",
+    "needs": [["strength_dumbbells"]],
+    "aliases": [
+      "Développé militaire haltères",
+      "Développé épaules",
+      "Développé épaules avec haltères",
+      "Développé épaules haltères"
+    ]
+  },
+  {
+    "name": "Développé militaire avec élastique",
+    "catalogId": "0997",
+    "movement": "developpe-elastique",
+    "needs": [["strength_bands"]],
+    "aliases": ["Développé épaules avec élastique"]
+  },
+  {
+    "name": "Écarté couché avec haltères",
+    "catalogId": "0308",
+    "movement": "ecarte",
+    "needs": [["strength_dumbbells"], ["strength_bench"]],
+    "aliases": ["Écarté couché", "Écarté", "Écarté avec haltères"]
+  },
+  {
+    "name": "Élévation latérale avec haltères",
+    "catalogId": "0334",
+    "movement": "elevation-laterale",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Élévation latérale", "Élévations latérales", "Lateral raise"]
+  },
+  {
+    "name": "Élévation latérale avec élastique",
+    "catalogId": "0977",
+    "movement": "elevation-laterale-elastique",
+    "needs": [["strength_bands"]]
+  },
+  {
+    "name": "Curl avec haltères",
+    "catalogId": "0294",
+    "movement": "curl",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Curl", "Curl haltères", "Curl biceps", "Biceps curl"]
+  },
+  {
+    "name": "Curl avec élastique",
+    "catalogId": "3123",
+    "movement": "curl-elastique",
+    "needs": [["strength_bands"]]
+  },
+  {
+    "name": "Extension triceps avec haltère",
+    "catalogId": null,
+    "movement": "extension-triceps",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Extension triceps", "Extension des triceps"]
+  },
+  {
+    "name": "Rotation externe d'épaule avec élastique",
+    "catalogId": null,
+    "movement": "rotation-externe-epaule",
+    "needs": [["strength_bands"]],
+    "aliases": ["Rotation externe d'épaule", "Rotation externe de l'épaule avec élastique"]
+  },
+  {
+    "name": "Marche du fermier",
+    "catalogId": "2133",
+    "movement": "marche-du-fermier",
+    "needs": [["strength_dumbbells"]],
+    "aliases": ["Farmer's walk", "Port de charge"]
+  },
+  {
+    "name": "Planche",
+    "catalogId": "0464",
+    "movement": "planche",
+    "aliases": [
+      "Gainage",
+      "Gainage planche",
+      "Planche abdominale",
+      "Gainage ventral",
+      "Gainage frontal",
+      "Plank"
+    ]
+  },
+  {
+    "name": "Planche latérale",
+    "catalogId": "3544",
+    "movement": "planche-laterale",
+    "aliases": ["Gainage latéral", "Gainage planche latérale", "Side plank"]
+  },
+  {
+    "name": "Dead bug",
+    "catalogId": "0276",
+    "movement": "dead-bug"
+  },
+  {
+    "name": "Bird dog",
+    "catalogId": null,
+    "movement": "bird-dog",
+    "aliases": ["Bras et jambe opposés en équilibre", "Bras et jambe opposés"]
+  },
+  {
+    "name": "Pallof press avec élastique",
+    "catalogId": "0979",
+    "movement": "pallof-press",
+    "needs": [["strength_bands"]],
+    "aliases": ["Pallof press", "Presse Pallof", "Résister à la rotation avec élastique"]
+  },
+  {
+    "name": "Gainage creux",
+    "catalogId": null,
+    "movement": "gainage-creux",
+    "aliases": ["Hollow body", "Hollow hold", "Gainage hollow"]
+  },
+  {
+    "name": "Grimpeur",
+    "catalogId": "0630",
+    "movement": "position-grimpeur",
+    "aliases": ["Mountain climber", "Position grimpeur"]
+  },
+  {
+    "name": "Crunch",
+    "catalogId": "0274",
+    "movement": "crunch",
+    "aliases": ["Abdominaux"]
+  },
+  {
+    "name": "Relevé de jambes au sol",
+    "catalogId": null,
+    "movement": "releve-de-jambes",
+    "aliases": ["Relevé de jambes"]
+  },
+  {
+    "name": "Relevé de jambes suspendu",
+    "catalogId": "0472",
+    "movement": "releve-de-jambes",
+    "needs": [["strength_pullup_bar"]]
+  },
+  {
+    "name": "Cercles de hanche",
+    "catalogId": null,
+    "movement": "cercles-de-hanche",
+    "aliases": [
+      "Cercle de hanches debout",
+      "Cercles de hanches",
+      "Cercles de hanche debout",
+      "Hip circles"
+    ]
+  },
+  {
+    "name": "Cercles d'épaules",
+    "catalogId": null,
+    "movement": "cercles-d-epaules",
+    "aliases": ["Cercles des épaules", "Rotations d'épaules"]
+  },
+  {
+    "name": "Balancement des jambes avant et arrière",
+    "catalogId": null,
+    "movement": "balancement-des-jambes",
+    "aliases": ["Balancement de jambe", "Balancement des jambes", "Leg swing"]
+  },
+  {
+    "name": "Circumduction des épaules avec élastique",
+    "catalogId": null,
+    "movement": "circumduction-epaules",
+    "needs": [["strength_bands"]],
+    "aliases": ["Circumduction des épaules"]
+  },
+  {
+    "name": "Rotation thoracique",
+    "catalogId": null,
+    "movement": "rotation-thoracique",
+    "aliases": ["Ouverture thoracique", "Livre ouvert"]
+  },
+  {
+    "name": "Étirement chat et vache",
+    "catalogId": "1512",
+    "movement": "etirement-chat-vache",
+    "aliases": ["Chat vache", "Chat et vache", "Cat cow", "Dos rond, dos creux"]
+  },
+  {
+    "name": "Étirement posture de l'enfant",
+    "catalogId": "1710",
+    "movement": "posture-de-l-enfant",
+    "aliases": ["Posture de l'enfant", "Child pose"]
+  },
+  {
+    "name": "Étirement 90/90",
+    "catalogId": "2567",
+    "movement": "etirement-90-90",
+    "aliases": ["90/90", "Hanches 90/90"]
+  },
+  {
+    "name": "Étirement fessier",
+    "catalogId": "2567",
+    "movement": "etirement-fessier",
+    "aliases": ["Étirement des fessiers"]
+  },
+  {
+    "name": "Étirement du muscle piriforme",
+    "catalogId": "2567",
+    "movement": "etirement-piriforme",
+    "aliases": ["Étirement piriforme"]
+  },
+  {
+    "name": "Étirement ischio debout",
+    "catalogId": "1511",
+    "movement": "etirement-ischio-debout"
+  },
+  {
+    "name": "Flexion buste avant",
+    "catalogId": "1511",
+    "movement": "flexion-buste-avant",
+    "aliases": ["Flexion du buste avant"]
+  },
+  {
+    "name": "Montée sur pointes genoux pliés",
+    "catalogId": null,
+    "movement": "mollet-debout"
+  },
+  {
+    "name": "Étirement fléchisseur de la hanche en fente",
+    "catalogId": null,
+    "movement": "etirement-flechisseur-hanche",
+    "aliases": [
+      "Étirement des fléchisseurs de la hanche en fente",
+      "Étirement du psoas",
+      "Étirement des fléchisseurs de hanche",
+      "Étirement des fléchisseurs de la hanche"
+    ]
+  },
+  {
+    "name": "Étirement des ischio-jambiers",
+    "catalogId": "1511",
+    "movement": "etirement-ischio",
+    "aliases": ["Étirement ischio-jambiers"]
+  },
+  {
+    "name": "Étirement des quadriceps",
+    "catalogId": "3533",
+    "movement": "etirement-quadriceps",
+    "aliases": ["Étirement du quadriceps"]
+  },
+  {
+    "name": "Étirement du mollet",
+    "catalogId": "1377",
+    "movement": "etirement-mollet",
+    "aliases": ["Étirement des mollets"]
+  },
+  {
+    "name": "Étirement des pectoraux au mur",
+    "catalogId": "1355",
+    "movement": "etirement-pectoraux",
+    "aliases": [
+      "Étirement pectoraux au mur",
+      "Étirement de la poitrine",
+      "Étirement des pectoraux dans une porte"
+    ]
+  },
+  {
+    "name": "Étirement des obliques",
+    "catalogId": "0794",
+    "movement": "etirement-obliques"
+  }
+]

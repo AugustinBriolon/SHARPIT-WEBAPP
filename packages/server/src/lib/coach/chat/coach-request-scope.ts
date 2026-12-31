@@ -16,7 +16,6 @@ export type CoachIntent = 'planning' | 'session' | 'nutrition' | 'recovery' | 'g
 export type CoachToolName =
   | 'listPlannedSessions'
   | 'getScenarioProjection'
-  | 'searchWatchExercises'
   | 'getCalendarAvailability'
   | 'explainDayScores'
   | 'compareSleepVsReadiness'
@@ -90,6 +89,7 @@ const SCOPES: Record<CoachIntent, Omit<CoachRequestScope, 'intent'>> = {
   session: {
     sections: new Set([
       ...CORE,
+      'equipment',
       'fatigue',
       'adaptation',
       'environment',
@@ -98,7 +98,7 @@ const SCOPES: Record<CoachIntent, Omit<CoachRequestScope, 'intent'>> = {
       'upcoming',
     ]),
     readsAgenda: false,
-    tools: [...READ_ONLY_TOOLS, 'searchWatchExercises', 'presentWorkout'],
+    tools: [...READ_ONLY_TOOLS, 'presentWorkout'],
     reasoning: COACH_REASONING_LEVEL.answer,
   },
   nutrition: {
@@ -108,7 +108,15 @@ const SCOPES: Record<CoachIntent, Omit<CoachRequestScope, 'intent'>> = {
     reasoning: COACH_REASONING_LEVEL.answer,
   },
   recovery: {
-    sections: new Set([...CORE, 'fatigue', 'adaptation', 'recent', 'realized', 'upcoming']),
+    sections: new Set([
+      ...CORE,
+      'equipment',
+      'fatigue',
+      'adaptation',
+      'recent',
+      'realized',
+      'upcoming',
+    ]),
     readsAgenda: false,
     tools: [
       ...READ_ONLY_TOOLS,

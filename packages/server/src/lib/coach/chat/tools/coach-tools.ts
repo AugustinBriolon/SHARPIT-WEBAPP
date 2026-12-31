@@ -55,7 +55,7 @@ export function createCoachTools(
       ...((options?.setsMorningLength ? buildMorningCoachTools(athleteId) : {}) as ReturnType<
         typeof buildMorningCoachTools
       >),
-      ...buildPresentCoachTools(practicedSports, proposalTypeEnum),
+      ...buildPresentCoachTools(athleteId, practicedSports, proposalTypeEnum),
     },
     COACH_WRITE_TOOLS,
   );

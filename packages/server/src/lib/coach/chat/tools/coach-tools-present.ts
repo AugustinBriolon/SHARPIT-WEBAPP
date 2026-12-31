@@ -11,6 +11,7 @@ import {
   type CoachWorkoutCard,
 } from '@sharpit/app/lib/coach/chat/cards/coach-cards';
 import { coachTypeEnumForSports, rejectIfSportNotPracticed } from './coach-tools-shared';
+import { withFittedStrength } from './coach-tools-strength-guard';
 
 const DRAWN: CoachCardOutput = { ok: true, schemaVersion: COACH_CARDS_SCHEMA_VERSION };
 
@@ -20,6 +21,7 @@ const DRAWN: CoachCardOutput = { ok: true, schemaVersion: COACH_CARDS_SCHEMA_VER
  * (`coachChatGenerationSettings`), so a card never costs another model step.
  */
 export function buildPresentCoachTools(
+  athleteId: string,
   practicedSports: readonly PracticedSportId[],
   proposalTypeEnum: ReturnType<typeof coachTypeEnumForSports>,
 ) {
@@ -34,7 +36,13 @@ export function buildPresentCoachTools(
           return rejected;
         }
         const problem = coachWorkoutCardProblem(input as CoachWorkoutCard);
-        return problem ? { ok: false, error: problem } : DRAWN;
+        if (problem) {
+          return { ok: false, error: problem };
+        }
+        const fitted = await withFittedStrength(athleteId, {
+          strengthPrescription: input.strengthPrescription,
+        });
+        return 'refusal' in fitted ? fitted.refusal : DRAWN;
       },
     }),
     askQuestions: tool({

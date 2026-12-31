@@ -7,7 +7,13 @@ import {
 } from '@sharpit/app/lib/physical-health/sensitive-zones';
 import { baseContext } from '@sharpit/server/lib/plan-gate/test-fixtures';
 import type { LiftDay } from '@sharpit/server/lib/strength/exercise-history';
-import { strengthMinutes, type EngineStrengthSet, type StrengthFocus } from './session-library';
+import { canDoWith, libraryExercise } from '@sharpit/app/lib/exercises/library';
+import {
+  mobilitySession,
+  strengthMinutes,
+  type EngineStrengthSet,
+  type StrengthFocus,
+} from './session-library';
 import {
   buildStrengthSession,
   canPair,
@@ -139,8 +145,36 @@ describe('a strength session', () => {
     expect(bare).toContain('Fente bulgare');
     expect(bare.join()).not.toMatch(/haltère|gobelet|roumain|Pallof|face|australien/);
     const rings = names(build({ venue: 'home', owned: ['strength_rings'] }));
-    expect(rings).toContain('Tirage australien');
+    expect(rings).toContain('Tirage horizontal aux anneaux');
     expect(rings).not.toContain('Squat gobelet');
+  });
+
+  it('writes only library exercises the gear allows, with their picture', () => {
+    const homes: StrengthAthlete['owned'][] = [
+      [],
+      ['strength_dumbbells', 'strength_bands', 'strength_rings', 'strength_trx'],
+      ['strength_dumbbells', 'strength_barbell', 'strength_bench', 'strength_pullup_bar'],
+    ];
+    for (const owned of homes) {
+      for (const focus of ['full', 'lower', 'upper'] as StrengthFocus[]) {
+        const sets = build({ venue: 'home', owned, extras: 2 }, { focus });
+        for (const { exercise, exerciseCatalogId } of [...sets, ...mobilitySession()]) {
+          const entry = libraryExercise(exercise);
+          expect(entry, exercise).not.toBeNull();
+          expect(canDoWith(entry!, { gym: false, owned }), exercise).toBe(true);
+          expect(exerciseCatalogId ?? entry!.catalogId, exercise).toBe(entry!.catalogId);
+        }
+      }
+    }
+    const spine = mobilitySession('spine').map(({ exercise }) => libraryExercise(exercise));
+    expect(spine).not.toContain(null);
+  });
+
+  it('shows dumbbells, not a barbell, to who trains at home with dumbbells', () => {
+    const home = names(build({ venue: 'home', owned: ['strength_dumbbells'] }));
+    expect(home).toEqual(
+      expect.arrayContaining(['Rowing haltère', 'Soulevé de terre roumain avec haltères']),
+    );
   });
 
   it('moves to a harder exercise once the one before is mastered', () => {

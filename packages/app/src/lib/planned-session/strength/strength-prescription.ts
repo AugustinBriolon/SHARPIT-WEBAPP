@@ -73,7 +73,7 @@ export const coachStrengthSetSchema = z.object({
     .min(1)
     .max(120)
     .describe(
-      'Nom FR de l’exercice. Préférer un libellé proche du catalogue Garmin Connect (ex. Pompe, Étirement 90/90, Clamshell avec élastique).',
+      'Nom exact pris dans la liste « Exercices possibles », sans rien y ajouter : ni matériel, ni variante, ni traduction. Une précision (tempo, prise) va dans notes.',
     ),
   // Nullish, not required: a missing enum must cost one unjudged exercise, never
   // the whole generated block. Absent values fall back to the curated taxonomy.
@@ -163,6 +163,12 @@ export const coachStrengthPrescriptionSchema = z
       .min(1)
       .max(20)
       .describe('Liste ordonnée des exercices de la séance muscu.'),
+    atGym: z
+      .boolean()
+      .nullish()
+      .describe(
+        "true SEULEMENT si l'athlète vient de dire qu'il fait cette séance en salle alors que son équipement ne la contient pas. null sinon.",
+      ),
   })
   .describe(
     'Prescription muscu structurée (montre Garmin). OBLIGATOIRE si type=STRENGTH, null sinon.',

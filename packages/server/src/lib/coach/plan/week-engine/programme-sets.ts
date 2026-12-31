@@ -8,6 +8,7 @@ import {
   type ProgrammeExercise,
 } from '@sharpit/app/lib/physical-health/programmes/catalog';
 import { currentPhase, isTooSore } from '@sharpit/app/lib/physical-health/programmes/progress';
+import { canDoWith, libraryExercise, type StrengthGear } from '@sharpit/app/lib/exercises/library';
 import { getExerciseMediaByCatalogId } from '@sharpit/app/lib/exercises/resolve';
 import type { AthleteLocale } from '@sharpit/shared/locale';
 import type { EngineStrengthSet } from './session-library';
@@ -35,6 +36,20 @@ const toSet = (
   notes: exercise.cue[locale],
 });
 
+const NEEDS_BY_EQUIPMENT: Record<string, Parameters<typeof canDoWith>[0]> = {
+  dumbbell: { needs: [['strength_dumbbells']], gymOnly: false },
+  band: { needs: [['strength_bands']], gymOnly: false },
+  'resistance band': { needs: [['strength_bands']], gymOnly: false },
+  'leverage machine': { needs: [], gymOnly: true },
+  'sled machine': { needs: [], gymOnly: true },
+};
+
+function hasGearFor({ name, catalogId }: ProgrammeExercise, gear: StrengthGear | null): boolean {
+  const equipment = getExerciseMediaByCatalogId(catalogId)?.equipment ?? '';
+  const needs = libraryExercise(name.fr) ?? NEEDS_BY_EQUIPMENT[equipment];
+  return !gear || !needs || canDoWith(needs, gear);
+}
+
 /**
  * The exercises a session gives to the programmes the athlete follows (ADR-232): those of the
  * phase they are in, or the gentle first ones on a mobility day. An exercise that loads another
@@ -42,7 +57,18 @@ const toSet = (
  */
 export function programmeSets(
   conditions: readonly ZoneCondition[],
-  { role, now, locale }: { role: 'strength' | 'mobility'; now: Date; locale: AthleteLocale },
+  {
+    role,
+    now,
+    locale,
+    gear,
+  }: {
+    role: 'strength' | 'mobility';
+    now: Date;
+    locale: AthleteLocale;
+    /** Null: the athlete never said what they train with. */
+    gear: StrengthGear | null;
+  },
 ): EngineStrengthSet[] {
   const sets = conditions.flatMap((zone) => {
     const programme = programmeById(zone.programmeId);
@@ -62,7 +88,7 @@ export function programmeSets(
       return !media || !!exerciseZoneConflict({ groups: [media.bodyPart], loads: true }, others);
     };
     return (programme.phases.find((phase) => phase.key === key)?.exercises ?? [])
-      .filter((exercise) => !loadsAnother(exercise))
+      .filter((exercise) => !loadsAnother(exercise) && hasGearFor(exercise, gear))
       .slice(0, PER_ZONE)
       .map((exercise) => toSet(exercise, key === 'calm', locale));
   });

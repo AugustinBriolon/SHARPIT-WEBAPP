@@ -27,7 +27,9 @@ const duckFeet = zone({
   programmeId: 'out-toeing',
 });
 const names = (zones: ZoneCondition[], role: 'strength' | 'mobility' = 'strength') =>
-  programmeSets(zones, { role, now: NOW, locale: 'fr' }).map(({ exercise }) => exercise);
+  programmeSets(zones, { role, now: NOW, locale: 'fr', gear: null }).map(
+    ({ exercise }) => exercise,
+  );
 
 describe('programmeSets', () => {
   it('gives the followed programme its place, and nothing to a zone without one', () => {
@@ -54,7 +56,7 @@ describe('programmeSets', () => {
 
   it('takes the place of stretches rather than lengthening the session', () => {
     const base = mobilitySession('hips');
-    const added = programmeSets([zone()], { role: 'mobility', now: NOW, locale: 'fr' });
+    const added = programmeSets([zone()], { role: 'mobility', now: NOW, locale: 'fr', gear: null });
     const session = withProgrammes(base, added);
     expect(session).toHaveLength(base.length);
     expect(session.slice(-added.length)).toEqual(added);

@@ -81,33 +81,6 @@ function buildGetScenarioProjectionTool(athleteId: string) {
   });
 }
 
-function buildSearchWatchExercisesTool() {
-  return tool({
-    description:
-      "Cherche les exercices du catalogue Garmin Connect correspondant à un mouvement. Utilise-le pour nommer les exercices d'une séance STRENGTH avec des libellés que la montre affiche tels quels. Un libellé hors catalogue reste envoyé, mais sous un nom générique.",
-    inputSchema: z.object({
-      query: z
-        .string()
-        .min(2)
-        .max(120)
-        .describe('Mouvement recherché en français (ex. « pont fessier élastique »).'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(10)
-        .optional()
-        .describe('Nombre de suggestions (défaut 5).'),
-    }),
-    execute: async ({ query }) => {
-      return {
-        query,
-        matches: [],
-      };
-    },
-  });
-}
-
 function buildGetCalendarAvailabilityTool(athleteId: string) {
   return tool({
     description:
@@ -196,7 +169,6 @@ export function buildQueryCoachTools(athleteId: string) {
   return {
     listPlannedSessions: buildListPlannedSessionsTool(athleteId),
     getScenarioProjection: buildGetScenarioProjectionTool(athleteId),
-    searchWatchExercises: buildSearchWatchExercisesTool(),
     getCalendarAvailability: buildGetCalendarAvailabilityTool(athleteId),
     explainDayScores: buildExplainDayScoresTool(athleteId),
     compareSleepVsReadiness: buildCompareSleepVsReadinessTool(athleteId),
