@@ -29,15 +29,15 @@ export type RoundupData = {
 export const ROUNDUPS: Record<string, RoundupData> = {
   'meilleures-applications-plan-entrainement-running': {
     slug: 'meilleures-applications-plan-entrainement-running',
-    updatedAt: '2026-12-25',
-    metaTitle: 'Les 7 meilleures applications de plan d’entraînement running en 2026',
+    updatedAt: '2027-01-01',
+    metaTitle: 'Les 7 meilleures applications de plan d’entraînement running en 2027',
     metaDescription:
       'Comparatif par l’équipe SharpIt, critères publiés : Garmin Coach, Campus Coach, Runna, TrainingPeaks… Trouve l’application qui colle à ta pratique.',
-    h1: 'Les 7 meilleures applications de plan d’entraînement running en 2026',
+    h1: 'Les 7 meilleures applications de plan d’entraînement running en 2027',
     tagline:
       'Comparatif écrit par l’équipe SharpIt. On se classe premiers : voici nos critères, à toi de juger.',
     directAnswer:
-      'En 2026, la bonne application dépend de ton matériel et de ta semaine. Si tu veux un plan qui se recale après une séance ratée et une proposition chaque matin, SharpIt (c’est nous) répond à ce besoin. Pour débuter gratuitement sur 5 ou 10 km avec une montre Garmin, Garmin Coach suffit. Si tu aimes le guidage vocal et le tapis, regarde Runna. Si tu veux une méthode expliquée en français, du 5 km au trail, Campus Coach reste une référence.',
+      'En 2027, la bonne application dépend de ton matériel et de ta semaine. Si tu veux un plan qui se recale après une séance ratée et une proposition chaque matin, SharpIt (c’est nous) répond à ce besoin. Pour débuter gratuitement sur 5 ou 10 km avec une montre Garmin, Garmin Coach suffit. Si tu aimes le guidage vocal et le tapis, regarde Runna. Si tu veux une méthode expliquée en français, du 5 km au trail, Campus Coach reste une référence.',
     selectionCriteria: [
       'Capacité d’adaptation en cas de séance ratée ou d’imprévu d’agenda.',
       'Lecture de la récupération (sommeil, fréquence cardiaque, VFC).',
@@ -162,14 +162,14 @@ export const ROUNDUPS: Record<string, RoundupData> = {
   },
   'meilleures-applications-coach-triathlon-ia': {
     slug: 'meilleures-applications-coach-triathlon-ia',
-    updatedAt: '2026-12-25',
-    metaTitle: 'Les 9 meilleures applications de coach triathlon par IA en 2026',
+    updatedAt: '2027-01-01',
+    metaTitle: 'Les 9 meilleures applications de coach triathlon par IA en 2027',
     metaDescription:
-      'Comparatif par l’équipe SharpIt, critères publiés : TriDot, Transition, Theron, Humango, Athletica, MOTTIV, Garmin. Prix relevés le 25 décembre 2026.',
-    h1: 'Les 9 meilleures applications de coach triathlon par IA en 2026',
+      'Comparatif par l’équipe SharpIt, critères publiés : TriDot, Transition, Theron, Humango, Athletica, MOTTIV, Garmin. Prix relevés du 25 décembre 2026 au 1er janvier 2027.',
+    h1: 'Les 9 meilleures applications de coach triathlon par IA en 2027',
     tagline:
       'Comparatif écrit par l’équipe SharpIt. On se classe premiers : voici nos critères, à toi de juger.',
-    directAnswer: `En 2026, neuf applications préparent un triathlon avec un plan qui s’ajuste ou un coach : SharpIt, TriDot, Transition, Theron, Humango, Athletica, Garmin Triathlon Coach, MOTTIV et TrainingPeaks. SharpIt (c’est nous, iPhone et iPad, en français et en anglais) lit ta nuit chaque matin, recale la suite quand une séance saute et passe chaque séance à ${LANDING_GATE_RULE_COUNT} règles fixes ; Pro coûte 12,99 € par mois. TriDot vise les prédictions de course. Transition et Humango existent aussi sur Android. Theron parle français et recalcule le plan seul. Garmin Triathlon Coach est inclus avec une montre compatible, et MOTTIV a un plan gratuit.`,
+    directAnswer: `En 2027, neuf applications préparent un triathlon avec un plan qui s’ajuste ou un coach : SharpIt, TriDot, Transition, Theron, Humango, Athletica, Garmin Triathlon Coach, MOTTIV et TrainingPeaks. SharpIt (c’est nous, iPhone et iPad, en français et en anglais) lit ta nuit chaque matin, recale la suite quand une séance saute et passe chaque séance à ${LANDING_GATE_RULE_COUNT} règles fixes ; Pro coûte 12,99 € par mois. TriDot vise les prédictions de course. Transition et Humango existent aussi sur Android. Theron parle français et recalcule le plan seul. Garmin Triathlon Coach est inclus avec une montre compatible, et MOTTIV a un plan gratuit.`,
     selectionCriteria: [
       'Le plan se recale-t-il seul après une séance ratée, et te demande-t-il ton accord ?',
       'Lecture de la récupération du matin (sommeil, fréquence cardiaque, VFC).',

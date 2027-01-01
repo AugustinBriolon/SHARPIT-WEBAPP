@@ -3,9 +3,15 @@ import Link from 'next/link';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
 import { JsonLdScript } from '@/components/seo/json-ld-script';
-import { SeoBreadcrumbs, SeoCtaBanner, SeoFooter, SeoHeader } from '@/components/seo/seo-shell';
+import {
+  SeoBreadcrumbs,
+  SeoCtaBanner,
+  SeoFaqSection,
+  SeoFooter,
+  SeoHeader,
+} from '@/components/seo/seo-shell';
 import type { SiteSection } from '@/content/site-sections';
-import { breadcrumbList, jsonLdGraph } from '@/seo/json-ld';
+import { breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
 import { SITE_ORIGIN } from '@/seo/site';
 
 export function sectionMetadata(section: SiteSection): Metadata {
@@ -30,6 +36,7 @@ export function SeoSectionPage({ section }: { section: SiteSection }) {
       hasPart: items.map((item) => ({ '@type': 'WebPage', url: `${SITE_ORIGIN}${item.href}` })),
     },
     breadcrumbList(trail, section.path),
+    ...(section.faq ? [faqPage(section.faq)] : []),
   );
   return (
     <div className="bg-background text-foreground min-h-screen">
@@ -55,6 +62,7 @@ export function SeoSectionPage({ section }: { section: SiteSection }) {
             </li>
           ))}
         </ul>
+        <SeoFaqSection items={section.faq ?? []} />
         <SeoCtaBanner />
       </main>
       <SeoFooter />

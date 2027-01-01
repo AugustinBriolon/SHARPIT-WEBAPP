@@ -33,7 +33,7 @@ export type CompetitorData = {
 export const COMPETITORS: Record<string, CompetitorData> = {
   runna: {
     slug: 'runna',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'Runna',
     metaTitle: 'Alternative à Runna : un plan qui se répare quand tu rates une séance',
     metaDescription:
@@ -78,7 +78,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
         feature: 'Prix',
         sharpit: '12,99 € par mois ou 99,99 € par an',
         competitor:
-          '19,99 $ par mois ou 119,99 $ par an aux États-Unis (page tarifs, 25 décembre 2026)',
+          '19,99 $ par mois ou 119,99 $ par an aux États-Unis (page tarifs, 1er janvier 2027)',
         winner: 'draw',
       },
     ],
@@ -101,7 +101,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   'campus-coach': {
     slug: 'campus-coach',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'Campus Coach',
     metaTitle: 'Alternative à Campus Coach : un plan qui se recale après un imprévu',
     metaDescription:
@@ -134,7 +134,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       {
         feature: 'Prix',
         sharpit: '12,99 € par mois ou 99,99 € par an',
-        competitor: '15 € par mois ou 119 € par an (site Campus Coach, 25 décembre 2026)',
+        competitor: '15 € par mois ou 119 € par an (site Campus Coach, 1er janvier 2027)',
         winner: 'draw',
       },
       {
@@ -165,7 +165,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   trainingpeaks: {
     slug: 'trainingpeaks',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'TrainingPeaks',
     metaTitle: 'Alternative à TrainingPeaks : un plan qui se recale sans coach',
     metaDescription:
@@ -207,7 +207,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       {
         feature: 'Prix de l’abonnement athlète',
         sharpit: '12,99 € par mois ou 99,99 € par an',
-        competitor: 'Premium à 19,95 $ par mois ou 134,99 $ par an (page tarifs, 25 décembre 2026)',
+        competitor: 'Premium à 19,95 $ par mois ou 134,99 $ par an (page tarifs, 1er janvier 2027)',
         winner: 'draw',
       },
     ],
@@ -231,7 +231,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   tridot: {
     slug: 'tridot',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'TriDot',
     metaTitle: 'Alternative à TriDot : un coach triathlon IA en français',
     metaDescription:
@@ -273,7 +273,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
       {
         feature: 'Prix',
         sharpit: '12,99 € par mois ou 99,99 € par an',
-        competitor: 'De 14,99 € à 89 € par mois, 199 € avec coach (page tarifs, 25 décembre 2026)',
+        competitor: 'De 14,99 € à 89 € par mois, 199 € avec coach (page tarifs, 1er janvier 2027)',
         winner: 'draw',
       },
     ],
@@ -299,7 +299,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   // athletica.ai (home, triathlon, pricing), mymottiv.com (home, pricing) and their App Store pages.
   transition: {
     slug: 'transition',
-    updatedAt: '2026-12-25',
+    updatedAt: '2026-12-30',
     name: 'Transition',
     metaTitle: 'Alternative à Transition : un coach triathlon IA en français',
     metaDescription:
@@ -374,7 +374,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   theron: {
     slug: 'theron',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'Theron',
     metaTitle: 'Alternative à Theron : un coach triathlon qui te demande ton accord',
     metaDescription:
@@ -424,7 +424,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
         feature: 'Prix',
         sharpit: '12,99 € par mois ou 99,99 € par an',
         competitor:
-          '19,99 $ par mois ou 119,99 $ par an aux États-Unis ; environ 17,99 € par mois en zone euro (site Theron, 25 décembre 2026)',
+          '19,99 $ par mois ou 119,99 $ par an aux États-Unis ; environ 17,99 € par mois en zone euro (site Theron, 1er janvier 2027)',
         winner: 'sharpit',
       },
     ],
@@ -448,7 +448,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   athletica: {
     slug: 'athletica',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'Athletica',
     metaTitle: 'Alternative à Athletica : un coach IA qui propose, tu valides',
     metaDescription:
@@ -498,7 +498,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
         feature: 'Prix',
         sharpit: '12,99 € par mois ou 99,99 € par an',
         competitor:
-          '19,90 $ par mois, 99 $ les six mois ou 189 $ par an (page tarifs, 25 décembre 2026)',
+          '19,90 $ par mois, 99 $ les six mois ou 189 $ par an (page tarifs, 1er janvier 2027)',
         winner: 'draw',
       },
     ],
@@ -518,7 +518,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
   },
   mottiv: {
     slug: 'mottiv',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     name: 'MOTTIV',
     metaTitle: 'Alternative à MOTTIV : un plan triathlon qui lit ta nuit',
     metaDescription:
@@ -568,7 +568,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
         feature: 'Prix',
         sharpit: '12,99 € par mois ou 99,99 € par an',
         competitor:
-          'Gratuit, ou Premium à 19,99 $ par mois ou 179,99 $ par an (page tarifs, 25 décembre 2026)',
+          'Gratuit, ou Premium à 19,99 $ par mois ou 179,99 $ par an (page tarifs, 1er janvier 2027)',
         winner: 'draw',
       },
     ],

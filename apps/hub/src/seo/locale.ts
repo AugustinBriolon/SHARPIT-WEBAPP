@@ -94,3 +94,14 @@ export const SEO_UI = {
 } as const;
 
 export type SeoUi = (typeof SEO_UI)[Locale];
+
+/** « 1er janvier 2027 », « 1 January 2027 »: a page's ISO date in words. */
+export function longDay(date: string, locale: Locale = 'fr'): string {
+  const day = new Intl.DateTimeFormat(SEO_UI[locale].dateLocale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(date));
+  return locale === 'fr' ? day.replace(/^1 /, '1er ') : day;
+}

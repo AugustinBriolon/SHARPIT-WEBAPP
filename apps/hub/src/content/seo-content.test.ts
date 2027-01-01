@@ -4,7 +4,8 @@ import { ABOUT } from './about';
 import { COMPETITORS } from './seo-competitors';
 import { publicPaths } from '@/seo/site';
 import { GUIDES } from './seo-guides';
-import { guideLinks } from './published-articles';
+import { guideLinks, PUBLISHED_ARTICLES } from './published-articles';
+import { recentPages } from './site-sections';
 import { PILLARS, WATCH_ANSWER } from './seo-pillars';
 import { TOOLS } from './seo-tools';
 import { GLOSSARY } from './seo-glossary';
@@ -88,6 +89,26 @@ describe('the SEO pages copy', () => {
       ...Object.values(RACES),
     ].flatMap((page) => page.related.map((l) => l.href));
     expect(links.filter((href) => !publicPaths().includes(href))).toEqual([]);
+  });
+
+  it('links every guide, article and long term only to public pages', () => {
+    const markdown = JSON.stringify([PUBLISHED_ARTICLES, GLOSSARY]);
+    const inText = [...markdown.matchAll(/\]\((\/[^)#]*)\)/g)].map(([, href]) => href);
+    const listed = Object.values(GUIDES).flatMap((guide) => guide.related ?? []);
+    const hrefs = [...inText, ...listed.map((link) => link.href)];
+    expect(hrefs.length).toBeGreaterThan(50);
+    expect(hrefs.filter((href) => !publicPaths().includes(href))).toEqual([]);
+  });
+
+  it('lists each recent page once, newest first', () => {
+    const recent = recentPages(6);
+    expect(new Set(recent.map((page) => page.href)).size).toBe(6);
+    const dates = recent.map((page) => page.updatedAt);
+    expect(dates).toEqual([...dates].sort().reverse());
+    const sections = recent.map((page) => page.href.split('/')[1]);
+    for (const section of sections) {
+      expect(sections.filter((s) => s === section).length, section).toBeLessThanOrEqual(3);
+    }
   });
 
   it('points each sport pillar to guides that exist and are public', () => {

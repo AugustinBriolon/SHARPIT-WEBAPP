@@ -1,0 +1,46 @@
+{
+  "slug": "nolio-ou-trainingpeaks",
+  "title": "Nolio ou TrainingPeaks : lequel choisir ?",
+  "metaTitle": "Nolio ou TrainingPeaks : comparatif prix et usages 2027",
+  "metaDescription": "Nolio ou TrainingPeaks, pour un sportif ou un entraîneur : prix relevés le 1er janvier 2027, langue, montres reliées, suivi de la charge, et qui choisir.",
+  "directAnswer": "Choisis Nolio si tu veux une plateforme en français, payée en euros, avec un compte sportif gratuit qui comprend les séances structurées. Choisis TrainingPeaks si ton entraîneur y travaille déjà, ou si tu veux acheter un plan tout fait sur sa boutique. Les deux servent à planifier et à analyser ; aucun des deux ne remplace l’entraîneur. Ce comparatif est écrit par l’équipe de SharpIt, une application différente, citée à la fin.",
+  "body": "### Les prix pour un sportif\n\n| | Nolio | TrainingPeaks |\n| --- | --- | --- |\n| Compte gratuit | Oui : synchronisation, séances structurées, analyse | Oui, compte de base |\n| Abonnement mensuel | 6,90 € | 19,95 $ |\n| Abonnement annuel | Non affiché sur la page tarifs | 134,99 $ |\n| Essai | Le compte gratuit n’a pas de limite de durée | 14 jours de Premium |\n\n### Les prix pour un entraîneur\n\n| | Nolio | TrainingPeaks |\n| --- | --- | --- |\n| Entrée de gamme | 19,90 € par mois, 3 athlètes | À partir de 21,99 $ par mois, 4 comptes de base et 1 Premium inclus |\n| Formule courante | 29,90 € par mois, 25 athlètes | 54,99 $ par mois à partir de 5 comptes de base |\n| Plusieurs entraîneurs | 39,90 € par mois, 30 athlètes, 2 entraîneurs | Non relevé |\n| Athlète Premium en plus | 2 à 3 € par mois selon la formule | 9 $ par mois, dégressif selon le nombre |\n| Frais de départ | Aucun affiché, un mois d’essai | 99 $, offerts avec un code affiché sur la page |\n\nPrix lus le 1er janvier 2027 sur les pages officielles. Nolio facture en euros, TrainingPeaks en dollars : compte le change et les taxes.\n\n### Ce que les deux font\n\n- Planifier des séances détaillées et les envoyer vers l’appareil du sportif.\n- Recevoir les séances faites et suivre la charge dans le temps.\n- Échanger entre sportif et entraîneur autour de chaque séance.\n\n### Là où Nolio se distingue\n\n- **La langue** : l’éditeur est français, le site et le centre d’aide existent en français. La fiche App Store indique cinq langues.\n- **Les connexions** : Garmin, Suunto, Polar, COROS, Wahoo, Strava, Zwift, Apple Watch, Withings, Oura et WHOOP figurent parmi les services listés.\n- **La charge au ressenti** : à côté d’un calcul par puissance, allure ou cardio, tu peux suivre une charge fondée sur ton effort perçu, pratique pour la musculation ou la natation.\n\n### Là où TrainingPeaks se distingue\n\n- **L’habitude** : beaucoup d’entraîneurs de triathlon y travaillent, et leurs modèles de séances y sont déjà.\n- **La boutique de plans** : tu peux acheter un plan écrit par un entraîneur et le charger dans ton calendrier.\n- **La mise en relation** : un service séparé te trouve un entraîneur humain, à partir de 149 $ par mois.\n\n### Lequel pour toi ?\n\n- **Ton entraîneur utilise déjà l’un des deux** : prends le sien.\n- **Tu t’entraînes seul, en français, sans budget** : commence par le compte gratuit de Nolio.\n- **Tu veux un plan acheté à l’unité** : TrainingPeaks.\n- **Tu entraînes 10 à 30 sportifs en France** : compare les deux grilles avec ton nombre réel d’athlètes. Nolio revient en général moins cher sur les prix affichés.\n\n### Et si tu n’as pas d’entraîneur ?\n\nCes deux plateformes affichent un plan, elles attendent que quelqu’un l’écrive et le corrige. Si c’est ce travail-là qui te manque, regarde du côté des applications qui construisent le plan : [SharpIt](/coach-triathlon), la nôtre, ou les autres de notre [comparatif triathlon](/comparatifs/meilleures-applications-coach-triathlon-ia). SharpIt n’a pas d’espace entraîneur : pour suivre tes athlètes, reste sur Nolio ou TrainingPeaks.",
+  "faq": [
+    {
+      "question": "Nolio est-il gratuit ?",
+      "answer": "Oui pour le sportif : le compte gratuit comprend la synchronisation, les séances structurées et l’analyse. La version Premium coûte 6,90 € par mois (1er janvier 2027). Les entraîneurs paient un abonnement."
+    },
+    {
+      "question": "Existe-t-il une alternative française à TrainingPeaks ?",
+      "answer": "Nolio est la plus proche pour planifier, analyser et travailler avec un entraîneur. SharpIt, français aussi, construit le plan à la place d’un entraîneur."
+    },
+    {
+      "question": "Faut-il payer TrainingPeaks quand on a un entraîneur ?",
+      "answer": "Pas toujours : TrainingPeaks présente Premium comme facultatif avec un entraîneur. Demande au tien quelle formule il utilise avec ses athlètes."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Nolio, tarifs",
+      "href": "https://www.nolio.io/pricing/"
+    },
+    {
+      "label": "Nolio, connexions",
+      "href": "https://www.nolio.io/connectors/"
+    },
+    {
+      "label": "Nolio, fiche App Store",
+      "href": "https://apps.apple.com/app/nolio/id1615773607"
+    },
+    {
+      "label": "TrainingPeaks, tarifs sportifs",
+      "href": "https://www.trainingpeaks.com/pricing/"
+    },
+    {
+      "label": "TrainingPeaks, tarifs entraîneurs",
+      "href": "https://www.trainingpeaks.com/pricing/for-coaches/"
+    }
+  ],
+  "publishedAt": "2027-01-01",
+  "updatedAt": "2027-01-01"
+}

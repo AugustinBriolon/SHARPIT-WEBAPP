@@ -3,16 +3,20 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
+import { HelpMarkdown } from '@/components/help/help-markdown';
 import { JsonLdScript } from '@/components/seo/json-ld-script';
 import {
   SeoBreadcrumbs,
   SeoCtaBanner,
+  SeoFaqSection,
   SeoFooter,
   SeoHeader,
+  SeoSources,
   SeoUpdated,
 } from '@/components/seo/seo-shell';
+import { EasyPaceCalculator } from '@/components/tools/easy-pace-calculator';
 import { findTerm, GLOSSARY } from '@/content/seo-glossary';
-import { breadcrumbList, jsonLdGraph } from '@/seo/json-ld';
+import { breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
 import { SITE_ORIGIN } from '@/seo/site';
 
 type Props = { params: Promise<{ terme: string }> };
@@ -27,8 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {};
   }
   return {
-    title: `${term.term} : définition · Lexique SharpIt`,
-    description: term.definition,
+    title: `${term.metaTitle ?? `${term.term} : définition`} · Lexique SharpIt`,
+    description: term.metaDescription ?? term.definition,
     alternates: { canonical: `${SITE_ORIGIN}/lexique/${term.slug}` },
     robots: { index: true, follow: true },
   };
@@ -59,6 +63,7 @@ export default async function TermPage({ params }: Props) {
       },
     },
     breadcrumbList(trail, path),
+    ...(term.faq ? [faqPage(term.faq)] : []),
   );
   return (
     <div className="bg-background text-foreground min-h-screen">
@@ -77,6 +82,12 @@ export default async function TermPage({ params }: Props) {
               </p>
             ))}
           </div>
+          {term.widget === 'easy-pace' ? <EasyPaceCalculator /> : null}
+          {term.details ? (
+            <div className="mt-12">
+              <HelpMarkdown markdown={term.details} />
+            </div>
+          ) : null}
           <h2 className="text-foreground mt-12 text-base font-medium">Voir aussi</h2>
           <ul className="mt-3 space-y-2">
             {term.related.map((link) => (
@@ -88,6 +99,8 @@ export default async function TermPage({ params }: Props) {
             ))}
           </ul>
         </article>
+        <SeoFaqSection items={term.faq ?? []} />
+        <SeoSources sources={term.sources ?? []} />
         <SeoCtaBanner />
       </main>
       <SeoFooter />

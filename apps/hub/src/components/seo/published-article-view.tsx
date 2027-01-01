@@ -11,6 +11,7 @@ import {
   SeoFaqSection,
   SeoFooter,
   SeoHeader,
+  SeoSources,
   SeoUpdated,
 } from '@/components/seo/seo-shell';
 import { articleNode, breadcrumbList, faqPage, jsonLdGraph } from '@/seo/json-ld';
@@ -71,26 +72,7 @@ export function PublishedArticleView({ article }: { article: PublishedArticle })
           </div>
         </article>
         <SeoFaqSection items={article.faq} />
-        {article.sources.length ? (
-          <section aria-labelledby="sources-heading" className="my-12 max-w-3xl">
-            <h2 className="text-foreground text-base font-medium" id="sources-heading">
-              Sources
-            </h2>
-            <ul className="text-muted-foreground mt-3 space-y-2 text-sm">
-              {article.sources.map((source) => (
-                <li key={source.href}>
-                  <a
-                    className="underline underline-offset-4"
-                    href={source.href}
-                    rel="noopener noreferrer"
-                  >
-                    {source.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <SeoSources sources={article.sources} />
         <SeoCtaBanner />
       </main>
       <SeoFooter />

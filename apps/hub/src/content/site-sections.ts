@@ -18,7 +18,20 @@ export type SiteSection = {
   h1: string;
   lead: string;
   items: () => SectionItem[];
+  /** Questions people reach this index with, answered on it. */
+  faq?: { question: string; answer: string }[];
+  /** The day `faq` last changed: an index is otherwise dated by its newest page. */
+  faqUpdatedAt?: string;
 };
+
+function articleItems(keep: (article: (typeof PUBLISHED_ARTICLES)[number]) => boolean) {
+  return PUBLISHED_ARTICLES.filter(keep).map((a) => ({
+    title: a.title,
+    description: a.metaDescription,
+    href: `/guides/${a.slug}`,
+    updatedAt: a.updatedAt,
+  }));
+}
 
 /** The editorial sections of the apex: each has an index page, a footer link and a crumb. */
 export const SITE_SECTIONS: readonly SiteSection[] = [
@@ -53,12 +66,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
         href: `/guides/${g.slug}`,
         updatedAt: g.updatedAt,
       })),
-      ...PUBLISHED_ARTICLES.map((a) => ({
-        title: a.title,
-        description: a.metaDescription,
-        href: `/guides/${a.slug}`,
-        updatedAt: a.updatedAt,
-      })),
+      ...articleItems(() => true),
     ],
   },
   {
@@ -117,13 +125,33 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
       'Les applications de coach triathlon et de plan running comparées, avec nos critères et les prix relevés sur leurs pages.',
     h1: 'Comparatifs',
     lead: 'Les applications d’entraînement comparées, critères et dates à l’appui.',
-    items: () =>
-      Object.values(ROUNDUPS).map((r) => ({
+    items: () => [
+      ...Object.values(ROUNDUPS).map((r) => ({
         title: r.h1,
         description: r.metaDescription,
         href: `/comparatifs/${r.slug}`,
         updatedAt: r.updatedAt,
       })),
+      ...articleItems((a) => a.slug === 'nolio-ou-trainingpeaks'),
+    ],
+    faqUpdatedAt: '2027-01-01',
+    faq: [
+      {
+        question: 'Quelle alternative française à TrainingPeaks pour suivre son entraînement ?',
+        answer:
+          'Nolio, édité en France, est la plus proche : un compte sportif gratuit, un abonnement pour les entraîneurs et les mêmes usages (planifier, envoyer les séances vers la montre, échanger). SharpIt, français aussi, répond à un autre besoin : il construit ton plan et le recale, sans entraîneur humain.',
+      },
+      {
+        question: 'Nolio ou TrainingPeaks : quelle plateforme choisir pour un coach ?',
+        answer:
+          'Nolio facture en euros, en français, à partir de 19,90 € par mois pour 3 athlètes. TrainingPeaks facture en dollars, à partir de 21,99 $ par mois avec 4 comptes de base et un Premium inclus. Notre guide détaille les deux grilles, relevées le 1er janvier 2027.',
+      },
+      {
+        question: 'Quelle application pour coacher des sportifs en triathlon ou en running ?',
+        answer:
+          'Nolio, TrainingPeaks et Humango ont un mode pour les entraîneurs qui suivent plusieurs athlètes. SharpIt n’en a pas : c’est une application pour le sportif lui-même.',
+      },
+    ],
   },
   {
     path: '/alternatives',
@@ -152,3 +180,30 @@ export function findSection(path: string): SiteSection {
 }
 
 export const latestDate = (dates: string[]) => dates.reduce((a, b) => (a > b ? a : b));
+
+/** The day a section's index last changed: its newest page, or its own questions. */
+export function sectionUpdatedAt(section: SiteSection): string {
+  const dates = section.items().map((item) => item.updatedAt);
+  return latestDate(section.faqUpdatedAt ? [...dates, section.faqUpdatedAt] : dates);
+}
+
+/** What a newcomer reads first when several pages changed the same day. */
+const RECENT_ORDER = ['/guides', '/lexique', '/comparatifs', '/outils', '/plans', '/courses'];
+const RECENT_PER_SECTION = 2;
+
+/** The pages that changed last, two per section at most so one topic never fills the list. */
+export function recentPages(count: number): SectionItem[] {
+  const rank = ({ path }: SiteSection) => (RECENT_ORDER.indexOf(path) + 1 || Infinity) - 1;
+  const perSection = [...SITE_SECTIONS]
+    .sort((a, b) => rank(a) - rank(b))
+    .flatMap((section) =>
+      section
+        .items()
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, RECENT_PER_SECTION),
+    );
+  const byHref = new Map(perSection.map((item) => [item.href, item]));
+  return [...byHref.values()]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, count);
+}

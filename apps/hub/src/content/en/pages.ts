@@ -42,7 +42,7 @@ export const EN_MORNING = {
 export const EN_ABOUT = {
   path: '/en',
   frPath: '/a-propos',
-  updatedAt: '2026-12-24',
+  updatedAt: '2026-12-30',
   metaTitle: 'SharpIt, the AI endurance coach for iPhone',
   metaDescription:
     'SharpIt is an iPhone app that coaches triathlon, running, cycling and swimming with AI: who makes it, what it does, what it costs.',
@@ -174,7 +174,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
   'running-coach': {
     slug: 'running-coach',
     frPath: '/coach-running',
-    updatedAt: DATE,
+    updatedAt: '2026-12-30',
     sport: 'Running',
     metaTitle: 'Online running coach: a running plan that adapts',
     metaDescription:
@@ -309,7 +309,7 @@ export const EN_PILLARS: Record<string, EnPage<PillarData>> = {
   'morning-training-decision': {
     slug: 'morning-training-decision',
     frPath: '/decision-du-matin',
-    updatedAt: DATE,
+    updatedAt: '2026-12-30',
     sport: 'Today’s session',
     navLabel: 'Do today’s session or ease it?',
     metaTitle: 'Do today’s session or ease it? The morning decision',
@@ -401,7 +401,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
   trainingpeaks: {
     slug: 'trainingpeaks',
     frPath: '/alternatives/trainingpeaks',
-    updatedAt: DATE,
+    updatedAt: '2027-01-01',
     name: 'TrainingPeaks',
     metaTitle: 'TrainingPeaks alternative: a plan that repairs itself without a coach',
     metaDescription:
@@ -443,7 +443,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       {
         feature: 'Athlete subscription',
         sharpit: PRICE,
-        competitor: 'Premium at $19.95 a month or $134.99 a year (pricing page, 25 December 2026)',
+        competitor: 'Premium at $19.95 a month or $134.99 a year (pricing page, 1 January 2027)',
         winner: 'draw',
       },
     ],
@@ -463,7 +463,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
   tridot: {
     slug: 'tridot',
     frPath: '/alternatives/tridot',
-    updatedAt: DATE,
+    updatedAt: '2027-01-01',
     name: 'TriDot',
     metaTitle: 'TriDot alternative: an AI triathlon coach that explains itself',
     metaDescription:
@@ -499,7 +499,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
       {
         feature: 'Price',
         sharpit: PRICE,
-        competitor: '€14.99 to €89 a month, €199 with a coach (pricing page, 25 December 2026)',
+        competitor: '€14.99 to €89 a month, €199 with a coach (pricing page, 1 January 2027)',
         winner: 'draw',
       },
     ],
@@ -520,7 +520,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
   transition: {
     slug: 'transition',
     frPath: '/alternatives/transition',
-    updatedAt: DATE,
+    updatedAt: '2026-12-30',
     name: 'Transition',
     metaTitle: 'Transition alternative: an AI triathlon coach that shows its reasons',
     metaDescription:
@@ -595,7 +595,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
   theron: {
     slug: 'theron',
     frPath: '/alternatives/theron',
-    updatedAt: DATE,
+    updatedAt: '2027-01-01',
     name: 'Theron',
     metaTitle: 'Theron alternative: a triathlon coach that asks for your consent',
     metaDescription:
@@ -645,7 +645,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
         feature: 'Price',
         sharpit: PRICE,
         competitor:
-          '$19.99 a month or $119.99 a year in the US; about €17.99 a month in the eurozone (Theron site, 25 December 2026)',
+          '$19.99 a month or $119.99 a year in the US; about €17.99 a month in the eurozone (Theron site, 1 January 2027)',
         winner: 'sharpit',
       },
     ],
@@ -666,7 +666,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
   athletica: {
     slug: 'athletica',
     frPath: '/alternatives/athletica',
-    updatedAt: DATE,
+    updatedAt: '2027-01-01',
     name: 'Athletica',
     metaTitle: 'Athletica alternative: an AI coach that proposes, you approve',
     metaDescription:
@@ -710,7 +710,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
         feature: 'Price',
         sharpit: PRICE,
         competitor:
-          '$19.90 a month, $99 for six months or $189 a year (pricing page, 25 December 2026)',
+          '$19.90 a month, $99 for six months or $189 a year (pricing page, 1 January 2027)',
         winner: 'draw',
       },
     ],
@@ -730,7 +730,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
   mottiv: {
     slug: 'mottiv',
     frPath: '/alternatives/mottiv',
-    updatedAt: DATE,
+    updatedAt: '2027-01-01',
     name: 'MOTTIV',
     metaTitle: 'MOTTIV alternative: a triathlon plan that reads your night',
     metaDescription:
@@ -780,7 +780,7 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
         feature: 'Price',
         sharpit: PRICE,
         competitor:
-          'Free, or Premium at $19.99 a month or $179.99 a year (pricing page, 25 December 2026)',
+          'Free, or Premium at $19.99 a month or $179.99 a year (pricing page, 1 January 2027)',
         winner: 'draw',
       },
     ],
@@ -806,14 +806,14 @@ export const EN_COMPETITORS: Record<string, EnPage<CompetitorData>> = {
 export const EN_ROUNDUP: EnPage<RoundupData> = {
   slug: 'best-ai-triathlon-coach-apps',
   frPath: '/comparatifs/meilleures-applications-coach-triathlon-ia',
-  updatedAt: DATE,
-  metaTitle: 'The 9 best AI triathlon coach apps in 2026',
+  updatedAt: '2027-01-01',
+  metaTitle: 'The 9 best AI triathlon coach apps in 2027',
   metaDescription:
-    'Compared by the SharpIt team, criteria published: TriDot, Transition, Theron, Humango, Athletica, MOTTIV, Garmin. Prices read on 25 December 2026.',
-  h1: 'The 9 best AI triathlon coach apps in 2026',
+    'Compared by the SharpIt team, criteria published: TriDot, Transition, Theron, Humango, Athletica, MOTTIV, Garmin. Prices read from 25 December 2026 to 1 January 2027.',
+  h1: 'The 9 best AI triathlon coach apps in 2027',
   tagline:
     'Written by the SharpIt team. We rank ourselves first: here are our criteria, judge for yourself.',
-  directAnswer: `In 2026, nine apps prepare a triathlon with a plan that adjusts or with a coach: SharpIt, TriDot, Transition, Theron, Humango, Athletica, Garmin Triathlon Coach, MOTTIV and TrainingPeaks. SharpIt (that is us, iPhone and iPad, English and French) reads your night every morning, repairs the week when a session is missed and checks every session against ${RULES} fixed rules; Pro costs €12.99 a month. TriDot suits race predictions. Transition and Humango also run on Android. Theron recalculates the plan by itself. Garmin Triathlon Coach comes with a compatible watch, and MOTTIV has a free plan.`,
+  directAnswer: `In 2027, nine apps prepare a triathlon with a plan that adjusts or with a coach: SharpIt, TriDot, Transition, Theron, Humango, Athletica, Garmin Triathlon Coach, MOTTIV and TrainingPeaks. SharpIt (that is us, iPhone and iPad, English and French) reads your night every morning, repairs the week when a session is missed and checks every session against ${RULES} fixed rules; Pro costs €12.99 a month. TriDot suits race predictions. Transition and Humango also run on Android. Theron recalculates the plan by itself. Garmin Triathlon Coach comes with a compatible watch, and MOTTIV has a free plan.`,
   selectionCriteria: [
     'Does the plan repair itself after a missed session, and does it ask for your consent?',
     'Reading of morning recovery (sleep, heart rate, HRV).',
@@ -987,14 +987,14 @@ export const EN_ROUNDUP: EnPage<RoundupData> = {
 export const EN_RUNNING_ROUNDUP: EnPage<RoundupData> = {
   slug: 'best-ai-running-coach-apps',
   frPath: '/comparatifs/meilleures-applications-plan-entrainement-running',
-  updatedAt: DATE,
-  metaTitle: 'The 6 best AI running coach apps in 2026',
+  updatedAt: '2027-01-01',
+  metaTitle: 'The 6 best AI running coach apps in 2027',
   metaDescription:
-    'Compared by the SharpIt team, criteria published: Runna, RunMotion Coach, AI Endurance, Garmin Run Coach, Nike Run Club. Prices read on 25 December 2026.',
-  h1: 'The 6 best AI running coach apps in 2026',
+    'Compared by the SharpIt team, criteria published: Runna, RunMotion Coach, AI Endurance, Garmin Run Coach, Nike Run Club. Prices read from 25 December 2026 to 1 January 2027.',
+  h1: 'The 6 best AI running coach apps in 2027',
   tagline:
     'Written by the SharpIt team. We rank ourselves first: here are our criteria, judge for yourself.',
-  directAnswer: `In 2026, the right running app depends on what goes wrong in your week. If sessions get missed and nights are short, SharpIt (that is us, iPhone and iPad) proposes a change every morning for free, and repairs the week with Pro at €12.99 a month. Runna has plans from elite coaches for 5K to ultra. RunMotion Coach has a free plan for your goal and covers trail. AI Endurance forecasts your race and reads HRV. Garmin Run Coach comes with a compatible watch, and Nike Run Club is free with audio-guided runs.`,
+  directAnswer: `In 2027, the right running app depends on what goes wrong in your week. If sessions get missed and nights are short, SharpIt (that is us, iPhone and iPad) proposes a change every morning for free, and repairs the week with Pro at €12.99 a month. Runna has plans from elite coaches for 5K to ultra. RunMotion Coach has a free plan for your goal and covers trail. AI Endurance forecasts your race and reads HRV. Garmin Run Coach comes with a compatible watch, and Nike Run Club is free with audio-guided runs.`,
   selectionCriteria: [
     'Does the plan repair itself after a missed session, and does it ask for your consent?',
     'Reading of morning recovery (sleep, heart rate, HRV).',

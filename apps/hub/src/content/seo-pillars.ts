@@ -134,7 +134,7 @@ export const PILLARS: Record<string, PillarData> = {
   },
   'coach-running': {
     slug: 'coach-running',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     sport: 'Course à pied',
     metaTitle: 'Coach running en ligne : un plan de course qui s’adapte',
     metaDescription:
@@ -156,7 +156,7 @@ export const PILLARS: Record<string, PillarData> = {
       },
       {
         title: 'Comparé à toi, pas à une moyenne',
-        body: 'Tes mesures du matin sont comparées à tes quatorze derniers jours. Un écart de moins de 5 % est du bruit ; au-delà, il est lu et porté jusqu’à la décision du jour.',
+        body: 'Tes mesures du matin sont comparées à tes quatorze derniers jours. Un petit écart pèse peu ; un écart inhabituel pour toi pèse beaucoup dans la décision du jour.',
       },
       {
         title: 'Une progression sans blessure',
@@ -302,7 +302,7 @@ export const PILLARS: Record<string, PillarData> = {
   },
   'decision-du-matin': {
     slug: 'decision-du-matin',
-    updatedAt: '2026-12-25',
+    updatedAt: '2027-01-01',
     sport: 'Séance du jour',
     navLabel: 'Séance du jour',
     metaTitle: 'Faire ou alléger ta séance du jour : la décision du matin',
@@ -362,7 +362,7 @@ export const PILLARS: Record<string, PillarData> = {
       {
         question: 'Ma VFC est basse ce matin, je fais ma séance ?',
         answer:
-          'Une seule valeur basse dit peu : SharpIt traite un écart de moins de 5 % comme du bruit. Si elle reste basse plusieurs jours, ou si ta nuit et ta fréquence cardiaque au repos vont dans le même sens, remplace le travail dur par du facile. Une douleur ou une maladie demande un avis médical : SharpIt est un outil d’entraînement, pas un dispositif médical.',
+          'Une seule valeur basse dit peu : SharpIt la lit contre tes variations habituelles, et un petit écart pèse peu. Si elle reste basse plusieurs jours, ou si ta nuit et ta fréquence cardiaque au repos vont dans le même sens, remplace le travail dur par du facile. Une douleur ou une maladie demande un avis médical : SharpIt est un outil d’entraînement, pas un dispositif médical.',
       },
       {
         question: 'J’ai mal dormi, faut-il annuler la séance ?',

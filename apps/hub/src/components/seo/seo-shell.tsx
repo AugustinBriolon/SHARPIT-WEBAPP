@@ -6,7 +6,7 @@ import { HEADING } from '@/components/landing/landing-parts';
 import { SiteNav } from '@/components/site/site-chrome';
 import { ABOUT_PUBLISHER } from '@/content/about';
 import { AUTHOR_PATH } from '@/content/author';
-import { SEO_UI, type Locale } from '@/seo/locale';
+import { longDay, SEO_UI, type Locale } from '@/seo/locale';
 
 export type SeoCrumb = { label: string; href?: string };
 
@@ -21,12 +21,6 @@ export function SeoUpdated({
   byline?: boolean;
 }) {
   const t = SEO_UI[locale];
-  const day = new Intl.DateTimeFormat(t.dateLocale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(date));
   return (
     <p className="text-muted-foreground mt-4 text-sm">
       {byline ? (
@@ -42,7 +36,7 @@ export function SeoUpdated({
           {' · '}
         </>
       ) : null}
-      {t.updated} <time dateTime={date}>{day}</time>
+      {t.updated} <time dateTime={date}>{longDay(date, locale)}</time>
     </p>
   );
 }
@@ -106,6 +100,33 @@ export function SeoFaqSection({
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** The studies and pages a text rests on, last on the page. */
+export function SeoSources({ sources }: { sources: readonly { label: string; href: string }[] }) {
+  if (!sources.length) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="sources-heading" className="my-12 max-w-3xl">
+      <h2 className="text-foreground text-base font-medium" id="sources-heading">
+        Sources
+      </h2>
+      <ul className="text-muted-foreground mt-3 space-y-2 text-sm">
+        {sources.map((source) => (
+          <li key={source.href}>
+            <a
+              className="underline underline-offset-4"
+              href={source.href}
+              rel="noopener noreferrer"
+            >
+              {source.label}
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -1,0 +1,30 @@
+{
+  "slug": "statut-garmin-maintien",
+  "title": "Statut Garmin « Maintien » : est-ce que je stagne ?",
+  "metaTitle": "Statut Garmin « Maintien » : signification et que faire",
+  "metaDescription": "Ta montre Garmin affiche Maintien : ta charge suffit à garder ta forme, sans la faire monter. Quand c’est normal, et trois façons de repartir en Productif.",
+  "directAnswer": "« Maintien » veut dire que ta charge actuelle suffit à garder ton niveau, sans le faire monter. Ce n’est pas un reproche. En reprise, entre deux objectifs ou pendant une période chargée au travail, c’est même un bon résultat. Si tu veux progresser, change une seule chose à la fois : un peu plus de volume, ou une séance plus variée.",
+  "body": "### Pourquoi la montre dit « Maintien »\n\nLe statut compare l’évolution de ta VO2 max, ta charge aiguë et ton statut de VFC. Avec « Maintien », ta charge est régulière et ta forme ne bouge pas. Le corps s’est adapté à ce que tu lui donnes : les mêmes footings, à la même allure, sur le même parcours, finissent par entretenir plutôt que construire.\n\n### Quand il ne faut rien changer\n\n- Tu sors d’une course ou d’un gros bloc.\n- Ta vie est chargée et tu tiens déjà deux ou trois séances par semaine.\n- Tu débutes un plan : les premières semaines posent le volume, les progrès se voient ensuite.\n- Tu reviens de blessure et tu veux d’abord de la régularité.\n\n### Comment repasser en « Productif »\n\nGarmin conseille de varier les entraînements ou d’augmenter le volume. En pratique, choisis **une** de ces pistes et garde-la trois semaines :\n\n- **Ajoute du temps facile.** 10 à 15 minutes sur une ou deux sorties, en [endurance fondamentale](/lexique/endurance-fondamentale).\n- **Ajoute une séance de qualité** si tu n’en fais aucune : six fois une minute vite, une minute lente, suffit pour commencer. Nos [séances types de fractionné](/guides/fractionne-course-a-pied-seances-types) donnent la suite.\n- **Remplace une sortie moyenne par une [sortie longue](/guides/sortie-longue-course-a-pied)**, à allure facile.\n\nTout changer la même semaine est le meilleur moyen de passer de « Maintien » à [« Effort trop soutenu »](/guides/statut-garmin-effort-trop-soutenu).\n\n### Et si je reste en « Maintien » malgré tout ?\n\nRegarde l’écart entre tes jours faciles et tes jours durs. Si toutes tes sorties se ressemblent, trop rapides pour récupérer et trop lentes pour progresser, c’est là que se trouve la marge. L’[entraînement polarisé 80/20](/guides/entrainement-polarise-80-20) répond à ce cas.\n\nRegarde aussi la mesure elle-même : la VO2 max estimée bouge lentement, et plus tu es entraîné, plus elle bouge lentement. Un chrono qui baisse sur un parcours connu vaut mieux qu’un mot sur un écran.",
+  "faq": [
+    {
+      "question": "Le statut « Maintien » est-il mauvais ?",
+      "answer": "Non. Il dit que tu gardes ton niveau. C’est l’objectif de nombreuses semaines dans une saison."
+    },
+    {
+      "question": "Combien de temps peut-on rester en « Maintien » ?",
+      "answer": "Aussi longtemps que tu ne cherches pas à progresser. Si tu prépares une course et que le statut ne bouge pas après trois ou quatre semaines régulières, varie tes séances."
+    },
+    {
+      "question": "Faut-il courir plus pour passer en « Productif » ?",
+      "answer": "Pas toujours. Mieux séparer les sorties faciles et les séances dures suffit souvent, à volume égal."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Garmin, manuel de la Forerunner 965 : niveaux du statut d’entraînement",
+      "href": "https://www8.garmin.com/manuals/webhelp/GUID-0221611A-992D-495E-8DED-1DD448F7A066/FR-FR/GUID-6F81BF5B-B49A-4506-95E2-0F4A04D8B319.html"
+    }
+  ],
+  "publishedAt": "2027-01-01",
+  "updatedAt": "2027-01-01"
+}

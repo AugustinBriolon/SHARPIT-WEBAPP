@@ -6,7 +6,7 @@ import { COMPETITORS } from '@/content/seo-competitors';
 import { GUIDES } from '@/content/seo-guides';
 import { PILLARS } from '@/content/seo-pillars';
 import { ROUNDUPS } from '@/content/seo-roundups';
-import { latestDate, SITE_SECTIONS } from '@/content/site-sections';
+import { latestDate, sectionUpdatedAt, SITE_SECTIONS } from '@/content/site-sections';
 import { TOOLS } from '@/content/seo-tools';
 import { GLOSSARY } from '@/content/seo-glossary';
 import { PLANS } from '@/content/seo-plans';
@@ -22,7 +22,7 @@ import {
 export const SITE_ORIGIN = 'https://sharpit.app';
 
 /** Last real edit of the landing's copy, as YYYY-MM-DD. Bump it with the landing. */
-export const HOME_UPDATED_AT = '2026-12-25';
+export const HOME_UPDATED_AT = '2026-12-30';
 
 /** The day each legal page's own « Dernière mise à jour » line names; site.test.ts holds the two together. */
 export const LEGAL_UPDATED_AT = {
@@ -52,7 +52,7 @@ export function publicPages(): PublicPage[] {
     })),
     ...SITE_SECTIONS.map((section) => ({
       path: section.path,
-      updatedAt: latestDate(section.items().map((item) => item.updatedAt)),
+      updatedAt: sectionUpdatedAt(section),
     })),
     ...Object.values(TOOLS).map((t) => ({ path: `/outils/${t.slug}`, updatedAt: t.updatedAt })),
     ...Object.values(GLOSSARY).map((t) => ({ path: `/lexique/${t.slug}`, updatedAt: t.updatedAt })),

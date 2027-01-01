@@ -1,0 +1,30 @@
+{
+  "slug": "statut-garmin-recuperation-desentrainement",
+  "title": "Statut Garmin « Récupération » ou « Désentraînement » : la différence",
+  "metaTitle": "Garmin : statut « Récupération » ou « Désentraînement » ?",
+  "metaDescription": "Ta charge Garmin baisse : Récupération te prépare à la suite, Désentraînement dit que ta forme s’érode. Comment les distinguer et reprendre sans te blesser.",
+  "directAnswer": "Les deux statuts apparaissent quand ta charge baisse. « Récupération » veut dire que l’allègement aide ton corps à absorber un bloc intensif : c’est une étape utile. « Désentraînement » veut dire que tu t’entraînes beaucoup moins que d’habitude depuis une semaine ou plus, et que ta forme ne tient plus. Le premier se savoure, le second se corrige par une reprise progressive.",
+  "body": "### « Récupération » : laisse faire\n\nTu as allégé après des semaines chargées. C’est là que les progrès se fixent. Garmin parle d’une étape essentielle des périodes intensives, et conseille de reprendre une charge plus élevée quand tu te sens prêt.\n\nLes signes que tu peux repartir : un sommeil normal, des jambes légères sur un footing facile, l’envie d’accélérer, et une [VFC](/lexique/vfc) revenue autour de ta normale.\n\n### « Désentraînement » : pas de panique\n\nUne semaine de vacances ou un gros rhume suffit à l’afficher. Ce n’est pas une semaine qui efface une saison : tu perds un peu de fraîcheur cardio, qui revient vite. Après plusieurs semaines d’arrêt, la baisse est plus nette et la reprise demande plus de patience.\n\n### Reprendre selon la durée de l’arrêt\n\n| Arrêt | Reprise |\n| --- | --- |\n| Moins d’une semaine | Reprends ton plan là où il en est, sans rattraper |\n| 1 à 2 semaines | Une semaine de footings faciles, puis une première séance de qualité raccourcie |\n| 3 à 4 semaines | Deux semaines faciles, à volume réduit, avant toute intensité |\n| Plus d’un mois | Repars comme en début de préparation, avec des sorties courtes et fréquentes |\n\nCe sont des repères prudents. Après une blessure, suis d’abord ton soignant, puis [la reprise par étapes](/guides/reprendre-la-course-a-pied-apres-une-blessure).\n\n### Et pendant l’affûtage ?\n\nAvant une course, tu réduis ta charge exprès. Selon ton dosage, la montre peut afficher « Récupération », « Pic » ou même « Désentraînement ». Ne change pas ton [affûtage](/guides/affutage-avant-un-triathlon) pour obtenir un meilleur mot : « Pic » ne dure que peu de temps, et il n’est pas nécessaire de le voir pour faire une bonne course.\n\n### L’erreur à éviter\n\nVouloir effacer « Désentraînement » en une semaine. La charge qui remonte d’un coup mène droit à [« Effort trop soutenu »](/guides/statut-garmin-effort-trop-soutenu), et les tendons s’adaptent moins vite que le cœur.",
+  "faq": [
+    {
+      "question": "En combien de temps perd-on sa forme ?",
+      "answer": "Quelques jours d’arrêt ne se voient pas en course. Les pertes deviennent sensibles après deux semaines environ, et se rattrapent plus vite qu’elles n’ont été gagnées la première fois."
+    },
+    {
+      "question": "Le statut « Récupération » fait-il baisser ma VO2 max ?",
+      "answer": "Pas en lui-même. Une courte période légère aide à récupérer. C’est un arrêt prolongé qui fait reculer la VO2 max."
+    },
+    {
+      "question": "La musculation ou la natation évitent-elles le « Désentraînement » ?",
+      "answer": "Elles entretiennent ta condition, mais le statut a besoin d’une VO2 max mesurée en course à pied ou à vélo. Il peut donc mal refléter une période où tu changes de sport."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Garmin, manuel de la Forerunner 965 : niveaux du statut d’entraînement",
+      "href": "https://www8.garmin.com/manuals/webhelp/GUID-0221611A-992D-495E-8DED-1DD448F7A066/FR-FR/GUID-6F81BF5B-B49A-4506-95E2-0F4A04D8B319.html"
+    }
+  ],
+  "publishedAt": "2027-01-01",
+  "updatedAt": "2027-01-01"
+}

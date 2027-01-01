@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const SANTE: HelpCategory = {
   slug: 'sante',
-  updatedAt: '2026-10-20',
+  updatedAt: '2026-12-30',
   title: 'Santé et journal',
   description:
     'Ton bilan, ton âge biologique, tes zones sensibles, ton journal et ton check-in du matin.',

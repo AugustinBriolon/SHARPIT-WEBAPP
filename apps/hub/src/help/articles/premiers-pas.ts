@@ -2,7 +2,7 @@ import type { HelpCategory } from '../types';
 
 export const PREMIERS_PAS: HelpCategory = {
   slug: 'premiers-pas',
-  updatedAt: '2026-12-25',
+  updatedAt: '2026-12-30',
   title: 'Premiers pas',
   description: 'Ce que fait SharpIt, créer ton compte et t’y retrouver dans l’app.',
   icon: 'start',

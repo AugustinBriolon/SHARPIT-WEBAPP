@@ -21,6 +21,7 @@ export type GuideData = {
   steps: GuideStep[];
   goldenRules: string[];
   faq: { question: string; answer: string }[];
+  related?: { label: string; href: string }[];
 };
 
 export const GUIDES: Record<string, GuideData> = {
@@ -76,7 +77,7 @@ export const GUIDES: Record<string, GuideData> = {
   },
   'statut-garmin-non-productif-que-faire': {
     slug: 'statut-garmin-non-productif-que-faire',
-    updatedAt: '2026-12-09',
+    updatedAt: '2027-01-01',
     metaTitle: 'Statut Garmin « Non productif » : pourquoi et comment réagir ?',
     metaDescription:
       'Ta montre Garmin affiche le statut Non productif ? Comprends pourquoi ta charge monte alors que ta condition stagne, et comment ajuster tes séances dès aujourd’hui.',
@@ -86,7 +87,7 @@ export const GUIDES: Record<string, GuideData> = {
       'Le statut d’entraînement « Non productif » sur ta montre Garmin signifie que ta charge reste stable ou monte alors que ta VO2 max estimée baisse. Les causes : mauvais sommeil, stress, chaleur, footings trop rapides. Passe 3 à 5 jours en endurance facile et regarde la tendance.',
     calloutTitle: 'SharpIt lit ta forme chaque matin',
     calloutText:
-      'SharpIt lit chaque matin ta nuit et ta VFC (Apple Santé, Withings) et te propose d’alléger ou de garder la séance du jour.',
+      'SharpIt lit chaque matin ta nuit et ta VFC (Apple Santé ou Garmin) et te propose d’alléger ou de garder la séance du jour.',
     stepsTitle: 'Pourquoi ta montre affiche ce statut, et quoi faire',
     steps: [
       {
@@ -118,6 +119,19 @@ export const GUIDES: Record<string, GuideData> = {
         answer:
           'Non. L’arrêt complet n’est nécessaire qu’en cas de blessure ou de maladie. Des footings de 30 à 40 minutes à allure lente aident à récupérer.',
       },
+    ],
+    related: [
+      {
+        label: 'Les neuf statuts d’entraînement Garmin',
+        href: '/guides/statut-entrainement-garmin-signification',
+      },
+      { label: 'Statut « Maintien »', href: '/guides/statut-garmin-maintien' },
+      { label: 'Statut « Sous tension »', href: '/guides/statut-garmin-sous-tension' },
+      {
+        label: 'Statut « Effort trop soutenu »',
+        href: '/guides/statut-garmin-effort-trop-soutenu',
+      },
+      { label: 'VFC déséquilibrée sur Garmin', href: '/guides/vfc-garmin-desequilibree' },
     ],
   },
 };

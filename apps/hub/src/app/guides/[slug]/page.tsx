@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cn } from '@sharpit/app/lib/utils';
 import { CONTAINER, HEADING, LEAD } from '@/components/landing/landing-parts';
@@ -122,6 +123,23 @@ export default async function GuidePage({ params }: Props) {
             ))}
           </ul>
         </section>
+
+        {guide.related ? (
+          <nav aria-labelledby="related-heading" className="my-16 max-w-3xl">
+            <h2 className="text-foreground text-base font-medium" id="related-heading">
+              Voir aussi
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {guide.related.map((link) => (
+                <li key={link.href}>
+                  <Link className="underline underline-offset-4" href={link.href}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
 
         {/* FAQ Section */}
         <SeoFaqSection items={guide.faq} />

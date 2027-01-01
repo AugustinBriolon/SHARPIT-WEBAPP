@@ -181,6 +181,22 @@ export function plausibleRace(metres: number, seconds: number): boolean {
   return inRange(metres, LIMITS.raceMetres) && pace >= 150 && pace <= 720;
 }
 
+/** Easy running as a share of max heart rate, the range the guides give. */
+const EASY_HR_SHARE = [0.65, 0.75] as const;
+
+/** Easy running's pace and heart rate, slow end first; each null without its input. */
+export function easyEffort({ vma, maxHr }: { vma: number | null; maxHr: number | null }): {
+  pace: string | null;
+  heartRate: string | null;
+} {
+  const [slow, fast] = vma === null ? [] : pacesFromVma(vma)[0].pace;
+  const [low, high] = EASY_HR_SHARE.map((share) => Math.round((maxHr ?? 0) * share));
+  return {
+    pace: slow && fast ? `${slow.replace(' /km', '')} à ${fast}` : null,
+    heartRate: maxHr === null ? null : `${low} à ${high} bpm`,
+  };
+}
+
 /** Inputs a person can plausibly type; anything else shows no result instead of a wrong one. */
 export const LIMITS = {
   vma: [8, 26],

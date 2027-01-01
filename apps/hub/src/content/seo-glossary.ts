@@ -1,3 +1,5 @@
+import { ENDURANCE_FONDAMENTALE, VFC } from './seo-glossary-long';
+
 export type GlossaryTerm = {
   slug: string;
   /** Last real edit of this copy, as YYYY-MM-DD: the sitemap and the page show it. Bump it with the copy. */
@@ -6,6 +8,15 @@ export type GlossaryTerm = {
   /** The definition in one sentence: the page's first line and the answer engines' quote. */
   definition: string;
   body: string[];
+  /** The page's own title when people search more than the definition. */
+  metaTitle?: string;
+  metaDescription?: string;
+  /** A longer explanation in Markdown, sections opened with ###. */
+  details?: string;
+  /** A calculator shown under the definition. */
+  widget?: 'easy-pace';
+  faq?: { question: string; answer: string }[];
+  sources?: { label: string; href: string }[];
   related: { label: string; href: string }[];
 };
 
@@ -28,21 +39,7 @@ export const GLOSSARY: Record<string, GlossaryTerm> = {
       { label: 'Coach running en ligne', href: '/coach-running' },
     ],
   },
-  'endurance-fondamentale': {
-    slug: 'endurance-fondamentale',
-    updatedAt: DATE,
-    term: 'Endurance fondamentale',
-    definition:
-      'L’endurance fondamentale est une allure facile, où tu peux parler en courant, qui fait l’essentiel du volume d’une préparation.',
-    body: [
-      'Elle correspond à peu près à 60 à 70 % de ta VMA, ou à la zone 2 de fréquence cardiaque.',
-      'Courir trop vite les footings faciles est l’erreur la plus fréquente : la fatigue monte sans que l’endurance progresse davantage.',
-    ],
-    related: [
-      { label: 'Zone 2', href: '/lexique/zone-2' },
-      { label: 'Calcul des zones cardiaques', href: '/outils/zones-cardiaques' },
-    ],
-  },
+  'endurance-fondamentale': ENDURANCE_FONDAMENTALE,
   'zone-2': {
     slug: 'zone-2',
     updatedAt: DATE,
@@ -133,24 +130,7 @@ export const GLOSSARY: Record<string, GlossaryTerm> = {
       { label: 'Affûtage', href: '/lexique/affutage' },
     ],
   },
-  vfc: {
-    slug: 'vfc',
-    updatedAt: '2026-12-15',
-    term: 'VFC',
-    definition:
-      'La VFC (variabilité de la fréquence cardiaque) mesure les variations de temps entre deux battements du cœur ; elle reflète l’état de récupération de ton système nerveux.',
-    body: [
-      'Elle se lit le matin ou la nuit, en millisecondes. Sa valeur seule dit peu : ce qui compte, c’est l’écart à ta propre normale.',
-      'Repères : chez l’adulte en bonne santé, une mesure courte au repos donne en moyenne 42 ms de RMSSD, avec des moyennes de 19 à 75 ms selon les études (revue de Nunan, 2010), et la VFC baisse d’environ moitié entre 20 et 60 ans. 22, 26 ou 50 ms peuvent donc toutes être normales.',
-      'Apple Santé affiche le SDNN, Garmin, Oura ou Whoop la RMSSD : deux mesures différentes, aux chiffres non comparables. Compare-toi toujours avec la même montre.',
-      'SharpIt la compare à tes quatorze derniers jours : un écart de moins de 5 % est du bruit, au-delà il est lu dans la décision du jour.',
-    ],
-    related: [
-      { label: 'VFC basse ce matin : je cours ou pas ?', href: '/guides/vfc-basse-le-matin-courir-ou-pas' },
-      { label: 'Ta ligne de base personnelle', href: '/aide/methode/ligne-de-base' },
-      { label: 'La récupération', href: '/aide/scores/recuperation' },
-    ],
-  },
+  vfc: VFC,
   affutage: {
     slug: 'affutage',
     updatedAt: DATE,

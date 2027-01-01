@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  easyEffort,
   estimatedMaxHr,
   formatPace,
   formatRaceTime,
@@ -36,7 +37,9 @@ describe('the VMA calculator', () => {
 describe('the VMA reference table', () => {
   it('lists VMA 10 to 22 with every intensity as a slow–fast pace range', () => {
     const table = vmaPaceTable();
-    expect(table.map(({ vma }) => vma)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+    expect(table.map(({ vma }) => vma)).toEqual([
+      10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+    ]);
     const sixteen = table.find(({ vma }) => vma === 16);
     expect(sixteen?.paces).toHaveLength(6);
     expect(sixteen?.paces[1]).toBe('5:00–4:41');
@@ -127,5 +130,22 @@ describe('the race time predictor', () => {
     expect(plausibleRace(10000, 2700)).toBe(true);
     expect(plausibleRace(10000, 600)).toBe(false);
     expect(plausibleRace(42195, 30 * 3600)).toBe(false);
+  });
+});
+
+describe('the easy effort', () => {
+  it('gives the pace from VMA and the heart rate from the maximum', () => {
+    expect(easyEffort({ vma: 15, maxHr: 190 })).toEqual({
+      pace: '6:40 à 5:43 /km',
+      heartRate: '124 à 143 bpm',
+    });
+  });
+
+  it('answers each part alone, and nothing without an input', () => {
+    expect(easyEffort({ vma: 15, maxHr: null }).heartRate).toBeNull();
+    expect(easyEffort({ vma: null, maxHr: 180 })).toEqual({
+      pace: null,
+      heartRate: '117 à 135 bpm',
+    });
   });
 });

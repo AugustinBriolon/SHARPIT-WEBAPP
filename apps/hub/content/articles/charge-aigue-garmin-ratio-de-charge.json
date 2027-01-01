@@ -1,0 +1,38 @@
+{
+  "slug": "charge-aigue-garmin-ratio-de-charge",
+  "title": "Charge aiguë et ratio de charge Garmin : les bons chiffres",
+  "metaTitle": "Charge aiguë Garmin : ratio optimal, élevé et que faire",
+  "metaDescription": "Charge aiguë élevée sur Garmin ? Le ratio optimal va de 0,8 à 1,4. Ce que mesurent la charge aiguë et le ratio, et comment ajuster ta semaine.",
+  "directAnswer": "La charge aiguë additionne ce que tes séances des derniers jours ont coûté à ton corps. Le ratio de charge la compare à ta charge habituelle, à long terme. Garmin juge le ratio optimal de 0,8 à 1,4, élevé de 1,5 à 1,9 et très élevé à partir de 2,0. Un ratio élevé quelques jours après une course est normal ; s’il dure, réduis l’intensité avant le volume.",
+  "body": "### Les seuils du ratio de charge\n\n| Ratio | Statut Garmin | Ce que ça veut dire |\n| --- | --- | --- |\n| Moins de 0,8 | Basse | Tu fais moins que d’habitude : repos, affûtage ou coupure |\n| 0,8 à 1,4 | Optimal | Ta charge récente suit ton habitude |\n| 1,5 à 1,9 | Élevée | Tu fais nettement plus que d’habitude |\n| 2,0 ou plus | Très élevée | Tu fais bien plus que ce à quoi ton corps est préparé |\n\nLe ratio s’affiche après deux semaines d’entraînement avec la montre.\n\n### Ce que mesure la charge aiguë\n\nGarmin part de l’EPOC, l’oxygène que ton corps consomme en plus après l’effort pour revenir au calme. Une séance courte et très dure peut donc peser autant qu’une longue sortie facile. Les séances récentes comptent plus que celles d’il y a quelques jours.\n\nLa plage verte de la jauge est personnelle : elle dépend de ta condition et de ton historique, et se déplace quand tu t’entraînes plus ou moins. Le chiffre d’un ami ne te sert à rien.\n\n### Ma charge est élevée : que faire ?\n\n1. **Retire l’intensité d’abord.** Remplace le fractionné par un footing en [endurance fondamentale](/lexique/endurance-fondamentale) : la charge redescend sans que tu perdes ta régularité.\n2. **Garde le même nombre de sorties**, plus courtes.\n3. **Ne compense pas** une séance manquée la semaine suivante.\n4. **Vérifie ta récupération** : si ton [statut de VFC](/guides/vfc-garmin-desequilibree) est équilibré et que tu dors bien, quelques jours au-dessus ne posent pas de problème.\n\n### Ma charge est basse : faut-il en faire plus ?\n\nPas si c’est prévu. Pendant un affûtage ou une semaine légère, un ratio sous 0,8 est logique. En dehors de ces moments, remonte par petites étapes : une sortie de plus, puis une plus longue, plutôt que tout le même week-end.\n\n### Le ratio prédit-il les blessures ?\n\nNon, pas à lui seul. Des chercheurs ont d’abord relié un ratio élevé à plus de blessures dans des sports collectifs, puis la méthode a été critiquée : le lien de cause à effet n’est pas établi. Sers-t’en comme d’un compteur de vitesse, qui te dit que tu accélères, pas comme d’un feu rouge.\n\n### Le lien avec les autres chiffres\n\nLa charge aiguë de Garmin et l’[ATL](/lexique/ctl-atl-tsb) des autres plateformes ont le même rôle, mesurer la fatigue récente, avec des calculs différents. Ne compare pas leurs valeurs. Et c’est elle, avec la VO2 max et la VFC, qui décide de ton [statut d’entraînement](/guides/statut-entrainement-garmin-signification).",
+  "faq": [
+    {
+      "question": "Quel est un bon ratio de charge sur Garmin ?",
+      "answer": "De 0,8 à 1,4 selon Garmin. En dessous, tu fais moins que d’habitude ; au-dessus de 1,5, nettement plus."
+    },
+    {
+      "question": "Pourquoi ma charge aiguë est-elle élevée après une seule séance ?",
+      "answer": "Parce qu’elle mesure l’intensité autant que la durée. Une course ou un fractionné très dur peut la faire bondir, surtout si tes semaines précédentes étaient légères."
+    },
+    {
+      "question": "Charge aiguë et charge chronique, quelle différence ?",
+      "answer": "La charge aiguë couvre les derniers jours, la charge chronique ton entraînement à long terme. Le ratio de charge divise la première par la seconde."
+    }
+  ],
+  "sources": [
+    {
+      "label": "Garmin, manuel de la Forerunner 965 : charge aiguë",
+      "href": "https://www8.garmin.com/manuals/webhelp/GUID-0221611A-992D-495E-8DED-1DD448F7A066/FR-FR/GUID-AEDB0872-C5A1-4378-86D5-2239734B59E8.html"
+    },
+    {
+      "label": "Garmin, manuel de la Forerunner 965 : ratio de charge",
+      "href": "https://www8.garmin.com/manuals/webhelp/GUID-0221611A-992D-495E-8DED-1DD448F7A066/FR-FR/GUID-200689D7-F65C-40F0-BB82-3C51236C676A.html"
+    },
+    {
+      "label": "Impellizzeri et al. (2020), Acute:chronic workload ratio: conceptual issues and fundamental pitfalls",
+      "href": "https://pubmed.ncbi.nlm.nih.gov/32502973/"
+    }
+  ],
+  "publishedAt": "2027-01-01",
+  "updatedAt": "2027-01-01"
+}
