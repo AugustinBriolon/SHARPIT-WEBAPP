@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const athleteId = await getCurrentAthleteId();
-    const inputs = await loadBodySeriesInputs(athleteId, range);
+    const inputs = await loadBodySeriesInputs(athleteId, range, metric);
     return NextResponse.json(projectV1BodySeries(metric, range, inputs));
   } catch (error) {
     console.error('[api/v1/body/series]', error);

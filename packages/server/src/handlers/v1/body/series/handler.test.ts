@@ -77,11 +77,32 @@ describe('GET /api/v1/body/series', () => {
     });
   });
 
+  it("serves SharpIt's own scores of each day, over as long as they were kept", async () => {
+    loadBodySeriesInputs.mockResolvedValue({
+      composition: [],
+      daily: [
+        { date: new Date('2026-12-23'), readiness: 78, strain: 8.94 },
+        { date: new Date('2026-12-22'), readiness: null, strain: 3 },
+      ],
+      dailySource: 'garmin',
+      profile: null,
+      snapshots: [],
+    });
+    const { GET } = await import('./handler');
+    const readiness = await (await GET(request('?metric=readiness&range=1y'))).json();
+    expect(readiness).toMatchObject({ points: [{ date: '2026-12-23', value: 78 }] });
+    const strain = await (await GET(request('?metric=strain&range=1y'))).json();
+    expect(strain.points).toEqual([
+      { date: '2026-12-22', value: 3 },
+      { date: '2026-12-23', value: 8.9 },
+    ]);
+  });
+
   it('loads the requested range and returns the v1 series', async () => {
     const { GET } = await import('./handler');
     const response = await GET(request('?metric=weight&range=1y'));
     expect(response.status).toBe(200);
-    expect(loadBodySeriesInputs).toHaveBeenCalledWith('athlete-1', '1y');
+    expect(loadBodySeriesInputs).toHaveBeenCalledWith('athlete-1', '1y', 'weight');
     expect(await response.json()).toEqual({
       apiVersion: 1,
       metric: 'weight',

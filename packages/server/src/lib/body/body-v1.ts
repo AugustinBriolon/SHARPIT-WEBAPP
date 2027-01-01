@@ -69,6 +69,8 @@ export const DAY_METRIC_UNITS = {
   sleepWakeMin: 'min',
   stress: '/100',
   steps: 'steps',
+  readiness: '/100',
+  strain: '/21',
 } as const;
 export type DayMetricKey = keyof typeof DAY_METRIC_UNITS;
 export type SeriesMetricKey = BodyMetricKey | DayMetricKey;
@@ -82,6 +84,8 @@ const DAY_METRIC_FIELDS = {
   sleepWakeMin: 'sleepWakeMin',
   stress: 'stress',
   steps: 'totalSteps',
+  readiness: 'readiness',
+  strain: 'strain',
 } as const satisfies Record<DayMetricKey, keyof DailyRow>;
 
 export const SERIES_METRIC_KEYS: readonly SeriesMetricKey[] = [
@@ -141,6 +145,9 @@ export type DailyRow = {
   sleepWakeMin?: number | null;
   stress?: number | null;
   totalSteps?: number | null;
+  /** SharpIt's own scores of the day, kept in its snapshot: read only when asked for (ADR-256). */
+  readiness?: number | null;
+  strain?: number | null;
 };
 
 export type ProfileThresholds = {

@@ -4,7 +4,9 @@ import {
   BODY_SERIES_RANGES,
   type BodyInputs,
   type BodySeriesRange,
+  type SeriesMetricKey,
 } from '@sharpit/server/lib/body/body-v1';
+import { getDayScores } from '@sharpit/server/infrastructure/athlete-state/snapshot-repository';
 import { getGarminAccount } from '@sharpit/server/lib/integrations/garmin/garmin-sync';
 import { hasProAccess } from '@sharpit/app/lib/access/tier';
 import { prisma } from '@sharpit/db/client';
@@ -111,11 +113,39 @@ export async function loadBodyOverviewInputs(athleteId: string): Promise<BodyInp
   return { ...inputs, bloodTest };
 }
 
+/** The day's own scores stand in its snapshot: none of the body's tables is read for them. */
+async function loadScoreInputs(athleteId: string, days: number | null): Promise<BodyInputs> {
+  const since = sinceDays(days)?.toISOString().slice(0, 10) ?? null;
+  const scores = await getDayScores(athleteId, since);
+  return {
+    composition: [],
+    daily: scores.map(({ date, readiness, strain }) => ({
+      date: new Date(`${date}T00:00:00.000Z`),
+      hrv: null,
+      restingHr: null,
+      hrvBaselineLow: null,
+      hrvBaselineHigh: null,
+      weightKg: null,
+      readiness,
+      strain,
+    })),
+    dailySource: 'garmin',
+    profile: null,
+    snapshots: [],
+    demographics: null,
+    isPro: false,
+  };
+}
+
 export function loadBodySeriesInputs(
   athleteId: string,
   range: BodySeriesRange,
+  metric: SeriesMetricKey,
 ): Promise<BodyInputs> {
   const days = BODY_SERIES_RANGES[range];
+  if (metric === 'readiness' || metric === 'strain') {
+    return loadScoreInputs(athleteId, days);
+  }
   return loadBodyInputs({
     athleteId,
     compositionDays: days,

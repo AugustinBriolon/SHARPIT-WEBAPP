@@ -324,15 +324,24 @@ export async function buildRecoveryViewModel(
   trainingDayId: string,
 ): Promise<RecoveryViewModel> {
   const snapshot: AthleteSnapshot = await getOrBuildAthleteSnapshot(athleteId, trainingDayId);
-  const { recovery } = snapshot;
+  if (!snapshot.recovery) {
+    return emptyRecoveryViewModel();
+  }
+  const refDate = new Date(`${trainingDayId}T12:00:00.000Z`);
+  const healthEntries = await getHealthEntries(athleteId, 14, refDate);
+  return readRecovery(snapshot, indexHealthEntriesByDay<DailyHealthRow>(healthEntries));
+}
 
+/** A day's recovery out of what was already read: its snapshot, and the health rows around it. */
+export function readRecovery(
+  snapshot: AthleteSnapshot,
+  healthByDay: Map<string, DailyHealthRow>,
+): RecoveryViewModel {
+  const { recovery, trainingDayId } = snapshot;
   if (!recovery) {
     return emptyRecoveryViewModel();
   }
-
   const refDate = new Date(`${trainingDayId}T12:00:00.000Z`);
-  const healthEntries = await getHealthEntries(athleteId, 14, refDate);
-  const healthByDay = indexHealthEntriesByDay<DailyHealthRow>(healthEntries);
   const todayEntry = getIndexedHealthEntry(healthByDay, refDate);
   const healthSeries = loadRecoveryHealthSeries(healthByDay, refDate);
 

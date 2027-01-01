@@ -125,6 +125,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'sensitive-zones', methods: ['GET'] },
   { path: 'sensitive-zones/reading', methods: ['POST'] },
   { path: 'body/series', methods: ['GET'] },
+  { path: 'body/days', methods: ['GET'] },
   { path: 'body/heart', methods: ['GET'] },
   { path: 'pro', methods: ['GET'] },
   { path: 'billing/apple/app-account-token', methods: ['POST'] },

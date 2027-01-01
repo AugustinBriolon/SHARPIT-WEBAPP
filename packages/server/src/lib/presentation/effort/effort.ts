@@ -357,15 +357,28 @@ export async function buildEffortViewModel(
   trainingDayId: string,
 ): Promise<EffortViewModel> {
   const snapshot = await getOrBuildAthleteSnapshot(athleteId, trainingDayId);
-  const { fatigue } = snapshot;
-  const { dailyStrain } = snapshot;
+  if (!snapshot.fatigue) {
+    return emptyEffortViewModel();
+  }
+  const refDate = new Date(`${trainingDayId}T12:00:00.000Z`);
+  return readEffort(snapshot, await loadAthleteLoad(athleteId, { refDate }));
+}
 
+/**
+ * A day's effort out of what was already read: its snapshot, and a load history that reaches it. What
+ * came after the day is left out, so one history serves every day before its end.
+ */
+export function readEffort(
+  snapshot: Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>,
+  history: Awaited<ReturnType<typeof loadAthleteLoad>>,
+): EffortViewModel {
+  const { fatigue, dailyStrain, trainingDayId } = snapshot;
   if (!fatigue) {
     return emptyEffortViewModel();
   }
-
   const refDate = new Date(`${trainingDayId}T12:00:00.000Z`);
-  const { points: pmcPoints, daily: dailyStress } = await loadAthleteLoad(athleteId, { refDate });
+  const pmcPoints = history.points.filter((point) => point.date <= trainingDayId);
+  const dailyStress = history.daily.filter((entry) => entry.date <= refDate);
 
   // Same source as the PMC chart above it, so the ACWR gauge and the fitness curve
   // cannot disagree about the same week.

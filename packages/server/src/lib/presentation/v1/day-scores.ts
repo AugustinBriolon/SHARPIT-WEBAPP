@@ -180,6 +180,21 @@ function strainWindowMaps(
   return { stressByDay, recentStrainScores };
 }
 
+/** What the body could take on a day, from its readiness and the two weeks before it. */
+export function targetBandOfDay(
+  trainingDayId: string,
+  scores: { readiness: number | null; strain: number | null },
+  dailyStress: Awaited<ReturnType<typeof loadDailyTrainingStressEntries>>,
+): V1TodayTargetBand | null {
+  const band = computeTargetStrainBand({
+    readinessScore: scores.readiness,
+    recentStrainScores: strainWindowMaps(dailyStress, new Date(`${trainingDayId}T12:00:00`))
+      .recentStrainScores,
+    todayStrainScore: scores.strain,
+  });
+  return band ? projectTargetBand(band) : null;
+}
+
 function buildStrainPerformanceHistory(input: {
   trainingDayId: string;
   strainScore: number | null;
@@ -268,17 +283,12 @@ export async function loadV1DayScores(
     recentCloses,
     hourOfDay,
   });
-  const { stressByDay, recentStrainScores } = strainWindowMaps(dailyStress, refDate);
-  const band = computeTargetStrainBand({
-    readinessScore: readiness,
-    recentStrainScores,
-    todayStrainScore: strainScore,
-  });
+  const { stressByDay } = strainWindowMaps(dailyStress, refDate);
 
   return {
     stress,
     energyBank,
-    targetBand: band ? projectTargetBand(band) : null,
+    targetBand: targetBandOfDay(trainingDayId, { readiness, strain: strainScore }, dailyStress),
     strainPerformance: projectStrainPerformance(
       buildStrainPerformanceHistory({
         trainingDayId,
