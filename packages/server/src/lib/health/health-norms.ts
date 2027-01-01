@@ -140,17 +140,29 @@ export function bodyFatNorm(pct: number, sex: ReferenceSex): HealthNorm {
   };
 }
 
-export function visceralFatNorm(index: number): HealthNorm {
+/** Each brand has its own index, out of 20 on both: Withings ends its healthy range at 5, Tanita at 12. */
+const VISCERAL_FAT_SCALES = {
+  withings: { healthy: 5, reference: 'Indice Withings : 0 à 5 normal, au-delà élevé.' },
+  other: {
+    healthy: 12,
+    reference: 'Indice des balances Tanita : 1 à 12 sain, 13 et plus en excès.',
+  },
+} as const;
+
+/** `source`: the scale that gave the index, as stored. */
+export function visceralFatNorm(index: number, source?: string): HealthNorm {
+  const { healthy, reference } =
+    VISCERAL_FAT_SCALES[source?.toUpperCase() === 'WITHINGS' ? 'withings' : 'other'];
   return {
     ...inBands(
       index,
       [
-        { upTo: 12, band: 'healthy', label: 'Dans la zone saine', tone: 'good' },
+        { upTo: healthy, band: 'healthy', label: 'Dans la zone saine', tone: 'good' },
         { upTo: Infinity, band: 'excess', label: 'Au-dessus de la zone saine', tone: 'watch' },
       ],
-      'Indice des balances Tanita : 1 à 12 sain, 13 et plus en excès.',
+      reference,
     ),
-    scale: scaleOf(index, [0, 20], [0, 12]),
+    scale: scaleOf(index, [0, 20], [0, healthy]),
   };
 }
 

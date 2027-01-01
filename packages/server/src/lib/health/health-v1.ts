@@ -1,3 +1,4 @@
+import { onLatestScale } from '@sharpit/server/lib/body/same-scale';
 import type { BiologicalAge } from '@sharpit/server/lib/body/biological-age';
 import { ageInYears, isReferenceSex } from '@sharpit/server/lib/body/biological-age';
 import {
@@ -60,6 +61,8 @@ export type HealthDailyRow = {
 
 export type HealthCompositionRow = {
   measuredAt: Date;
+  /** The scale's brand, as stored. */
+  source?: string;
   weightKg: number | null;
   bodyFatPct: number | null;
   visceralFat: number | null;
@@ -170,9 +173,11 @@ function compositionPoints(
   rows: HealthCompositionRow[],
   field: 'weightKg' | 'bodyFatPct' | 'visceralFat' | 'musclePct',
 ): HealthPoint[] {
-  return rows
-    .filter((row) => row[field] !== null)
-    .map((row) => ({ date: row.measuredAt, value: row[field]! }));
+  const weighings = rows.filter((row) => row[field] !== null);
+  return (field === 'weightKg' ? weighings : onLatestScale(weighings)).map((row) => ({
+    date: row.measuredAt,
+    value: row[field]!,
+  }));
 }
 
 function oldestFirst(points: HealthPoint[]): HealthPoint[] {
@@ -309,6 +314,7 @@ function weightPoints(inputs: HealthInputs): HealthPoint[] {
 
 function body(inputs: HealthInputs, people: Demographics, now: Date): V1HealthMarker[] {
   const none = () => null;
+  const visceral = onLatestScale(inputs.composition.filter((row) => row.visceralFat !== null));
   return [
     marker(
       'weight',
@@ -334,7 +340,7 @@ function body(inputs: HealthInputs, people: Demographics, now: Date): V1HealthMa
       {
         points: compositionPoints(inputs.composition, 'visceralFat'),
         basis: 'latest',
-        norm: visceralFatNorm,
+        norm: (v) => visceralFatNorm(v, visceral[0]?.source),
       },
       now,
     ),
@@ -447,8 +453,8 @@ function weightWatch(points: HealthPoint[], now: Date): V1HealthWatch | null {
     title: 'Poids qui bouge vite',
     detail:
       change > 0
-        ? `${size} kg de plus en ${days} jours. À cette vitesse, c’est souvent de l’eau ou l’appétit.`
-        : `${size} kg de moins en ${days} jours. À cette vitesse, c’est souvent de l’eau, ou l’énergie qui manque.`,
+        ? `${size} kg de plus en ${days} jours. Deux pesées ne font pas une tendance : l’eau compte aussi.`
+        : `${size} kg de moins en ${days} jours. Deux pesées ne font pas une tendance : l’eau compte aussi.`,
   };
 }
 

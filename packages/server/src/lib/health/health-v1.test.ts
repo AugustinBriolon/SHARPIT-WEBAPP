@@ -124,6 +124,18 @@ describe('projectV1HealthOverview', () => {
     ]);
   });
 
+  it('never draws one body through two scales', () => {
+    const empty = { weightKg: null, musclePct: null };
+    const composition = [
+      { ...empty, source: 'RENPHO', measuredAt: daysAgo(20), bodyFatPct: 14.5, visceralFat: 6 },
+      { ...empty, source: 'WITHINGS', measuredAt: daysAgo(9), bodyFatPct: 9, visceralFat: 1.3 },
+      { ...empty, source: 'WITHINGS', measuredAt: daysAgo(2), bodyFatPct: 9.5, visceralFat: 1.4 },
+    ];
+    const [fat, visceral] = projectV1HealthOverview(inputs({ composition }), now).body;
+    expect(fat.series.map((point) => point.value)).toEqual([9, 9.5]);
+    expect(visceral.norm?.reference).toContain('Withings');
+  });
+
   it('says how long a weight took to change when the weighing before is old', () => {
     const empty = { bodyFatPct: null, visceralFat: null, musclePct: null };
     const composition = [

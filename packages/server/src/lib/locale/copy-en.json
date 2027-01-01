@@ -4174,8 +4174,6 @@
   "{0} jours analysés": "{0} days analysed",
   "{0} jour{1} de vigilance en moins": "{0} fewer day{1} to watch",
   "{0} jusqu'au {1}": "{0} until {1}",
-  "{0} kg de moins en {1} jours. À cette vitesse, c’est souvent de l’eau, ou l’énergie qui manque.": "{0} kg less in {1} days. At this pace, it's often water, or energy running short.",
-  "{0} kg de plus en {1} jours. À cette vitesse, c’est souvent de l’eau ou l’appétit.": "{0} kg more in {1} days. At this pace, it's often water or appetite.",
   "{0} min réalisées ({1} min prévues)": "{0} min done ({1} min planned)",
   "{0} minutes de sommeil": "{0} minutes of sleep",
   "{0} n’a pas confirmé l’autorisation. Réessaie.": "{0} didn't confirm the authorisation. Try again.",
@@ -4424,5 +4422,8 @@
   "Écris-la avec des mots simples.": "Write it in simple words.",
   "Le terrain de santé que tu as déclaré écarte ce sport pour l’instant. Mets-le à jour quand ça change.": "The health condition you declared rules this sport out for now. Update it when that changes.",
   "Ce sport charge une zone qui te fait trop mal en ce moment. Un sport qui l’épargne reste possible, en douceur.": "This sport loads a zone that hurts too much right now. A sport that spares it is still possible, gently.",
-  "Tu as signalé un signe d’alerte après une séance : pas de sport avant d’avoir vu un médecin.": "You reported a warning sign after a session: no sport before a doctor has seen you."
+  "Tu as signalé un signe d’alerte après une séance : pas de sport avant d’avoir vu un médecin.": "You reported a warning sign after a session: no sport before a doctor has seen you.",
+  "{0} kg de moins en {1} jours. Deux pesées ne font pas une tendance : l’eau compte aussi.": "{0} kg less in {1} days. Two weigh-ins don't make a trend: water counts too.",
+  "{0} kg de plus en {1} jours. Deux pesées ne font pas une tendance : l’eau compte aussi.": "{0} kg more in {1} days. Two weigh-ins don't make a trend: water counts too.",
+  "Indice Withings : 0 à 5 normal, au-delà élevé.": "Withings index: 0 to 5 normal, high above."
 }

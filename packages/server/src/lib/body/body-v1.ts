@@ -3,6 +3,7 @@
  * projected without React view models. Pure — the loaders live in `body-v1-data.ts`.
  */
 
+import { onLatestScale } from '@sharpit/server/lib/body/same-scale';
 import { estimateBiologicalAge, type BiologicalAge } from '@sharpit/server/lib/body/biological-age';
 import { freshGarminHrvBand } from '@sharpit/server/lib/health/health-norms';
 import { bedtimeFromMidnight } from '@sharpit/app/lib/sleep/sleep-reading';
@@ -315,9 +316,15 @@ function withPrevious(
 
 // ---- Overview -----------------------------------------------------------------------
 
+/** The weighings that carry a metric, on one scale only but for the weight. */
+function weighingsOf(key: CompositionKey, rows: CompositionRow[]): CompositionRow[] {
+  const withValue = rows.filter((row) => asNumber(row[COMPOSITION_FIELDS[key]]) !== null);
+  return key === 'weight' ? withValue : onLatestScale(withValue);
+}
+
 function compositionMetric(key: CompositionKey, rows: CompositionRow[]): V1BodyMetric | null {
   const field = COMPOSITION_FIELDS[key];
-  const withValue = rows.filter((row) => asNumber(row[field]) !== null);
+  const withValue = weighingsOf(key, rows);
   const [latest] = withValue;
   if (!latest) {
     return null;
@@ -565,9 +572,10 @@ type SeriesPoints = Pick<V1BodySeries, 'points' | 'baseline'>;
 function compositionPoints(key: CompositionKey, rows: CompositionRow[]): SeriesPoints {
   const field = COMPOSITION_FIELDS[key];
   return {
-    points: rows
-      .filter((row) => asNumber(row[field]) !== null)
-      .map((row) => ({ date: dayString(row.measuredAt), value: round(asNumber(row[field])!) })),
+    points: weighingsOf(key, rows).map((row) => ({
+      date: dayString(row.measuredAt),
+      value: round(asNumber(row[field])!),
+    })),
   };
 }
 

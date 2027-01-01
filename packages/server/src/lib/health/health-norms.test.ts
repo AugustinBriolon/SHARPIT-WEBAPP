@@ -43,6 +43,10 @@ describe('health norms', () => {
     expect(bodyFatNorm(28, 'female').band).toBe('average');
     expect(visceralFatNorm(8).tone).toBe('good');
     expect(visceralFatNorm(14).tone).toBe('watch');
+    // Withings ends its own healthy range at 5.
+    expect(visceralFatNorm(8, 'WITHINGS').tone).toBe('watch');
+    expect(visceralFatNorm(1.5, 'WITHINGS')).toMatchObject({ tone: 'good', scale: { high: 0.25 } });
+    expect(visceralFatNorm(8, 'RENPHO').tone).toBe('good');
   });
 
   it('asks fewer steps after 60, and reads breathing and HRV', () => {

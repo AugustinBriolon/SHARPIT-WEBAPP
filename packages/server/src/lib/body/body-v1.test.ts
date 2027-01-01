@@ -333,3 +333,18 @@ describe('biological age v2 in the overview (ADR-166)', () => {
     expect(overview.biologicalAge).toBeNull();
   });
 });
+
+describe('two scales', () => {
+  it('draws a composition on the latest scale only, and the weight on both', () => {
+    const rows = inputs({
+      composition: [
+        scale('2026-07-10', { weightKg: 81, bodyFatPct: 9 }),
+        scale('2026-07-01', { source: 'RENPHO', weightKg: 82, bodyFatPct: 14.5 }),
+      ],
+    });
+    const points = (key: 'bodyFatPct' | 'weight') =>
+      projectV1BodySeries(key, '1y', rows).points.map((point) => point.value);
+    expect(points('bodyFatPct')).toEqual([9]);
+    expect(points('weight')).toHaveLength(2);
+  });
+});
