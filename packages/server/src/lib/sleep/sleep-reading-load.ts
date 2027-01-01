@@ -15,6 +15,8 @@ import {
   parseRecordedFactors,
   trainingDayIdFromDate,
 } from '@sharpit/server/lib/journal/journal-habit-analysis-load';
+import { readPastNight, SLEEP_NIGHT_DAYS } from '@sharpit/server/lib/presentation/sleep/sleep';
+import { projectV1Sleep, type V1SleepResponse } from '@sharpit/server/lib/presentation/v1/sleep';
 import { getHealthEntries } from '@sharpit/server/lib/queries';
 
 type ActivityRow = { type: string; date: Date; duration: number | null };
@@ -47,15 +49,23 @@ function mobilityByDay(
   return byDay;
 }
 
-export async function loadSleepReading(athleteId: string, dayId: string): Promise<SleepReading> {
+/** `count` days ending on `dayId`, oldest first. */
+function daysEndingOn(dayId: string, count: number): string[] {
+  const last = new Date(`${dayId}T00:00:00.000Z`);
+  return Array.from({ length: count }, (_, index) =>
+    trainingDayIdFromDate(addDays(last, index + 1 - count)),
+  );
+}
+
+/** One read of the database, whatever the number of nights read from it. */
+async function loadSleepMonths(athleteId: string, dayId: string, count: number) {
   const day = new Date(`${dayId}T00:00:00.000Z`);
-  const since = addDays(day, -SLEEP_READING_DAYS);
-  const evening = addDays(day, -1);
+  const since = addDays(day, 1 - count - SLEEP_READING_DAYS);
   const [health, profile, activities, journals, excludedDayIds, hearts] = await Promise.all([
-    getHealthEntries(athleteId, SLEEP_READING_DAYS + 1, parseISO(dayId)),
+    getHealthEntries(athleteId, SLEEP_READING_DAYS + count, parseISO(dayId)),
     prisma.athleteProfile.findUnique({
       where: { id: athleteId },
-      select: { sleepTargetMinutes: true },
+      select: { sleepTargetMinutes: true, sleepBedtimeTargetMin: true },
     }),
     prisma.activity.findMany({
       where: { athleteId, ...visibleActivityWhere, date: { gte: since, lt: addDays(day, 1) } },
@@ -67,19 +77,45 @@ export async function loadSleepReading(athleteId: string, dayId: string): Promis
     }),
     loadExcludedDayIds(prisma, athleteId),
     prisma.dayHeart.findMany({
-      where: { athleteId, date: { in: [evening, day] } },
+      where: { athleteId, date: { gte: addDays(day, -count), lte: day } },
       select: { date: true, bpm: true },
     }),
   ]);
-  const slots = (date: Date) =>
-    hearts.find((row) => row.date.getTime() === date.getTime())?.bpm ?? [];
-  return readSleep({
-    dayId,
+  const shared = {
     targetMin: profile?.sleepTargetMinutes ?? SLEEP_TARGET_MIN,
     nights: new Map(health.map((row) => [healthDayKey(row.date), row])),
     sessions: sessionsByDay(activities),
     mobility: mobilityByDay(journals),
     excludedDayIds,
-    heart: { evening: slots(evening), morning: slots(day) },
+  };
+  const slots = new Map(hearts.map((row) => [trainingDayIdFromDate(row.date), row.bpm]));
+  const read = (night: string): SleepReading => {
+    const [evening, morning] = daysEndingOn(night, 2).map((id) => slots.get(id) ?? []);
+    return readSleep({ ...shared, dayId: night, heart: { evening: evening!, morning: morning! } });
+  };
+  return { health, profile, read };
+}
+
+export async function loadSleepReading(athleteId: string, dayId: string): Promise<SleepReading> {
+  return (await loadSleepMonths(athleteId, dayId, 1)).read(dayId);
+}
+
+/** What the phone keeps to turn from a night to the next without asking (ADR-255). */
+export const SLEEP_NIGHTS_COUNT = 31;
+
+/** A month of nights ending on `until`, each as `/api/v1/sleep` gives it, oldest first. */
+export async function loadSleepNights(
+  athleteId: string,
+  until: string,
+): Promise<V1SleepResponse[]> {
+  const { health, profile, read } = await loadSleepMonths(athleteId, until, SLEEP_NIGHTS_COUNT);
+  return daysEndingOn(until, SLEEP_NIGHTS_COUNT).map((day) => {
+    const last = parseISO(day);
+    const first = addDays(last, 1 - SLEEP_NIGHT_DAYS);
+    const around = health.filter((row) => {
+      const key = healthDayKey(row.date);
+      return key <= day && key >= healthDayKey(first);
+    });
+    return projectV1Sleep(readPastNight(day, around, profile), day, null, read(day));
   });
 }

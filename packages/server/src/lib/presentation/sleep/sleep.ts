@@ -218,12 +218,19 @@ function readSleepPhaseMinutes(todayEntry: DailyHealthRow | null) {
   };
 }
 
-async function assembleSleepNightSnapshot(input: {
+type SleepGoalsProfile = {
+  sleepTargetMinutes: number | null;
+  sleepBedtimeTargetMin: number | null;
+} | null;
+
+/** How many days a night is read with: its debt, its regularity, its averages. */
+export const SLEEP_NIGHT_DAYS = 30;
+
+function assembleSleepNight(input: {
   trainingDayId: string;
   refDate: Date;
   healthEntries: Awaited<ReturnType<typeof getHealthEntries>>;
-  athleteProfile: Awaited<ReturnType<typeof getAthleteProfile>>;
-  recovery: NonNullable<Awaited<ReturnType<typeof getOrBuildAthleteSnapshot>>['recovery']>;
+  athleteProfile: SleepGoalsProfile;
   /** Recent day strain 0–21 for Sleep Needed (ADR-079). */
   recentStrainScore?: number | null;
 }) {
@@ -262,9 +269,10 @@ async function assembleSleepNightSnapshot(input: {
         sleepEfficiencyPercent,
       },
     ),
-    recovery: input.recovery,
   };
 }
+
+type SleepNight = ReturnType<typeof assembleSleepNight>;
 
 async function loadSleepNightData(input: {
   athleteId: string;
@@ -274,20 +282,20 @@ async function loadSleepNightData(input: {
 }) {
   const refDate = parseISO(input.trainingDayId);
   const [healthEntries, athleteProfile] = await Promise.all([
-    getHealthEntries(input.athleteId, 30, refDate),
+    getHealthEntries(input.athleteId, SLEEP_NIGHT_DAYS, refDate),
     getAthleteProfile(input.athleteId),
   ]);
-  return assembleSleepNightSnapshot({
+  const night = assembleSleepNight({
     trainingDayId: input.trainingDayId,
     refDate,
     healthEntries,
     athleteProfile,
-    recovery: input.recovery,
     recentStrainScore: input.recentStrainScore,
   });
+  return { ...night, recovery: input.recovery };
 }
 
-function resolveSleepScorePresentation(night: Awaited<ReturnType<typeof loadSleepNightData>>) {
+function resolveSleepScorePresentation(night: SleepNight) {
   const scoreBreakdown = buildSleepScoreBreakdown({
     deepMin: night.deepMin,
     remMin: night.remMin,
@@ -302,13 +310,57 @@ function resolveSleepScorePresentation(night: Awaited<ReturnType<typeof loadSlee
   return { scoreBreakdown, sleepScore, adequacyDisplay };
 }
 
-function readSleepTimingFields(
-  todayEntry: Awaited<ReturnType<typeof loadSleepNightData>>['todayEntry'],
-) {
+function readSleepTimingFields(todayEntry: SleepNight['todayEntry']) {
   return {
     bedtimeMin: todayEntry?.sleepBedtimeMin ?? null,
     wakeMin: todayEntry?.sleepWakeMin ?? null,
     garminScore: todayEntry?.sleepScore ?? null,
+  };
+}
+
+/** All a night says by itself, without the day's recovery. */
+function sleepNightFields(night: SleepNight) {
+  const { sleepDelta7d, targetDeltaMin } = computeSleepTrendStats({
+    healthByDay: night.healthByDay,
+    refDate: night.refDate,
+    nightPresent: night.nightPresent,
+    totalSleepMin: night.totalSleepMin,
+    sleepTargetMin: night.sleepTargetMin,
+  });
+  return {
+    nightStatus: night.nightStatus,
+    ...resolveSleepScorePresentation(night),
+    totalSleepMin: night.totalSleepMin,
+    deepMin: night.deepMin,
+    remMin: night.remMin,
+    lightMin: night.lightMin,
+    awakeMin: night.awakeMin,
+    ...readSleepTimingFields(night.todayEntry),
+    sleepDelta7d,
+    targetDeltaMin,
+    sleepTargetMin: night.sleepTargetMin,
+    coachView: night.coachView,
+    barData: buildSleepBarData(night.healthByDay, night.refDate, night.sleepTargetMin),
+    emptyState: null,
+  };
+}
+
+/**
+ * A night gone by, out of rows already read: no snapshot is built for it, so a month of them costs
+ * one read (ADR-255). What needs the day's recovery is left out.
+ */
+export function readPastNight(
+  trainingDayId: string,
+  healthEntries: Awaited<ReturnType<typeof getHealthEntries>>,
+  athleteProfile: SleepGoalsProfile,
+) {
+  const refDate = parseISO(trainingDayId);
+  return {
+    ...sleepNightFields(
+      assembleSleepNight({ trainingDayId, refDate, healthEntries, athleteProfile }),
+    ),
+    recoveryNote: null,
+    confidencePresentation: { pct: null, label: null, tone: 'neutral' as const },
   };
 }
 
@@ -317,15 +369,7 @@ function buildPopulatedSleepViewModel(input: {
   night: Awaited<ReturnType<typeof loadSleepNightData>>;
 }): SleepViewModel {
   const { snapshot, night } = input;
-  const scorePresentation = resolveSleepScorePresentation(night);
-  const timing = readSleepTimingFields(night.todayEntry);
-  const { sleepDelta7d, targetDeltaMin } = computeSleepTrendStats({
-    healthByDay: night.healthByDay,
-    refDate: night.refDate,
-    nightPresent: night.nightPresent,
-    totalSleepMin: night.totalSleepMin,
-    sleepTargetMin: night.sleepTargetMin,
-  });
+  const fields = sleepNightFields(night);
   const autonomicScore = night.recovery.dimensions.autonomic.available
     ? night.recovery.dimensions.autonomic.score
     : null;
@@ -333,37 +377,22 @@ function buildPopulatedSleepViewModel(input: {
     nightPresent: night.nightPresent,
     recovery: night.recovery,
     autonomicScore,
-    sleepScore: scorePresentation.sleepScore,
+    sleepScore: fields.sleepScore,
   });
-  const barData = buildSleepBarData(night.healthByDay, night.refDate, night.sleepTargetMin);
   const confidenceTier = mapConfidenceToTier(night.recovery.confidence);
   const insights = buildSleepPageInsights({
-    adequacyLabel: scorePresentation.adequacyDisplay.label,
+    adequacyLabel: fields.adequacyDisplay.label,
     coachView: night.coachView,
     confidence: night.recovery.confidence,
     nightStatus: night.nightStatus,
     recoveryNote,
-    sleepDelta7d,
-    sleepScore: scorePresentation.sleepScore,
-    targetDeltaMin,
+    sleepDelta7d: fields.sleepDelta7d,
+    sleepScore: fields.sleepScore,
+    targetDeltaMin: fields.targetDeltaMin,
   });
 
   return {
-    nightStatus: night.nightStatus,
-    sleepScore: scorePresentation.sleepScore,
-    adequacyDisplay: scorePresentation.adequacyDisplay,
-    scoreBreakdown: scorePresentation.scoreBreakdown,
-    totalSleepMin: night.totalSleepMin,
-    deepMin: night.deepMin,
-    remMin: night.remMin,
-    lightMin: night.lightMin,
-    awakeMin: night.awakeMin,
-    ...timing,
-    sleepDelta7d,
-    targetDeltaMin,
-    sleepTargetMin: night.sleepTargetMin,
-    coachView: night.coachView,
-    barData,
+    ...fields,
     recoveryNote,
     insights,
     globalDecision: buildGlobalDecisionContext(snapshot, 'SLEEP'),
@@ -372,7 +401,6 @@ function buildPopulatedSleepViewModel(input: {
       label: null,
       tone: CONFIDENCE_TONE[confidenceTier] ?? 'neutral',
     },
-    emptyState: null,
     hierarchy: {
       rootId: 'sleep',
       order: ['hero', 'stats', 'coach', 'phases', 'insights', 'trends'],

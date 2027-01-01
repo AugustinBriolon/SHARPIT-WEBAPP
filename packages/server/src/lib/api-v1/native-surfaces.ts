@@ -87,6 +87,7 @@ export const NATIVE_V1_ONLY = [
   { path: 'blood-tests/[id]', methods: ['DELETE'] },
   { path: 'blood-tests/[id]/reading', methods: ['GET'] },
   { path: 'sleep', methods: ['GET'] },
+  { path: 'sleep/nights', methods: ['GET'] },
   { path: 'recovery', methods: ['GET'] },
   { path: 'effort', methods: ['GET'] },
   { path: 'adaptation', methods: ['GET'] },
