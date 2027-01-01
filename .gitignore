@@ -79,3 +79,6 @@ apps/api/.bench/
 # Garmin Connect Developer Program specs: confidential under the Garmin license, local only.
 docs/garmin/
 .lighthouseci/
+
+# Written by scripts/seo/search-console.mjs
+search-console-report.md

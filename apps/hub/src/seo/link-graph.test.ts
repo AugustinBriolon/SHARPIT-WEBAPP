@@ -5,7 +5,8 @@ import { AUTHOR_PATH } from '@/content/author';
 import { EN_PAGES, EN_PILLARS } from '@/content/en/pages';
 import { guideLinks } from '@/content/published-articles';
 import { PILLARS, type PillarData } from '@/content/seo-pillars';
-import { SITE_SECTIONS } from '@/content/site-sections';
+import { RECENT_ON_HOME } from '@/components/seo/recent-pages';
+import { recentPages, SITE_SECTIONS } from '@/content/site-sections';
 import { articleHref, categoryHref, HELP_CATEGORIES, HELP_ROOT } from '@/help/help-center';
 import { LEGAL_TRANSLATIONS } from '@/legal/load-legal-page';
 import { publicPaths } from './site';
@@ -44,6 +45,7 @@ function linksFrom(path: string): string[] {
   const category = HELP_CATEGORIES.find((c) => categoryHref(c) === path);
   return [
     ...footer,
+    ...(path === '/' ? recentPages(RECENT_ON_HOME).map((item) => item.href) : []),
     ...(section ? section.items().map((item) => item.href) : []),
     ...(pillar ? pillarLinks(pillar) : []),
     ...(path === HELP_ROOT ? HELP_CATEGORIES.map(categoryHref) : []),

@@ -1,0 +1,42 @@
+name: Search Console
+
+# Daily, after the night's deploys: submit the sitemap when a page changed, and compare what Google
+# last read with what we last wrote. On Mondays the report goes to one issue, rewritten each week.
+on:
+  schedule:
+    - cron: '45 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test
+        run: node --test scripts/seo/search-console.test.mjs
+      - name: Inspect
+        env:
+          GSC_SERVICE_ACCOUNT_KEY: ${{ secrets.GSC_SERVICE_ACCOUNT_KEY }}
+        run: node scripts/seo/search-console.mjs
+      - name: Weekly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Google indexing: weekly report'
+        run: |
+          [ -f search-console-report.md ] || exit 0
+          [ "$(date +%u)" = 1 ] || [ "${{ github.event_name }}" = workflow_dispatch ] || exit 0
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number -q '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file search-console-report.md
+            gh issue comment "$number" --body "Report updated."
+          else
+            gh issue create --title "$TITLE" --body-file search-console-report.md
+          fi

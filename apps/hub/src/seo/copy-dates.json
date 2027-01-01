@@ -1,0 +1,362 @@
+{
+  "/": {
+    "updatedAt": "2026-12-30",
+    "hash": "d498061361fc6693"
+  },
+  "/a-propos": {
+    "updatedAt": "2026-12-30",
+    "hash": "6bba4abe0ccb489a"
+  },
+  "/a-propos/auteur": {
+    "updatedAt": "2026-12-09",
+    "hash": "4fd74dc17ac177d6"
+  },
+  "/en": {
+    "updatedAt": "2026-12-30",
+    "hash": "722c43ae82dbffb2"
+  },
+  "/aide/premiers-pas": {
+    "updatedAt": "2026-12-30",
+    "hash": "e8c6f05dbc127d86"
+  },
+  "/aide/methode": {
+    "updatedAt": "2026-12-30",
+    "hash": "ae528b6c37160aa5"
+  },
+  "/aide/scores": {
+    "updatedAt": "2026-12-30",
+    "hash": "803a1074c703ccd5"
+  },
+  "/aide/plan": {
+    "updatedAt": "2026-12-16",
+    "hash": "502185ecaf948280"
+  },
+  "/aide/coach": {
+    "updatedAt": "2026-10-13",
+    "hash": "1675e249a7f46e83"
+  },
+  "/aide/activite": {
+    "updatedAt": "2026-12-03",
+    "hash": "be622ee2115afd8c"
+  },
+  "/aide/sante": {
+    "updatedAt": "2026-12-30",
+    "hash": "182249820fd2fba3"
+  },
+  "/aide/nutrition": {
+    "updatedAt": "2026-12-25",
+    "hash": "63b116f5913c51be"
+  },
+  "/aide/sources": {
+    "updatedAt": "2026-12-25",
+    "hash": "4c8714ebdc0c73ef"
+  },
+  "/aide/confidentialite": {
+    "updatedAt": "2026-12-28",
+    "hash": "a4c8e000901fbffa"
+  },
+  "/aide/compte": {
+    "updatedAt": "2026-12-30",
+    "hash": "15145c861b350ac6"
+  },
+  "/aide/contact": {
+    "updatedAt": "2026-10-06",
+    "hash": "754a04b6373199ab"
+  },
+  "/coach-triathlon": {
+    "updatedAt": "2026-12-25",
+    "hash": "aebcf8fe85b65a7f"
+  },
+  "/coach-running": {
+    "updatedAt": "2027-01-01",
+    "hash": "51e883685cc7f4c5"
+  },
+  "/coach-velo": {
+    "updatedAt": "2026-12-25",
+    "hash": "e134f1d0473919f9"
+  },
+  "/decision-du-matin": {
+    "updatedAt": "2027-01-01",
+    "hash": "6ddd5f26448163f6"
+  },
+  "/guides/rattraper-seance-course-a-pied-sans-se-blesser": {
+    "updatedAt": "2026-12-16",
+    "hash": "aafa92a3f42c2675"
+  },
+  "/guides/statut-garmin-non-productif-que-faire": {
+    "updatedAt": "2027-01-01",
+    "hash": "b31e16e7ae4aeb83"
+  },
+  "/comparatifs/meilleures-applications-plan-entrainement-running": {
+    "updatedAt": "2027-01-01",
+    "hash": "f0dfa917422de67e"
+  },
+  "/comparatifs/meilleures-applications-coach-triathlon-ia": {
+    "updatedAt": "2027-01-01",
+    "hash": "44b73804453801d0"
+  },
+  "/alternatives/runna": {
+    "updatedAt": "2027-01-01",
+    "hash": "03d9c43cd7dc9a43"
+  },
+  "/alternatives/campus-coach": {
+    "updatedAt": "2027-01-01",
+    "hash": "b455eedf55544156"
+  },
+  "/alternatives/trainingpeaks": {
+    "updatedAt": "2027-01-01",
+    "hash": "5cd51cce42286b82"
+  },
+  "/alternatives/tridot": {
+    "updatedAt": "2027-01-01",
+    "hash": "aff40b65712b5360"
+  },
+  "/alternatives/transition": {
+    "updatedAt": "2026-12-30",
+    "hash": "71b85cc9b9147c0f"
+  },
+  "/alternatives/theron": {
+    "updatedAt": "2027-01-01",
+    "hash": "9d73e2e00c70cc85"
+  },
+  "/alternatives/athletica": {
+    "updatedAt": "2027-01-01",
+    "hash": "99ab74d53aea3ffb"
+  },
+  "/alternatives/mottiv": {
+    "updatedAt": "2027-01-01",
+    "hash": "b887715a9605e63a"
+  },
+  "/outils/calcul-vma-allures": {
+    "updatedAt": "2026-12-15",
+    "hash": "abf4a07bd98eeca6"
+  },
+  "/outils/zones-cardiaques": {
+    "updatedAt": "2026-12-10",
+    "hash": "e6824e68875c3677"
+  },
+  "/outils/prediction-temps-course": {
+    "updatedAt": "2026-12-10",
+    "hash": "e0c2bb0f9152ce61"
+  },
+  "/lexique/vma": {
+    "updatedAt": "2026-12-09",
+    "hash": "ccf37a320d2eaaeb"
+  },
+  "/lexique/endurance-fondamentale": {
+    "updatedAt": "2027-01-01",
+    "hash": "89ad64a9631373f1"
+  },
+  "/lexique/zone-2": {
+    "updatedAt": "2026-12-09",
+    "hash": "06c58093b16db64f"
+  },
+  "/lexique/seuil": {
+    "updatedAt": "2026-12-09",
+    "hash": "218f117b8773cef2"
+  },
+  "/lexique/ftp": {
+    "updatedAt": "2026-12-09",
+    "hash": "f4be831feef5bd58"
+  },
+  "/lexique/css": {
+    "updatedAt": "2026-12-09",
+    "hash": "ed3f6f0e3479d4d9"
+  },
+  "/lexique/tss": {
+    "updatedAt": "2026-12-09",
+    "hash": "0995edf60e3d1a9b"
+  },
+  "/lexique/ctl-atl-tsb": {
+    "updatedAt": "2026-12-09",
+    "hash": "16d36ee8054d1bc6"
+  },
+  "/lexique/vfc": {
+    "updatedAt": "2027-01-01",
+    "hash": "699fe1ca80c7cfe6"
+  },
+  "/lexique/affutage": {
+    "updatedAt": "2026-12-09",
+    "hash": "2b08079429d046a4"
+  },
+  "/lexique/enchainement": {
+    "updatedAt": "2026-12-09",
+    "hash": "84cb8f92cd70846c"
+  },
+  "/plans/semi-marathon-2h-12-semaines": {
+    "updatedAt": "2026-12-09",
+    "hash": "0c9e3bac9211c2e3"
+  },
+  "/plans/10-km-moins-50-minutes-10-semaines": {
+    "updatedAt": "2026-12-09",
+    "hash": "e92cdfe855554db6"
+  },
+  "/plans/triathlon-m-12-semaines": {
+    "updatedAt": "2026-12-09",
+    "hash": "cf3e1c3b21c30802"
+  },
+  "/courses/ironman-france-nice-2027": {
+    "updatedAt": "2026-12-09",
+    "hash": "a2ea38bc199695bd"
+  },
+  "/courses/ironman-70-3-nice-2027": {
+    "updatedAt": "2026-12-09",
+    "hash": "c6a9cf87e7feb9a0"
+  },
+  "/en/triathlon-coach": {
+    "updatedAt": "2026-12-25",
+    "hash": "f2718138f9afe9ac"
+  },
+  "/en/running-coach": {
+    "updatedAt": "2026-12-30",
+    "hash": "9e6fc5c71f10b5ca"
+  },
+  "/en/cycling-coach": {
+    "updatedAt": "2026-12-25",
+    "hash": "6a348140ea1b04e4"
+  },
+  "/en/morning-training-decision": {
+    "updatedAt": "2026-12-30",
+    "hash": "72bbcecae32acb19"
+  },
+  "/en/best-ai-triathlon-coach-apps": {
+    "updatedAt": "2027-01-01",
+    "hash": "8bdc89e9a1c949ac"
+  },
+  "/en/best-ai-running-coach-apps": {
+    "updatedAt": "2027-01-01",
+    "hash": "50e1c17130e21372"
+  },
+  "/en/alternatives/trainingpeaks": {
+    "updatedAt": "2027-01-01",
+    "hash": "159089aee06bdae0"
+  },
+  "/en/alternatives/tridot": {
+    "updatedAt": "2027-01-01",
+    "hash": "b4fb1b0f15dfddc9"
+  },
+  "/en/alternatives/transition": {
+    "updatedAt": "2026-12-30",
+    "hash": "f3f34ee760e5e3c6"
+  },
+  "/en/alternatives/theron": {
+    "updatedAt": "2027-01-01",
+    "hash": "7b2643b85834af6d"
+  },
+  "/en/alternatives/athletica": {
+    "updatedAt": "2027-01-01",
+    "hash": "2ad534c0b22054f5"
+  },
+  "/en/alternatives/mottiv": {
+    "updatedAt": "2027-01-01",
+    "hash": "1522b48961b4ade9"
+  },
+  "/guides/affutage-avant-un-triathlon": {
+    "updatedAt": "2026-12-09",
+    "hash": "61e30e9c805348d0"
+  },
+  "/guides/allure-marathon-comment-la-calculer": {
+    "updatedAt": "2026-12-09",
+    "hash": "2333fe73deadd340"
+  },
+  "/guides/charge-aigue-garmin-ratio-de-charge": {
+    "updatedAt": "2027-01-01",
+    "hash": "48ba877deefdda26"
+  },
+  "/guides/combien-de-seances-par-semaine-semi-marathon": {
+    "updatedAt": "2026-12-09",
+    "hash": "d1166c7c8a6302fa"
+  },
+  "/guides/courir-a-jeun": {
+    "updatedAt": "2026-12-09",
+    "hash": "b08bdea69da84e8e"
+  },
+  "/guides/courir-avec-des-courbatures": {
+    "updatedAt": "2026-12-09",
+    "hash": "c58586b30af2a4e3"
+  },
+  "/guides/enchainement-velo-course-a-pied-triathlon": {
+    "updatedAt": "2026-12-09",
+    "hash": "0c976688271a18bd"
+  },
+  "/guides/endurance-fondamentale-quelle-allure": {
+    "updatedAt": "2027-01-01",
+    "hash": "552f16aeab543b6a"
+  },
+  "/guides/entrainement-polarise-80-20": {
+    "updatedAt": "2026-12-09",
+    "hash": "f4f7a940f620e757"
+  },
+  "/guides/fractionne-course-a-pied-seances-types": {
+    "updatedAt": "2026-12-09",
+    "hash": "922c5abdd3ee3c82"
+  },
+  "/guides/frequence-cardiaque-au-repos-elevee": {
+    "updatedAt": "2026-12-09",
+    "hash": "f11f683923f06292"
+  },
+  "/guides/nolio-ou-trainingpeaks": {
+    "updatedAt": "2027-01-01",
+    "hash": "016ff45f5b18578d"
+  },
+  "/guides/que-manger-avant-un-marathon": {
+    "updatedAt": "2026-12-09",
+    "hash": "5a7799a6d8333916"
+  },
+  "/guides/recuperation-apres-un-marathon": {
+    "updatedAt": "2026-12-09",
+    "hash": "33db9d3b1aaa3faf"
+  },
+  "/guides/reprendre-la-course-a-pied-apres-une-blessure": {
+    "updatedAt": "2026-12-09",
+    "hash": "5c57cb1ce1441466"
+  },
+  "/guides/seances-home-trainer-velo": {
+    "updatedAt": "2026-12-09",
+    "hash": "78871f53c4eb0820"
+  },
+  "/guides/sommeil-et-performance-sportive": {
+    "updatedAt": "2026-12-09",
+    "hash": "65ddf504ecc28117"
+  },
+  "/guides/sortie-longue-course-a-pied": {
+    "updatedAt": "2026-12-09",
+    "hash": "065cc34b8fd5338f"
+  },
+  "/guides/statut-entrainement-garmin-signification": {
+    "updatedAt": "2027-01-01",
+    "hash": "e15ae5fa74015830"
+  },
+  "/guides/statut-garmin-effort-trop-soutenu": {
+    "updatedAt": "2027-01-01",
+    "hash": "3ab0de29f07fe614"
+  },
+  "/guides/statut-garmin-maintien": {
+    "updatedAt": "2027-01-01",
+    "hash": "58d6dbf1d1bde8e3"
+  },
+  "/guides/statut-garmin-recuperation-desentrainement": {
+    "updatedAt": "2027-01-01",
+    "hash": "585dd91f9e2d6b95"
+  },
+  "/guides/statut-garmin-sous-tension": {
+    "updatedAt": "2027-01-01",
+    "hash": "9bd26852febae2eb"
+  },
+  "/guides/surentrainement-signes-et-symptomes": {
+    "updatedAt": "2026-12-09",
+    "hash": "be73e7962a903594"
+  },
+  "/guides/triathlon-debutant-par-ou-commencer": {
+    "updatedAt": "2026-12-09",
+    "hash": "bbaee2db6db8d638"
+  },
+  "/guides/vfc-basse-le-matin-courir-ou-pas": {
+    "updatedAt": "2027-01-01",
+    "hash": "51461137b661d0c7"
+  },
+  "/guides/vfc-garmin-desequilibree": {
+    "updatedAt": "2027-01-01",
+    "hash": "65d9fb5e17928410"
+  }
+}

@@ -1,4 +1,5 @@
 import { SiteFooter, SiteNav } from '@/components/site/site-chrome';
+import { RecentPages } from '@/components/seo/recent-pages';
 import { LandingMotion } from './landing-motion';
 import {
   Closing,
@@ -31,6 +32,7 @@ export function Landing() {
         <Model />
         <Pricing />
         <Faq />
+        <RecentPages />
         <Closing />
       </main>
       <SiteFooter />
