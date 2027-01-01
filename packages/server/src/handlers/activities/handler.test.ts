@@ -24,6 +24,10 @@ vi.mock('@sharpit/server/lib/observation/manual-observation-sync', () => ({
   syncManualActivityObservations: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@sharpit/server/lib/athlete-time-zone', () => ({
+  athleteTimeZone: vi.fn().mockResolvedValue('Europe/Paris'),
+}));
+
 async function importRoute() {
   return await import('./handler');
 }
@@ -153,7 +157,8 @@ describe('POST /api/activities — a retried creation', () => {
     expect(queries.createActivity).not.toHaveBeenCalled();
     expect(queries.findJustCreatedActivity).toHaveBeenCalledWith('athlete-1', {
       type: 'STRENGTH',
-      date: new Date('2026-12-04T07:00:00.000Z'),
+      // Seven in UTC is eight on the athlete's wall, as it was stored (ADR-258).
+      date: new Date('2026-12-04T08:00:00.000Z'),
       duration: 52,
     });
   });

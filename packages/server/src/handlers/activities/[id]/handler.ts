@@ -16,6 +16,7 @@ import { clearRaceResult, recordRaceResult } from '@sharpit/server/lib/goals/goa
 import { loadRaceAnalysis } from '@sharpit/server/lib/activity/multisport/load-race-analysis';
 import { updateRecordsForTypesSafe } from '@sharpit/server/lib/training/records/records';
 import { computeTrainingDayId } from '@sharpit/core/training/training-day';
+import { withWallClockStart } from '@sharpit/server/lib/activity/wall-clock-start';
 import { updateActivitySchema } from '@sharpit/app/lib/validators/activity';
 import { loadAthletePmcPoints } from '@sharpit/server/lib/training/pmc/pmc-server';
 import { toTrainingDayId } from '@sharpit/app/lib/training/pmc/pmc';
@@ -90,7 +91,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
     const athleteId = await getCurrentAthleteId();
-    const body = await request.json();
+    const body = await withWallClockStart(athleteId, await request.json());
     const parsed = updateActivitySchema.safeParse(body);
 
     if (!parsed.success) {

@@ -3,6 +3,7 @@ import { ActivityType } from '@prisma/client';
 import { sportSupportsOutdoorContext } from '@sharpit/core/planned-session/defaults';
 import { enrichActivityObservedContext } from '@sharpit/server/lib/activity/detail/enrich-observed-context';
 import { buildActivityCreateData } from '@sharpit/server/lib/activity/activity-service';
+import { withWallClockStart } from '@sharpit/server/lib/activity/wall-clock-start';
 import { runActivityNarrativeAnalysis } from '@sharpit/server/lib/activity/narrative/activity-narrative';
 import { getCurrentAthleteId } from '@sharpit/server/lib/auth/current-athlete';
 import { isDemoSession } from '@sharpit/app/lib/demo/demo-session';
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const athleteId = await getCurrentAthleteId();
-    const body = await request.json();
+    const body = await withWallClockStart(athleteId, await request.json());
     const parsed = createActivitySchema.safeParse(body);
 
     if (!parsed.success) {

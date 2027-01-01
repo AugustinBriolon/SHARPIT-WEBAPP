@@ -30,6 +30,10 @@ vi.mock('@sharpit/server/lib/training/records/records', () => ({
   updateRecordsForTypesSafe: vi.fn(),
 }));
 
+vi.mock('@sharpit/server/lib/athlete-time-zone', () => ({
+  athleteTimeZone: vi.fn().mockResolvedValue('Europe/Paris'),
+}));
+
 import { PATCH } from './handler';
 
 const context = { params: Promise.resolve({ id: 'act-1' }) };
@@ -87,6 +91,16 @@ describe('PATCH /api/v1/activities/[id] — goal link', () => {
     });
     expect(achievements.clearRaceResult).toHaveBeenCalledWith('goal-1', 'act-1');
     expect(achievements.recordRaceResult).not.toHaveBeenCalled();
+  });
+
+  it('stores a corrected start as the clock on the wall', async () => {
+    await PATCH(patch({ date: '2026-12-31T16:52:00.000Z' }), context);
+
+    expect(queries.updateActivity).toHaveBeenCalledWith(
+      'athlete-1',
+      'act-1',
+      expect.objectContaining({ date: new Date('2026-12-31T17:52:00.000Z') }),
+    );
   });
 
   it('refuses to edit an absorbed multisport leg', async () => {
