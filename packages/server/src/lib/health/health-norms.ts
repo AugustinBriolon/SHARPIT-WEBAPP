@@ -15,7 +15,22 @@ export type HealthNorm = {
   label: string;
   tone: HealthTone;
   reference: string;
+  /** Where the value and the sound range stand along one rule, from 0 to 1, for the app to draw. */
+  scale?: { place: number; low: number; high: number };
 };
+
+/** `ends`: the rule drawn; `sound`: the range that is good on it. */
+function scaleOf(
+  value: number,
+  ends: readonly [number, number],
+  sound: readonly [number, number],
+): NonNullable<HealthNorm['scale']> {
+  const at = (point: number) => {
+    const share = (point - ends[0]) / (ends[1] - ends[0]);
+    return Math.round(Math.min(1, Math.max(0, share)) * 1000) / 1000;
+  };
+  return { place: at(value), low: at(sound[0]), high: at(sound[1]) };
+}
 
 type Band = { upTo: number; band: string; label: string; tone: HealthTone };
 
@@ -60,16 +75,30 @@ export function vo2maxNorm(vo2max: number, age: number, sex: ReferenceSex): Heal
   const mean = referenceVo2max(age, sex);
   const ratio = vo2max / mean;
   const reference = `HUNT3 (Loe et al., 2013) : moyenne de ${Math.round(mean)} mL/kg/min à ton âge.`;
+  // The lane is the average of that age, not a ceiling: above it is better.
+  const scale = scaleOf(ratio, [0.6, 1.4], [0.95, 1.05]);
   if (ratio >= 1.2) {
-    return { band: 'well-above', label: 'Bien au-dessus de ton âge', tone: 'good', reference };
+    return {
+      band: 'well-above',
+      label: 'Bien au-dessus de ton âge',
+      tone: 'good',
+      reference,
+      scale,
+    };
   }
   if (ratio >= 1.05) {
-    return { band: 'above', label: 'Au-dessus de ton âge', tone: 'good', reference };
+    return { band: 'above', label: 'Au-dessus de ton âge', tone: 'good', reference, scale };
   }
   if (ratio >= 0.95) {
-    return { band: 'average', label: 'Dans la moyenne de ton âge', tone: 'neutral', reference };
+    return {
+      band: 'average',
+      label: 'Dans la moyenne de ton âge',
+      tone: 'neutral',
+      reference,
+      scale,
+    };
   }
-  return { band: 'below', label: 'Sous la moyenne de ton âge', tone: 'watch', reference };
+  return { band: 'below', label: 'Sous la moyenne de ton âge', tone: 'watch', reference, scale };
 }
 
 const BODY_FAT_BANDS: Record<ReferenceSex, readonly Band[]> = {
@@ -90,18 +119,25 @@ const BODY_FAT_BANDS: Record<ReferenceSex, readonly Band[]> = {
 };
 
 export function bodyFatNorm(pct: number, sex: ReferenceSex): HealthNorm {
-  return inBands(pct, BODY_FAT_BANDS[sex], 'ACE : catégories de masse grasse par sexe.');
+  return {
+    ...inBands(pct, BODY_FAT_BANDS[sex], 'ACE : catégories de masse grasse par sexe.'),
+    // « Niveau athlète » and « En forme » together.
+    scale: sex === 'male' ? scaleOf(pct, [2, 32], [6, 18]) : scaleOf(pct, [10, 40], [14, 25]),
+  };
 }
 
 export function visceralFatNorm(index: number): HealthNorm {
-  return inBands(
-    index,
-    [
-      { upTo: 12, band: 'healthy', label: 'Dans la zone saine', tone: 'good' },
-      { upTo: Infinity, band: 'excess', label: 'Au-dessus de la zone saine', tone: 'watch' },
-    ],
-    'Indice des balances Tanita : 1 à 12 sain, 13 et plus en excès.',
-  );
+  return {
+    ...inBands(
+      index,
+      [
+        { upTo: 12, band: 'healthy', label: 'Dans la zone saine', tone: 'good' },
+        { upTo: Infinity, band: 'excess', label: 'Au-dessus de la zone saine', tone: 'watch' },
+      ],
+      'Indice des balances Tanita : 1 à 12 sain, 13 et plus en excès.',
+    ),
+    scale: scaleOf(index, [0, 20], [0, 12]),
+  };
 }
 
 /** `steps`: the average day. The benefit levels off lower after 60. */

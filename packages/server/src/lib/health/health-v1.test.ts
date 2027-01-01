@@ -117,8 +117,21 @@ describe('projectV1HealthOverview', () => {
     expect(overview.body[0].trend).toMatchObject({ tone: 'neutral', stable: false });
     expect(overview.body[1].norm?.band).toBe('fitness');
     expect(overview.watch).toEqual([
-      expect.objectContaining({ key: 'weight', detail: expect.stringContaining('−2 kg') }),
+      expect.objectContaining({
+        key: 'weight',
+        detail: expect.stringContaining('2 kg de moins en 15 jours'),
+      }),
     ]);
+  });
+
+  it('says how long a weight took to change when the weighing before is old', () => {
+    const empty = { bodyFatPct: null, visceralFat: null, musclePct: null };
+    const composition = [
+      { ...empty, measuredAt: daysAgo(31), weightKg: 82.15 },
+      { ...empty, measuredAt: daysAgo(3), weightKg: 84.47 },
+    ];
+    const [watch] = projectV1HealthOverview(inputs({ composition }), now).watch;
+    expect(watch.detail).toContain('2,3 kg de plus en 28 jours');
   });
 
   it('gives no norm where it lacks what the norm needs', () => {

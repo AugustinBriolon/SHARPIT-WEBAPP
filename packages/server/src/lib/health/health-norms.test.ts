@@ -50,4 +50,11 @@ describe('health norms', () => {
     expect(hrvNorm(40, { low: 45, high: 70 })).toMatchObject({ band: 'below', tone: 'watch' });
     expect(hrvNorm(55, { low: 45, high: 70 }).band).toBe('within');
   });
+
+  it('places a value and its sound range on one rule', () => {
+    expect(bodyFatNorm(10.7, 'male').scale).toEqual({ place: 0.29, low: 0.133, high: 0.533 });
+    expect(visceralFatNorm(1.5).scale).toEqual({ place: 0.075, low: 0, high: 0.6 });
+    expect(vo2maxNorm(200, 35, 'male').scale?.place).toBe(1);
+    expect(restingHrNorm(46).scale).toBeUndefined();
+  });
 });

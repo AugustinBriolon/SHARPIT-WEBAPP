@@ -435,11 +435,16 @@ function weightWatch(points: HealthPoint[], now: Date): V1HealthWatch | null {
   if (Math.abs(change) / twoWeeksAgo.value < 0.02) {
     return null;
   }
-  const signed = `${change > 0 ? '+' : '−'}${Math.abs(round(change)).toString().replace('.', ',')}`;
+  const size = Math.abs(round(change)).toString().replace('.', ',');
+  // The weighing before may be older than two weeks: the time between the two is said, never assumed.
+  const days = Math.round((latest.date.getTime() - twoWeeksAgo.date.getTime()) / DAY_MS);
   return {
     key: 'weight',
     title: 'Poids qui bouge vite',
-    detail: `${signed} kg en deux semaines. Au-delà de 2 %, c’est souvent l’eau, l’appétit ou l’énergie qui manque.`,
+    detail:
+      change > 0
+        ? `${size} kg de plus en ${days} jours. À cette vitesse, c’est souvent de l’eau ou l’appétit.`
+        : `${size} kg de moins en ${days} jours. À cette vitesse, c’est souvent de l’eau, ou l’énergie qui manque.`,
   };
 }
 
