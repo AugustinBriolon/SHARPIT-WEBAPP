@@ -60,7 +60,17 @@ describe('estimateBiologicalAge', () => {
       confidence: 0.9,
       confidenceBand: 'high',
       inputs: ['vo2maxRun', 'sex', 'birthDate'],
-      contributions: [{ key: 'vo2max', years: -1.4, weight: 1, asOf: daysAgo(3).toISOString() }],
+      contributions: [
+        {
+          key: 'vo2max',
+          years: -1.4,
+          weight: 1,
+          asOf: daysAgo(3).toISOString(),
+          value: 49,
+          reference: 48.7,
+          usableUntil: daysAgo(-87).toISOString(),
+        },
+      ],
       missingBloodMarkers: [...PHENOAGE_MARKERS],
       computedAt: now.toISOString(),
     });
@@ -144,7 +154,15 @@ describe('estimateBiologicalAge v2 (ADR-166)', () => {
   it('blends a fresh full blood test half and half with the fitness age', () => {
     const estimate = estimateBiologicalAge(inputs({ bloodTest: freshBlood }), now)!;
     expect(estimate.contributions).toEqual([
-      { key: 'vo2max', years: -1.4, weight: 0.5, asOf: daysAgo(3).toISOString() },
+      {
+        key: 'vo2max',
+        years: -1.4,
+        weight: 0.5,
+        asOf: daysAgo(3).toISOString(),
+        value: 49,
+        reference: 48.7,
+        usableUntil: daysAgo(-87).toISOString(),
+      },
       { key: 'phenoAge', years: -7.3, weight: 0.5, asOf: daysAgo(30).toISOString() },
     ]);
     expect(estimate.years).toBe(32); // 36.4 − (1.4 + 7.3) / 2, PhenoAge 29.04 by hand
@@ -200,6 +218,8 @@ describe('estimateBiologicalAge v2 (ADR-166)', () => {
       years: -2,
       weight: 1,
       asOf: daysAgo(0).toISOString(),
+      value: 40,
+      reference: 71,
     });
     expect(low.years).toBe(33);
     expect(low.confidence).toBe(0.95);

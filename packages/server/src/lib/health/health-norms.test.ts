@@ -17,6 +17,9 @@ describe('health norms', () => {
     expect(restingHrNorm(72)).toMatchObject({ band: 'normal', tone: 'neutral' });
     expect(restingHrNorm(104)).toMatchObject({ band: 'high', tone: 'watch' });
     expect(restingHrNorm(58).reference).toContain('AHA');
+    // NHANES: 71 for a man of 25; nothing said of someone whose age or sex is not known.
+    expect(restingHrNorm(48, { age: 25, sex: 'male' }).average).toBe(71);
+    expect(restingHrNorm(48).average).toBeUndefined();
   });
 
   it('holds sleep to the 7–9 h recommendation', () => {

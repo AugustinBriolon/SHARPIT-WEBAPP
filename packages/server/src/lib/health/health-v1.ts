@@ -263,7 +263,11 @@ function vitals(inputs: HealthInputs, people: Demographics, now: Date): V1Health
   return [
     marker(
       'restingHr',
-      { points: dailyPoints(inputs.daily, 'restingHr'), basis: 'average7', norm: restingHrNorm },
+      {
+        points: dailyPoints(inputs.daily, 'restingHr'),
+        basis: 'average7',
+        norm: (v) => restingHrNorm(v, people),
+      },
       now,
     ),
     marker(

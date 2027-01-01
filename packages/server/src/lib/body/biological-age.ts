@@ -46,6 +46,8 @@ const CONFIDENCE_BY_READING_AGE = [
   { maxDays: 90, confidence: 0.6 },
 ] as const;
 
+const READING_MAX_DAYS = Math.max(...CONFIDENCE_BY_READING_AGE.map((band) => band.maxDays));
+
 function interpolateAge(vo2max: number, a: ReferencePoint, b: ReferencePoint): number {
   const [ageA, vo2A] = a;
   const [ageB, vo2B] = b;
@@ -120,6 +122,11 @@ export type BiologicalAgeContribution = {
   weight: number;
   /** ISO date of the reading it rests on. */
   asOf: string;
+  /** What was read, and the mean at that age and sex it is held against (ADR-261). */
+  value?: number;
+  reference?: number;
+  /** ISO date past which the reading is too old to estimate anything. */
+  usableUntil?: string;
 };
 
 export type BiologicalAge = {
@@ -219,6 +226,11 @@ function vo2maxSource(inputs: BiologicalAgeInputs, exactAge: number, now: Date):
     years: fitnessAge(vo2max, inputs.sex) - exactAge,
     weight: 1,
     asOf: inputs.vo2maxMeasuredAt.toISOString(),
+    value: vo2max,
+    reference: referenceVo2max(exactAge, inputs.sex),
+    usableUntil: new Date(
+      inputs.vo2maxMeasuredAt.getTime() + READING_MAX_DAYS * DAY_MS,
+    ).toISOString(),
     confidence,
   };
 }
@@ -260,6 +272,8 @@ function restingHrSource(inputs: BiologicalAgeInputs, exactAge: number, now: Dat
     years: clamp(delta * RESTING_HR_YEARS_PER_BPM, ADJUSTMENT_CAP_YEARS),
     weight: 1,
     asOf: reading.asOf.toISOString(),
+    value: reading.bpm,
+    reference: restingHrNorm(exactAge, inputs.sex),
     confidence: 0,
   };
 }
@@ -320,11 +334,14 @@ export function estimateBiologicalAge(
       ...(isReferenceSex(inputs.sex) && (vo2max || restingHr) ? (['sex'] as const) : []),
       'birthDate',
     ],
-    contributions: [...bases, ...adjustments].map(({ key, years, weight, asOf }) => ({
-      key,
-      years: round1(years),
-      weight: Math.round(weight * 100) / 100,
-      asOf,
+    contributions: [...bases, ...adjustments].map((source) => ({
+      key: source.key,
+      years: round1(source.years),
+      weight: Math.round(source.weight * 100) / 100,
+      asOf: source.asOf,
+      ...(source.value !== undefined && { value: round1(source.value) }),
+      ...(source.reference !== undefined && { reference: round1(source.reference) }),
+      ...(source.usableUntil && { usableUntil: source.usableUntil }),
     })),
     missingBloodMarkers: missing,
     computedAt: now.toISOString(),

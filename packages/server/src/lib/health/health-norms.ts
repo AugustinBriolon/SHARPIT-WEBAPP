@@ -1,4 +1,8 @@
-import { referenceVo2max, type ReferenceSex } from '@sharpit/server/lib/body/biological-age';
+import {
+  referenceVo2max,
+  restingHrNorm as averageRestingHr,
+  type ReferenceSex,
+} from '@sharpit/server/lib/body/biological-age';
 
 /**
  * Where a health marker stands against a published reference — the "norme" half of Santé's
@@ -17,6 +21,8 @@ export type HealthNorm = {
   reference: string;
   /** Where the value and the sound range stand along one rule, from 0 to 1, for the app to draw. */
   scale?: { place: number; low: number; high: number };
+  /** The mean of healthy adults of that age and sex, in the marker's own unit (ADR-261). */
+  average?: number;
 };
 
 /** `ends`: the rule drawn; `sound`: the range that is good on it. */
@@ -47,12 +53,20 @@ const RESTING_HR_BANDS: readonly Band[] = [
   { upTo: Infinity, band: 'high', label: 'Au-dessus de la norme', tone: 'watch' },
 ];
 
-export function restingHrNorm(bpm: number): HealthNorm {
-  return inBands(
-    bpm,
-    RESTING_HR_BANDS,
-    'AHA : 60 à 100 bpm au repos chez l’adulte, plus bas chez les sportifs entraînés.',
-  );
+export function restingHrNorm(
+  bpm: number,
+  people: { age: number | null; sex: ReferenceSex | null } = { age: null, sex: null },
+): HealthNorm {
+  return {
+    ...inBands(
+      bpm,
+      RESTING_HR_BANDS,
+      'AHA : 60 à 100 bpm au repos chez l’adulte, plus bas chez les sportifs entraînés.',
+    ),
+    ...(people.age !== null && people.sex
+      ? { average: averageRestingHr(people.age, people.sex) }
+      : {}),
+  };
 }
 
 const SLEEP_BANDS: readonly Band[] = [
