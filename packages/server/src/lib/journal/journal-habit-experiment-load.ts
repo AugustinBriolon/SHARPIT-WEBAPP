@@ -8,6 +8,7 @@ import type { PrismaClient } from '@prisma/client';
 import { OUTCOMES, type JournalOutcomeKey } from '@sharpit/app/lib/journal/journal-habit-analysis';
 import {
   HEALTH_ROW_SELECT,
+  loadOwnRecovery,
   parseRecordedFactors,
   trainingDayIdFromDate,
 } from '@sharpit/server/lib/journal/journal-habit-analysis-load';
@@ -55,7 +56,7 @@ async function loadExperimentEvidence(
   records: readonly ExperimentRecord[],
 ): Promise<ExperimentEvidence> {
   const { from, to } = evidenceRange(records);
-  const [journals, healthRows] = await Promise.all([
+  const [journals, healthRows, own] = await Promise.all([
     prisma.athleteDayJournal.findMany({
       where: { athleteId, trainingDayId: { gte: from, lte: to } },
       select: { trainingDayId: true, factors: true },
@@ -67,6 +68,7 @@ async function loadExperimentEvidence(
       },
       select: HEALTH_ROW_SELECT,
     }),
+    loadOwnRecovery(athleteId, from),
   ]);
 
   const outcomesByDay = emptyOutcomeSeries();
@@ -78,6 +80,9 @@ async function loadExperimentEvidence(
         outcomesByDay[outcome].set(dayId, value);
       }
     }
+  }
+  if (own) {
+    outcomesByDay.recoveryScore = new Map([...own].filter(([dayId]) => dayId <= to));
   }
 
   return {

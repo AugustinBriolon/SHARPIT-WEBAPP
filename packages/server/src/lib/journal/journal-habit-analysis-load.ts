@@ -18,7 +18,12 @@ import {
   type RecordedFactor,
 } from '@sharpit/app/lib/journal/journal-habit-analysis';
 import { dayHasJournalSignal } from '@sharpit/app/lib/journal/journal-limits';
+import {
+  buildJournalHabitOverview,
+  type JournalHabitOverview,
+} from '@sharpit/app/lib/journal/journal-habit-overview';
 import { toUtcDateOnly } from '@sharpit/app/lib/travel-context/calendar-date';
+import { getDayScores } from '@sharpit/server/infrastructure/athlete-state/snapshot-repository';
 import { loadDailyTrainingStressEntries } from '@sharpit/server/lib/training/pmc/pmc-server';
 
 export function trainingDayIdFromDate(date: Date): string {
@@ -70,12 +75,32 @@ function indexHealthByDay(rows: readonly HealthRow[]): Map<string, HealthRow> {
   return healthByDay;
 }
 
+/**
+ * SharpIt's own recovery by morning, null for an athlete it never read (ADR-260). Garmin stopped
+ * sending its Training Readiness for some: read alone, it left out every morning since. The two
+ * are never mixed, they are not on one scale.
+ */
+export async function loadOwnRecovery(
+  athleteId: string,
+  since: string | null,
+): Promise<ReadonlyMap<string, number> | null> {
+  const own = new Map<string, number>();
+  for (const { date, readiness } of await getDayScores(athleteId, since)) {
+    if (readiness !== null) {
+      own.set(date, readiness);
+    }
+  }
+  return own.size > 0 ? own : null;
+}
+
 function healthOutcomes(
+  dayId: string,
   health: HealthRow | undefined,
+  own: ReadonlyMap<string, number> | null,
 ): Pick<JournalAnalysisDay, 'sleepMinutes' | 'recoveryScore' | 'bodyBattery'> {
   return {
     sleepMinutes: health?.sleepMinutes ?? null,
-    recoveryScore: health?.recoveryScore ?? null,
+    recoveryScore: (own ? own.get(dayId) : health?.recoveryScore) ?? null,
     bodyBattery: health?.bodyBattery ?? null,
   };
 }
@@ -101,6 +126,7 @@ function caffeineTimingFactors(
 function toAnalysisDay(
   row: JournalRow,
   healthByDay: Map<string, HealthRow>,
+  own: ReadonlyMap<string, number> | null,
 ): JournalAnalysisDay | null {
   const entry = parseDayJournalEntry(row.trainingDayId, {
     trainingDayId: row.trainingDayId,
@@ -120,29 +146,57 @@ function toAnalysisDay(
       ...parseRecordedFactors(entry.factors),
       ...caffeineTimingFactors(row, healthByDay),
     },
-    ...healthOutcomes(healthByDay.get(row.trainingDayId)),
+    ...healthOutcomes(row.trainingDayId, healthByDay.get(row.trainingDayId), own),
   };
 }
 
+/**
+ * The mornings nothing was noted on, between the first day noted and the one after the last: a
+ * habit of the evening before is read on them too, and they are part of the form around a morning.
+ */
+function withEveryMorning(
+  noted: readonly JournalAnalysisDay[],
+  healthByDay: Map<string, HealthRow>,
+  own: ReadonlyMap<string, number> | null,
+): JournalAnalysisDay[] {
+  const first = noted[0]?.trainingDayId;
+  const last = shiftTrainingDayId(noted[noted.length - 1]?.trainingDayId ?? '', 1);
+  if (!first || !last) {
+    return [];
+  }
+  const known = new Set(noted.map((day) => day.trainingDayId));
+  const silent = [...new Set([...healthByDay.keys(), ...(own?.keys() ?? [])])]
+    .filter((dayId) => dayId > first && dayId <= last && !known.has(dayId))
+    .map((trainingDayId) => ({
+      trainingDayId,
+      factors: {},
+      ...healthOutcomes(trainingDayId, healthByDay.get(trainingDayId), own),
+    }));
+  return [...noted, ...silent].sort((a, b) => a.trainingDayId.localeCompare(b.trainingDayId));
+}
+
+/** `noted`: the days that carry a signal; `mornings`: those and the silent ones between them. */
 export async function loadJournalAnalysisSeries(
   prisma: PrismaClient,
   athleteId: string,
-): Promise<JournalAnalysisDay[]> {
-  const [journals, healthRows] = await Promise.all([
+): Promise<{ noted: JournalAnalysisDay[]; mornings: JournalAnalysisDay[] }> {
+  const [journals, healthRows, own] = await Promise.all([
     prisma.athleteDayJournal.findMany({ where: { athleteId }, select: JOURNAL_ROW_SELECT }),
     prisma.dailyHealth.findMany({ where: { athleteId }, select: HEALTH_ROW_SELECT }),
+    loadOwnRecovery(athleteId, null),
   ]);
 
   const healthByDay = indexHealthByDay(healthRows);
   const days: JournalAnalysisDay[] = [];
   for (const row of journals) {
-    const day = toAnalysisDay(row, healthByDay);
+    const day = toAnalysisDay(row, healthByDay, own);
     if (day) {
       days.push(day);
     }
   }
 
-  return days.sort((a, b) => a.trainingDayId.localeCompare(b.trainingDayId));
+  const noted = days.sort((a, b) => a.trainingDayId.localeCompare(b.trainingDayId));
+  return { noted, mornings: withEveryMorning(noted, healthByDay, own) };
 }
 
 const DAY_MS = 86_400_000;
@@ -208,18 +262,49 @@ export async function loadExcludedDayIds(
   ]);
 }
 
-export async function loadJournalHabitFindings(
-  prisma: PrismaClient,
-  athleteId: string,
-): Promise<{ daysWithSignal: number; daysInSpan: number; findings: JournalHabitFinding[] }> {
-  const [series, loadByDay, excludedDayIds] = await Promise.all([
+export type JournalHabitFindings = {
+  daysWithSignal: number;
+  daysInSpan: number;
+  findings: JournalHabitFinding[];
+};
+
+async function loadJournalHabitInputs(prisma: PrismaClient, athleteId: string) {
+  const [{ noted, mornings }, loadByDay, excludedDayIds] = await Promise.all([
     loadJournalAnalysisSeries(prisma, athleteId),
     loadDailyLoadByDay(athleteId),
     loadExcludedDayIds(prisma, athleteId),
   ]);
+  return { noted, mornings, options: { loadByDay, excludedDayIds } };
+}
+
+function readFindings({
+  noted,
+  mornings,
+  options,
+}: Awaited<ReturnType<typeof loadJournalHabitInputs>>): JournalHabitFindings {
   return {
-    daysWithSignal: series.length,
-    daysInSpan: countDaysInSpan(series),
-    findings: buildJournalHabitFindings(series, { loadByDay, excludedDayIds }),
+    daysWithSignal: noted.length,
+    daysInSpan: countDaysInSpan(noted),
+    findings: buildJournalHabitFindings(mornings, options),
+  };
+}
+
+export async function loadJournalHabitFindings(
+  prisma: PrismaClient,
+  athleteId: string,
+): Promise<JournalHabitFindings> {
+  return readFindings(await loadJournalHabitInputs(prisma, athleteId));
+}
+
+/** The findings, and every habit compared whether or not something came of it. */
+export async function loadJournalHabitReading(
+  prisma: PrismaClient,
+  athleteId: string,
+): Promise<JournalHabitFindings & { overview: JournalHabitOverview }> {
+  const inputs = await loadJournalHabitInputs(prisma, athleteId);
+  const read = readFindings(inputs);
+  return {
+    ...read,
+    overview: buildJournalHabitOverview(inputs.mornings, inputs.options, read.findings),
   };
 }

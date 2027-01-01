@@ -585,7 +585,7 @@ export function compareFactorOutcome(
   };
 }
 
-function collectFactorIds(days: readonly JournalAnalysisDay[]): string[] {
+export function collectFactorIds(days: readonly JournalAnalysisDay[]): string[] {
   const ids = new Set<string>();
   for (const day of days) {
     for (const [id, value] of Object.entries(day.factors)) {
@@ -724,7 +724,7 @@ export function inseparableFactorGroups(
 type TestedEffect = FactorOutcomeEffect & { qValue: number };
 
 /** Every factor × outcome contrast with enough days on both sides to be tested at all. */
-function testableEffects(
+export function testableEffects(
   days: readonly JournalAnalysisDay[],
   factorIds: readonly string[],
   options: JournalHabitAnalysisOptions,
