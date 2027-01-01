@@ -12,6 +12,7 @@ import {
   KCAL_PER_G,
   LOAD_BAND_MAX_MINUTES,
   LOAD_BAND_MIN_TSS,
+  PLAUSIBLE_LOG_SHARE,
   PROTEIN_G_PER_KG,
   PROTEIN_PER_MEAL_G_PER_KG,
   SUGAR_ENERGY_SHARE_WATCH,
@@ -25,6 +26,8 @@ import {
 } from './nutrition-analysis-diet-rules';
 
 export type BandStatus = 'below' | 'within' | 'above';
+/** Whose target it is: the one the athlete set, or the published band. */
+export type TargetSource = 'athlete' | 'reference';
 
 export type NutritionAnalysisMealInput = {
   label: string;
@@ -74,6 +77,8 @@ export type NutritionAnalysisInput = {
   meals: readonly NutritionAnalysisMealInput[];
   /** MyFitnessPal calorie goal + exercise calories, when the athlete has a goal. */
   energyBudgetKcal: number | null;
+  /** The athlete's own daily goals, in grams. */
+  goals?: { proteinG: number | null; carbsG: number | null };
   weightKg: number | null;
   targetWeightKg: number | null;
   /** Optional: absent from inputs built before it existed. */
@@ -89,6 +94,8 @@ export type NutritionAnalysisFacts = {
     entryCount: number;
     mealCount: number;
     complete: boolean;
+    /** What was written is a minimum: what it does not reach may have been eaten all the same. */
+    partial: boolean;
     skippedMeals: string[];
   };
   totals: NutritionAnalysisInput['totals'];
@@ -102,12 +109,17 @@ export type NutritionAnalysisFacts = {
   nextDayPlanned: NutritionAnalysisPlannedInput[];
   fuel: {
     carbsGPerKg: number | null;
-    /** Null when a declared low-carb diet replaces the endurance band (see dietCarbCeilingG). */
+    /**
+     * The athlete's own goal, else the band of the day's load. Null under a declared low-carb diet
+     * (see dietCarbCeilingG), and when a day written in part does not reach it.
+     */
     carbTargetGPerKg: { min: number; max: number } | null;
+    carbTargetFrom: TargetSource | null;
     carbStatus: BandStatus | null;
     dietCarbCeilingG: number | null;
     proteinGPerKg: number | null;
-    proteinTargetGPerKg: { min: number; max: number };
+    proteinTargetGPerKg: { min: number; max: number } | null;
+    proteinTargetFrom: TargetSource | null;
     proteinStatus: BandStatus | null;
     mealsReachingProteinDose: number | null;
     mealsWithFood: number;
@@ -204,27 +216,67 @@ function buildLoad(sessions: readonly NutritionAnalysisSessionInput[]) {
   };
 }
 
-function carbTarget(band: TrainingLoadBand, ceilingG: number | null) {
-  return ceilingG === null ? CARBOHYDRATE_G_PER_KG[band] : null;
+type Band = { min: number; max: number };
+type Held = { target: Band | null; from: TargetSource | null; status: BandStatus | null };
+
+const UNKNOWN: Held = { target: null, from: null, status: null };
+
+/**
+ * An intake against the athlete's own goal, else the published band. From a day written in part only
+ * « reached » can be concluded: short of it, neither the target nor the gap is given to the model.
+ */
+function heldTo(
+  intakeGPerKg: number | null,
+  reference: Band,
+  goalGPerKg: number | null,
+  partial: boolean,
+): Held {
+  const target =
+    goalGPerKg === null
+      ? { ...reference }
+      : { min: goalGPerKg, max: Math.max(goalGPerKg, reference.max) };
+  const status = bandStatus(intakeGPerKg, target);
+  return partial && status === 'below'
+    ? UNKNOWN
+    : { target, from: goalGPerKg === null ? 'reference' : 'athlete', status };
 }
 
-function buildFuel(input: NutritionAnalysisInput, band: TrainingLoadBand) {
+/** Three main meals written down do not make a whole day when their energy cannot be one. */
+function isPartial(input: NutritionAnalysisInput): boolean {
+  if (!input.complete) {
+    return true;
+  }
+  const budget = input.energyBudgetKcal;
+  const skipped = input.skippedMeals?.length ?? 0;
+  return budget !== null && skipped === 0 && input.totals.calories < budget * PLAUSIBLE_LOG_SHARE;
+}
+
+function buildFuel(input: NutritionAnalysisInput, band: TrainingLoadBand, partial: boolean) {
   const carbsGPerKg = perKg(input.totals.carbohydrates, input.weightKg);
   const ceilingG = dietCarbCeilingG(input.diet.ids);
-  const target = carbTarget(band, ceilingG);
   const proteinGPerKg = perKg(input.totals.protein, input.weightKg);
+  const goal = (grams: number | null | undefined) => (grams ? perKg(grams, input.weightKg) : null);
+  const carbs =
+    ceilingG === null
+      ? heldTo(carbsGPerKg, CARBOHYDRATE_G_PER_KG[band], goal(input.goals?.carbsG), partial)
+      : UNKNOWN;
+  const protein = heldTo(proteinGPerKg, PROTEIN_G_PER_KG, goal(input.goals?.proteinG), partial);
   const mealsWithFood = input.meals.filter((meal) => meal.calories > 0);
   const doseG = input.weightKg ? input.weightKg * PROTEIN_PER_MEAL_G_PER_KG : null;
   return {
     carbsGPerKg,
-    carbTargetGPerKg: target,
-    carbStatus: target ? bandStatus(carbsGPerKg, target) : null,
+    carbTargetGPerKg: carbs.target,
+    carbTargetFrom: carbs.from,
+    carbStatus: carbs.status,
     dietCarbCeilingG: ceilingG,
     proteinGPerKg,
-    proteinTargetGPerKg: { ...PROTEIN_G_PER_KG },
-    proteinStatus: bandStatus(proteinGPerKg, PROTEIN_G_PER_KG),
+    proteinTargetGPerKg: protein.target,
+    proteinTargetFrom: protein.from,
+    proteinStatus: protein.status,
     mealsReachingProteinDose:
-      doseG === null ? null : mealsWithFood.filter((meal) => meal.protein >= doseG).length,
+      doseG === null || partial
+        ? null
+        : mealsWithFood.filter((meal) => meal.protein >= doseG).length,
     mealsWithFood: mealsWithFood.length,
   };
 }
@@ -236,11 +288,19 @@ function sugarEnergyShare(sugarG: number | null, calories: number): number | nul
   return round((sugarG * KCAL_PER_G.carbohydrates) / calories, 2);
 }
 
-function buildQuality(totals: NutritionAnalysisInput['totals']) {
+function fiberBelowFloor(fiberG: number | null, partial: boolean): boolean | null {
+  if (fiberG === null) {
+    return null;
+  }
+  const isBelow = fiberG < FIBRE_MIN_G;
+  return isBelow && partial ? null : isBelow;
+}
+
+function buildQuality(totals: NutritionAnalysisInput['totals'], partial: boolean) {
   const share = sugarEnergyShare(totals.sugar, totals.calories);
   return {
     fiberG: totals.fiber === null ? null : round(totals.fiber),
-    fiberBelowFloor: totals.fiber === null ? null : totals.fiber < FIBRE_MIN_G,
+    fiberBelowFloor: fiberBelowFloor(totals.fiber, partial),
     sugarG: totals.sugar === null ? null : round(totals.sugar),
     sugarEnergyShare: share,
     sugarWatch: share === null ? null : share > SUGAR_ENERGY_SHARE_WATCH,
@@ -258,11 +318,15 @@ function weightDirection(currentKg: number | null, targetKg: number) {
   return delta < 0 ? ('lose' as const) : ('gain' as const);
 }
 
-function buildWeightGoal(input: NutritionAnalysisInput): NutritionAnalysisFacts['weightGoal'] {
+function buildWeightGoal(
+  input: NutritionAnalysisInput,
+  partial: boolean,
+): NutritionAnalysisFacts['weightGoal'] {
   if (input.targetWeightKg === null) {
     return null;
   }
-  const budget = input.energyBudgetKcal;
+  // The gap between a minimum and a budget is no deficit.
+  const budget = partial ? null : input.energyBudgetKcal;
   return {
     targetKg: input.targetWeightKg,
     currentKg: input.weightKg,
@@ -320,6 +384,7 @@ export function buildNutritionAnalysisFacts(raw: NutritionAnalysisInput): Nutrit
   // Weigh-ins come back as 81.082000000001 — one decimal is what the athlete reads.
   const input = { ...raw, weightKg: raw.weightKg === null ? null : round(raw.weightKg) };
   const load = buildLoad(factSessions(input.sessions));
+  const partial = isPartial(input);
   const timing = buildTiming(input.meals, input.sessions);
   return {
     day: input.day,
@@ -327,14 +392,15 @@ export function buildNutritionAnalysisFacts(raw: NutritionAnalysisInput): Nutrit
       entryCount: countLoggedEntries(input.meals),
       mealCount: input.meals.filter((meal) => meal.calories > 0).length,
       complete: input.complete,
+      partial,
       skippedMeals: [...(input.skippedMeals ?? [])],
     },
     totals: { ...input.totals },
     weightKg: input.weightKg,
     load,
     nextDayPlanned: [...input.nextDayPlanned],
-    fuel: buildFuel(input, load.band),
-    quality: buildQuality(input.totals),
+    fuel: buildFuel(input, load.band, partial),
+    quality: buildQuality(input.totals, partial),
     diet: {
       ids: [...input.diet.ids],
       labels: [...input.diet.labels],
@@ -344,7 +410,7 @@ export function buildNutritionAnalysisFacts(raw: NutritionAnalysisInput): Nutrit
         carbohydratesG: input.totals.carbohydrates,
       }),
     },
-    weightGoal: buildWeightGoal(input),
+    weightGoal: buildWeightGoal(input, partial),
     meals: input.meals.map((meal) => ({ ...meal, entries: [...meal.entries] })),
     ...(timing ? { timing } : {}),
   };

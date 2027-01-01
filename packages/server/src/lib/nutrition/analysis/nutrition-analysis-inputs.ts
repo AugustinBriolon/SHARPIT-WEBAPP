@@ -125,6 +125,7 @@ export async function loadNutritionAnalysisInput(
     },
     meals,
     energyBudgetKcal: energyBudget(row.goalCalories, row.exerciseCalories),
+    goals: { proteinG: row.goalProtein ?? null, carbsG: row.goalCarbohydrates ?? null },
     weightKg: bodyIsOn ? weightKg : null,
     targetWeightKg: bodyIsOn ? (profile?.targetWeightKg ?? null) : null,
     measuredMaintenanceKcal,

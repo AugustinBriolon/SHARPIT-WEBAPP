@@ -154,7 +154,7 @@ the declared diet and seven days of calories for the day picker.
 | Fact                          | Proposed reference                                                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Carbohydrate by load          | ~3–5 g/kg light day, 5–7 moderate, 6–10 high (IOC / ACSM consensus bands)                                                                                   |
-| Protein                       | 1.6–2.2 g/kg/day, spread ~0.3–0.4 g/kg per meal                                                                                                             |
+| Protein                       | 1.4–2.0 g/kg/day, ~0.25 g/kg per serving (ISSN 2017)                                                                                                        |
 | Ketogenic / low carb          | Carbohydrate ≤ 50 g/day / ≤ 130 g/day. When declared, this ceiling **replaces** the endurance carbohydrate band — the reading never recommends exceeding it |
 | Fibre / sugar                 | ≥ 25 g fibre/day (EFSA); total sugar above 20 % of energy is flagged                                                                                        |
 | Vegetarian / vegan watch list | B12, iron, omega-3 (EPA/DHA), calcium, iodine — "à surveiller", never a diagnosis                                                                           |

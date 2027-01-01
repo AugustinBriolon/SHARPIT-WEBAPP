@@ -6,7 +6,7 @@ export const nutritionDayReadingSchema = z.object({
     headline: z
       .string()
       .describe(
-        'Verdict de la journée en une phrase courte (max ~90 caractères), orienté décision.',
+        'Verdict de la journée en une phrase très courte (max 60 caractères), orienté décision.',
       ),
     tone: z
       .enum(['on_track', 'watch', 'off_track'])

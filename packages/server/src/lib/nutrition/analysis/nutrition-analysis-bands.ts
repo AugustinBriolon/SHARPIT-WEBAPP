@@ -28,11 +28,17 @@ export const LOAD_BAND_MAX_MINUTES: Record<Exclude<TrainingLoadBand, 'very_high'
   high: 240,
 };
 
-/** Daily protein for athletes, g/kg (ISSN 2017; upper end of the IOC range). */
-export const PROTEIN_G_PER_KG = { min: 1.6, max: 2.2 } as const;
+/** Daily protein enough for most people who train, g/kg (ISSN 2017, Jäger et al.). */
+export const PROTEIN_G_PER_KG = { min: 1.4, max: 2.0 } as const;
 
-/** Protein per meal that maximises muscle protein synthesis, g/kg (ISSN 2017). */
-export const PROTEIN_PER_MEAL_G_PER_KG = 0.3;
+/** Protein per serving, g/kg (ISSN 2017). */
+export const PROTEIN_PER_MEAL_G_PER_KG = 0.25;
+
+/**
+ * Under this share of the day's energy budget, three meals written down are still a day written in
+ * part (ADR-264): athletes log 19 % under what they spend on average, up to 36 % (Capling 2017).
+ */
+export const PLAUSIBLE_LOG_SHARE = 0.75;
 
 /** Adult fibre intake floor, g/day (EFSA). */
 export const FIBRE_MIN_G = 25;

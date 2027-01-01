@@ -40,9 +40,14 @@ async function canGenerateNutritionAnalysis(athleteId: string): Promise<boolean>
   return athleteHasAiProcessingConsent(athleteId);
 }
 
-function sanitizeReading(reading: NutritionDayReading): NutritionDayReading {
+function sanitizeReading(reading: NutritionDayReading, partial: boolean): NutritionDayReading {
+  const { tone, headline } = reading.verdict;
   return {
-    verdict: { ...reading.verdict, headline: sanitizeCoachCopy(reading.verdict.headline) },
+    // A day written in part cannot be off track: what is missing from it may have been eaten.
+    verdict: {
+      tone: partial && tone === 'off_track' ? 'watch' : tone,
+      headline: sanitizeCoachCopy(headline),
+    },
     findings: reading.findings.map((finding) => ({
       ...finding,
       text: sanitizeCoachCopy(finding.text),
@@ -70,7 +75,11 @@ export async function generateNutritionDayReading(input: {
     if (!output) {
       return;
     }
-    await saveNutritionAnalysis({ ...input, reading: sanitizeReading(output), model: COACH_MODEL });
+    await saveNutritionAnalysis({
+      ...input,
+      reading: sanitizeReading(output, input.facts.logging.partial),
+      model: COACH_MODEL,
+    });
   } catch (error) {
     // The claim stays on this hash, so the retry window applies before the next attempt.
     console.error('[nutrition-analysis]', input.trainingDayId, error);
