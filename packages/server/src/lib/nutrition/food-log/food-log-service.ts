@@ -768,6 +768,59 @@ const EATEN_SEARCH_RESULTS = 5;
 
 export type EatenFood = { product: FoodProduct; timesEaten: number; lastGrams: number };
 
+/** How often each food was logged in the last 90 days, the most often first. */
+async function timesEatenLately(
+  athleteId: string,
+  limit: number,
+  now: Date,
+): Promise<Map<string, number>> {
+  const since = new Date(now.getTime() - EATEN_WINDOW_DAYS * 86_400_000);
+  const counts = await prisma.foodLogEntry.groupBy({
+    by: ['productId'],
+    where: { athleteId, productId: { not: null }, createdAt: { gte: since } },
+    _count: { _all: true },
+    orderBy: { _count: { productId: 'desc' } },
+    take: limit,
+  });
+  return new Map(
+    counts.flatMap((row) => (row.productId ? [[row.productId, row._count._all] as const] : [])),
+  );
+}
+
+async function lastGramsOf(athleteId: string, ids: string[]): Promise<Map<string | null, number>> {
+  const entries = await prisma.foodLogEntry.findMany({
+    where: { athleteId, productId: { in: ids } },
+    orderBy: { createdAt: 'desc' },
+    distinct: ['productId'],
+    select: { productId: true, grams: true },
+  });
+  return new Map(entries.map((entry) => [entry.productId, entry.grams] as const));
+}
+
+const USUAL_FOODS = 6;
+/** Eaten twice, a food is no habit yet. */
+const USUAL_TIMES = 3;
+
+/** The foods the athlete comes back to, the most eaten first, each as last weighed (ADR-263). */
+export async function usualFoods(athleteId: string, now: Date = new Date()): Promise<EatenFood[]> {
+  const times = await timesEatenLately(athleteId, USUAL_FOODS, now);
+  const ids = [...times].filter(([, count]) => count >= USUAL_TIMES).map(([id]) => id);
+  if (ids.length === 0) {
+    return [];
+  }
+  const [products, lastGrams] = await Promise.all([
+    prisma.foodProduct.findMany({ where: { id: { in: ids } } }),
+    lastGramsOf(athleteId, ids),
+  ]);
+  const byId = new Map(products.map((product) => [product.id, product] as const));
+  return ids.flatMap((id) => {
+    const product = byId.get(id);
+    return product
+      ? [{ product, timesEaten: times.get(id) ?? 0, lastGrams: lastGrams.get(id) ?? 100 }]
+      : [];
+  });
+}
+
 /**
  * The foods the athlete logged in the last 90 days that match the query, the most eaten first
  * among names that read alike (ADR-069): what MyFitnessPal lists first, and what an athlete
@@ -778,15 +831,8 @@ export async function searchEatenFoods(
   query: string,
   now: Date = new Date(),
 ): Promise<EatenFood[]> {
-  const since = new Date(now.getTime() - EATEN_WINDOW_DAYS * 86_400_000);
-  const counts = await prisma.foodLogEntry.groupBy({
-    by: ['productId'],
-    where: { athleteId, productId: { not: null }, createdAt: { gte: since } },
-    _count: { _all: true },
-    orderBy: { _count: { productId: 'desc' } },
-    take: EATEN_FOODS_READ,
-  });
-  const ids = counts.flatMap((row) => (row.productId ? [row.productId] : []));
+  const times = await timesEatenLately(athleteId, EATEN_FOODS_READ, now);
+  const ids = [...times.keys()];
   if (ids.length === 0) {
     return [];
   }
@@ -795,18 +841,14 @@ export async function searchEatenFoods(
   if (matching.length === 0) {
     return [];
   }
-  const times = new Map(counts.map((row) => [row.productId, row._count._all] as const));
   const ranked = produceFirst(
     query,
     rankFoodsByName(query, matching, { preference: (product) => times.get(product.id) ?? 0 }),
   ).slice(0, EATEN_SEARCH_RESULTS);
-  const lastEntries = await prisma.foodLogEntry.findMany({
-    where: { athleteId, productId: { in: ranked.map((product) => product.id) } },
-    orderBy: { createdAt: 'desc' },
-    distinct: ['productId'],
-    select: { productId: true, grams: true },
-  });
-  const lastGrams = new Map(lastEntries.map((entry) => [entry.productId, entry.grams] as const));
+  const lastGrams = await lastGramsOf(
+    athleteId,
+    ranked.map((product) => product.id),
+  );
   return ranked.map((product) => ({
     product,
     timesEaten: times.get(product.id) ?? 0,

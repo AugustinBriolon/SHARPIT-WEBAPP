@@ -35,6 +35,7 @@ vi.mock('@sharpit/server/lib/nutrition/food-log/food-log-service', () => {
     listFoodLogDay: vi.fn(),
     listOwnFoods: vi.fn(),
     recentFoods: vi.fn(),
+    usualFoods: vi.fn(),
     skippedMealsOf: vi.fn(),
     setMealSkipped: vi.fn(),
     searchEatenFoods: vi.fn(async () => []),
@@ -66,6 +67,7 @@ describe('/api/food-log', () => {
     vi.mocked(log.listFoodLogDay).mockResolvedValue([]);
     vi.mocked(log.getNutritionTargets).mockResolvedValue({ kcal: 2600 } as never);
     vi.mocked(log.recentFoods).mockResolvedValue([]);
+    vi.mocked(log.usualFoods).mockResolvedValue([]);
     vi.mocked(log.skippedMealsOf).mockResolvedValue(['LUNCH']);
 
     const response = await GET(new NextRequest(`${BASE}?trainingDayId=2026-10-01`));
@@ -81,6 +83,7 @@ describe('/api/food-log', () => {
       },
       targets: { kcal: 2600 },
       recent: [],
+      usual: [],
     });
     expect(log.listFoodLogDay).toHaveBeenCalledWith('athlete-1', '2026-10-01', {
       ids: ['vegan'],

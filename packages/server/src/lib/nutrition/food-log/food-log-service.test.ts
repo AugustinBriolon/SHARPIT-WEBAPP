@@ -124,6 +124,32 @@ describe('food log service', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
+  it('offers the foods eaten three times or more, the most often first (ADR-263)', async () => {
+    const { prisma, service } = await setup();
+    vi.mocked(prisma.foodLogEntry.groupBy).mockResolvedValue([
+      { productId: 'p-eggs', _count: { _all: 10 } },
+      { productId: 'p-skyr', _count: { _all: 3 } },
+      { productId: 'p-once', _count: { _all: 2 } },
+    ] as never);
+    vi.mocked(prisma.foodProduct.findMany).mockResolvedValue([
+      SKYR,
+      { ...SKYR, id: 'p-eggs', name: 'Œufs' },
+    ] as never);
+    vi.mocked(prisma.foodLogEntry.findMany).mockResolvedValue([
+      { productId: 'p-eggs', grams: 200 },
+    ] as never);
+
+    const usual = await service.usualFoods('athlete-1');
+
+    expect(usual.map(({ product, lastGrams }) => [product.id, lastGrams])).toEqual([
+      ['p-eggs', 200],
+      ['p-skyr', 100],
+    ]);
+    expect(prisma.foodProduct.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['p-eggs', 'p-skyr'] } },
+    });
+  });
+
   it('marks a day complete once the main meals are eaten or skipped (ADR-113)', async () => {
     const { prisma, service, observationEngine } = await setup();
     vi.mocked(prisma.foodLogEntry.findMany).mockResolvedValue([

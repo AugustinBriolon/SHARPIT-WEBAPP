@@ -3,7 +3,7 @@ import type {
   NutritionDaySummary,
   NutritionViewModel,
 } from '@sharpit/app/presentation/nutrition-view-model';
-import { projectV1Nutrition } from '@sharpit/server/lib/presentation/v1/nutrition';
+import { fullDays, projectV1Nutrition } from '@sharpit/server/lib/presentation/v1/nutrition';
 
 const line = (consumed: number, goal: number | null) => ({
   consumed,
@@ -146,5 +146,37 @@ describe('projectV1Nutrition', () => {
       title: 'Nutrition indisponible',
       message: 'Connecte MyFitnessPal.',
     });
+  });
+});
+
+describe('fullDays', () => {
+  const day = (date: string, ...kcals: number[]) => kcals.map((kcal) => ({ date, kcal }));
+
+  it('averages the days with three meals, never the half written ones', () => {
+    const whole = Array.from({ length: 5 }, (_, i) => day(`2026-12-0${i + 1}`, 500, 900, 1000));
+    expect(fullDays([...whole.flat(), ...day('2026-12-09', 300)])).toEqual({
+      days: 5,
+      calories: 2400,
+    });
+  });
+
+  it('says nothing under five of them', () => {
+    expect(fullDays(day('2026-12-01', 500, 900, 1000))).toBeNull();
+  });
+});
+
+describe('weeks', () => {
+  it('starts on a Monday and ends on the day shown', () => {
+    const { weeks } = projectV1Nutrition(viewModel({}), '2027-01-01', null, [
+      { date: '2026-12-20', calories: 1581, goalCalories: 2400, exerciseCalories: null },
+    ]);
+    expect([weeks[0].date, weeks.at(-1)?.date, weeks.length]).toEqual([
+      '2026-11-30',
+      '2027-01-01',
+      33,
+    ]);
+    expect(weeks.filter((entry) => entry.calories !== null)).toEqual([
+      { date: '2026-12-20', calories: 1581 },
+    ]);
   });
 });

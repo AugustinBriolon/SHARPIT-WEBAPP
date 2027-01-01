@@ -27,6 +27,7 @@ import {
   listFoodLogDay,
   listOwnFoods,
   recentFoods,
+  usualFoods,
   searchEatenFoods,
   searchOwnFoods,
   servedProduct,
@@ -77,7 +78,7 @@ export function failure(tag: string, error: unknown) {
 
 /**
  * `GET /api/v1/food-log?trainingDayId=` — the day's entries, the score of each meal and of the day
- * (ADR-070), the targets and recent foods.
+ * (ADR-070), the targets, the recent foods and the usual ones (ADR-263).
  */
 export async function getDay(request: NextRequest) {
   const trainingDayId = request.nextUrl.searchParams.get('trainingDayId');
@@ -87,10 +88,11 @@ export async function getDay(request: NextRequest) {
   try {
     const athleteId = await getCurrentAthleteId();
     const diets = loadDeclaredDiet(athleteId);
-    const [entries, targets, recent, declared, skippedMeals] = await Promise.all([
+    const [entries, targets, recent, usual, declared, skippedMeals] = await Promise.all([
       diets.then((declared) => listFoodLogDay(athleteId, trainingDayId, declared)),
       getNutritionTargets(athleteId),
       recentFoods(athleteId),
+      usualFoods(athleteId),
       diets,
       skippedMealsOf(athleteId, trainingDayId),
     ]);
@@ -101,6 +103,7 @@ export async function getDay(request: NextRequest) {
       health: foodLogDayHealth(entries),
       targets,
       recent: recent.map((item) => ({ ...item, product: servedProduct(item.product, declared) })),
+      usual: usual.map((item) => ({ ...item, product: servedProduct(item.product, declared) })),
     });
   } catch (error) {
     return failure('day', error);

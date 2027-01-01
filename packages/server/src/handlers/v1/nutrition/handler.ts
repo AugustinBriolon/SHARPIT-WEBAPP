@@ -4,8 +4,9 @@ import { isProAthlete } from '@sharpit/server/lib/access/is-pro-athlete';
 import { prepareNutritionCoachReading } from '@sharpit/server/lib/nutrition/analysis/nutrition-analysis';
 import { buildNutritionViewModel } from '@sharpit/server/lib/presentation/nutrition/nutrition';
 import {
+  fullDays,
   projectV1Nutrition,
-  V1_NUTRITION_HISTORY_DAYS,
+  V1_NUTRITION_WEEKS,
   type V1NutritionCoachReading,
   type V1NutritionHistoryRow,
 } from '@sharpit/server/lib/presentation/v1/nutrition';
@@ -22,13 +23,17 @@ async function prepareReadingSafely(athleteId: string, dayId: string) {
   }
 }
 
-/** The 14 days the regularity reads, as the food log stored them (stored at UTC midnight). */
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far back full days are averaged. */
+const FULL_DAYS_WINDOW = 180;
+
+/** The weeks the calendar shows, the regularity's 14 days among them (stored at UTC midnight). */
 async function loadHistoryRows(
   athleteId: string,
   trainingDayId: string,
 ): Promise<V1NutritionHistoryRow[]> {
   const end = new Date(`${trainingDayId}T00:00:00.000Z`);
-  const start = new Date(end.getTime() - (V1_NUTRITION_HISTORY_DAYS - 1) * 24 * 60 * 60 * 1000);
+  const start = new Date(end.getTime() - (V1_NUTRITION_WEEKS * 7 - 1) * DAY_MS);
   const rows = dedupeNutritionRowsByDay(
     await prisma.dailyNutrition.findMany({
       where: { athleteId, date: { gte: start, lte: end } },
@@ -47,6 +52,25 @@ async function loadHistoryRows(
     goalCalories: row.goalCalories,
     exerciseCalories: row.exerciseCalories,
   }));
+}
+
+/** The energy of each meal logged lately, for what a full day holds. */
+async function loadFullDays(athleteId: string, trainingDayId: string) {
+  const end = new Date(`${trainingDayId}T00:00:00.000Z`);
+  const meals = await prisma.foodLogEntry.groupBy({
+    by: ['date', 'meal'],
+    where: {
+      athleteId,
+      date: { gte: new Date(end.getTime() - FULL_DAYS_WINDOW * DAY_MS), lte: end },
+    },
+    _sum: { kcal: true },
+  });
+  return fullDays(
+    meals.map((meal) => ({
+      date: meal.date.toISOString().slice(0, 10),
+      kcal: meal._sum.kcal ?? 0,
+    })),
+  );
 }
 
 /** No log, no reading; below Pro, the reading is announced rather than served. */
@@ -79,10 +103,11 @@ export async function GET(request: NextRequest) {
   try {
     const athleteId = await getCurrentAthleteId();
     const isPro = await isProAthlete(athleteId);
-    const [viewModel, reading, historyRows] = await Promise.all([
+    const [viewModel, reading, historyRows, full] = await Promise.all([
       buildNutritionViewModel(athleteId, trainingDayId),
       isPro ? prepareReadingSafely(athleteId, trainingDayId) : null,
       loadHistoryRows(athleteId, trainingDayId),
+      loadFullDays(athleteId, trainingDayId),
     ]);
     if (reading?.generate) {
       after(reading.generate);
@@ -93,6 +118,7 @@ export async function GET(request: NextRequest) {
         trainingDayId,
         coachReadingFor(viewModel.connected, reading),
         historyRows,
+        full,
       ),
     );
   } catch (error) {

@@ -1,4 +1,4 @@
-import { format, parseISO, subDays } from 'date-fns';
+import { eachDayOfInterval, format, parseISO, startOfISOWeek, subDays } from 'date-fns';
 import {
   calorieAdherence,
   type CalorieAdherence,
@@ -11,6 +11,33 @@ import type {
 
 /** Days the regularity reads, ending on the selected day. */
 export const V1_NUTRITION_HISTORY_DAYS = 14;
+/** Whole weeks shown as a calendar, the last one the selected day's (ADR-263). */
+export const V1_NUTRITION_WEEKS = 5;
+
+/** What a day with three meals or more holds on average, over `days` of them. */
+export type V1NutritionFullDays = { days: number; calories: number };
+/** Under this many, an average says nothing of the athlete. */
+const MIN_FULL_DAYS = 5;
+const MEALS_OF_A_FULL_DAY = 3;
+
+/** From each meal logged, its day's energy: a day half written would pull the average down. */
+export function fullDays(
+  meals: ReadonlyArray<{ date: string; kcal: number }>,
+): V1NutritionFullDays | null {
+  const byDay = new Map<string, number[]>();
+  for (const { date, kcal } of meals) {
+    byDay.set(date, [...(byDay.get(date) ?? []), kcal]);
+  }
+  const totals = [...byDay.values()]
+    .filter((kcals) => kcals.length >= MEALS_OF_A_FULL_DAY)
+    .map((kcals) => kcals.reduce((sum, kcal) => sum + kcal, 0));
+  return totals.length < MIN_FULL_DAYS
+    ? null
+    : {
+        days: totals.length,
+        calories: Math.round(totals.reduce((sum, kcal) => sum + kcal, 0) / totals.length),
+      };
+}
 
 /** One day's calories as the food log stored them, for the regularity. */
 export type V1NutritionHistoryRow = {
@@ -84,6 +111,9 @@ export type V1NutritionResponse = {
     goalCalories: number | null;
     adherence: CalorieAdherence;
   }>;
+  /** From the Monday four weeks before to `trainingDayId`; null where nothing was logged. */
+  weeks: Array<{ date: string; calories: number | null }>;
+  fullDays: V1NutritionFullDays | null;
   /** How many of those days were logged, and how many kept the calorie goal. */
   regularity: { days: number; logged: number; onTarget: number };
 };
@@ -156,6 +186,19 @@ function projectHistory(
   });
 }
 
+function projectWeeks(
+  rows: V1NutritionHistoryRow[],
+  trainingDayId: string,
+): V1NutritionResponse['weeks'] {
+  const byDate = new Map(rows.map((row) => [row.date, row.calories]));
+  const end = parseISO(trainingDayId);
+  const start = subDays(startOfISOWeek(end), 7 * (V1_NUTRITION_WEEKS - 1));
+  return eachDayOfInterval({ start, end }).map((day) => {
+    const date = format(day, 'yyyy-MM-dd');
+    return { date, calories: byDate.get(date) || null };
+  });
+}
+
 function projectRegularity(
   history: V1NutritionResponse['history'],
 ): V1NutritionResponse['regularity'] {
@@ -172,6 +215,7 @@ export function projectV1Nutrition(
   trainingDayId: string,
   coachReading: V1NutritionCoachReading = viewModel.coachReading,
   historyRows: V1NutritionHistoryRow[] = [],
+  full: V1NutritionFullDays | null = null,
 ): V1NutritionResponse {
   const history = projectHistory(historyRows, trainingDayId);
   const empty = viewModel.emptyState
@@ -187,6 +231,8 @@ export function projectV1Nutrition(
     coachReading,
     diet: viewModel.diet.labels,
     history,
+    weeks: projectWeeks(historyRows, trainingDayId),
+    fullDays: full,
     regularity: projectRegularity(history),
   };
 }

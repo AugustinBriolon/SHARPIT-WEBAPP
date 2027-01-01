@@ -5,7 +5,10 @@ vi.mock('@sharpit/server/lib/auth/current-athlete', () => ({
   getCurrentAthleteId: vi.fn().mockResolvedValue('athlete-1'),
 }));
 vi.mock('@sharpit/db/client', () => ({
-  prisma: { dailyNutrition: { findMany: vi.fn().mockResolvedValue([]) } },
+  prisma: {
+    dailyNutrition: { findMany: vi.fn().mockResolvedValue([]) },
+    foodLogEntry: { groupBy: vi.fn().mockResolvedValue([]) },
+  },
 }));
 const isProAthlete = vi.fn();
 vi.mock('@sharpit/server/lib/access/is-pro-athlete', () => ({ isProAthlete }));
@@ -72,6 +75,9 @@ describe('GET /api/v1/nutrition', () => {
       coachReading: { state: 'pending' },
     });
     expect(body.history).toHaveLength(14);
+    // A Sunday: five whole weeks.
+    expect(body.weeks).toHaveLength(35);
+    expect(body.fullDays).toBeNull();
     expect(body.regularity).toEqual({ days: 14, logged: 0, onTarget: 0 });
   });
 });
