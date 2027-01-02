@@ -5,9 +5,9 @@ import { athleteTimeZone, localDayAndMinute } from '@sharpit/server/lib/athlete-
 import {
   canOverride,
   isMuscle,
-  loadMuscleFreshnessForAthlete,
   setMuscleFreshnessOverride,
 } from '@sharpit/server/lib/strength/muscle-freshness-override';
+import { loadMuscleDay } from '@sharpit/server/lib/strength/muscle-timeline';
 
 /**
  * How recovered each muscle is on a training day (ADR-151). Free: the athlete's own data.
@@ -29,9 +29,15 @@ export async function GET(request: NextRequest) {
     const trainingDayId = asked ?? dayId;
     const endOfDay = new Date(`${trainingDayId}T23:59:59.999Z`);
     const asOf = endOfDay < now ? endOfDay : now;
-    // The athlete's word over the computation, for 48 h (ADR-158).
-    const muscles = await loadMuscleFreshnessForAthlete(athleteId, asOf);
-    return NextResponse.json({ apiVersion: 1, trainingDayId, asOf: asOf.toISOString(), muscles });
+    // The athlete's word over the computation, for 48 h (ADR-158), and the days around (ADR-265).
+    const { muscles, timeline } = await loadMuscleDay(athleteId, asOf, now);
+    return NextResponse.json({
+      apiVersion: 1,
+      trainingDayId,
+      asOf: asOf.toISOString(),
+      muscles,
+      timeline,
+    });
   } catch (error) {
     console.error('[api/v1/muscle-freshness]', { ok: false, hasError: Boolean(error) });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });

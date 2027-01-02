@@ -48,7 +48,7 @@ export type EngineStrengthSet = {
 };
 
 /** Intensity factor of an effort: load = hours × IF² × 100, the TSS convention. */
-const INTENSITY_FACTOR: Record<Effort, number> = {
+export const INTENSITY_FACTOR: Record<Effort, number> = {
   RECOVERY: 0.55,
   ENDURANCE: 0.68,
   TEMPO: 0.82,

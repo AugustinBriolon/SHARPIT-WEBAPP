@@ -91,7 +91,7 @@ const MIN_CAPACITY_HARD_SETS = 10;
 const SECONDARY_SHARE = 0.5;
 
 /** Big muscles take longer to come back than small ones (hours to shed half the fatigue). */
-const HALF_LIFE_HOURS: Record<Muscle, number> = {
+export const HALF_LIFE_HOURS: Record<Muscle, number> = {
   quads: 30,
   hamstrings: 30,
   glutes: 30,
@@ -273,54 +273,78 @@ export function applyFreshnessOverrides(
   });
 }
 
-/** Freshness of every muscle at `asOf`, from the doses given (those after `asOf` are ignored). */
-export function computeMuscleFreshness(stimuli: MuscleStimulus[], asOf: Date): MuscleFreshness[] {
+/** One muscle's doses over the window: its biggest day, and on how many days it was loaded. */
+export function musclePast(
+  doses: readonly MuscleStimulus[],
+  asOf: Date,
+): { doses: MuscleStimulus[]; capacity: number; isCalibrated: boolean } {
   const windowStart = asOf.getTime() - FRESHNESS_WINDOW_DAYS * 24 * HOUR_MS;
-  const inWindow = stimuli.filter(
+  const inWindow = doses.filter(
     (s) => s.at.getTime() <= asOf.getTime() && s.at.getTime() >= windowStart && s.hardSets > 0,
   );
+  const byDay = new Map<string, number>();
+  for (const dose of inWindow) {
+    const day = dose.at.toISOString().slice(0, 10);
+    byDay.set(day, (byDay.get(day) ?? 0) + dose.hardSets);
+  }
+  return {
+    doses: inWindow,
+    capacity: Math.max(MIN_CAPACITY_HARD_SETS, ...byDay.values()),
+    isCalibrated: byDay.size >= CALIBRATION_DAYS,
+  };
+}
 
+/** What is left at `asOf` of the fatigue these doses put on a muscle, in hard sets. */
+export function residualFatigue(
+  doses: readonly MuscleStimulus[],
+  muscle: Muscle,
+  asOf: Date,
+): number {
+  return doses.reduce((sum, dose) => {
+    const hours = (asOf.getTime() - dose.at.getTime()) / HOUR_MS;
+    return sum + dose.hardSets * 0.5 ** (hours / HALF_LIFE_HOURS[muscle]);
+  }, 0);
+}
+
+export function freshnessFrom(residual: number, capacity: number): number {
+  return Math.round(100 * Math.max(0, 1 - residual / capacity));
+}
+
+/** Freshness of every muscle at `asOf`, from the doses given (those after `asOf` are ignored). */
+export function computeMuscleFreshness(stimuli: MuscleStimulus[], asOf: Date): MuscleFreshness[] {
   return MUSCLES.map((muscle) => {
-    const doses = inWindow.filter((s) => s.muscle === muscle);
-    const byDay = new Map<string, number>();
-    for (const dose of doses) {
-      const day = dose.at.toISOString().slice(0, 10);
-      byDay.set(day, (byDay.get(day) ?? 0) + dose.hardSets);
-    }
+    const { doses, capacity, isCalibrated } = musclePast(
+      stimuli.filter((s) => s.muscle === muscle),
+      asOf,
+    );
     const last = doses.reduce<Date | null>(
       (latest, d) => (latest && latest > d.at ? latest : d.at),
       null,
     );
-    if (byDay.size < CALIBRATION_DAYS) {
-      return {
-        muscle,
-        freshnessPct: 100,
-        state: 'calibrating' as const,
-        lastLoadedAt: last?.toISOString() ?? null,
-      };
+    const lastLoadedAt = last?.toISOString() ?? null;
+    if (!isCalibrated) {
+      return { muscle, freshnessPct: 100, state: 'calibrating' as const, lastLoadedAt };
     }
-
-    const capacity = Math.max(MIN_CAPACITY_HARD_SETS, ...byDay.values());
-    const residual = doses.reduce((sum, dose) => {
-      const hours = (asOf.getTime() - dose.at.getTime()) / HOUR_MS;
-      return sum + dose.hardSets * 0.5 ** (hours / HALF_LIFE_HOURS[muscle]);
-    }, 0);
-    const freshnessPct = Math.round(100 * Math.max(0, 1 - residual / capacity));
-    return {
-      muscle,
-      freshnessPct,
-      state: stateFor(freshnessPct),
-      lastLoadedAt: last?.toISOString() ?? null,
-    };
+    const freshnessPct = freshnessFrom(residualFatigue(doses, muscle, asOf), capacity);
+    return { muscle, freshnessPct, state: stateFor(freshnessPct), lastLoadedAt };
   });
 }
 
-/** Reads the window's strength sets and endurance sessions, and scores every muscle at `asOf`. */
-export async function loadMuscleFreshness(
+/** A session done, with what it put on each muscle. */
+export type LoadedSession = {
+  id: string;
+  type: ActivityType;
+  date: Date;
+  rpe: number | null;
+  stimuli: MuscleStimulus[];
+};
+
+/** The strength sets and endurance sessions done between two moments, as fatigue on the muscles. */
+export async function loadMuscleSessions(
   athleteId: string,
+  since: Date,
   asOf: Date,
-): Promise<MuscleFreshness[]> {
-  const since = new Date(asOf.getTime() - FRESHNESS_WINDOW_DAYS * 24 * HOUR_MS);
+): Promise<LoadedSession[]> {
   const activities = await prisma.activity.findMany({
     where: { athleteId, ...visibleActivityWhere, date: { gte: since, lte: asOf } },
     select: {
@@ -349,7 +373,7 @@ export async function loadMuscleFreshness(
     (musclesOfSport(activity.sport) && coreLoads.get(sessionIdentityOf(activity).externalId)) ||
     activity.load;
 
-  const stimuli = activities.flatMap((activity) =>
+  const stimuliOf = (activity: (typeof activities)[number]): MuscleStimulus[] =>
     // A HIIT the watch recorded holds no logged set: it reads as the sport it is.
     activity.type === 'STRENGTH' &&
     (activity.strengthSets.length > 0 || !musclesOfSport(activity.sport))
@@ -367,7 +391,25 @@ export async function loadMuscleFreshness(
           ...activity,
           load: loadOf(activity),
           durationSec: activity.duration,
-        }),
+        });
+  return activities.map((activity) => ({
+    id: activity.id,
+    type: activity.type,
+    date: activity.date,
+    rpe: activity.rpe,
+    stimuli: stimuliOf(activity),
+  }));
+}
+
+/** Reads the window's sessions, and scores every muscle at `asOf`. */
+export async function loadMuscleFreshness(
+  athleteId: string,
+  asOf: Date,
+): Promise<MuscleFreshness[]> {
+  const since = new Date(asOf.getTime() - FRESHNESS_WINDOW_DAYS * 24 * HOUR_MS);
+  const sessions = await loadMuscleSessions(athleteId, since, asOf);
+  return computeMuscleFreshness(
+    sessions.flatMap(({ stimuli }) => stimuli),
+    asOf,
   );
-  return computeMuscleFreshness(stimuli, asOf);
 }

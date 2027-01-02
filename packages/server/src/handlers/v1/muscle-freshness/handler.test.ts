@@ -3,7 +3,6 @@ import { NextRequest } from 'next/server';
 
 const auth = vi.hoisted(() => ({ getCurrentAthleteId: vi.fn() }));
 const freshness = vi.hoisted(() => ({
-  loadMuscleFreshnessForAthlete: vi.fn(),
   setMuscleFreshnessOverride: vi.fn(),
   canOverride: vi.fn(() => true),
   isMuscle: (value: unknown) => value === 'quads',
@@ -11,6 +10,8 @@ const freshness = vi.hoisted(() => ({
 
 vi.mock('@sharpit/server/lib/auth/current-athlete', () => auth);
 vi.mock('@sharpit/server/lib/strength/muscle-freshness-override', () => freshness);
+const day = vi.hoisted(() => ({ loadMuscleDay: vi.fn() }));
+vi.mock('@sharpit/server/lib/strength/muscle-timeline', () => day);
 vi.mock('@sharpit/server/lib/athlete-time-zone', async (original) => ({
   ...(await original<typeof import('@sharpit/server/lib/athlete-time-zone')>()),
   athleteTimeZone: vi.fn(async () => 'Europe/Paris'),
@@ -24,9 +25,10 @@ describe('GET /api/v1/muscle-freshness', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.getCurrentAthleteId.mockResolvedValue('athlete-1');
-    freshness.loadMuscleFreshnessForAthlete.mockResolvedValue([
-      { muscle: 'quads', freshnessPct: 89, state: 'recovered', lastLoadedAt: null },
-    ]);
+    day.loadMuscleDay.mockResolvedValue({
+      muscles: [{ muscle: 'quads', freshnessPct: 89, state: 'recovered', lastLoadedAt: null }],
+      timeline: { times: [] },
+    });
   });
 
   it('reads a past day at its last minute', async () => {
@@ -37,10 +39,12 @@ describe('GET /api/v1/muscle-freshness', () => {
       trainingDayId: '2026-11-20',
       asOf: '2026-11-20T23:59:59.999Z',
       muscles: [{ muscle: 'quads', freshnessPct: 89, state: 'recovered', lastLoadedAt: null }],
+      timeline: { times: [] },
     });
-    expect(freshness.loadMuscleFreshnessForAthlete).toHaveBeenCalledWith(
+    expect(day.loadMuscleDay).toHaveBeenCalledWith(
       'athlete-1',
       new Date('2026-11-20T23:59:59.999Z'),
+      expect.any(Date),
     );
   });
 
@@ -61,7 +65,7 @@ describe('GET /api/v1/muscle-freshness', () => {
   it('rejects a malformed day', async () => {
     const res = await GET(request('?trainingDayId=yesterday'));
     expect(res.status).toBe(400);
-    expect(freshness.loadMuscleFreshnessForAthlete).not.toHaveBeenCalled();
+    expect(day.loadMuscleDay).not.toHaveBeenCalled();
   });
 });
 
