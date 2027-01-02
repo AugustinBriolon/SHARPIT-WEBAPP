@@ -21,6 +21,7 @@ import {
   sanitizeCoachCopy,
 } from '@sharpit/app/lib/coach/sanitize-coach-copy';
 import { recordAiUsage } from '@sharpit/server/lib/ai/usage';
+import { usualWeeklyLoad } from '@sharpit/server/lib/coach/review-week';
 import { prisma } from '@sharpit/db/client';
 import {
   getActivities,
@@ -82,7 +83,7 @@ Une seule phrase nommant la **qualité** de semaine à viser (ex. volume aérobi
 ## Une action
 Une seule puce : l'action concrète n°1 à faire dès lundi (15 mots au plus). Pas d'autres puces.
 
-Règles : reste concis (12-20 lignes au total). Chaque phrase porte un fait tiré des données ci-dessous : aucune phrase de remplissage ni de constat que les données ne montrent pas (ex. « tes articulations ont été préservées »). Ne parle d'une douleur ou d'une blessure que si elle a changé cette semaine ou doit changer la suivante. "Une action" vise une séance ou une habitude de la semaine qui vient, concrète et datée quand le plan le permet. Les listes sont lues d'un coup d'œil : faits courts, sans phrase d'introduction. Appuie-toi sur les chiffres réels, ne les invente pas. Dans "Bilan d'entraînement" et "Sommeil & récupération", mets en **gras** (markdown) les 2-3 chiffres ou notions les plus importants de chaque section — pas plus. Respecte IMPÉRATIVEMENT les douleurs/blessures. Tutoie l'athlète, en français. Sois bienveillant mais honnête.
+Règles : reste concis (12-20 lignes au total). Chaque phrase porte un fait tiré des données ci-dessous : aucune phrase de remplissage ni de constat que les données ne montrent pas (ex. « tes articulations ont été préservées »). La charge se compare à la semaine habituelle donnée, jamais à la seule semaine précédente. Ne parle d'une douleur ou d'une blessure que si elle a changé cette semaine ou doit changer la suivante. Une posture ou une raideur n'est ni une douleur ni un écart : ne la cite jamais dans les écarts à surveiller. "Une action" vise une séance ou une habitude de la semaine qui vient, concrète et datée quand le plan le permet. Les listes sont lues d'un coup d'œil : faits courts, sans phrase d'introduction. Appuie-toi sur les chiffres réels, ne les invente pas. Dans "Bilan d'entraînement" et "Sommeil & récupération", mets en **gras** (markdown) les 2-3 chiffres ou notions les plus importants de chaque section — pas plus. Respecte IMPÉRATIVEMENT les douleurs/blessures. Tutoie l'athlète, en français. Sois bienveillant mais honnête.
 
 ${COACH_COPY_STYLE_RULE}`;
 }
@@ -231,6 +232,7 @@ async function buildWeeklyStats(
     totalLoad: Math.round(sum(loadInWeek.map((t) => t.load))),
     totalDurationMin: week.all.totalDurationMin,
     prevTotalLoad: Math.round(sum(loadInPrev.map((t) => t.load))),
+    usualLoad: usualWeeklyLoad(trainingStress, format(weekStart, 'yyyy-MM-dd')),
     dailyLoad: buildDailySeries(weekStart, loadInWeek, {
       getDate: (t) => t.date,
       getValue: (t) => t.load,
@@ -263,14 +265,13 @@ async function buildWeeklyStats(
   };
 }
 
-function formatWeeklyVolumeLine(stats: WeeklyStats): string {
-  const loadDelta =
-    stats.prevTotalLoad > 0
-      ? Math.round(((stats.totalLoad - stats.prevTotalLoad) / stats.prevTotalLoad) * 100)
-      : null;
+/** Against the usual week, never the one before: after a big one, an ordinary week read as a fall. */
+export function formatWeeklyVolumeLine(stats: WeeklyStats): string {
+  const usual = stats.usualLoad ?? 0;
+  const loadDelta = usual > 0 ? Math.round(((stats.totalLoad - usual) / usual) * 100) : null;
   return `Volume : ${formatSeances(stats.sessionsDone)}, ${formatDuration(stats.totalDurationMin)}, charge ${stats.totalLoad}${
     isSet(loadDelta)
-      ? ` (${loadDelta > 0 ? '+' : ''}${loadDelta}% vs semaine précédente ${stats.prevTotalLoad})`
+      ? ` (${loadDelta > 0 ? '+' : ''}${loadDelta}% vs semaine habituelle ${usual})`
       : ''
   }.`;
 }

@@ -9,6 +9,8 @@ export interface WeeklyStats {
   totalLoad: number;
   totalDurationMin: number;
   prevTotalLoad: number;
+  /** The median of the weeks before (ADR-266); absent on a review kept before it. */
+  usualLoad?: number | null;
   /** 7 points lundi→dimanche, pour illustrer la section "Bilan d'entraînement". */
   dailyLoad: (number | null)[];
   /** 7 points lundi→dimanche, pour illustrer la section "Sommeil & récupération". */

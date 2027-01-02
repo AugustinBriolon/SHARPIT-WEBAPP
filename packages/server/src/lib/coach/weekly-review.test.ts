@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sharpit/db/client', () => ({ prisma: {} }));
 
-const { summarizeWeekActivities } = await import('./weekly-review');
+const { formatWeeklyVolumeLine, summarizeWeekActivities } = await import('./weekly-review');
 
 const monday = new Date('2026-11-23T00:00:00');
 
@@ -36,5 +36,19 @@ describe('summarizeWeekActivities', () => {
   it('ends the week before the next Monday', () => {
     const week = summarizeWeekActivities(activities, monday);
     expect(week.all.byType.some((t) => t.type === 'Course')).toBe(false);
+  });
+});
+
+describe('formatWeeklyVolumeLine', () => {
+  const week = { sessionsDone: 3, totalDurationMin: 100, totalLoad: 114, prevTotalLoad: 226 };
+
+  it('reads the load against the usual week, not the one before (ADR-266)', () => {
+    const line = formatWeeklyVolumeLine({ ...week, usualLoad: 135 } as never);
+    expect(line).toContain('-16% vs semaine habituelle 135');
+    expect(line).not.toContain('226');
+  });
+
+  it('compares with nothing while nothing is usual', () => {
+    expect(formatWeeklyVolumeLine({ ...week, usualLoad: null } as never)).not.toContain('%');
   });
 });
