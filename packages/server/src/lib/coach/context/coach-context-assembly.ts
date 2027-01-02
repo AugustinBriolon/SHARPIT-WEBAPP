@@ -52,6 +52,8 @@ import { listTravelContexts } from '@sharpit/server/lib/travel-context/service';
 import { toUtcDateOnly } from '@sharpit/app/lib/travel-context/calendar-date';
 import { memoryEntriesFromTravelContexts } from '@sharpit/server/lib/coach-memory/summary/present';
 import type { CoachMemoryEntry } from '@sharpit/app/lib/coach-memory/core/types';
+import type { V1Evenings } from '@sharpit/app/lib/evening-stretch/evenings-v1';
+import { formatClock } from '@sharpit/app/lib/sleep/sleep';
 import { buildTopActionLine } from '@sharpit/app/lib/today/rich/today-rich-view';
 import { decisionVerdict } from '@sharpit/app/lib/decision/projection';
 import { resolve, resolveCode } from '@sharpit/app/lib/french';
@@ -818,6 +820,18 @@ export function buildCoachActivityStatus(store: ActivityStatusStore): CoachActiv
   };
 }
 
+/** « 2027-01-05 21:30 (12 min, Tes jambes, en douceur) »: this week's stretching evenings, to come or done. */
+export function eveningsForCoach(week: V1Evenings | null): string {
+  if (!week || week.evenings.length === 0) {
+    return '';
+  }
+  const lines = week.evenings.map(
+    ({ dayId, startMin, minutes, title, isDone }) =>
+      `- ${dayId} ${formatClock(startMin)} (${minutes} min, ${title})${isDone ? ' : fait' : ''}`,
+  );
+  return ['\n## Étirements du soir (hors plan, sans charge)', ...lines].join('\n');
+}
+
 export function assembleCoachContextPayload(
   today: Date,
   sources: CoachContextSources,
@@ -841,6 +855,7 @@ export function assembleCoachContextPayload(
     nutritionToday,
     activityStatusStore,
     healthGrounds,
+    evenings,
   ] = sources;
 
   const { fitness, load } = buildFitnessContext(anchor, dailyStress, refDate);
@@ -887,6 +902,8 @@ export function assembleCoachContextPayload(
         details: ground.details ? athleteText(ground.details) : null,
       })),
     ),
+    /** ADR-268: stretching evenings, beside the plan. */
+    evenings: eveningsForCoach(evenings),
     fatigue,
     adaptation,
     decision,

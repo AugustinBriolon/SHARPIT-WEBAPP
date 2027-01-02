@@ -157,6 +157,8 @@ export type EngineProfile = {
   strengthVenue?: 'gym' | 'home' | 'both' | 'bodyweight' | null;
   ownedEquipment?: readonly EquipmentItemId[];
   maxDumbbellKg?: number;
+  /** Stretching has its own evenings (ADR-268). */
+  stretchesApart?: boolean;
   /** What was lifted, day by day: the next loads start from it (ADR-233). */
   liftDays?: readonly LiftDay[];
   /** Thresholds known per sport: without one, the hard work stays at an effort felt, not measured. */
@@ -2673,6 +2675,7 @@ function strengthAthlete(input: Engine): StrengthAthlete {
     runs: practiced.includes('run') || practiced.includes('triathlon'),
     noJumps: input.gate.healthLimits?.noJumps === true,
     noLoadedHinge: input.gate.healthLimits?.noLoadedHinge === true,
+    stretchesApart: input.profile?.stretchesApart === true,
   };
 }
 

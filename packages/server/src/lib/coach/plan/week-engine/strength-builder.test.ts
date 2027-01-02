@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withProgrammes } from './programme-sets';
 import type { GateContext } from '@sharpit/app/lib/plan-gate/types';
 import { exerciseLoadProfile } from '@sharpit/app/lib/physical-health/exercise-load-profile';
 import {
@@ -100,6 +101,18 @@ describe('the next load', () => {
     expect(nextReps(push(15), [8, 15], START, false)).toBe(15);
     expect(nextReps(push(10), [8, 15], START, true)).toBe(10);
     expect(nextReps(push(14, 40), [8, 15], START, false)).toBe(8);
+  });
+});
+
+describe('stretches of their own evenings (ADR-268)', () => {
+  it('ends with the last lift when stretching is done apart, its warm-up untouched', () => {
+    const isHeld = ({ intent, reps }: EngineStrengthSet) => intent === 'MOBILITY' && reps === 0;
+    expect(build().filter(isHeld)).toHaveLength(2);
+    const apart = build({ stretchesApart: true });
+    expect(apart.filter(isHeld)).toEqual([]);
+    expect(apart.at(-1)?.intent).not.toBe('MOBILITY');
+    const added = [{ ...apart.at(-1)!, exercise: 'Pont fessier', intent: 'MOBILITY' as const }];
+    expect(names(withProgrammes(apart, added))).toEqual([...names(apart), 'Pont fessier']);
   });
 });
 

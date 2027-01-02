@@ -342,6 +342,8 @@ model AthleteProfile {
   /// Weekdays follow `Date#getDay` (0 = Sunday). Null = never declared; the coach
   /// then reads only the days observed from past activities.
   trainingAvailability Json?
+  /// Stretching evenings (ADR-268): how many, when, how long, who picks them.
+  eveningStretches     Json?
 
   /// What the athlete says they do per sport (ADR-218): practice span, sessions a week, longest
   /// continuous minutes. Shape: { version: 1, sports: { run?|bike?|swim?: { span, sessionsPerWeek, continuousMin } } }.
@@ -425,6 +427,7 @@ model AthleteProfile {
   physicalNotes               PhysicalNote[]
   healthGrounds               HealthGround[]
   healthGroundCheckins        HealthGroundCheckin[]
+  eveningStretchDays          EveningStretch[]
   bloodTests                  BloodTest[]
   conditions                  Condition[]
   conditionObservations       ConditionObservation[]
@@ -1311,6 +1314,29 @@ model HealthGround {
 
 /// What the athlete said of a declared condition after a session (ADR-243). Keyed by the
 /// condition's key, not its row: saving the conditions replaces their rows.
+enum EveningStretchStatus {
+  PLANNED
+  DONE
+  REMOVED
+}
+
+/// What was said of one stretching evening (ADR-268). The evenings SharpIt picks are read from the
+/// week and leave no row; null fields keep the usual hour, length and focus.
+model EveningStretch {
+  id        String               @id @default(cuid())
+  athleteId String
+  athlete   AthleteProfile       @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  day       DateTime             @db.Date
+  status    EveningStretchStatus @default(PLANNED)
+  startMin  Int?
+  minutes   Int?
+  focus     String?
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@unique([athleteId, day])
+}
+
 model HealthGroundCheckin {
   id         String         @id @default(cuid())
   athleteId  String

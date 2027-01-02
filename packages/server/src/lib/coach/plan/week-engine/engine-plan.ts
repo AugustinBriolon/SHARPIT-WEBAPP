@@ -2,6 +2,8 @@ import type { PlanPhase } from '@prisma/client';
 import { addDays, format } from 'date-fns';
 import type { AthleteSnapshot } from '@sharpit/app/athlete-state/snapshot';
 import { normalizeAthleteEquipment } from '@sharpit/app/lib/equipment/parse';
+import { hasEvenings, readEveningSettings } from '@sharpit/app/lib/evening-stretch/settings';
+import { normalizeAthletePracticedSports } from '@sharpit/app/lib/practiced-sports';
 import type { GateContext, GateRestriction } from '@sharpit/app/lib/plan-gate/types';
 import { raceOf } from '@sharpit/app/lib/goals/race-of-goal';
 import { parseGoalMetricConfig } from '@sharpit/app/lib/goals/goal-metric-config';
@@ -115,6 +117,10 @@ function engineProfile(
     strengthVenue: equipment.strengthVenue,
     ownedEquipment: equipment.owned,
     maxDumbbellKg: equipment.maxDumbbellKg,
+    stretchesApart: hasEvenings(
+      readEveningSettings(profile?.eveningStretches),
+      normalizeAthletePracticedSports(profile?.practicedSports ?? null).sports,
+    ),
     thresholds: {
       run: Boolean(profile?.runThresholdPaceSecPerKm || profile?.lthr || profile?.maxHr),
       bike: Boolean(profile?.ftpW || profile?.lthr || profile?.maxHr),

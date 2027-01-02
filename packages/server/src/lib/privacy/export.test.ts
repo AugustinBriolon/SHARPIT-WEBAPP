@@ -21,6 +21,7 @@ vi.mock('@sharpit/db/client', () => ({
     goal: { findMany: (...args: unknown[]) => findManyMock(...args) },
     plannedSession: { findMany: (...args: unknown[]) => findManyMock(...args) },
     physicalNote: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    eveningStretch: { findMany: (...args: unknown[]) => findManyMock(...args) },
     healthGround: { findMany: (...args: unknown[]) => findManyMock(...args) },
     healthGroundCheckin: { findMany: (...args: unknown[]) => findManyMock(...args) },
     bloodTest: { findMany: (...args: unknown[]) => findManyMock(...args) },

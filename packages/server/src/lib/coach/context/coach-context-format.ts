@@ -801,7 +801,7 @@ function coachContextSections(ctx: CoachContext): Array<[CoachContextSection, st
     ['activityStatus', formatActivityStatusSection(ctx.activityStatus)],
     ['travel', formatTravelSection(ctx.travel)],
     ['constraints', formatConstraintsSection(ctx.constraints)],
-    ['upcoming', formatUpcomingPlannedSection(ctx.upcomingPlanned)],
+    ['upcoming', [...formatUpcomingPlannedSection(ctx.upcomingPlanned), ...nonEmpty(ctx.evenings)]],
     ['scenario', ctx.scenarioComparison ? [`\n${ctx.scenarioComparison}`] : []],
   ];
 }

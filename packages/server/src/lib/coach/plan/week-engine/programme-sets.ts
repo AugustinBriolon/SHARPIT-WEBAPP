@@ -101,7 +101,9 @@ export function withProgrammes(
   sets: EngineStrengthSet[],
   added: EngineStrengthSet[],
 ): EngineStrengthSet[] {
-  const stretches = sets.filter(({ intent }) => intent === 'MOBILITY').slice(1);
+  // Those after the last lift: a session that ends with it gives nothing away of its warm-up.
+  const lastLift = sets.findLastIndex(({ intent }) => intent !== 'MOBILITY');
+  const stretches = sets.slice(lastLift + 1).slice(lastLift < 0 ? 1 : 0);
   const given = new Set(stretches.slice(-added.length || stretches.length));
   return added.length === 0 ? sets : [...sets.filter((set) => !given.has(set)), ...added];
 }

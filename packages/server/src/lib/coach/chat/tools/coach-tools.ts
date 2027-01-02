@@ -3,6 +3,7 @@ import {
   type PracticedSportId,
 } from '@sharpit/app/lib/practiced-sports';
 import { buildContextCoachTools } from './coach-tools-context';
+import { buildEveningCoachTools } from './coach-tools-evening';
 import { buildFoodLogCoachTools } from './coach-tools-food-log';
 import { buildMemoryCoachTools } from './coach-tools-memory';
 import { buildMorningCoachTools } from './coach-tools-morning';
@@ -25,6 +26,7 @@ const COACH_WRITE_TOOLS: ReadonlySet<string> = new Set([
   'upsertCoachMemoryNote',
   'archiveCoachMemoryNote',
   'logFoods',
+  'setEveningStretch',
 ]);
 
 /**
@@ -51,6 +53,7 @@ export function createCoachTools(
       ...buildPlaybookCoachTools(athleteId),
       ...buildMemoryCoachTools(athleteId),
       ...buildFoodLogCoachTools(athleteId),
+      ...buildEveningCoachTools(athleteId),
       // Typed as always there: a set of tools of two shapes is refused by the AI SDK.
       ...((options?.setsMorningLength ? buildMorningCoachTools(athleteId) : {}) as ReturnType<
         typeof buildMorningCoachTools

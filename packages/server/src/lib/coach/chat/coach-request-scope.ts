@@ -34,7 +34,8 @@ export type CoachToolName =
   | 'presentWorkout'
   | 'suggestFollowUps'
   | 'askQuestions'
-  | 'setMorningLength';
+  | 'setMorningLength'
+  | 'setEveningStretch';
 
 export type CoachRequestScope = {
   intent: CoachIntent;
@@ -124,6 +125,7 @@ const SCOPES: Record<CoachIntent, Omit<CoachRequestScope, 'intent'>> = {
       'setTrainingConstraint',
       'proposePlaybookAction',
       'upsertCoachMemoryNote',
+      'setEveningStretch',
     ],
     reasoning: COACH_REASONING_LEVEL.answer,
   },
@@ -136,6 +138,7 @@ const KEYWORDS: ReadonlyArray<[CoachIntent, readonly string[]]> = [
     [
       'planifi',
       'programm',
+      'etire',
       'plan ',
       'planning',
       'semaine prochaine',

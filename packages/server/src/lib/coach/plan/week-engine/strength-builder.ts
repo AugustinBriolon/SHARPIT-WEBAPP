@@ -52,6 +52,8 @@ export type StrengthAthlete = {
   /** The health declared rules them out (ADR-241). */
   noJumps?: boolean;
   noLoadedHinge?: boolean;
+  /** Stretching has its own evenings (ADR-268): the session ends with its last lift. */
+  stretchesApart?: boolean;
 };
 
 export type StrengthRequest = {
@@ -516,7 +518,9 @@ export function buildStrengthSession(
         }),
       );
     }),
-    ...STRETCHES[request.focus].map((name) => mobility(name, 0, 45)),
+    ...(athlete.stretchesApart ? [] : STRETCHES[request.focus]).map((name) =>
+      mobility(name, 0, 45),
+    ),
   ];
   let kept = groups;
   while (kept.length > 1 && request.maxMinutes && minutesOf(compose(kept)) > request.maxMinutes) {
