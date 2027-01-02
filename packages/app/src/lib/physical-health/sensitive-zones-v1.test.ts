@@ -151,6 +151,12 @@ describe('said moments on the zone (ADR-214)', () => {
     });
   });
 
+  it('tells what became of a pain felt at the warm-up (ADR-267)', () => {
+    const reading = { ...said('c1', 2, 2, 'WARM_UP'), course: 'GONE' };
+    expect(zoneTimeline([reading])[0]).toMatchObject({ moment: 'WARM_UP', course: 'GONE' });
+    expect(zoneTimeline([said('c2', 2, 2, 'REST')])[0]).toMatchObject({ course: null });
+  });
+
   it('protects a zone whose morning rose after the session and says why', () => {
     const [zone] = projectSensitiveZones({
       notes: [

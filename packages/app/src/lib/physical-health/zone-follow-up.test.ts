@@ -130,6 +130,18 @@ describe('resolutionSuggested', () => {
     expect(impactAfterReading(null, 2)).toBeUndefined();
   });
 
+  it('loads progressively a faint pain that left once warm, never a strong one (ADR-267)', () => {
+    const left = (severity: number) => ({
+      ...PAIN,
+      severity,
+      functionalImpact: impactAfterReading('MODERATE', severity, 'GONE') ?? 'MODERATE',
+      checkins: [{ date: NOW, severity, moment: 'WARM_UP' }],
+    });
+    expect(zoneStrategy(left(2), NOW)).toBe('progressive');
+    expect(zoneStrategy(left(6), NOW)).toBe('protect');
+    expect(impactAfterReading('MODERATE', 4, 'STAYED')).toBeUndefined();
+  });
+
   it('skips status changes without a reading, and never asks for a resolved zone', () => {
     const checkins = [
       ...zeros(1, 10, 22),

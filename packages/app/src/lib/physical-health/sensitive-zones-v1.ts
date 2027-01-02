@@ -54,6 +54,8 @@ export type ZoneNoteCheckin = {
   status: string | null;
   /** ADR-214: when it was felt and the session it was tied to; absent on older readings. */
   moment?: string | null;
+  /** ADR-267: what the pain did next. */
+  course?: string | null;
   activityId?: string | null;
   plannedSessionId?: string | null;
 };
@@ -87,8 +89,10 @@ export type V1ZoneTimelineEntry = {
   severity: number | null;
   functionalImpact: string | null;
   comment: string | null;
-  /** WAKING, DURING, AFTER or REST; null when the athlete did not say. */
+  /** WAKING, WARM_UP, DURING, AFTER or REST; null when the athlete did not say. */
   moment: string | null;
+  /** GONE, STAYED or ROSE: what a pain felt at the warm-up or during the session did next. */
+  course: string | null;
   /** The session the reading was tied to, by its title (« Course · Seuil 40 min »). */
   sessionTitle: string | null;
 };
@@ -180,6 +184,7 @@ export function zoneTimeline(
       functionalImpact: checkin.functionalImpact,
       comment: checkin.comment,
       moment: checkin.moment ?? null,
+      course: checkin.course ?? null,
       sessionTitle:
         sessionTitles.get(checkin.activityId ?? '') ??
         sessionTitles.get(checkin.plannedSessionId ?? '') ??

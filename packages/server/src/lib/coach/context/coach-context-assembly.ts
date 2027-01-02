@@ -36,6 +36,8 @@ import {
 } from '@sharpit/app/lib/physical-health/physical';
 import {
   FUNCTIONAL_IMPACT_LABELS,
+  PAIN_COURSE_LABELS,
+  PAIN_MOMENT_LABELS,
   ZONE_TREND_LABELS,
   zoneSeverityTrend,
   zoneStrategyWords,
@@ -359,6 +361,32 @@ export function flareLoadNote(
   return `charge des 7 j avant la hausse du ${when} : ${weeklyLoad} TSS${isSet(usual) ? ` (semaine habituelle ~${usual})` : ''}`;
 }
 
+/** The coach reads the last readings themselves for this long: three say how the week went. */
+const READINGS_TOLD_DAYS = 7;
+const READINGS_TOLD = 3;
+
+/** « 2 janv., à l’échauffement, 2/10, partie ensuite, ⟦plus rien dès que j’ai couru⟧ » (ADR-267). */
+function readingLine(checkin: PhysicalNotes[number]['checkins'][number]): string {
+  return [
+    format(checkin.date, 'd MMM', { locale: fr }),
+    checkin.moment ? PAIN_MOMENT_LABELS[checkin.moment] : null,
+    isSet(checkin.severity) ? `${checkin.severity}/10` : null,
+    checkin.course ? PAIN_COURSE_LABELS[checkin.course] : null,
+    checkin.comment ? athleteText(checkin.comment) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** What the athlete said of the zone lately, newest first, in their own words. */
+function recentReadings(checkins: PhysicalNotes[number]['checkins'], now: Date): string | null {
+  const told = checkins
+    .filter((checkin) => isSet(checkin.severity) || checkin.comment)
+    .filter((checkin) => differenceInCalendarDays(now, checkin.date) <= READINGS_TOLD_DAYS)
+    .slice(0, READINGS_TOLD);
+  return told.length > 0 ? `derniers points : ${told.map(readingLine).join(' ; ')}` : null;
+}
+
 function declaredPhysicalEntry(note: PhysicalNotes[number], now: Date, dailyStress: DailyStress) {
   return {
     type: note.category as string,
@@ -376,6 +404,7 @@ function declaredPhysicalEntry(note: PhysicalNotes[number], now: Date, dailyStre
     confidence: null as number | null,
     strategy: zoneStrategyWords(note, now).label as string | null,
     flareLoad: flareLoadNote(note.checkins, dailyStress),
+    readings: recentReadings(note.checkins, now),
     source: 'declared' as const,
   };
 }
@@ -417,6 +446,7 @@ export function buildPhysicalContext(
         confidence: c.confidence as number | null,
         strategy: null as string | null,
         flareLoad: null as string | null,
+        readings: null as string | null,
         source: 'inferred' as const,
       })) ?? []
   );

@@ -1378,6 +1378,14 @@ enum PainMoment {
   DURING
   AFTER
   REST
+  WARM_UP
+}
+
+/// What became of a pain felt at the warm-up or during the session (ADR-267).
+enum PainCourse {
+  GONE
+  STAYED
+  ROSE
 }
 
 model PhysicalCheckin {
@@ -1394,6 +1402,8 @@ model PhysicalCheckin {
   status           PhysicalStatus?
   /// When the pain was felt (ADR-214): the pain-monitoring model reads a morning after a session.
   moment           PainMoment?
+  /// What the pain did next, asked when it was felt at the warm-up or during the session (ADR-267).
+  course           PainCourse?
   /// The session the athlete tied the reading to, done or planned. Plain ids: a deleted session
   /// leaves the reading standing.
   activityId       String?

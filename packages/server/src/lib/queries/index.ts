@@ -19,6 +19,7 @@ import {
   FunctionalImpact,
   type HrZoneMethod,
   type ObservationContext,
+  type PainCourse,
   type PainMoment,
   type PhysicalStatus,
   Prisma,
@@ -642,6 +643,7 @@ type CheckinData = {
   date?: Date;
   functionalImpact?: FunctionalImpact | null;
   moment?: PainMoment | null;
+  course?: PainCourse | null;
   activityId?: string | null;
   plannedSessionId?: string | null;
 };
@@ -649,6 +651,7 @@ type CheckinData = {
 /** The engine's word for when a reading was taken. */
 const OBSERVATION_CONTEXT: Record<PainMoment, ObservationContext> = {
   WAKING: 'MORNING_CHECKIN',
+  WARM_UP: 'DURING_SESSION',
   DURING: 'DURING_SESSION',
   AFTER: 'AFTER_SESSION',
   REST: 'MANUAL',
@@ -733,6 +736,7 @@ export async function addPhysicalCheckin(athleteId: string, noteId: string, inpu
       comment: data.comment ?? null,
       functionalImpact: data.functionalImpact ?? null,
       moment: data.moment ?? null,
+      course: data.course,
       activityId: data.activityId ?? null,
       plannedSessionId: data.plannedSessionId ?? null,
       ...(data.date ? { date: data.date } : {}),
@@ -742,7 +746,8 @@ export async function addPhysicalCheckin(athleteId: string, noteId: string, inpu
   // The latest reading is the zone's current state — what the training strategy reads.
   if (isSet(data.severity) || data.functionalImpact) {
     const impact =
-      data.functionalImpact ?? impactAfterReading(note.functionalImpact, data.severity);
+      data.functionalImpact ??
+      impactAfterReading(note.functionalImpact, data.severity, data.course);
     await prisma.physicalNote.update({
       where: { id: noteId },
       data: {

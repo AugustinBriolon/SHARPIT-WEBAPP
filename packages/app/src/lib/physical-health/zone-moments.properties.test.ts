@@ -15,7 +15,14 @@ import {
 
 const NOW = new Date('2026-12-19T09:00:00Z');
 const HOUR = 3_600_000;
-const MOMENTS: readonly (PainMoment | null)[] = ['WAKING', 'DURING', 'AFTER', 'REST', null];
+const MOMENTS: readonly (PainMoment | null)[] = [
+  'WAKING',
+  'WARM_UP',
+  'DURING',
+  'AFTER',
+  'REST',
+  null,
+];
 const CASES = Number(process.env.PROPERTY_ZONES ?? 10_000);
 
 function generator(seed: number) {
@@ -101,7 +108,7 @@ describe('said moments — properties over drawn histories', () => {
         .reverse()
         .find(
           (c) =>
-            (c.moment === 'DURING' || c.moment === 'AFTER') &&
+            ['WARM_UP', 'DURING', 'AFTER'].includes(c.moment ?? '') &&
             at - +new Date(c.date) >= 4 * HOUR &&
             at - +new Date(c.date) <= 36 * HOUR,
         );
@@ -117,7 +124,7 @@ describe('said moments — properties over drawn histories', () => {
       const recent = latest && NOW.getTime() - +new Date(latest.date) <= 72 * HOUR;
       return (
         recent &&
-        latest.moment === 'DURING' &&
+        ['WARM_UP', 'DURING'].includes(latest.moment ?? '') &&
         (latest.severity ?? 0) > DURING_EFFORT_CEILING &&
         zoneStrategy(pain(checkins), NOW) !== 'protect'
       );

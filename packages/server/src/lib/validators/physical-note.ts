@@ -1,6 +1,7 @@
 import {
   BodySide,
   FunctionalImpact,
+  PainCourse,
   PainMoment,
   PhysicalCategory,
   PhysicalStatus,
@@ -68,6 +69,8 @@ export const createCheckinSchema = z.object({
   functionalImpact: z.nativeEnum(FunctionalImpact).optional().nullable(),
   /** When the pain was felt (ADR-214). Absent → unknown, read by the time between readings. */
   moment: z.nativeEnum(PainMoment).optional().nullable(),
+  /** What a pain felt at the warm-up or during the session did next (ADR-267). */
+  course: z.nativeEnum(PainCourse).optional().nullable(),
   /** The session the reading is tied to, done or planned (ADR-214). */
   activityId: z.string().min(1).max(64).optional().nullable(),
   plannedSessionId: z.string().min(1).max(64).optional().nullable(),

@@ -45,6 +45,12 @@ describe('createCheckinSchema — said moment and session (ADR-214)', () => {
     expect(parsed).toMatchObject({ moment: 'WAKING', activityId: 'act_1' });
   });
 
+  it('takes a pain of the warm-up and what became of it (ADR-267)', () => {
+    const said = { severity: 2, moment: 'WARM_UP', course: 'GONE' };
+    expect(createCheckinSchema.parse(said)).toMatchObject(said);
+    expect(createCheckinSchema.safeParse({ ...said, course: 'LATER' }).success).toBe(false);
+  });
+
   it('refuses a moment it does not know', () => {
     expect(createCheckinSchema.safeParse({ severity: 3, moment: 'LUNCH' }).success).toBe(false);
   });

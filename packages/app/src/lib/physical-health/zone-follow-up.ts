@@ -22,8 +22,14 @@ import {
 /** What the plan does with a zone. */
 export type ZoneStrategy = 'protect' | 'progressive' | 'correct' | 'relapse_watch' | 'none';
 
-/** When a reading's pain was felt, as the athlete said it (ADR-214). */
-export type PainMoment = 'WAKING' | 'DURING' | 'AFTER' | 'REST';
+/** When a reading's pain was felt, as the athlete said it (ADR-214, ADR-267). */
+export type PainMoment = 'WAKING' | 'WARM_UP' | 'DURING' | 'AFTER' | 'REST';
+
+/** What a pain felt at the warm-up or during a session did next (ADR-267). */
+export type PainCourse = 'GONE' | 'STAYED' | 'ROSE';
+
+/** The warm-up is part of the session: the model reads its pain as a pain during effort. */
+const EFFORT_MOMENTS = new Set<string>(['WARM_UP', 'DURING']);
 
 export type ZoneCheckin = {
   date: Date | string;
@@ -136,7 +142,7 @@ function settledOrRose(before: number, after: number): OvernightCheck | null {
 
 /**
  * The pain-monitoring model's own pair (ADR-214): the latest reading, said « au réveil », against
- * the latest reading said during or after a session 4 to 36 hours before it.
+ * the latest reading said at the warm-up, during or after a session 4 to 36 hours before it.
  */
 function morningAfterSession(readings: readonly ZoneCheckin[]): OvernightCheck | null {
   const morning = readings[readings.length - 1];
@@ -148,7 +154,7 @@ function morningAfterSession(readings: readonly ZoneCheckin[]): OvernightCheck |
     .reverse()
     .find(
       (reading) =>
-        (reading.moment === 'DURING' || reading.moment === 'AFTER') &&
+        (EFFORT_MOMENTS.has(reading.moment ?? '') || reading.moment === 'AFTER') &&
         at - toTime(reading.date) >= MORNING_AFTER_MIN_MS &&
         at - toTime(reading.date) <= OVERNIGHT_MAX_MS,
     );
@@ -199,7 +205,7 @@ export function momentAlarm(
     return null;
   }
   const severity = latest.severity ?? 0;
-  if (latest.moment === 'DURING' && severity > DURING_EFFORT_CEILING) {
+  if (EFFORT_MOMENTS.has(latest.moment ?? '') && severity > DURING_EFFORT_CEILING) {
     return 'during-effort';
   }
   if (latest.moment === 'REST' && severity >= REST_PAIN_FLAG) {
@@ -373,14 +379,19 @@ export function resolutionSuggested(zone: FollowedZone, now: Date): boolean {
 }
 
 /**
- * The impact a reading leaves when the athlete gave none: a faint pain no longer carries the
- * « modérée » or « limitante » said weeks ago, which kept the zone protected whatever was
- * answered since. Undefined when the stored impact stands.
+ * The impact a reading leaves when the athlete gave none: a pain that left during the session held
+ * nothing back (ADR-267), and a faint pain no longer carries the « modérée » or « limitante » said
+ * weeks ago, which kept the zone protected whatever was answered since. Undefined when the stored
+ * impact stands.
  */
 export function impactAfterReading(
   current: string | null | undefined,
   severity: number | null | undefined,
-): 'MILD' | undefined {
+  course?: PainCourse | null,
+): 'NONE' | 'MILD' | undefined {
+  if (course === 'GONE') {
+    return 'NONE';
+  }
   if (severity === null || severity === undefined || severity > RESOLUTION_FAINT_SEVERITY) {
     return undefined;
   }
@@ -402,6 +413,20 @@ export function recurrenceCount(checkins: readonly ZoneCheckin[]): number {
   }
   return count;
 }
+
+export const PAIN_MOMENT_LABELS: Record<PainMoment, string> = {
+  WAKING: 'au réveil',
+  WARM_UP: 'à l’échauffement',
+  DURING: 'pendant l’effort',
+  AFTER: 'après la séance',
+  REST: 'au repos',
+};
+
+export const PAIN_COURSE_LABELS: Record<PainCourse, string> = {
+  GONE: 'partie ensuite',
+  STAYED: 'restée ensuite',
+  ROSE: 'montée ensuite',
+};
 
 export const FUNCTIONAL_IMPACT_LABELS: Record<string, string> = {
   NONE: 'Aucune gêne',

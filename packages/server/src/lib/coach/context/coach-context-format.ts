@@ -544,6 +544,7 @@ function formatPhysicalSection(physical: CoachContext['physical']): string[] {
         p.trend ? `tendance ${p.trend}` : null,
         p.functionalCapacity ? `capacité fonctionnelle ${p.functionalCapacity}` : null,
         p.flareLoad,
+        p.readings,
         isSet(p.confidence) ? `confiance ${Math.round(p.confidence * 100)}%` : null,
         p.description ? athleteText(p.description) : null,
       ]
